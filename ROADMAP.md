@@ -5,7 +5,7 @@
 ## Текущее состояние
 
 - Ветка: `main`
-- HEAD: `b04a220cde3671e37914f86506c184bc0b766405` (PR #59, исправление UIA-02).
+- HEAD: `b0a83211b707713e7753fb266131d380d069c5dc` (PR #60, документационная синхронизация UIA-02).
 - Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
 - Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
@@ -14,6 +14,7 @@
 - PR #57: `docs: establish visual foundation roadmap and work log`, merge commit `44a9681682016bbae6326f3e6698546764621044`; CI run `50019323037` — source tests, lint, Debug build, APK metadata и 20 wallpaper checks success; signed Release job skipped (документационный PR).
 - PR #58: `docs: inventory UI screens and record design audit`, squash merge commit `9e127b02a330aac72fdf81ac9d399304ef464d73`; CI run `50019971596` — source tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; signed Release job skipped (docs-only PR).
 - PR #59: `fix(ui): keep theme glyph fill in sync with dynamic tint`, squash merge commit `b04a220cde3671e37914f86506c184bc0b766405`; CI run `50021086845` — source tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; Signed Release job skipped.
+- PR #60: `docs: record UIA-02 completion and audit status`, squash merge commit `b0a83211b707713e7753fb266131d380d069c5dc`; CI run `50022321417` — source tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; Signed Release job skipped.
 - Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
 - Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
 
@@ -27,7 +28,7 @@
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
 
-PR #58 и PR #59 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845` — все обязательные проверки success.
+PR #58, PR #59 и PR #60 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845` — все обязательные проверки success. UIA-03 начат в feature-ветке `fix/uia-03-dialog-theme-parity`.
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
@@ -110,6 +111,11 @@ PR #58 и PR #59 merged. UIA-02 завершён: `drawTheme()` использу
 
 ## Журнал выполнения
 
+### 2026-12-17 — UIA-03: theme-aware app-action dialog — IN PROGRESS
+- Создана feature-ветка `fix/uia-03-dialog-theme-parity` от main `b0a83211b707713e7753fb266131d380d069c5dc`.
+- Добавлена светлая porcelain-glass тема для `showAppActions()` и тестируемая политика выбора стиля; проверки CI ожидаются.
+- Изменение ограничено app-action AlertDialog; системные диалоги и другие UIA findings не затрагиваются. Release не выпускается.
+
 ### 2026-12-17 — UIA-02: динамический tint theme glyph — DONE
 - PR #59 merged через squash; merge commit `b04a220cde3671e37914f86506c184bc0b766405`.
 - `RftvControlIconView.drawTheme()` получает цвет заливки из актуального `paint.color`, который устанавливает `setTint()`, вместо фиксированного `CONTROL_CENTER_ICON`.
@@ -144,6 +150,8 @@ PR #58 и PR #59 merged. UIA-02 завершён: `drawTheme()` использу
 - 2026-12-17: PR #57 merged; CI green. Добавлена карта UI и первичный аудит: `docs/UI_AUDIT.md`.
 - 2026-12-17: PR #58 merged (CI `50019971596` green).
 - 2026-12-17: PR #59 merged (CI `50021086845` green); UIA-02 закрыт на уровне исходников и unit tests. Физическая приёмка не проводилась.
+- 2026-12-17: PR #60 merged (CI `50022321417` green); ROADMAP и UI audit синхронизированы.
+- 2026-12-17: начат UIA-03 в `fix/uia-03-dialog-theme-parity`; Release не выпускается.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
