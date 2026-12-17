@@ -142,4 +142,17 @@ class RftvDesignSystemTest {
         assertEquals(25f, RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP, 0f)
     }
 
+    @Test
+    fun lightPaletteProvidesInkTypographyAndPorcelainGlassSurfaces() {
+        assertEquals(0xFF182330.toInt(), RftvDesignSystem.primaryText(false))
+        assertEquals(0xFF526171.toInt(), RftvDesignSystem.secondaryText(false))
+        assertEquals(0xFF526171.toInt(), RftvDesignSystem.labelOnGlass(false))
+        assertNotEquals(RftvDesignSystem.ColorTokens.LIGHT_TEXT_PRIMARY, RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE)
+        assertTrue((RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE ushr 24 and 0xFF) >= 220)
+        assertTrue((RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF) >= 150)
+        assertTrue(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED != RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START)
+        assertTrue(RftvDesignSystem.ColorTokens.LIGHT_GLASS_STROKE ushr 24 and 0xFF >= 80)
+        assertNotEquals(RftvDesignSystem.primaryText(true), RftvDesignSystem.primaryText(false))
+    }
+
 }
