@@ -1,20 +1,21 @@
-# Current project status — verified 2026-11-14
+# Current project status — verified 2026-12-17
 
-- Repository: `gonscharovd/rftv-launcher`; main HEAD: `0e7ce1e5b9e8d9bcf5b06a5793249c7ad59466c7`.
-- Latest stable Release: [v0.9.5](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.5), versionCode 17; APK size 9,837,340 bytes; SHA-256 `be224eaf0d1a916b9a2b37ee09cf2c016ce807e2816d3b1f567fded1eca9304a`.
-- Release is published (`draft=false`, `prerelease=false`); permanent signing certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #43 visual-shell implementation merged at `d218dd744c816e4607e45a054e2c9ba089ceb976`. Publisher trigger hardening PR #44 merged at `0e7ce1e5b9e8d9bcf5b06a5793249c7ad59466c7`.
-- Main Android CI #43616923593 and Publisher #43617178052 succeeded. The signed artifact passed package/version, versionCode 17, SDK, ABI-independent packaging, checksum and permanent-certificate checks.
-- APK includes 20 wallpapers, 14 layered scene images, four transparent foreground cut-outs, and donor LICENSE/NOTICE. Scene source is pinned to tvOS Launcher commit `463fa6c2a9b7322c4407f1d00db935ef09d20f4f`.
-- Visual-shell scope is implemented: shared glass design system, five layered scenes, glass clock, Auto/Photo/manual selection, two-column Control Center, Settings focus/scroll restoration, unified glass dialogs and panel transitions.
+- Repository: `gonscharovd/rftv-launcher`; main HEAD: `9f564b3d9b5c6ca6cbb430bc7a9d2dc0101b814e`.
+- Latest stable Release remains [v0.9.5](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.5), versionCode 17. No new Release has been published during this design pass.
+- Permanent Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Design/maintenance PRs merged: #46 (Home backdrop bitmap lifecycle), #47 (labeled Liquid Glass Dock and adaptive Control Center width), #48 (photo-aware glass clock contrast), #49 (TV readability and responsive Settings sidebar), #50 (translucent glass materials and restrained backdrop saturation).
+- PR checks for #46–#50 passed. Main CI after PR #49 passed, including signed Release APK verification with the permanent certificate. Main CI after PR #50 is currently running as workflow run #49993881718.
+- Current design baseline: five layered Home scenes and 20 offline photos retained; Dock labels/focus and glass are improved; Control Center width and typography are adaptive; photo clock contrast is sampled off the UI thread; Settings navigation targets are 44dp with a responsive sidebar; panel/shell materials reveal more of the blurred wallpaper.
+- The blur algorithm remains low-resolution and asynchronous. No additional per-frame blur passes were introduced.
 - Physical acceptance on Sber SDX-50U4123B has not been confirmed. Do not claim TV testing.
 
 ## Immediate work order
 
-1. User updates the TV from v0.9.4 to v0.9.5 through the in-app OTA updater.
-2. Complete the v0.9.5 physical acceptance checklist in DEVICE_TESTING.md: Home scenes, wallpaper modes, Dock/catalog, Control Center, dialogs, Settings focus, DPAD/OK/Back, screensaver, TV Manager, OTA and settings preservation.
-3. Record any device-specific defects and fix them in a new feature branch/PR; do not alter package/OTA behavior without evidence.
-4. Do not install Debug APK or perform resets/data clearing/system package changes during acceptance.
+1. Complete main CI run #49993881718 after PR #50 and verify its signed Release artifact.
+2. If all main checks pass, prepare the next stable Release as v0.9.6 / versionCode 18, preserving the permanent signing key. Verify package, version, SDK, ABI, size, SHA-256, certificate and artifact identity before publishing.
+3. User installs the verified stable Release through OTA, then completes the target-TV visual and remote acceptance checklist in DEVICE_TESTING.md.
+4. Use actual TV screenshots/observations to make the final geometry, glass opacity and contrast adjustments. Source-level review is not a substitute for physical display validation.
+5. Do not install Debug APK or perform resets/data clearing/system package changes during acceptance.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
