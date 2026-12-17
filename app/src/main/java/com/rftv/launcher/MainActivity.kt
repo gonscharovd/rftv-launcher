@@ -1899,7 +1899,11 @@ class MainActivity : Activity() {
         // The Dock is hidden while this mode is active, so use the full available
         // vertical space instead of reserving a phantom Dock clearance.
         val controlCenterBottomInset = dp(24)
-        val controlCenterHeight = (resources.displayMetrics.heightPixels - controlCenterTop - controlCenterBottomInset).coerceAtLeast(dp(320))
+        val availableControlCenterHeight =
+            (resources.displayMetrics.heightPixels - controlCenterTop - controlCenterBottomInset).coerceAtLeast(dp(320))
+        // Keep the panel visually compact; it should not stretch into an oversized
+        // empty column on tall displays.
+        val controlCenterHeight = minOf(availableControlCenterHeight, dp(480))
         val screenWidthDp = (resources.displayMetrics.widthPixels /
             resources.displayMetrics.density).toInt()
         val controlCenterWidth = dp(RftvDesignSystem.controlCenterWidthDp(screenWidthDp))
