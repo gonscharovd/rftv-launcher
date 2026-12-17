@@ -1,6 +1,7 @@
 package com.rftv.launcher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -151,7 +152,7 @@ class RftvDesignSystemTest {
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE ushr 24 and 0xFF) >= 220)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF) >= 150)
         assertTrue(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED != RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START)
-        assertTrue(RftvDesignSystem.ColorTokens.LIGHT_GLASS_STROKE ushr 24 and 0xFF >= 80)
+        assertTrue((RftvDesignSystem.ColorTokens.LIGHT_GLASS_STROKE ushr 24 and 0xFF) >= 80)
         assertNotEquals(RftvDesignSystem.primaryText(true), RftvDesignSystem.primaryText(false))
     }
 
