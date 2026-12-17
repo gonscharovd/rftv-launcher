@@ -5,13 +5,14 @@
 ## Текущее состояние
 
 - Ветка: `main`
-- HEAD: `44a9681682016bbae6326f3e6698546764621044` (PR #57, дорожная карта).
+- HEAD: `9e127b02a330aac72fdf81ac9d399304ef464d73` (PR #58, карта UI и аудит).
 - Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
 - Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
 - Постоянный сертификат: SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Не заменять и не пересоздавать ключ.
 - PR #56 CI: source tests, Android Lint, Debug build и APK metadata/wallpaper checks — success. Signed Release в этом PR не собирался.
 - PR #57: `docs: establish visual foundation roadmap and work log`, merge commit `44a9681682016bbae6326f3e6698546764621044`; CI run `50019323037` — source tests, lint, Debug build, APK metadata и 20 wallpaper checks success; signed Release job skipped (документационный PR).
+- PR #58: `docs: inventory UI screens and record design audit`, squash merge commit `9e127b02a330aac72fdf81ac9d399304ef464d73`; CI run `50019971596` — source tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; signed Release job skipped (docs-only PR).
 - Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
 - Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
 
@@ -24,6 +25,8 @@
 Статусы: `TODO` — не начато; `IN PROGRESS` — выполняется; `BLOCKED` — нужен внешний ввод/физический тест; `DONE` — завершено и проверено. Статус DONE требует указания доказательства (PR/CI/тест), а не только чтения кода.
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
+
+PR #58 merged. Первый узкий кодовый блок UIA-02 выполняется в `fix/uia-02-control-icon-dynamic-tint`.
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
@@ -106,6 +109,12 @@
 
 ## Журнал выполнения
 
+### 2026-12-17 — PR #58: карта экранов и аудит
+- PR #58 merged через squash; merge commit `9e127b02a330aac72fdf81ac9d399304ef464d73`.
+- CI run `50019971596`: source tests, Android Lint, Debug build, APK metadata и 20 wallpaper checks — success; Signed Release job skipped as expected for documentation-only changes.
+- `docs/UI_AUDIT.md` зафиксировал UIA-02 как P1: заливка theme glyph использует фиксированный `CONTROL_CENTER_ICON`, игнорируя `setTint()`.
+- Начат UIA-02 в feature branch `fix/uia-02-control-icon-dynamic-tint`; другие findings не затрагиваются.
+
 ### 2026-12-17 — PR #57 и аудит этапа 0
 - PR #57 merged; merge commit `44a9681682016bbae6326f3e6698546764621044`.
 - CI run `50019323037`: wallpaper source/package checks, unit tests, Android Lint, Debug build, Debug APK metadata, 20 wallpaper asset verification and diagnostics upload — success. Signed Release verification skipped as expected for docs-only PR.
@@ -125,6 +134,7 @@
 
 - 2026-12-17: создана актуальная рабочая очередь и протокол продолжения; исторические записи ниже сохранены.
 - 2026-12-17: PR #57 merged; CI green. Добавлена карта UI и первичный аудит: `docs/UI_AUDIT.md`.
+- 2026-12-17: PR #58 merged (CI `50019971596` green); начат отдельный implementation PR для UIA-02.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
