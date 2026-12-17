@@ -18,7 +18,8 @@
 - PR #61: `fix(ui): make app action dialog theme-aware`, squash merge commit `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; CI run `50028855355` на HEAD `f57973c20e57f08a5e09ef42308e563aaea8cbb1` — source tests, Android Lint, Debug build, metadata, 20 wallpaper checks и diagnostics upload — success; Signed Release job skipped (ожидаемо для PR).
 - PR #62: `docs: enforce mandatory continuation protocol`, squash merge commit `5d9d50f2fda3a55f5d1ac3413429c641b171172f`; CI run `50028088870` — обязательные source/Debug проверки success.
 - Main CI run `50028584747` на commit `5d9d50f2fda3a55f5d1ac3413429c641b171172f` — оба job success, включая Signed Release APK verification: подписанный APK собран, проверены 20 wallpaper assets, package/SDK/ABI, подпись и checksum; артефакт загружен в CI. Это проверка артефакта, не публикация GitHub Release.
-- Main CI run `50029317125` на текущем HEAD `a07c6e37671472cbd3d5bc0525ac30001ffb23d2` запущен после merge PR #61; статус проверяется отдельно.
+- Main CI run `50029317125` на commit `a07c6e37671472cbd3d5bc0525ac30001ffb23d2` полностью завершён success: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification — success.
+- Publisher run `50029821595` завершён success; проверка APK/версии прошла, публикация Release пропущена штатно: собранный `versionCode 18` уже покрыт стабильным v0.9.6 (`versionCode 18`). Новый Release не создан.
 - Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
 - Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
 
@@ -140,7 +141,8 @@ PR #58–#62 merged. UIA-02 завершён: `drawTheme()` использует
 - Feature HEAD перед merge: `f57973c20e57f08a5e09ef42308e563aaea8cbb1`; CI run `50028855355` — source tests, Android Lint, Debug build, metadata, 20 wallpaper checks и diagnostics upload success; Signed Release job skipped (ожидаемо для PR).
 - `showAppActions()` выбирает тему через `RftvDialogThemePolicy.styleFor(isDarkTheme())`; светлая тема использует porcelain-glass ресурсы, тёмная сохраняет исходную тему. Добавлены unit tests для обеих тем.
 - Сохранены Material AlertDialog, DPAD/OK, Back/dismiss и существующая логика возврата фокуса. Физическая проверка UI/DPAD на ТВ не выполнялась.
-- Main после merge: `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; push CI run `50029317125` запущен.
+- Main после merge: `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; push CI run `50029317125` полностью success, включая Signed Release APK verification.
+- Publisher run `50029821595` success; stable Release publication skipped because `versionCode 18` уже соответствует v0.9.6. Никакой новый Release не опубликован.
 
 ### 2026-12-17 — PR #62: обязательный протокол продолжения — MERGED
 - PR #62 squash merge commit `5d9d50f2fda3a55f5d1ac3413429c641b171172f`; CI `50028088870` — обязательные source/Debug checks success.
