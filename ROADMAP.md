@@ -1,21 +1,22 @@
 # Current project status — verified 2026-12-17
 
-- Repository: `gonscharovd/rftv-launcher`; main HEAD: `9f564b3d9b5c6ca6cbb430bc7a9d2dc0101b814e`.
-- Latest stable Release remains [v0.9.5](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.5), versionCode 17. No new Release has been published during this design pass.
+- Repository: `gonscharovd/rftv-launcher`; the approved design implementation is merged through commit `9f564b3d9b5c6ca6cbb430bc7a9d2dc0101b814e`; subsequent commits before this PR are documentation-only status updates.
+- Latest stable Release remains [v0.9.5](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.5), versionCode 17. This PR prepares v0.9.6 / versionCode 18; it is not yet published.
 - Permanent Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Design/maintenance PRs merged: #46 (Home backdrop bitmap lifecycle), #47 (labeled Liquid Glass Dock and adaptive Control Center width), #48 (photo-aware glass clock contrast), #49 (TV readability and responsive Settings sidebar), #50 (translucent glass materials and restrained backdrop saturation).
-- PR checks for #46–#50 passed. Main CI after PR #49 passed, including signed Release APK verification with the permanent certificate. Main CI after PR #50 is currently running as workflow run #49993881718.
+- Merged design/maintenance PRs: #46 (Home backdrop bitmap lifecycle), #47 (labeled Liquid Glass Dock and adaptive Control Center width), #48 (photo-aware glass clock contrast), #49 (TV readability and responsive Settings sidebar), #50 (translucent glass materials and restrained backdrop saturation).
+- PR checks for #46–#50 passed. Main CI after PR #50 (#49993881718) passed unit tests, Android Lint, Debug build/metadata and signed Release APK verification with the permanent certificate.
 - Current design baseline: five layered Home scenes and 20 offline photos retained; Dock labels/focus and glass are improved; Control Center width and typography are adaptive; photo clock contrast is sampled off the UI thread; Settings navigation targets are 44dp with a responsive sidebar; panel/shell materials reveal more of the blurred wallpaper.
 - The blur algorithm remains low-resolution and asynchronous. No additional per-frame blur passes were introduced.
 - Physical acceptance on Sber SDX-50U4123B has not been confirmed. Do not claim TV testing.
 
 ## Immediate work order
 
-1. Complete main CI run #49993881718 after PR #50 and verify its signed Release artifact.
-2. If all main checks pass, prepare the next stable Release as v0.9.6 / versionCode 18, preserving the permanent signing key. Verify package, version, SDK, ABI, size, SHA-256, certificate and artifact identity before publishing.
-3. User installs the verified stable Release through OTA, then completes the target-TV visual and remote acceptance checklist in DEVICE_TESTING.md.
-4. Use actual TV screenshots/observations to make the final geometry, glass opacity and contrast adjustments. Source-level review is not a substitute for physical display validation.
-5. Do not install Debug APK or perform resets/data clearing/system package changes during acceptance.
+1. Merge this version bump only after PR checks pass. Main CI must build versionName `0.9.6` / versionCode `18` and verify the signed APK with the permanent certificate.
+2. Let the Publisher workflow verify the signed artifact identity, package/version, SDK, ABI, size, SHA-256 and certificate before publishing stable v0.9.6.
+3. Verify the actual Release assets and metadata; update README.md and DEVICE_TESTING.md with the published APK size and digest.
+4. User installs the verified stable Release through OTA, then completes the target-TV visual and remote acceptance checklist in DEVICE_TESTING.md.
+5. Use actual TV screenshots/observations to make the final geometry, glass opacity and contrast adjustments. Source-level review is not a substitute for physical display validation.
+6. Do not install Debug APK or perform resets/data clearing/system package changes during acceptance.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
