@@ -112,7 +112,7 @@ Severity describes visual consistency risk, not a runtime crash.
 ### UIA-03 — App-action AlertDialog theme is dark-only
 
 - Files: `app/src/main/res/values/colors.xml`, `app/src/main/res/values/styles.xml`, `app/src/main/res/drawable/rftv_dialog_glass.xml`, use in `MainActivity.showAppActions`.
-- Evidence: `RftvDialogTheme` defines white primary/secondary text and a dark glass gradient; `showAppActions` explicitly wraps the AlertDialog in this theme. The manifest base theme is Material.NoActionBar and does not provide a light/dark RFTV dialog variant.
+- Evidence before the fix: `RftvDialogTheme` defined white primary/secondary text and a dark glass gradient, and `showAppActions` explicitly wrapped the AlertDialog in that theme. The light variant did not exist. This condition was corrected by PR #61; current implementation and CI evidence are recorded below.
 - Impact: the app action menu does not follow the active light theme, unlike the rest of the launcher surfaces.
 - Priority: P1.
 - Fixed by PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; CI run `50028855355`): `showAppActions()` selects `RftvDialogTheme` or `RftvDialogThemeLight` through `RftvDialogThemePolicy` using the launcher's manual/automatic `isDarkTheme()` decision. The light variant retains the Material AlertDialog interaction and rounded layered porcelain-glass treatment. Unit tests cover both style mappings; unit tests, Android Lint, Debug build, Debug metadata, 20 wallpaper checks and diagnostics upload passed. Existing DPAD/OK, Back/dismiss and focus-return code paths were preserved rather than rewritten. Physical DPAD/TV visual validation remains outstanding. Do not globally restyle Android system dialogs.
