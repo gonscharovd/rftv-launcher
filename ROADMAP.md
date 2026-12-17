@@ -6,7 +6,8 @@
 
 - Ветка разработки: `feature/uia-01-dock-tooltip-theme` (PR #66, открыт).
 - Базовый `main`: `508eefae00b08952b677a4f0c303d1a36e417da5` (squash merge PR #65); main CI `50034358757` — оба job success, включая Signed Release APK verification.
-- Последний implementation commit UIA-01 на момент документационной синхронизации: `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`.
+- PR #66 HEAD после синхронизации документации: `82d09d5b64ac1a669fd25801678130bd90023f71`; implementation commit UIA-01: `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`.
+- PR CI run `50035434978` на HEAD `82d09d5b64ac1a669fd25801678130bd90023f71` завершён success: unit tests, Android Lint, Debug build, Debug metadata, все 20 wallpaper assets и diagnostics upload — success; Signed Release job skipped штатно для PR.
 - Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
 - Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
@@ -28,7 +29,7 @@
 - Main CI run `50032528197` на HEAD `c56ea0c80ff322f4292ab7b0a01c2dcc60647f4b` — оба job success. Source/Debug: unit tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; diagnostics upload skipped штатно. Signed Release APK verification: build, 20 wallpaper assets, package/SDK/ABI, persistent certificate/signature, checksum и CI artifact upload success. GitHub Release не публиковался; stable v0.9.6/versionCode 18 остаётся актуальным.
 - PR #65: `docs: sync roadmap after PR #64 and main CI`, squash merge commit `508eefae00b08952b677a4f0c303d1a36e417da5`; PR CI `50033970043` — Source/Debug checks success (unit tests, Android Lint, Debug build, metadata и 20 wallpaper checks); Signed Release job skipped штатно для docs-only PR.
 - Main CI run `50034358757` на HEAD `508eefae00b08952b677a4f0c303d1a36e417da5` — оба job success. Source/Debug: unit tests, Android Lint, Debug build, metadata и 20 wallpaper checks success. Signed Release APK verification: постоянные signing secrets, build, 20 wallpaper assets, package/SDK/ABI, certificate/signature, checksum и artifact upload — success. Stable v0.9.6/versionCode 18; Release не публиковался.
-- UIA-01 выполняется в PR #66 (`feature/uia-01-dock-tooltip-theme`), базовый main `508eefae00b08952b677a4f0c303d1a36e417da5`; implementation commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`. Добавлены semantic light/dark tooltip tokens, theme-aware Drawable и передача активной темы из MainActivity; DPAD/focus/visibility/positioning не менялись. Добавлен `DockTooltipThemeTest` с compositing и WCAG contrast assertion > 4.5. Первые CI runs `50035258661` (push) и `50035276877` (PR) стартовали; итоговые проверки ожидаются после документационной синхронизации в этом PR.
+- UIA-01 выполняется в PR #66 (`feature/uia-01-dock-tooltip-theme`), базовый main `508eefae00b08952b677a4f0c303d1a36e417da5`; implementation commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`. Добавлены semantic light/dark tooltip tokens, theme-aware Drawable и передача активной темы из MainActivity; DPAD/focus/visibility/positioning не менялись. Добавлен `DockTooltipThemeTest` с compositing и WCAG contrast assertion > 4.5. PR CI run `50035434978` на итоговом HEAD `82d09d5b64ac1a669fd25801678130bd90023f71` полностью завершён success: unit tests, Android Lint, Debug build, metadata, 20 wallpaper checks и diagnostics upload. Signed Release job skipped штатно для PR; физическая приёмка не проводилась.
 - Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
 - Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
 
@@ -42,7 +43,7 @@
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
 
-PR #58–#65 merged. UIA-02 завершён (PR #59, CI `50021086845`), UIA-03 реализован и слит через PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`). PR #65 синхронизировал документацию после PR #64; merge `508eefae00b08952b677a4f0c303d1a36e417da5`, main CI `50034358757` полностью успешен, включая Signed Release APK verification. UIA-01 выполняется в PR #66; source commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`; PR/push CI первоначального кода запущен. Stable v0.9.6/versionCode 18 остаётся актуальным.
+PR #58–#65 merged. UIA-02 завершён (PR #59, CI `50021086845`), UIA-03 реализован и слит через PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`). PR #65 синхронизировал документацию после PR #64; merge `508eefae00b08952b677a4f0c303d1a36e417da5`, main CI `50034358757` полностью успешен, включая Signed Release APK verification. UIA-01 выполняется в PR #66; source commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`; PR CI run `50035434978` на HEAD `82d09d5b64ac1a669fd25801678130bd90023f71` полностью success (unit tests, lint, Debug build, metadata, 20 wallpaper checks, diagnostics upload); Signed Release job skipped штатно. PR #66 ожидает merge. Stable v0.9.6/versionCode 18 остаётся актуальным.
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
