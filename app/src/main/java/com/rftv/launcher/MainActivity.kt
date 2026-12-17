@@ -1242,13 +1242,14 @@ class MainActivity : Activity() {
         dockTooltip = TextView(this).apply {
             textSize = RftvDesignSystem.Size.TOOLTIP_TEXT_SP
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(Color.WHITE)
+            val tooltipColors = RftvDesignSystem.dockTooltipColors(isDarkTheme())
+            setTextColor(tooltipColors.text)
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             maxWidth = dp(340)
             setPadding(dp(12), dp(5), dp(12), dp(5))
-            background = DockTooltipDrawable(this@MainActivity, 0f)
+            background = DockTooltipDrawable(this@MainActivity, 0f, tooltipColors)
             elevation = dp(26).toFloat()
             visibility = View.INVISIBLE
             alpha = 0f
@@ -1438,7 +1439,9 @@ class MainActivity : Activity() {
         tooltip.animate().cancel()
         if (visible) {
             tooltip.text = label
-            tooltip.background = DockTooltipDrawable(this, tooltip.paint.measureText(label))
+            val tooltipColors = RftvDesignSystem.dockTooltipColors(isDarkTheme())
+            tooltip.setTextColor(tooltipColors.text)
+            tooltip.background = DockTooltipDrawable(this, tooltip.paint.measureText(label), tooltipColors)
             tooltip.visibility = View.VISIBLE
             tooltip.alpha = 1f
             tooltip.post {
