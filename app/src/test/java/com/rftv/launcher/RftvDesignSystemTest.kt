@@ -119,4 +119,27 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.ColorTokens.RISK_CRITICAL != RftvDesignSystem.ColorTokens.RISK_REVIEW)
         assertEquals(-1, RftvDesignSystem.ColorTokens.TEXT_PRIMARY)
     }
+    @Test
+    fun typographyUsesCentralizedTvReadableTokens() {
+        val sizes = listOf(
+            RftvDesignSystem.Size.TOOLTIP_TEXT_SP,
+            RftvDesignSystem.Size.DOCK_ACTION_GLYPH_TEXT_SP,
+            RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP,
+            RftvDesignSystem.Size.DIAGNOSTICS_RECORD_TITLE_SP,
+            RftvDesignSystem.Size.DIAGNOSTICS_BODY_SP,
+            RftvDesignSystem.Size.OTA_STATUS_SP,
+            RftvDesignSystem.Size.SETTINGS_NAV_GLYPH_SP,
+            RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP,
+            RftvDesignSystem.Size.CATALOG_APP_LABEL_SP,
+            RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP,
+            RftvDesignSystem.Size.WALLPAPER_INDEX_SP,
+            RftvDesignSystem.Size.APP_SEARCH_TEXT_SP,
+            RftvDesignSystem.Size.TV_PACKAGE_TITLE_SP,
+            RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP
+        )
+        assertTrue(sizes.all { it in 10f..26f })
+        assertEquals(11.5f, RftvDesignSystem.Size.TOOLTIP_TEXT_SP, 0f)
+        assertEquals(25f, RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP, 0f)
+    }
+
 }

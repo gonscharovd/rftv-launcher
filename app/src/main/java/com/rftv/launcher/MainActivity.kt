@@ -1240,7 +1240,7 @@ class MainActivity : Activity() {
         root.addView(dock, dockParams)
         dock.post { refreshDockGlassBackdrop() }
         dockTooltip = TextView(this).apply {
-            textSize = 11.5f
+            textSize = RftvDesignSystem.Size.TOOLTIP_TEXT_SP
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -1365,7 +1365,7 @@ class MainActivity : Activity() {
             val glyphView = glyph?.let {
                 TextView(this).apply {
                     text = it
-                    textSize = 25f
+                    textSize = RftvDesignSystem.Size.DOCK_ACTION_GLYPH_TEXT_SP
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
                 }
@@ -1540,7 +1540,7 @@ class MainActivity : Activity() {
         showPanel("Погода · прогноз на 5 дней") { body ->
             val currentCard = TextView(this).apply {
                 text = "Челябинск · получаем текущие условия…"
-                textSize = 25f
+                textSize = RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
                 setPadding(dp(26), dp(22), dp(26), dp(22))
@@ -1996,7 +1996,7 @@ class MainActivity : Activity() {
                         }
                         card.addView(TextView(this).apply {
                             text = "#${record.openCount} · $title · ${if (record.temperature == "cold") "холодное" else "повторное"}"
-                            textSize = 22f
+                            textSize = RftvDesignSystem.Size.DIAGNOSTICS_RECORD_TITLE_SP
                             typeface = Typeface.DEFAULT_BOLD
                             setTextColor(Color.WHITE)
                         })
@@ -2009,7 +2009,7 @@ class MainActivity : Activity() {
                         )
                         card.addView(TextView(this).apply {
                             text = details.joinToString("\n")
-                            textSize = 18f
+                            textSize = RftvDesignSystem.Size.DIAGNOSTICS_BODY_SP
                             setTextColor(0xFFE4EAF2.toInt())
                             setPadding(0, dp(8), 0, 0)
                         })
@@ -2037,7 +2037,7 @@ class MainActivity : Activity() {
             body.addView(infoCard("RFTV LAUNCHER", "Версия $installedVersion · build $installedCode", "Android TV · package $packageName"))
             val status = TextView(this).apply {
                 text = otaStatus
-                textSize = 14f
+                textSize = RftvDesignSystem.Size.OTA_STATUS_SP
                 setTextColor(Color.WHITE)
                 setPadding(dp(4), dp(8), dp(4), dp(8))
             }
@@ -2639,14 +2639,14 @@ class MainActivity : Activity() {
                 }
                 iconBox.addView(TextView(this@MainActivity).apply {
                     text = SettingsNavigationSpec.glyphFor(index)
-                    textSize = 17f
+                    textSize = RftvDesignSystem.Size.SETTINGS_NAV_GLYPH_SP
                     gravity = Gravity.CENTER
                     setTextColor(0xD9FFFFFF.toInt())
                 }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
                 addView(iconBox, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) })
                 addView(TextView(this@MainActivity).apply {
                     text = section.first
-                    textSize = 16f
+                    textSize = RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setTextColor(0xC2FFFFFF.toInt())
                     maxLines = 1
@@ -2879,7 +2879,7 @@ class MainActivity : Activity() {
                 }
                 val label = TextView(this).apply {
                     text = app.label
-                    textSize = 14f
+                    textSize = RftvDesignSystem.Size.CATALOG_APP_LABEL_SP
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER
                     maxLines = 2
@@ -2971,7 +2971,7 @@ class MainActivity : Activity() {
             val selected = homeSceneId == id
             val chip = TextView(this).apply {
                 text = if (selected) "✓  $title" else title
-                textSize = 12f
+                textSize = RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -3125,7 +3125,7 @@ class MainActivity : Activity() {
             item.addView(preview, LinearLayout.LayoutParams(dp(116), dp(66)))
             item.addView(TextView(this).apply {
                 text = if (index == selected) "✓  " + (index + 1) else (index + 1).toString()
-                textSize = 12f
+                textSize = RftvDesignSystem.Size.WALLPAPER_INDEX_SP
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 setPadding(0, dp(4), 0, 0)
@@ -3297,7 +3297,7 @@ class MainActivity : Activity() {
             val search = android.widget.EditText(this).apply {
                 hint = "Поиск по названию или package name"
                 setSingleLine(true)
-                textSize = 16f
+                textSize = RftvDesignSystem.Size.APP_SEARCH_TEXT_SP
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.LTGRAY)
                 setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -3784,7 +3784,7 @@ class MainActivity : Activity() {
             val search = android.widget.EditText(this).apply {
                 hint = "Поиск по названию или package name"
                 setSingleLine(true)
-                textSize = 16f
+                textSize = RftvDesignSystem.Size.APP_SEARCH_TEXT_SP
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.LTGRAY)
                 setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -3836,7 +3836,7 @@ class MainActivity : Activity() {
                     val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     val titleView = TextView(this).apply {
                         text = label
-                        textSize = 16f
+                        textSize = RftvDesignSystem.Size.TV_PACKAGE_TITLE_SP
                         setTextColor(Color.WHITE)
                         maxLines = 1
                         isFocusable = true
@@ -3849,7 +3849,7 @@ class MainActivity : Activity() {
                     }
                     val detailView = TextView(this).apply {
                         text = "${app.packageName}\n${if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное" else "Пользовательское"} · ${when { suspended -> "Приостановлено системой"; disabled -> "Отключено"; else -> "Включено" }} · ${when { protected -> "Защищено"; owned != null -> "Изменено RFTV"; preview?.profileMatched == true -> "Есть справочный профиль"; else -> "Нет проверенного профиля" }} · ${if (preview?.decision?.requiresExplicitWarning == true) "Низкая уверенность / зависимости не проверены" else "Подробнее — OK"}"
-                        textSize = 11f
+                        textSize = RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP
                         setTextColor(Color.LTGRAY)
                         maxLines = 2
                     }
