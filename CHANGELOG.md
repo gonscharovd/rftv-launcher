@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.6 (2026-12-17) — design polish candidate
+
+- Fix Home glass-backdrop Bitmap ownership so scene switching cannot recycle an image while the blur worker is reading it.
+- Refine the Home Dock: persistent app labels, larger aspect-correct icons, clearer focused state, lighter scrim and a visible glass rim.
+- Make Control Center width adapt to screen size and improve TV-distance text sizing.
+- Adapt the glass clock foreground to the luminance behind it on photo wallpapers; scene-specific clock textures remain unchanged.
+- Improve Settings readability, DPAD navigation target height and responsive sidebar width.
+- Increase Liquid Glass translucency and restrained color saturation while keeping the existing low-resolution asynchronous blur pipeline.
+- Preserve favorites, Dock sizing preferences, app catalog, Settings sections, TV Manager, screensaver and OTA behavior.
+- Automated CI/Release checks are required before publication. Physical acceptance on Sber SDX-50U4123B remains pending.
+
 ## 0.9.5 (2026-11-14) — stable Release
 
 - [Stable Release v0.9.5](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.5) published successfully; `draft=false`, `prerelease=false`.
