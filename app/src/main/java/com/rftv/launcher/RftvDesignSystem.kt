@@ -332,6 +332,8 @@ internal object RftvDesignSystem {
     fun secondaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_SECONDARY else ColorTokens.LIGHT_TEXT_SECONDARY
     fun mutedText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_MUTED else ColorTokens.LIGHT_TEXT_MUTED
     fun labelOnGlass(dark: Boolean): Int = if (dark) ColorTokens.LABEL_ON_GLASS else ColorTokens.LIGHT_LABEL_ON_GLASS
+    fun focusedText(dark: Boolean): Int = if (dark) ColorTokens.INTERACTIVE_FOCUSED_TEXT else ColorTokens.LIGHT_FOCUSED_TEXT
+    fun controlCenterFocusedText(dark: Boolean): Int = if (dark) ColorTokens.CONTROL_CENTER_FOCUSED_TEXT else ColorTokens.LIGHT_CONTROL_CENTER_FOCUSED_TEXT
 
     fun controlCenterWidthDp(screenWidthDp: Int): Int {
         val desiredWidth = (screenWidthDp.coerceAtLeast(1) * Size.CONTROL_CENTER_WIDTH_FRACTION).toInt()
