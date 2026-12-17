@@ -1,7 +1,7 @@
 # RFTV UI inventory and first-pass design audit
 
 Audit date: 2026-12-17  
-Inventory baseline: `main` at `44a9681682016bbae6326f3e6698546764621044` (after PR #57); implementation status refreshed after PR #61 merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`.  
+Inventory baseline: `main` at `44a9681682016bbae6326f3e6698546764621044` (after PR #57); implementation status refreshed after UIA-03 PR #61 merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`. Documentation-only PRs #62 and #63 followed; current main HEAD is `cef4f78f21a33e7a03f6cc40117bcc85d923fe00` (main CI `50030429265` and publisher `50030951841` both completed successfully; stable Release publication skipped because v0.9.6/versionCode 18 is already current). No app source changes occurred after UIA-03.  
 Scope: source-level inventory and static theme/token review. No physical display inspection was performed. No production code was changed by this audit.
 
 ## 1. Application entry points and screen map
