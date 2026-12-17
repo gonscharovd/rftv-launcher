@@ -5,7 +5,7 @@
 ## Текущее состояние
 
 - Ветка: `main`
-- HEAD: `a07c6e37671472cbd3d5bc0525ac30001ffb23d2` (squash merge PR #61, UIA-03).
+- HEAD: `cef4f78f21a33e7a03f6cc40117bcc85d923fe00` (squash merge документационного PR #63; PR #61 UIA-03 — `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`).
 - Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
 - Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
@@ -19,7 +19,10 @@
 - PR #62: `docs: enforce mandatory continuation protocol`, squash merge commit `5d9d50f2fda3a55f5d1ac3413429c641b171172f`; CI run `50028088870` — обязательные source/Debug проверки success.
 - Main CI run `50028584747` на commit `5d9d50f2fda3a55f5d1ac3413429c641b171172f` — оба job success, включая Signed Release APK verification: подписанный APK собран, проверены 20 wallpaper assets, package/SDK/ABI, подпись и checksum; артефакт загружен в CI. Это проверка артефакта, не публикация GitHub Release.
 - Main CI run `50029317125` на commit `a07c6e37671472cbd3d5bc0525ac30001ffb23d2` полностью завершён success: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification — success.
-- Publisher run `50029821595` завершён success; проверка APK/версии прошла, публикация Release пропущена штатно: собранный `versionCode 18` уже покрыт стабильным v0.9.6 (`versionCode 18`). Новый Release не создан.
+- Publisher run `50029821595` завершён success; публикация Release пропущена штатно: `versionCode 18` уже покрыт стабильным v0.9.6. Новый Release не создан.
+- PR #63: `docs: sync roadmap and UI audit after UIA-03 merge`, squash merge commit `cef4f78f21a33e7a03f6cc40117bcc85d923fe00`; PR CI `50030022320` — success.
+- Main CI run `50030429265` на HEAD `cef4f78f21a33e7a03f6cc40117bcc85d923fe00` — оба job полностью success. Source/Debug: unit tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; diagnostics upload skipped штатно. Signed Release APK: build, 20 wallpaper assets, package/SDK/ABI, certificate/signature, checksum и internal artifact upload success.
+- Publisher run `50030951841` — success; artifact/version verification success, публикация Release пропущена штатно, так как текущий stable v0.9.6 уже использует `versionCode 18`. Последний stable Release остаётся v0.9.6; повторной публикации не было.
 - Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
 - Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
 
@@ -33,7 +36,7 @@
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
 
-PR #58–#62 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845`. UIA-03 реализован и слит через PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); CI run `50028855355` полностью успешен для source/Debug job. Main CI после merge — run `50029317125`, ожидает завершения.
+PR #58–#63 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845`. UIA-03 реализован и слит через PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); CI run `50028855355` полностью успешен для source/Debug job. Main после PR #63 — `cef4f78f21a33e7a03f6cc40117bcc85d923fe00`; main CI `50030429265` и publisher `50030951841` полностью завершены success (Release публикация штатно пропущена, v0.9.6/versionCode 18 уже актуален).
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
