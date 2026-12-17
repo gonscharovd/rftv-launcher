@@ -1,7 +1,7 @@
 # RFTV UI inventory and first-pass design audit
 
 Audit date: 2026-12-17  
-Inventory baseline: `main` at `508eefae00b08952b677a4f0c303d1a36e417da5` (after PR #65); main CI `50034358757` completed successfully, including Signed Release APK verification. UIA-01 implementation is in progress on `feature/uia-01-dock-tooltip-theme`, PR #66; source implementation commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`. PR CI run `50035434978` on final docs/source HEAD `82d09d5b64ac1a669fd25801678130bd90023f71` completed successfully (unit tests, lint, Debug build, metadata, 20 wallpaper checks and diagnostics upload); Signed Release job skipped as expected for PR. Stable Release v0.9.6/versionCode 18 remains current. No physical display inspection was performed.  
+Inventory baseline: `main` at `83afd8f31251eb43abb80c829579f2320e95ed86` (after PR #66 merge). UIA-01 is merged and complete. UIA-04 is implemented in PR #67 on `feature/uia-04-home-weather-photo-overlay` (source commit `971f3e81fb951dfe643cfff20450ee61ab6f733f`; verification checkpoint `6812f6598e1a9d2b8c7c8fa7ed46b1b837e78c12`). PR CI `50054894718` and push CI `50054887276` passed unit tests, Android Lint, Debug build/metadata and 20 wallpaper checks. Signed Release job was skipped as expected for a PR. Stable Release v0.9.6/versionCode 18 remains current. No physical display inspection was performed.  
 Scope: source-level inventory and static theme/token review. No physical display inspection was performed. No production code was changed by this audit.
 
 ## 1. Application entry points and screen map
@@ -89,17 +89,17 @@ The system is substantial, but not yet universal: some drawable/resource and Hom
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status: **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`), CI `50021086845`; **UIA-03 fixed** by PR #61, merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`. **UIA-01 IN PROGRESS** in PR #66, implementation commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`; semantic light/dark tooltip tokens and compositing-aware contrast tests added; PR CI run `50035434978` passed all Source/Debug checks; pending merge. UIA-04, UIA-05 and UIA-06 remain open. No physical TV validation is implied.
+Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`), PR CI `50035906058` and main CI `50036340303` success; **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`), CI `50021086845`; **UIA-03 fixed** by PR #61, merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`. **UIA-04 implemented / CI verified** in PR #67, source commit `971f3e81fb951dfe643cfff20450ee61ab6f733f`; verification checkpoint `6812f6598e1a9d2b8c7c8fa7ed46b1b837e78c12`; PR CI `50054894718` and push CI `50054887276` passed. Physical TV visual/DPAD acceptance remains outstanding. UIA-05 and UIA-06 remain open. No physical TV validation is implied.
 
 Severity describes visual consistency risk, not a runtime crash.
 
-### UIA-01 — Dock tooltip is dark-only
+### UIA-01 — Dock tooltip is dark-only — FIXED by PR #66
 
 - File: `app/src/main/java/com/rftv/launcher/DockTooltipDrawable.kt`
 - Evidence: fill is fixed to `0xEB1C1E24`; border fixed to `0x2EFFFFFF`; the constructor receives no theme.
 - Impact: in light theme, the Dock name tooltip remains a dark bubble while other Dock surfaces switch to the porcelain palette. This may be a deliberate contrast choice, but currently it is not expressed as a semantic theme variant and cannot be tuned consistently.
 - Priority: P2.
-- Implementation in PR #66: semantic light/dark fill, stroke and text tokens are defined in `RftvDesignSystem`; `DockTooltipDrawable` consumes the resolved colors; `MainActivity` resolves colors from `isDarkTheme()` at creation and display time. `DockTooltipThemeTest` checks both token sets and WCAG contrast after compositing each translucent fill over black and white backdrops. The calculated minimums are 13.20:1 (dark) and 13.52:1 (light), above 4.5:1. PR CI run `50035434978` passed all Source/Debug checks; keep this finding IN PROGRESS until PR #66 is merged. Physical TV visual/DPAD acceptance remains outstanding. DPAD/focus/visibility/positioning paths were not modified.
+- Resolution: PR #66 merged at `83afd8f31251eb43abb80c829579f2320e95ed86`. Semantic light/dark fill, stroke and text tokens are defined in `RftvDesignSystem`; `DockTooltipDrawable` consumes resolved colors; `MainActivity` applies the active theme at creation and display. `DockTooltipThemeTest` checks both token sets and WCAG contrast after compositing translucent fills over black and white backdrops; minimums are 13.20:1 (dark) and 13.52:1 (light). PR CI `50035906058` and main CI `50036340303` passed. DPAD/focus/visibility/positioning were preserved. Physical TV visual/DPAD acceptance remains outstanding.
 
 ### UIA-02 — Theme glyph fill ignores its dynamic tint — FIXED by PR #59
 
@@ -120,10 +120,10 @@ Severity describes visual consistency risk, not a runtime crash.
 ### UIA-04 — Home weather pill uses hard-coded dark glass colors
 
 - File: `app/src/main/java/com/rftv/launcher/MainActivity.kt`, Home weather creation/focus listener near lines 1114–1129 on audited base.
-- Evidence: resting surface `0x7A171B22`, focused surface `0xC8FFFFFF`, white resting text/icon and fixed near-black focused text/icon.
-- Impact: the weather action stays dark-glass regardless of selected light/dark theme while the surrounding Home/Dock surfaces change. A dark translucent pill may be a valid intentional Home-over-photo treatment, but the decision should be represented by semantic Home action tokens rather than inline literals.
+- Evidence on main baseline `83afd8f31251eb43abb80c829579f2320e95ed86`: resting surface `0x7A171B22`, focused surface `0xC8FFFFFF`, white resting text/icon and fixed near-black focused text/icon are inline in the Home focus listener.
+- Impact: the weather action stays dark-glass regardless of selected light/dark theme while surrounding Home/Dock surfaces change. The pill must remain a translucent photo-overlay action, not become an opaque card.
 - Priority: P2.
-- Follow-up: define explicit photo-overlay tokens for both themes, then verify on bright and dark wallpapers. Avoid simply turning the pill into an opaque light card.
+- Implementation in PR #67 on `feature/uia-04-home-weather-photo-overlay` (source commit `971f3e81fb951dfe643cfff20450ee61ab6f733f`): explicit light/dark resting/focused fill, stroke-alpha and text tokens are defined in `RftvDesignSystem`; label and icon share the resolved state color. `HomeWeatherPillThemeTest` verifies token mapping, translucent fills and WCAG AA contrast after compositing over black and white photo extremes. Existing 26dp radius, 66dp height, padding, click action, focus scale and listener behavior are preserved. PR CI `50054894718` and push CI `50054887276` passed unit tests, Android Lint, Debug build/metadata and all 20 wallpaper checks; Signed Release verification was skipped as expected for a PR. Physical TV visual/DPAD acceptance remains outstanding.
 
 ### UIA-05 — Remaining one-off color literals need role classification
 
@@ -158,8 +158,8 @@ There are no instrumented/UI screenshot tests in the audited source tree. Unit t
 
 ## 5. Recommended implementation order
 
-1. UIA-01 Dock tooltip semantic theme variant (IN PROGRESS, PR #66).
-2. UIA-04 Home weather action semantic photo-overlay tokens, after reviewing bright/dark wallpaper scenes.
+1. UIA-01 Dock tooltip semantic theme variant — DONE (PR #66, merge `83afd8f31251eb43abb80c829579f2320e95ed86`, CI `50035906058` / `50036340303`).
+2. UIA-04 Home weather action semantic photo-overlay tokens — IN PROGRESS on `feature/uia-04-home-weather-photo-overlay`.
 3. UIA-05 classify remaining literals; only then migrate genuine duplicates.
 4. UIA-06 document the screensaver theme invariant or implement parity if required by current product direction.
 
