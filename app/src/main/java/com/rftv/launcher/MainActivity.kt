@@ -1999,7 +1999,7 @@ class MainActivity : Activity() {
                         val blur = if (record.blurMs >= 0) "${record.blurMs} мс" else "ожидается"
                         val card = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
-                            background = RftvDesignSystem.settingsNavigationSurface(this@MainActivity, false, false)
+                            background = RftvDesignSystem.settingsNavigationSurface(this@MainActivity, false, false, isDarkTheme())
                             setPadding(dp(18), dp(14), dp(18), dp(14))
                             isFocusable = false
                         }
@@ -2007,7 +2007,7 @@ class MainActivity : Activity() {
                             text = "#${record.openCount} · $title · ${if (record.temperature == "cold") "холодное" else "повторное"}"
                             textSize = RftvDesignSystem.Size.DIAGNOSTICS_RECORD_TITLE_SP
                             typeface = Typeface.DEFAULT_BOLD
-                            setTextColor(Color.WHITE)
+                            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                         })
                         val details = listOf(
                             "capture: ${record.captureMs} мс · показ: ${record.openToVisibleMs} мс · blur: $blur",
@@ -2047,7 +2047,7 @@ class MainActivity : Activity() {
             val status = TextView(this).apply {
                 text = otaStatus
                 textSize = RftvDesignSystem.Size.OTA_STATUS_SP
-                setTextColor(Color.WHITE)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(dp(4), dp(8), dp(4), dp(8))
             }
             body.addView(status)
@@ -2889,7 +2889,7 @@ class MainActivity : Activity() {
                 val label = TextView(this).apply {
                     text = app.label
                     textSize = RftvDesignSystem.Size.CATALOG_APP_LABEL_SP
-                    setTextColor(Color.WHITE)
+                    setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                     gravity = Gravity.CENTER
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
@@ -2982,16 +2982,16 @@ class MainActivity : Activity() {
                 text = if (selected) "✓  $title" else title
                 textSize = RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(Color.WHITE)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 gravity = Gravity.CENTER
                 minWidth = dp(92)
                 setPadding(dp(14), 0, dp(14), 0)
                 isFocusable = true
                 isClickable = true
-                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON)
+                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || selected, RftvDesignSystem.Radius.BUTTON
+                        this@MainActivity, focused || selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
                     )
                 }
                 setOnClickListener {
@@ -3136,7 +3136,7 @@ class MainActivity : Activity() {
                 text = if (index == selected) "✓  " + (index + 1) else (index + 1).toString()
                 textSize = RftvDesignSystem.Size.WALLPAPER_INDEX_SP
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(0, dp(4), 0, 0)
             })
             row.addView(item, LinearLayout.LayoutParams(dp(130), dp(100)).apply {
@@ -3307,8 +3307,8 @@ class MainActivity : Activity() {
                 hint = "Поиск по названию или package name"
                 setSingleLine(true)
                 textSize = RftvDesignSystem.Size.APP_SEARCH_TEXT_SP
-                setTextColor(Color.WHITE)
-                setHintTextColor(Color.LTGRAY)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 setPadding(dp(14), dp(10), dp(14), dp(10))
                 background = roundedGlass(Color.argb(RftvDesignSystem.GlassAlpha.SEARCH_FIELD, 255, 255, 255), RftvDesignSystem.Radius.CONTROL)
             }
@@ -3846,7 +3846,7 @@ class MainActivity : Activity() {
                     val titleView = TextView(this).apply {
                         text = label
                         textSize = RftvDesignSystem.Size.TV_PACKAGE_TITLE_SP
-                        setTextColor(Color.WHITE)
+                        setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                         maxLines = 1
                         isFocusable = true
                         isClickable = true
@@ -3859,7 +3859,7 @@ class MainActivity : Activity() {
                     val detailView = TextView(this).apply {
                         text = "${app.packageName}\n${if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное" else "Пользовательское"} · ${when { suspended -> "Приостановлено системой"; disabled -> "Отключено"; else -> "Включено" }} · ${when { protected -> "Защищено"; owned != null -> "Изменено RFTV"; preview?.profileMatched == true -> "Есть справочный профиль"; else -> "Нет проверенного профиля" }} · ${if (preview?.decision?.requiresExplicitWarning == true) "Низкая уверенность / зависимости не проверены" else "Подробнее — OK"}"
                         textSize = RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP
-                        setTextColor(Color.LTGRAY)
+                        setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                         maxLines = 2
                     }
                     textColumn.addView(titleView)
