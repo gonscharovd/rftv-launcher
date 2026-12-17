@@ -89,6 +89,8 @@ The system is substantial, but not yet universal: some drawable/resource and Hom
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
+Resolution status (updated after implementation): **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); CI run `50021086845` passed unit tests, Android Lint, Debug build and metadata/wallpaper checks. The remaining findings UIA-01, UIA-03, UIA-04, UIA-05 and UIA-06 remain open.
+
 Severity describes visual consistency risk, not a runtime crash.
 
 ### UIA-01 — Dock tooltip is dark-only
@@ -99,13 +101,13 @@ Severity describes visual consistency risk, not a runtime crash.
 - Priority: P2.
 - Follow-up: pass the active theme or semantic tooltip colors; add unit tests for both variants and retain readable contrast.
 
-### UIA-02 — Theme glyph fill ignores its dynamic tint
+### UIA-02 — Theme glyph fill ignores its dynamic tint — FIXED by PR #59
 
 - File: `app/src/main/java/com/rftv/launcher/RftvControlIconView.kt`
 - Evidence: `setTint(color)` changes the instance `paint`, but `drawTheme()` creates a separate `fill` Paint using fixed `ColorTokens.CONTROL_CENTER_ICON`.
 - Impact: the filled half of the theme icon can remain the dark-theme icon color when the rest of the glyph is tinted for the light theme/focus state.
 - Priority: P1 (small, directly reproducible code-path mismatch).
-- Follow-up: use the current instance tint for the fill and test drawing-color selection or extract a testable color policy.
+- Resolution: `drawTheme()` now takes the fill color from the current instance `paint.color` through `RftvControlIconTintPolicy`; `RftvControlIconTintPolicyTest` covers light/dark × focused/unfocused. CI run `50021086845` passed. No physical TV validation is implied.
 
 ### UIA-03 — App-action AlertDialog theme is dark-only
 
