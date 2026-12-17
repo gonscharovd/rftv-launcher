@@ -1141,7 +1141,7 @@ class MainActivity : Activity() {
             }
         }
         homeWeatherText = TextView(this).apply {
-            text = "Челябинск\\nПолучаем погоду…"
+            text = "Челябинск\nПолучаем погоду…"
             textSize = RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP
             setTextColor(weatherPillColors.restingText)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

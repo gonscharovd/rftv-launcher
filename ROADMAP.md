@@ -158,11 +158,7 @@ PR #58–#66 merged. UIA-01 завершена: PR #66 squash-merged в `83afd8f
 - Исходный дефект подтверждён в Home: inline resting fill `0x7A171B22`, focused fill `0xC8FFFFFF`, жёстко заданные белый/тёмный text/icon colors в focus listener.
 - Цель: semantic light/dark photo-overlay tokens для resting/focused состояний; оставить pill полупрозрачным, проверить contrast после compositing на чёрном/белом backdrop, не менять обработку OK/DPAD/focus/геометрию.
 - UIA-05/06 не начинать. PR #15 не изменять.
-- Создана ветка `feature/uia-01-dock-tooltip-theme` от main `508eefae00b08952b677a4f0c303d1a36e417da5`; PR #66 открыт: https://github.com/gonscharovd/rftv-launcher/pull/66.
-- Implementation commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`: semantic tokens для light/dark fill/stroke/text в `RftvDesignSystem`; `DockTooltipDrawable` принимает тему; `MainActivity` передаёт актуальные цвета при создании/показе tooltip.
-- DPAD, focus, visibility, tooltip geometry и anchor positioning не изменялись.
-- `DockTooltipThemeTest` проверяет mapping токенов и contrast ratio после alpha compositing на black/white backdrop; вычисленный минимум для выбранных палитр: dark 13.20:1, light 13.52:1. Unit test/Android Lint/Debug build/wallpaper/metadata checks ещё ожидают CI.
-- Первые CI runs `50035258661` (push) и `50035276877` (PR) были запущены на implementation commit; документация синхронизируется в этом же PR, отдельный docs-only PR не создаётся.
+
 
 ### 2026-12-17 — PR #61: theme-aware app-action dialog / UIA-03 — MERGED
 - PR #61 слит через squash; merge commit `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`.
