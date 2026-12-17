@@ -1,21 +1,121 @@
-# Current project status — verified 2026-12-17
+# RFTV Launcher — рабочая дорожная карта и журнал выполнения
 
-- Repository: `gonscharovd/rftv-launcher`; the approved design implementation is merged through commit `9f564b3d9b5c6ca6cbb430bc7a9d2dc0101b814e`; subsequent commits before this PR are documentation-only status updates.
-- Latest stable Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18, 9,809,588 bytes, APK SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
-- Permanent Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Merged design/maintenance PRs: #46 (Home backdrop bitmap lifecycle), #47 (labeled Liquid Glass Dock and adaptive Control Center width), #48 (photo-aware glass clock contrast), #49 (TV readability and responsive Settings sidebar), #50 (translucent glass materials and restrained backdrop saturation).
-- PR checks for #46–#51 passed. Main CI #49994780577 and Publisher #49995207573 succeeded; the published v0.9.6 asset digest matches the verified signed CI APK and permanent certificate.
-- Current design baseline: five layered Home scenes and 20 offline photos retained; Dock labels/focus and glass are improved; Control Center width and typography are adaptive; photo clock contrast is sampled off the UI thread; Settings navigation targets are 44dp with a responsive sidebar; panel/shell materials reveal more of the blurred wallpaper.
-- The blur algorithm remains low-resolution and asynchronous. No additional per-frame blur passes were introduced.
-- Physical acceptance on Sber SDX-50U4123B has not been confirmed. Do not claim TV testing.
+Последняя актуализация: 2026-12-17. Источник истины: GitHub, актуальные PR, CI и Releases. Этот верхний блок — единственный актуальный план; всё ниже маркера «Историческая дорожная карта» сохранено как архив и не является текущим статусом.
 
-## Immediate work order
+## Текущее состояние
 
-1. User installs the verified stable v0.9.6 through the in-app OTA updater.
-2. Complete the target-TV visual and remote acceptance checklist in DEVICE_TESTING.md, including Dock labels/focus, photo clock contrast, translucent glass surfaces, Control Center and Settings navigation.
-3. Use actual TV screenshots/observations to make the final geometry, glass opacity and contrast adjustments.
-5. Use actual TV screenshots/observations to make the final geometry, glass opacity and contrast adjustments. Source-level review is not a substitute for physical display validation.
-6. Do not install Debug APK or perform resets/data clearing/system package changes during acceptance.
+- Ветка: `main`
+- HEAD: `14131f3c22adee7430c8c1bb5bd1c986946593a7` (PR #56).
+- Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
+- Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
+- Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
+- Постоянный сертификат: SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Не заменять и не пересоздавать ключ.
+- PR #56 CI: source tests, Android Lint, Debug build и APK metadata/wallpaper checks — success. Signed Release в этом PR не собирался.
+- Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
+- Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
+
+## Цель текущего цикла
+
+Сначала закончить визуальный каркас и привести все существующие экраны к единой дизайн-системе RFTV/tvOS Liquid Glass. Новые пользовательские функции и разделы не добавлять. После визуальной стабилизации переходить к отдельным функциональным блокам. Стабильность, DPAD и производительность обязательны на каждом этапе.
+
+## План работ — актуальная очередь
+
+Статусы: `TODO` — не начато; `IN PROGRESS` — выполняется; `BLOCKED` — нужен внешний ввод/физический тест; `DONE` — завершено и проверено. Статус DONE требует указания доказательства (PR/CI/тест), а не только чтения кода.
+
+### Этап 0. Базовая фиксация и аудит — IN PROGRESS
+
+1. [x] Сверить main, последние PR, CI и стабильный Release.
+2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
+3. [x] Проверить базовую композицию Home и структуру Dock на уровне исходников.
+4. [ ] Составить карту всех существующих экранов/компонентов и точек входа.
+5. [ ] Провести инвентаризацию дизайн-токенов и выявить остаточные hard-coded цвета, размеры, радиусы, тени и typography.
+6. [ ] Проверить каждую поверхность в light/dark theme и состояния default/focused/pressed/disabled.
+7. [ ] Зафиксировать конкретные дефекты с файлами/символами и приоритетом; не менять код без подтверждённого основания.
+
+**Выход этапа:** карта экранов, список проверяемых дефектов и последовательность небольших PR. Не делать косметические изменения наугад.
+
+### Этап 1. Визуальный каркас — ПЕРВЫЙ ПРИОРИТЕТ
+
+Порядок аудита и доводки существующих экранов:
+
+1. [ ] Home: баланс фотографии/слоёв/часов/даты/погоды; читаемость на разных фото; отсутствие лишних карточек и конфликтов слоёв.
+2. [ ] Dock: единая стеклянная капсула, масштаб и подписи иконок с дистанции ТВ, focus ring/scale, длинный список, обрезка и скролл.
+3. [ ] Control Center: правая геометрия, безопасные отступы, визуальный вес, внутренний скролл, полное отсутствие Dock под панелью, фокус/Back.
+4. [ ] Settings: единые navigation/content surfaces, ширина sidebar, заголовки, карточки, формы, вложенные экраны и восстановление фокуса.
+5. [ ] App Catalog: сетка/плитки, фон и blur, категории/пустые состояния, читаемость, focus/scroll/Back.
+6. [ ] Weather/forecast и screensaver: привести существующие окна к общей визуальной системе без добавления новых возможностей.
+7. [ ] TV Manager и Diagnostics: только визуальное выравнивание уже существующего функционала; функциональное расширение заморожено.
+8. [ ] Dialogs, pickers, tooltips и все вторичные окна: единые радиусы, отступы, типографика, контраст и DPAD.
+
+Для каждого экрана: описать дефект → исправить на feature-ветке → добавить/обновить unit/UI checks, если возможно → Android Lint → Debug build → CI → PR → merge после зелёных обязательных checks.
+
+**Критерий завершения:** единая визуальная система на всех существующих экранах, корректные состояния обеих тем, отсутствие focus traps/обрезаний/случайного Dock-underlay, автоматические проверки зелёные. Физическая визуальная приёмка всё равно отдельна.
+
+### Этап 2. Проверка визуального результата на ТВ — BLOCKED
+
+1. [ ] Дождаться подготовленного стабильного подписанного Release; Debug APK на ТВ не ставить.
+2. [ ] Пользователь обновляет Sber ТВ только через штатный OTA.
+3. [ ] Проверить Home, дневные/ночные фото, часы/дату/погоду, Dock, каталог, Control Center, Settings, Back и полный DPAD.
+4. [ ] Зафиксировать фото/видео экрана и конкретные замечания (геометрия, контраст, размер, скорость, фокус).
+5. [ ] Внести калибровки по реальным наблюдениям; не выдавать source-level review за экранный результат.
+
+**Критерий завершения:** пользователь подтвердил прохождение физического чек-листа. Не выполнять reset, очистку данных или системные изменения.
+
+### Этап 3. Стабилизация и производительность существующего UI
+
+1. [ ] Проверить повторные загрузки фото, кэш и обновление часов без перерисовки изображений.
+2. [ ] Проверить жизненный цикл bitmap/blur, отмену фоновых задач и отсутствие утечек.
+3. [ ] Проверить холодный/повторный запуск, открытие/закрытие overlay, длинные сессии и нехватку памяти.
+4. [ ] Проверить офлайн и сетевые ошибки, fallback и отсутствие фиктивных данных.
+5. [ ] Собирать реальные метрики на целевом ТВ только после физического теста; не подменять измерения оценками.
+
+### Этап 4. Функциональная надёжность существующих разделов
+
+Переходить после визуального каркаса. Не добавлять новых концепций без отдельного согласования.
+
+1. [ ] Dock/каталог: обновление при install/uninstall/update, сохранение порядка/избранного/скрытых приложений, корректный запуск.
+2. [ ] DPAD: начальный фокус, все направления, OK/Enter, Back, возврат в исходный элемент, отсутствие тупиков на OEM-пультах.
+3. [ ] Settings: сохранение настроек, корректные переходы и восстановление вложенного фокуса.
+4. [ ] Wallpaper/theme: день/ночь/авто/ручной режим, карусель, кэш, offline и fallback.
+5. [ ] Screensaver: текущие режимы запуска/таймер/выход любой кнопкой, DreamService только если прошивка реально поддерживает.
+6. [ ] OTA: latest stable only, version/changelog, SHA-256, package/versionCode/ABI/certificate, штатный installer, отказ/ошибки и сохранность настроек.
+
+### Этап 5. TV Manager — заморожен для расширения
+
+Сохранять существующее. Возвращаться к функциональной доработке только после этапов 1–4 либо при исправлении критической ошибки безопасности. Запрещены удаление пакетов и автоматическое отключение системных компонентов. Любые будущие действия должны быть обратимы, с записью исходного состояния, проверкой зависимостей, предпросмотром, журналом и rollback.
+
+### Этап 6. Release и OTA
+
+- Увеличивать versionCode для каждого Release.
+- Использовать только постоянный signing key и сверять сертификат с установленной версией.
+- До публикации проверять package, versionName/versionCode, min/target SDK, ABI, размер, SHA-256, сертификат и идентичность APK/asset.
+- Отдельно фиксировать исходники/тесты, CI, signed Release verification и физическую приёмку.
+- Не публиковать Release при провале любого обязательного шага. Стабильный Release публиковать только после полной проверки.
+
+## Рабочий протокол между сессиями
+
+1. Перед каждым новым блоком заново сверять GitHub main, открытые PR, CI и Release; не полагаться только на историю чата.
+2. Работать в feature-ветке. Не редактировать main напрямую без необходимости.
+3. Один PR — один логически цельный блок. Не смешивать несвязанные визуальные и функциональные изменения.
+4. Не делать предположительных косметических правок: сначала конкретный дефект и его доказательство.
+5. После каждого завершённого действия обновлять этот файл: статус, что изменилось, commit/PR, CI run и следующий шаг.
+6. В каждом ответе пользователю давать короткий статус и отдельный копируемый «ПРОМТ-ПРОДОЛЖЕНИЕ». Промт должен указывать репозиторий, актуальную точку состояния, запрет повторять сделанное и одну следующую задачу.
+7. Не заявлять, что действие выполнено, пока результат не подтверждён инструментом/CI.
+8. После завершения текущего действия остановиться на понятной контрольной точке, чтобы пользователь мог перенести работу следующим промтом.
+
+## Журнал выполнения
+
+### 2026-12-17 — PR #55 и PR #56
+- PR #55 `feat(ui): complete semantic light and dark glass palettes` слит в main; CI source tests, lint, Debug build и metadata/wallpaper checks — success.
+- PR #56 `fix(ui): use semantic focus colors in both themes` слит в main; merge commit `14131f3c22adee7430c8c1bb5bd1c986946593a7`.
+- PR #56 CI run `50017949075`: source tests, Android Lint, Debug verification, APK metadata/wallpaper checks — success; signed Release job skipped/not part of this PR.
+- Source audit confirmed Control Center hides Dock with GONE, restores previous visibility, attempts to restore prior focus, then falls back to trigger; Back closes overlay; DPAD is constrained to overlay.
+- Source audit confirmed Home uses photo background, centered clock/date, weather pill and horizontal glass Dock. Not a physical test.
+- Next: complete screen/component inventory and audit design tokens across existing screens. No Release created; physical TV acceptance remains pending.
+
+## Журнал обновлений дорожной карты
+
+- 2026-12-17: создана актуальная рабочая очередь и протокол продолжения; исторические записи ниже сохранены.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
