@@ -1367,7 +1367,7 @@ class MainActivity : Activity() {
                     text = it
                     textSize = RftvDesignSystem.Size.DOCK_ACTION_GLYPH_TEXT_SP
                     gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
+                    setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 }
             }
             val iconView: View = glyphView ?: ImageView(this).apply {
@@ -1542,7 +1542,7 @@ class MainActivity : Activity() {
                 text = "Челябинск · получаем текущие условия…"
                 textSize = RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(Color.WHITE)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(dp(26), dp(22), dp(26), dp(22))
                 background = RftvDesignSystem.cardSurface(this@MainActivity, isDarkTheme())
                 gravity = Gravity.CENTER_VERTICAL
