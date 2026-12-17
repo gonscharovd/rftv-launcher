@@ -1,7 +1,7 @@
 # RFTV UI inventory and first-pass design audit
 
 Audit date: 2026-12-17  
-Inventory baseline: `main` at `83afd8f31251eb43abb80c829579f2320e95ed86` (after PR #66 merge); PR CI `50035906058` and main CI `50036340303` completed successfully, including Signed Release APK verification on main. UIA-01 is merged and complete. UIA-04 implementation is in progress on `feature/uia-04-home-weather-photo-overlay`, created from this baseline. Stable Release v0.9.6/versionCode 18 remains current. No physical display inspection was performed.  
+Inventory baseline: `main` at `83afd8f31251eb43abb80c829579f2320e95ed86` (after PR #66 merge). UIA-01 is merged and complete. UIA-04 is implemented in PR #67 on `feature/uia-04-home-weather-photo-overlay`, HEAD `971f3e81fb951dfe643cfff20450ee61ab6f733f`; PR CI run `50054749401` is queued and push CI `50054682946` is in progress. Stable Release v0.9.6/versionCode 18 remains current. No physical display inspection was performed.  
 Scope: source-level inventory and static theme/token review. No physical display inspection was performed. No production code was changed by this audit.
 
 ## 1. Application entry points and screen map
@@ -89,7 +89,7 @@ The system is substantial, but not yet universal: some drawable/resource and Hom
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`), PR CI `50035906058` and main CI `50036340303` success; **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`), CI `50021086845`; **UIA-03 fixed** by PR #61, merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`. **UIA-04 IN PROGRESS** on `feature/uia-04-home-weather-photo-overlay`; implementation and final CI evidence will be recorded in this PR. UIA-05 and UIA-06 remain open. No physical TV validation is implied.
+Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`), PR CI `50035906058` and main CI `50036340303` success; **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`), CI `50021086845`; **UIA-03 fixed** by PR #61, merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`. **UIA-04 IN PROGRESS** in PR #67, HEAD `971f3e81fb951dfe643cfff20450ee61ab6f733f`; PR CI `50054749401` is queued and push CI `50054682946` is in progress. UIA-05 and UIA-06 remain open. No physical TV validation is implied.
 
 Severity describes visual consistency risk, not a runtime crash.
 
@@ -123,7 +123,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Evidence on main baseline `83afd8f31251eb43abb80c829579f2320e95ed86`: resting surface `0x7A171B22`, focused surface `0xC8FFFFFF`, white resting text/icon and fixed near-black focused text/icon are inline in the Home focus listener.
 - Impact: the weather action stays dark-glass regardless of selected light/dark theme while surrounding Home/Dock surfaces change. The pill must remain a translucent photo-overlay action, not become an opaque card.
 - Priority: P2.
-- Implementation in progress on `feature/uia-04-home-weather-photo-overlay`: introduce explicit light/dark resting/focused fill, stroke-alpha and text tokens in `RftvDesignSystem`; resolve the same semantic text color for label and icon; verify WCAG AA after alpha compositing over black and white photo extremes. Keep the existing 26dp radius, 66dp height, padding, click action, focus scale and listener behavior. PR/CI evidence will be appended after verification.
+- Implementation in PR #67 on `feature/uia-04-home-weather-photo-overlay` (HEAD `971f3e81fb951dfe643cfff20450ee61ab6f733f`): explicit light/dark resting/focused fill, stroke-alpha and text tokens are defined in `RftvDesignSystem`; label and icon share the resolved state color. `HomeWeatherPillThemeTest` verifies token mapping, translucent fills and WCAG AA contrast after compositing over black and white photo extremes. Existing 26dp radius, 66dp height, padding, click action, focus scale and listener behavior are preserved. PR/push CI is still running; no pass is claimed yet.
 
 ### UIA-05 — Remaining one-off color literals need role classification
 
