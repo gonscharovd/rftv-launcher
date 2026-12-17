@@ -115,7 +115,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Evidence: `RftvDialogTheme` defines white primary/secondary text and a dark glass gradient; `showAppActions` explicitly wraps the AlertDialog in this theme. The manifest base theme is Material.NoActionBar and does not provide a light/dark RFTV dialog variant.
 - Impact: the app action menu does not follow the active light theme, unlike the rest of the launcher surfaces.
 - Priority: P1.
-- Follow-up: select a theme-aware dialog style at creation time (or use a custom in-app glass panel if that matches the established interaction better); verify DPAD selection, Back and focus return. Do not globally restyle Android system dialogs.
+- Resolution in progress: select a light/dark app-action dialog style at creation time using the launcher's manual/automatic `isDarkTheme()` decision. The light variant retains the same Material AlertDialog interaction and rounded layered glass treatment. Validate DPAD selection, Back and focus return in CI/source checks and on TV later. Do not globally restyle Android system dialogs.
 
 ### UIA-04 — Home weather pill uses hard-coded dark glass colors
 
