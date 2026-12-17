@@ -1703,6 +1703,7 @@ class MainActivity : Activity() {
         // remain visible beneath or behind the overlay.
         dock.visibility = View.GONE
 
+        val darkTheme = isDarkTheme()
         val overlay = FrameLayout(this).apply {
             tag = "rftv-control-center"
             setBackgroundColor(Color.TRANSPARENT)
@@ -1714,11 +1715,15 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             background = RftvDesignSystem.glassSurface(
                 this@MainActivity,
-                intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_START,
+                if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_START,
                     RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_MID,
-                    RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_END),
+                    RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_END)
+                else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_SETTINGS_SHELL_START,
+                    RftvDesignSystem.ColorTokens.LIGHT_PANEL_GRADIENT_START,
+                    RftvDesignSystem.ColorTokens.LIGHT_SETTINGS_SHELL_END),
                 RftvDesignSystem.Radius.CONTROL_CENTER_PANEL,
-                RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE
+                if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE
+                else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE
             )
             setPadding(0, 0, 0, 0)
             elevation = dp(RftvDesignSystem.Elevation.CONTROL_CENTER_DP).toFloat()
@@ -1729,7 +1734,7 @@ class MainActivity : Activity() {
             text = "Пункт управления"
             textSize = RftvDesignSystem.Size.CONTROL_CENTER_HEADER_TEXT_SIZE_SP
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(RftvDesignSystem.ColorTokens.TEXT_PRIMARY)
+            setTextColor(RftvDesignSystem.primaryText(darkTheme))
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(RftvDesignSystem.Spacing.CONTROL_CENTER_HEADER_HORIZONTAL_PADDING), 0,
                 dp(RftvDesignSystem.Spacing.CONTROL_CENTER_HEADER_HORIZONTAL_PADDING),
@@ -1758,8 +1763,10 @@ class MainActivity : Activity() {
                     dp(RftvDesignSystem.Spacing.CONTROL_CENTER_TILE_PADDING_END), 0)
                 background = RftvDesignSystem.glassSurface(
                     this@MainActivity,
-                    intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
-                        RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END),
+                    if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
+                        RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END)
+                    else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
+                        RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                     RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
                     RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE
                 )
@@ -1770,24 +1777,26 @@ class MainActivity : Activity() {
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.glassSurface(
                         this@MainActivity,
-                        if (focused) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_FOCUSED_START,
-                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_FOCUSED_END)
-                        else intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
-                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END),
+                        if (focused) if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_FOCUSED_START,
+                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_FOCUSED_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED,
+                            RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED)
+                        else if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
+                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
+                            RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                         RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
-                        if (focused) RftvDesignSystem.ColorTokens.TEXT_PRIMARY
-                        else RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE,
+                        if (focused) RftvDesignSystem.primaryText(darkTheme)
+                        else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE,
                         if (focused) 2 else 1
                     )
                     iconView.setTint(if (focused) RftvDesignSystem.ColorTokens.CONTROL_CENTER_FOCUSED_TEXT
-                        else RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON)
+                        else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_ICON)
                     val labels = (view as LinearLayout).getChildAt(1) as LinearLayout
                     for (i in 0 until labels.childCount) {
                         val child = labels.getChildAt(i)
                         if (child is TextView) child.setTextColor(
                             if (focused) RftvDesignSystem.ColorTokens.CONTROL_CENTER_FOCUSED_TEXT
                             else if (child.tag == "metric") Color.WHITE
-                            else RftvDesignSystem.ColorTokens.TEXT_PRIMARY
+                            else RftvDesignSystem.primaryText(darkTheme)
                         )
                     }
                     RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.CONTROL_CENTER_FOCUS_SCALE)
@@ -1806,7 +1815,7 @@ class MainActivity : Activity() {
                 text = title
                 textSize = RftvDesignSystem.Size.CONTROL_CENTER_TILE_TITLE_SP
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(RftvDesignSystem.ColorTokens.TEXT_PRIMARY)
+                setTextColor(RftvDesignSystem.primaryText(darkTheme))
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 tag = if (metricPercent != null) "metric" else null
@@ -1814,7 +1823,7 @@ class MainActivity : Activity() {
             labels.addView(TextView(this).apply {
                 text = subtitle
                 textSize = RftvDesignSystem.Size.CONTROL_CENTER_TILE_SUBTITLE_SP
-                setTextColor(RftvDesignSystem.ColorTokens.CONTROL_CENTER_SUBTITLE)
+                setTextColor(if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_SUBTITLE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_SUBTITLE)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
