@@ -15,7 +15,7 @@ internal object DockWidthPolicy {
         return naturalWidthDp.coerceIn(minimumWidthDp, maximumWidthDp)
     }
 
-    private const val TILE_SIZE_DP = 54
+    private const val TILE_SIZE_DP = 112
     private const val TILE_GAP_DP = 10
     private const val HORIZONTAL_INSETS_DP = 26
     private const val MINIMUM_TILES = 3
