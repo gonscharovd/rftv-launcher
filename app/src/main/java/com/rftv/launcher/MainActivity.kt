@@ -2349,11 +2349,11 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 0)
         }
         sidebar.addView(TextView(this).apply {
-            text = "RFTV"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD
+            text = "RFTV"; textSize = RftvDesignSystem.Size.SETTINGS_BRAND_TEXT_SP; typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE); setPadding(dp(10), dp(4), dp(10), dp(2))
         })
         sidebar.addView(TextView(this).apply {
-            text = "НАСТРОЙКИ"; textSize = 10.5f; letterSpacing = .14f
+            text = "НАСТРОЙКИ"; textSize = RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP; letterSpacing = .14f
             setTextColor(RftvDesignSystem.ColorTokens.TEXT_SECONDARY); setPadding(dp(10), 0, dp(10), dp(18))
         })
         // The navigation list must scroll independently on compact TV panels;
@@ -2381,7 +2381,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(TextView(this).apply {
-            text = "Настройки"; textSize = 20f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            text = "Настройки"; textSize = RftvDesignSystem.Size.SETTINGS_HEADER_TEXT_SP; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val settingsCloseButton = glassButton("✕") { showHome() }.apply {
@@ -2399,7 +2399,7 @@ class MainActivity : Activity() {
         detailScroll.addView(detail)
         contentColumn.addView(detailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val settingsHintFooter = TextView(this).apply {
-            textSize = 10.5f
+            textSize = RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP
             setTextColor(0xB8FFFFFF.toInt())
             background = RftvDesignSystem.settingsHintSurface(this@MainActivity)
             maxLines = 1
@@ -2612,29 +2612,29 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
-                minimumHeight = dp(35)
-                setPadding(dp(7), dp(4), dp(14), dp(4))
+                minimumHeight = dp(RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
+                setPadding(dp(8), dp(6), dp(14), dp(6))
                 background = RftvDesignSystem.settingsNavigationSurface(this@MainActivity, focused = false, selected = false)
                 val iconBox = FrameLayout(this@MainActivity).apply {
                     background = RftvDesignSystem.settingsNavIconSurface(this@MainActivity, focused = false)
                 }
                 iconBox.addView(TextView(this@MainActivity).apply {
                     text = SettingsNavigationSpec.glyphFor(index)
-                    textSize = 15f
+                    textSize = 17f
                     gravity = Gravity.CENTER
                     setTextColor(0xD9FFFFFF.toInt())
-                }, FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER))
-                addView(iconBox, LinearLayout.LayoutParams(dp(27), dp(27)).apply { rightMargin = dp(11) })
+                }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+                addView(iconBox, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) })
                 addView(TextView(this@MainActivity).apply {
                     text = section.first
-                    textSize = 14.5f
+                    textSize = 16f
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setTextColor(0xC2FFFFFF.toInt())
                     maxLines = 1
                 }, LinearLayout.LayoutParams(-2, -2))
                 setOnFocusChangeListener { view, focused ->
                     refreshNavigation()
-                    RftvDesignSystem.applyFocusScale(view, focused, 1.02f)
+                    RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
                 }
                 setOnClickListener { renderSection(index) }
             }
@@ -2642,7 +2642,9 @@ class MainActivity : Activity() {
             settingsNavViews += item
             navigationList.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
         }
-        shell.addView(sidebar, LinearLayout.LayoutParams(dp(288), -1).apply { rightMargin = dp(26) })
+        val settingsScreenWidthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        val settingsSidebarWidth = dp(RftvDesignSystem.settingsSidebarWidthDp(settingsScreenWidthDp))
+        shell.addView(sidebar, LinearLayout.LayoutParams(settingsSidebarWidth, -1).apply { rightMargin = dp(26) })
         shell.addView(contentColumn, LinearLayout.LayoutParams(0, -1, 1f))
         shell.alpha = 0f
         shell.scaleX = 0.985f
@@ -4579,7 +4581,7 @@ class MainActivity : Activity() {
         if (detail.isNotEmpty()) {
             card.addView(TextView(this).apply {
                 text = detail
-                textSize = 13f
+                textSize = RftvDesignSystem.Size.CARD_BODY_SP
                 setTextColor(Color.LTGRAY)
                 setPadding(0, dp(5), 0, 0)
             })
