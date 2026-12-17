@@ -148,6 +148,9 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val wallpaperExecutor = Executors.newSingleThreadExecutor()
     private val glassBlurExecutor = Executors.newSingleThreadExecutor()
+    private val glassBackdropColorFilter by lazy(LazyThreadSafetyMode.NONE) {
+        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(1.12f) })
+    }
     private val appIconExecutor = Executors.newFixedThreadPool(2)
     private val appIconCache = object : LruCache<String, Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
@@ -1201,6 +1204,7 @@ class MainActivity : Activity() {
         }
         homeDockBackdropView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_XY
+            colorFilter = glassBackdropColorFilter
             isFocusable = false
             contentDescription = "Размытое стекло Dock"
         }
@@ -4173,7 +4177,7 @@ class MainActivity : Activity() {
         val panelBackground = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(72, 8, 16, 30), Color.argb(116, 8, 16, 30))
+                intArrayOf(Color.argb(44, 8, 16, 30), Color.argb(80, 8, 16, 30))
             )
         }
         val shell = LinearLayout(this).apply {
@@ -4309,12 +4313,13 @@ class MainActivity : Activity() {
         val selectionKey = lastAppliedWallpaperKey ?: return
         val backdrop = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
+            colorFilter = glassBackdropColorFilter
             contentDescription = "Размытый фон Liquid Glass"
             isFocusable = false
         }
         container.addView(backdrop, 0, FrameLayout.LayoutParams(-1, -1))
         container.addView(View(this).apply {
-            setBackgroundColor(Color.argb(112, 5, 11, 22))
+            setBackgroundColor(Color.argb(88, 5, 11, 22))
             isFocusable = false
         }, 1, FrameLayout.LayoutParams(-1, -1))
         activeGlassBackdropView = backdrop
@@ -4325,13 +4330,14 @@ class MainActivity : Activity() {
     private fun addGlassBackdrop(container: FrameLayout, snapshot: Bitmap?, metrics: OverlayPerfMetrics? = null) {
         val backdrop = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
+            colorFilter = glassBackdropColorFilter
             contentDescription = "Размытый снимок экрана Liquid Glass"
             isFocusable = false
             setBackgroundColor(Color.rgb(16, 20, 28))
         }
         container.addView(backdrop, 0, FrameLayout.LayoutParams(-1, -1))
         container.addView(View(this).apply {
-            setBackgroundColor(Color.argb(154, 5, 11, 22))
+            setBackgroundColor(Color.argb(96, 5, 11, 22))
             isFocusable = false
         }, 1, FrameLayout.LayoutParams(-1, -1))
         activeGlassBackdropView = backdrop
