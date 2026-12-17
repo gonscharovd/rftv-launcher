@@ -5,12 +5,13 @@
 ## Текущее состояние
 
 - Ветка: `main`
-- HEAD: `14131f3c22adee7430c8c1bb5bd1c986946593a7` (PR #56).
+- HEAD: `44a9681682016bbae6326f3e6698546764621044` (PR #57, дорожная карта).
 - Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
 - Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
 - Постоянный сертификат: SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Не заменять и не пересоздавать ключ.
 - PR #56 CI: source tests, Android Lint, Debug build и APK metadata/wallpaper checks — success. Signed Release в этом PR не собирался.
+- PR #57: `docs: establish visual foundation roadmap and work log`, merge commit `44a9681682016bbae6326f3e6698546764621044`; CI run `50019323037` — source tests, lint, Debug build, APK metadata и 20 wallpaper checks success; signed Release job skipped (документационный PR).
 - Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
 - Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
 
@@ -27,10 +28,10 @@
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
 3. [x] Проверить базовую композицию Home и структуру Dock на уровне исходников.
-4. [ ] Составить карту всех существующих экранов/компонентов и точек входа.
-5. [ ] Провести инвентаризацию дизайн-токенов и выявить остаточные hard-coded цвета, размеры, радиусы, тени и typography.
-6. [ ] Проверить каждую поверхность в light/dark theme и состояния default/focused/pressed/disabled.
-7. [ ] Зафиксировать конкретные дефекты с файлами/символами и приоритетом; не менять код без подтверждённого основания.
+4. [x] Составить карту экранов/компонентов и точек входа — `docs/UI_AUDIT.md`.
+5. [x] Провести первичную инвентаризацию дизайн-токенов и найти конкретные hard-coded исключения — `docs/UI_AUDIT.md`.
+6. [ ] Проверить каждую поверхность в light/dark theme и состояния default/focused/pressed/disabled (поэкрано, не завершено).
+7. [x] Зафиксировать подтверждённые визуальные несоответствия с файлами/символами и приоритетом — `docs/UI_AUDIT.md`.
 
 **Выход этапа:** карта экранов, список проверяемых дефектов и последовательность небольших PR. Не делать косметические изменения наугад.
 
@@ -105,6 +106,13 @@
 
 ## Журнал выполнения
 
+### 2026-12-17 — PR #57 и аудит этапа 0
+- PR #57 merged; merge commit `44a9681682016bbae6326f3e6698546764621044`.
+- CI run `50019323037`: wallpaper source/package checks, unit tests, Android Lint, Debug build, Debug APK metadata, 20 wallpaper asset verification and diagnostics upload — success. Signed Release verification skipped as expected for docs-only PR.
+- Source inventory and first-pass design audit recorded in `docs/UI_AUDIT.md`. Confirmed primary Activity is programmatic Views (no XML screen layouts); screens and supporting components are enumerated.
+- Confirmed visual inconsistencies: Dock tooltip is dark-only despite global light theme; theme glyph's filled half ignores dynamic tint; global RftvDialogTheme is dark-only and used by app-action AlertDialog; Home weather pill uses hard-coded dark-only colors; several one-off colors remain in MainActivity and should be classified before changing.
+- No production code changed in this audit. Next: validate these issues in theme context and make a focused visual consistency PR (tooltip + icon tint first, dialogs/weather after checking all usages).
+
 ### 2026-12-17 — PR #55 и PR #56
 - PR #55 `feat(ui): complete semantic light and dark glass palettes` слит в main; CI source tests, lint, Debug build и metadata/wallpaper checks — success.
 - PR #56 `fix(ui): use semantic focus colors in both themes` слит в main; merge commit `14131f3c22adee7430c8c1bb5bd1c986946593a7`.
@@ -116,6 +124,7 @@
 ## Журнал обновлений дорожной карты
 
 - 2026-12-17: создана актуальная рабочая очередь и протокол продолжения; исторические записи ниже сохранены.
+- 2026-12-17: PR #57 merged; CI green. Добавлена карта UI и первичный аудит: `docs/UI_AUDIT.md`.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
