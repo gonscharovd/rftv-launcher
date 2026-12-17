@@ -1768,7 +1768,7 @@ class MainActivity : Activity() {
                     else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                         RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                     RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
-                    RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE
+                    if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE
                 )
                 isFocusable = true
                 isFocusableInTouchMode = true
@@ -1795,7 +1795,7 @@ class MainActivity : Activity() {
                         val child = labels.getChildAt(i)
                         if (child is TextView) child.setTextColor(
                             if (focused) RftvDesignSystem.ColorTokens.CONTROL_CENTER_FOCUSED_TEXT
-                            else if (child.tag == "metric") Color.WHITE
+                            else if (child.tag == "metric" && darkTheme) Color.WHITE
                             else RftvDesignSystem.primaryText(darkTheme)
                         )
                     }
@@ -4599,7 +4599,7 @@ class MainActivity : Activity() {
             text = title
             textSize = RftvDesignSystem.Size.CARD_LABEL_SP
             letterSpacing = 0.1f
-            setTextColor(RftvDesignSystem.ColorTokens.LABEL_ON_GLASS)
+            setTextColor(RftvDesignSystem.labelOnGlass(isDarkTheme()))
         })
         card.addView(TextView(this).apply {
             text = subtitle
