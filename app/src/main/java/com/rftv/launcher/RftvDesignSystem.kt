@@ -30,6 +30,12 @@ internal object RftvDesignSystem {
         const val LIGHT_DOCK_STROKE = 0x6694A5B6
         const val LIGHT_DOCK_TILE_FOCUSED = 0xFFE2EAF2.toInt()
         const val LIGHT_DOCK_TILE_FOCUSED_STROKE = 0xFF9AABBC.toInt()
+        const val DOCK_TOOLTIP_DARK_FILL = 0xEB1C1E24.toInt()
+        const val DOCK_TOOLTIP_DARK_STROKE = 0x2EFFFFFF
+        const val DOCK_TOOLTIP_DARK_TEXT = 0xFFFFFFFF.toInt()
+        const val DOCK_TOOLTIP_LIGHT_FILL = 0xF2F7FAFD.toInt()
+        const val DOCK_TOOLTIP_LIGHT_STROKE = 0x668294A6
+        const val DOCK_TOOLTIP_LIGHT_TEXT = 0xFF182330.toInt()
         const val LIGHT_SETTINGS_SHELL_START = 0xF2F7F9FC.toInt()
         const val LIGHT_SETTINGS_SHELL_END = 0xEAE9EFF5.toInt()
         const val LIGHT_SETTINGS_SIDEBAR_START = 0xDCE7EDF4.toInt()
@@ -125,6 +131,14 @@ internal object RftvDesignSystem {
         const val SETTINGS_NAV_SELECTED_BOTTOM = 0x28FFFFFF
         const val SETTINGS_NAV_FOCUSED_STROKE = 0xF2FFFFFF.toInt()
         const val INTERACTIVE_FOCUSED_TEXT = 0xFF17191F.toInt()
+    }
+
+    data class DockTooltipColors(val fill: Int, val stroke: Int, val text: Int)
+
+    fun dockTooltipColors(dark: Boolean): DockTooltipColors = if (dark) {
+        DockTooltipColors(ColorTokens.DOCK_TOOLTIP_DARK_FILL, ColorTokens.DOCK_TOOLTIP_DARK_STROKE, ColorTokens.DOCK_TOOLTIP_DARK_TEXT)
+    } else {
+        DockTooltipColors(ColorTokens.DOCK_TOOLTIP_LIGHT_FILL, ColorTokens.DOCK_TOOLTIP_LIGHT_STROKE, ColorTokens.DOCK_TOOLTIP_LIGHT_TEXT)
     }
 
     object Spacing {
