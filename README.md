@@ -1,6 +1,6 @@
 # RFTV Launcher
 
-**Current stable release: [0.9.5](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.5) · versionCode 17 · 9,837,340 bytes.** Signed APK SHA-256: `be224eaf0d1a916b9a2b37ee09cf2c016ce807e2816d3b1f567fded1eca9304a`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Physical acceptance on the target Sber TV is still pending; see [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+**Current stable release: [0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6) · versionCode 18 · 9,809,588 bytes.** Signed APK SHA-256: `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Physical acceptance on the target Sber TV is still pending; see [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
 
 A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direction.
 
@@ -8,7 +8,7 @@ A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direc
 
 The primary product is a lightweight, attractive launcher for a broad range of Android TV devices. The Sber SDX-50U4123B (Android 9/API 28, MT9632, ARMv7, approximately 1.4 GB RAM) remains the main physical test target, not the only supported device.
 
-The intended Home composition is now shipped in v0.9.5: five layered photographic scenes place the large glass clock **between a background image and a transparent foreground cut-out**. The existing 20-photo day/night wallpaper catalogue remains available as a separate mode.
+The intended Home composition is now shipped in v0.9.6: five layered photographic scenes place the large glass clock **between a background image and a transparent foreground cut-out**. The existing 20-photo day/night wallpaper catalogue remains available as a separate mode.
 
 Weather belongs beside the clock. The city and provider configuration must be changeable; neither is to remain permanently hard-coded. The Dock contains favourites and an All Apps entry. All Apps opens an app grid over a full-screen blurred backdrop. The gear opens Control Center over a full-screen blurred backdrop. Settings use tvOS-style left navigation and a right content pane, preserving focus when entering and leaving nested screens.
 
@@ -16,20 +16,22 @@ The screensaver is available from Control Center and, where supported by firmwar
 
 TV Manager is retained as an existing, lower-priority subsystem. Do not expand it while the primary launcher work is in progress. Its future safety requirements are documented in [TV_MANAGER.md](TV_MANAGER.md).
 
-## Implemented features (stable v0.9.5)
+## Implemented features (stable v0.9.6)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
 - Home screen with five layered photographic scenes, a glass clock/date composited between background and transparent foreground layers, compact weather status pill, five-day forecast overlay and Control Center entry point.
-- Single-row content-sized glass Dock capsule with favorite apps, dedicated All Apps entry, centered responsive width and focused-app label; DPAD Down does not expand the dock.
+- Single-row Liquid Glass Dock with persistent app labels, larger aspect-correct icons, a clear focused surface, truncation tooltip for long names, favorite apps and All Apps entry; DPAD Down does not expand the dock.
 - Dock and catalog refresh automatically after app installation, removal or replacement, without restarting the launcher; focus and favorite ordering are preserved.
 - 10 real daytime and 10 real nighttime landscape photographs from Unsplash remain bundled for first-run/offline display, alongside five layered scenes with 14 pinned donor image assets.
 - Separate day/night wallpaper selection and carousel modes, with a configurable 1–60 minute interval.
 - Wallpaper photographs are validated and packaged at build time, then restored into app-private cache; TV runtime access to Unsplash is not required.
-- Floating right-side dark-glass Control Center with vector icons, grouped Wi-Fi/Bluetooth, theme, RAM, screensaver and settings actions; it stays clear of the Dock.
+- Responsive right-side Liquid Glass Control Center with adaptive width, larger TV-readable labels, vector icons, grouped Wi-Fi/Bluetooth, theme, RAM, screensaver and settings actions; it stays clear of the Dock.
 - Dock width and height controls saved locally.
 - TV Cleaner lists user-installed apps and delegates uninstall to Android's confirmation screen.
 - Existing RFTV TV Manager code provides package inventory/analysis and Shizuku-backed reversible package operations. Further TV Manager development is deferred behind the launcher priorities; physical Shizuku validation has not been performed.
-- Remote-control focus states and large TV-friendly controls.\n- All Apps uses a responsive icon grid over a full-screen blurred Home snapshot; Control Center also blurs the full-screen snapshot while remaining a right-side panel.\n- Settings include a local Diagnostics screen with the last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes, Java/native heap deltas and device/build details. Data is held in a process-memory ring buffer only; it is not written to disk and requires no new permissions.
+- Remote-control focus states and large TV-friendly controls, including 44dp Settings navigation targets and a responsive Settings sidebar.
+- Photo wallpaper clock contrast adapts to the luminance behind the clock; layered scenes retain their dedicated glass textures.
+- Glass panels reveal more of the blurred wallpaper through translucent surfaces and restrained backdrop saturation.\n- All Apps uses a responsive icon grid over a full-screen blurred Home snapshot; Control Center also blurs the full-screen snapshot while remaining a right-side panel.\n- Settings include a local Diagnostics screen with the last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes, Java/native heap deltas and device/build details. Data is held in a process-memory ring buffer only; it is not written to disk and requires no new permissions.
 - Manual screensaver dashboard uses the active Home wallpaper with a blurred backdrop, clock, CBR currency rates, current weather, and separate Russia/World RSS columns. Android DreamService also uses the active Home wallpaper. Burn-in prevention by slow clock movement is not implemented.
 
 ## Target device
@@ -58,7 +60,7 @@ gradle --no-daemon assembleDebug
 
 Debug APK: app/build/outputs/apk/debug/app-debug.apk
 
-Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.5 uses versionCode 17. Its signed APK is 9,837,340 bytes with SHA-256 `be224eaf0d1a916b9a2b37ee09cf2c016ce807e2816d3b1f567fded1eca9304a`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
+Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.6 uses versionCode 18. Its signed APK is 9,809,588 bytes with SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
 
 GitHub Actions builds pushes to main and feature/** branches and pull requests targeting main.
 
@@ -88,9 +90,9 @@ The Shizuku bridge and cleanup flow have passed automated CI checks, but have no
 All 20 photographs are linked to their original Unsplash photo pages and used under the Unsplash License. The app downloads optimized 1920×1080 JPEG derivatives from Unsplash's image CDN. See [WALLPAPER_CREDITS.md](WALLPAPER_CREDITS.md) for photographer attribution and original photo links.
 
 
-## Visual shell implementation — stable v0.9.5
+## Visual shell implementation — stable v0.9.6
 
-The approved visual/UX implementation was merged in [PR #43](https://github.com/gonscharovd/rftv-launcher/pull/43) (merge commit `d218dd744c816e4607e45a054e2c9ba089ceb976`) and published as [stable Release v0.9.5](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.5).
+The approved visual/UX implementation and follow-up polish were merged in PRs [#43](https://github.com/gonscharovd/rftv-launcher/pull/43), [#46](https://github.com/gonscharovd/rftv-launcher/pull/46), [#47](https://github.com/gonscharovd/rftv-launcher/pull/47), [#48](https://github.com/gonscharovd/rftv-launcher/pull/48), [#49](https://github.com/gonscharovd/rftv-launcher/pull/49) and [#50](https://github.com/gonscharovd/rftv-launcher/pull/50), then published as [stable Release v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6).
 
 - Five layered Home scenes, glass clock rendering, Auto day/night scene selection, manual scene selection and the existing 20-photo wallpaper mode.
 - Shared Liquid Glass design tokens/materials, two-column Control Center, Settings parent focus/scroll restoration and consistent Dock/overlay surfaces.
@@ -98,6 +100,6 @@ The approved visual/UX implementation was merged in [PR #43](https://github.com/
 - Donor scene assets are pinned to upstream tvOS Launcher commit `463fa6c2a9b7322c4407f1d00db935ef09d20f4f`; Apache-2.0 LICENSE/NOTICE and attribution are included.
 - Existing Dock, catalog, TV Manager, screensaver and OTA behavior are preserved.
 
-**Automated verification:** main Android CI #43616923593 and Publisher #43617178052 succeeded. The signed APK matches the permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. It contains 20 wallpapers, 14 layered scene images and no native libraries.
+**Automated verification:** main Android CI #49994780577 and Publisher #49995207573 succeeded. The published APK asset digest matches the verified CI APK SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`; size 9,809,588 bytes. The permanent certificate SHA-256 is `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. It contains 20 wallpapers, 14 layered scene images and no native libraries.
 
 Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.
