@@ -214,6 +214,7 @@ class MainActivity : Activity() {
     private var themeMode = 2 // 0 light, 1 dark, 2 automatic
     private var wallpaperLight = 0
     private var wallpaperDark = 0
+    @Volatile private var photoClockDarkText = false
     private var lightCarousel = false
     private var darkCarousel = false
     private var carouselIntervalMinutes = 5
@@ -769,7 +770,8 @@ class MainActivity : Activity() {
         if (::wallpaperView.isInitialized) wallpaperView.visibility = View.VISIBLE
         (clockText as? RftvGlassClockTextView)?.apply {
             setGlassTexture(null)
-            setDarkText(false)
+            // Preserve contrast for the currently visible photo while the next image loads.
+            setDarkText(photoClockDarkText)
         }
         loadedHomeScene?.recycle()
         loadedHomeScene = null
@@ -884,6 +886,15 @@ class MainActivity : Activity() {
         }
 
         fun finish(bitmap: Bitmap?, completed: Boolean, failure: Boolean = false) {
+            // Sample only the clock's central text area off the UI thread. The sample is
+            // deliberately tiny and is reused for both cached previews and full images.
+            val adaptiveClockDarkText = if (target === wallpaperView && bitmap != null) {
+                try {
+                    ClockContrastPolicy.shouldUseDarkText(bitmap)
+                } catch (_: Exception) {
+                    photoClockDarkText
+                }
+            } else null
             handler.post {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
                 if (target.tag != tag) {
@@ -915,6 +926,10 @@ class MainActivity : Activity() {
                         target.setImageBitmap(bitmap)
                     }
                     target.contentDescription = "${photo.title} — ${photo.author}"
+                    if (target === wallpaperView && adaptiveClockDarkText != null) {
+                        photoClockDarkText = adaptiveClockDarkText
+                        (clockText as? RftvGlassClockTextView)?.setDarkText(adaptiveClockDarkText)
+                    }
                     if (target === wallpaperView) refreshGlassBackdrop()
                 } else if (failure) {
                     wallpaperFailedKeys.add(tag)
