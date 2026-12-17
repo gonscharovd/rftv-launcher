@@ -200,7 +200,7 @@ internal object RftvDesignSystem {
         const val DOCK_TILE_SIZE = 54
         const val DOCK_TILE_WIDTH = 112
         const val DOCK_TILE_HEIGHT = 122
-        const val DOCK_LABEL_TEXT_SP = 11.5f
+        const val DOCK_LABEL_TEXT_SP = 12f
         const val DOCK_LABEL_WIDTH = 100
         const val DOCK_LABEL_HEIGHT = 28
         const val DOCK_FOCUS_SCALE = 1.13f
@@ -222,8 +222,8 @@ internal object RftvDesignSystem {
         const val PAGE_TITLE_SP = 29f
         const val CONTROL_CENTER_TITLE_SP = 21f
         const val CARD_TITLE_SP = 19f
-        const val CARD_LABEL_SP = 11f
-        const val CARD_BODY_SP = 13f
+        const val CARD_LABEL_SP = 12f
+        const val CARD_BODY_SP = 14f
         const val SECTION_TITLE_SP = 15f
         const val CONTROL_TITLE_SP = 17f
         const val CONTROL_SUBTITLE_SP = 14f
@@ -235,7 +235,9 @@ internal object RftvDesignSystem {
         const val PANEL_HEADER_HEIGHT = 56
         const val PANEL_CLOSE_HEIGHT = 48
         const val PANEL_WIDTH_FRACTION = 0.88f
-        const val SETTINGS_NAV_ITEM_HEIGHT = 35
+        const val SETTINGS_NAV_ITEM_HEIGHT = 44
+        const val SETTINGS_SIDEBAR_MIN_WIDTH = 256
+        const val SETTINGS_SIDEBAR_MAX_WIDTH = 320
         const val SETTINGS_SIDEBAR_WIDTH_FRACTION = 0.255f
         const val SETTINGS_PANEL_WIDTH_FRACTION = 0.92f
         const val SETTINGS_PANEL_HEIGHT_FRACTION = 0.88f
@@ -250,15 +252,15 @@ internal object RftvDesignSystem {
         const val CONTROL_CENTER_TILE_HEIGHT = 76
         const val CONTROL_CENTER_COMPACT_TILE_HEIGHT = 56
         const val CONTROL_CENTER_HEADER_HEIGHT = 42
-        const val CONTROL_CENTER_HEADER_TEXT_SIZE_SP = 16f
+        const val CONTROL_CENTER_HEADER_TEXT_SIZE_SP = 18f
         const val CONTROL_CENTER_TILE_ICON_SIZE = 25
-        const val CONTROL_CENTER_TILE_TITLE_SP = 12.5f
-        const val CONTROL_CENTER_TILE_SUBTITLE_SP = 10.5f
+        const val CONTROL_CENTER_TILE_TITLE_SP = 14f
+        const val CONTROL_CENTER_TILE_SUBTITLE_SP = 12f
         const val CONTROL_CENTER_TILE_BOTTOM_GAP = 7
         const val CONTROL_CENTER_FOCUS_SCALE = 1.05f
         const val SETTINGS_BRAND_TEXT_SP = 23f
-        const val SETTINGS_CAPTION_TEXT_SP = 10f
-        const val SETTINGS_HEADER_TEXT_SP = 28f
+        const val SETTINGS_CAPTION_TEXT_SP = 12f
+        const val SETTINGS_HEADER_TEXT_SP = 24f
         const val SCREENSAVER_CLOCK_TEXT_SP = 64f
         const val SCREENSAVER_DATE_TEXT_SP = 23f
         const val SCREENSAVER_DETAILS_TEXT_SP = 19f
@@ -279,6 +281,11 @@ internal object RftvDesignSystem {
     fun controlCenterWidthDp(screenWidthDp: Int): Int {
         val desiredWidth = (screenWidthDp.coerceAtLeast(1) * Size.CONTROL_CENTER_WIDTH_FRACTION).toInt()
         return desiredWidth.coerceIn(Size.CONTROL_CENTER_PANEL_WIDTH, Size.CONTROL_CENTER_MAX_WIDTH)
+    }
+
+    fun settingsSidebarWidthDp(screenWidthDp: Int): Int {
+        val desiredWidth = (screenWidthDp.coerceAtLeast(1) * Size.SETTINGS_SIDEBAR_WIDTH_FRACTION).toInt()
+        return desiredWidth.coerceIn(Size.SETTINGS_SIDEBAR_MIN_WIDTH, Size.SETTINGS_SIDEBAR_MAX_WIDTH)
     }
 
     fun surface(
