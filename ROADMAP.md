@@ -6,8 +6,8 @@
 
 - Актуальный `main`: `83afd8f31251eb43abb80c829579f2320e95ed86`; PR #66 (UIA-01) merged.
 - Текущая ветка: `feature/uia-04-home-weather-photo-overlay`; PR #67 открыт: https://github.com/gonscharovd/rftv-launcher/pull/67.
-- PR #67 base: `83afd8f31251eb43abb80c829579f2320e95ed86`; текущий HEAD: `971f3e81fb951dfe643cfff20450ee61ab6f733f`.
-- PR CI run `50054749401` поставлен в очередь; push CI run `50054682946` выполняется. Итоговые проверки ещё не подтверждены.
+- PR #67 base: `83afd8f31251eb43abb80c829579f2320e95ed86`; source/docs HEAD: `6812f6598e1a9d2b8c7c8fa7ed46b1b837e78c12`.
+- PR CI run `50054894718` и push CI run `50054887276` на этом HEAD завершены success: unit tests, Android Lint, Debug build, Debug metadata и 20 wallpaper checks — success; Signed Release job skipped штатно для PR. Новый Release не создавался.
 - UIA-01 закрыта PR #66: PR CI `50035906058` success, main CI `50036340303` оба job success, включая Signed Release APK verification.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18; APK 9,809,588 bytes, SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
 - Постоянный сертификат: SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Ключ не менялся.
@@ -139,7 +139,7 @@ PR #58–#66 merged. UIA-01 завершена: PR #66 squash-merged в `83afd8f
 - Добавлены отдельные light/dark tokens для resting/focused fill, stroke alpha и text. Иконка и текст используют общий цвет состояния; исходная фотография остаётся видимой через translucent surface.
 - Добавлен `HomeWeatherPillThemeTest`: проверка mapping токенов, полупрозрачности и WCAG AA после alpha compositing на чёрном/белом backdrop. Расчётные минимумы: dark resting 6.92:1, dark focused 10.50:1, light resting 7.64:1, light focused 11.15:1.
 - Сохранены click action, 26dp radius, 66dp height, padding, DPAD/focus listener и focus scale. UIA-05/06 не начинать; PR #15 не изменять.
-- PR CI `50054749401` ожидает старта; push CI `50054682946` выполняется. Проверки не объявлять успешными до завершения CI.
+- PR CI `50054894718` и push CI `50054887276` завершены success: unit tests, Android Lint, Debug build, metadata и 20 wallpaper checks — success; Signed Release job skipped штатно для PR. Проверки подтверждены на source/docs HEAD `6812f6598e1a9d2b8c7c8fa7ed46b1b837e78c12`.
 
 
 ### 2026-12-17 — PR #61: theme-aware app-action dialog / UIA-03 — MERGED
