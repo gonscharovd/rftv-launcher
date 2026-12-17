@@ -5,7 +5,7 @@
 ## Текущее состояние
 
 - Ветка: `main`
-- HEAD: `cef4f78f21a33e7a03f6cc40117bcc85d923fe00` (squash merge документационного PR #63; PR #61 UIA-03 — `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`).
+- HEAD: `c56ea0c80ff322f4292ab7b0a01c2dcc60647f4b` (squash merge документационного PR #64; PR #61 UIA-03 — `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`).
 - Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
 - Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
@@ -23,6 +23,8 @@
 - PR #63: `docs: sync roadmap and UI audit after UIA-03 merge`, squash merge commit `cef4f78f21a33e7a03f6cc40117bcc85d923fe00`; PR CI `50030022320` — success.
 - Main CI run `50030429265` на HEAD `cef4f78f21a33e7a03f6cc40117bcc85d923fe00` — оба job полностью success. Source/Debug: unit tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; diagnostics upload skipped штатно. Signed Release APK: build, 20 wallpaper assets, package/SDK/ABI, certificate/signature, checksum и internal artifact upload success.
 - Publisher run `50030951841` — success; artifact/version verification success, публикация Release пропущена штатно, так как текущий stable v0.9.6 уже использует `versionCode 18`. Последний stable Release остаётся v0.9.6; повторной публикации не было.
+- PR #64: `docs: sync roadmap after PR #63 and main CI`, squash merge commit `c56ea0c80ff322f4292ab7b0a01c2dcc60647f4b`; PR CI `50031584541` — Source/Debug checks success (unit tests, lint, Debug build, metadata, 20 wallpaper checks); Signed Release job skipped штатно для docs-only PR.
+- Main CI run `50032528197` на HEAD `c56ea0c80ff322f4292ab7b0a01c2dcc60647f4b` — оба job success. Source/Debug: unit tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; diagnostics upload skipped штатно. Signed Release APK verification: build, 20 wallpaper assets, package/SDK/ABI, persistent certificate/signature, checksum и CI artifact upload success. GitHub Release не публиковался; stable v0.9.6/versionCode 18 остаётся актуальным.
 - Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
 - Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
 
@@ -36,7 +38,7 @@
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
 
-PR #58–#63 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845`. UIA-03 реализован и слит через PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); CI run `50028855355` полностью успешен для source/Debug job. Main после PR #63 — `cef4f78f21a33e7a03f6cc40117bcc85d923fe00`; main CI `50030429265` и publisher `50030951841` полностью завершены success (Release публикация штатно пропущена, v0.9.6/versionCode 18 уже актуален).
+PR #58–#64 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845`. UIA-03 реализован и слит через PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); CI run `50028855355` полностью успешен для source/Debug job. Main после PR #64 — `c56ea0c80ff322f4292ab7b0a01c2dcc60647f4b`; main CI `50032528197` полностью завершён success, включая Signed Release APK verification. Publisher нового релиза не запускался; стабильный v0.9.6/versionCode 18 остаётся актуальным.
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
@@ -178,6 +180,12 @@ PR #58–#63 merged. UIA-02 завершён: `drawTheme()` использует
 - Source audit confirmed Control Center hides Dock with GONE, restores previous visibility, attempts to restore prior focus, then falls back to trigger; Back closes overlay; DPAD is constrained to overlay.
 - Source audit confirmed Home uses photo background, centered clock/date, weather pill and horizontal glass Dock. Not a physical test.
 - Next: complete screen/component inventory and audit design tokens across existing screens. No Release created; physical TV acceptance remains pending.
+
+
+### 2026-12-17 — PR #64 и main CI
+- PR #64 merged; merge SHA `c56ea0c80ff322f4292ab7b0a01c2dcc60647f4b`; PR CI `50031584541` source/Debug success (docs-only PR, Signed Release job skipped).
+- Main CI `50032528197` на merge SHA полностью success: source tests, Android Lint, Debug build, metadata, 20 wallpaper checks, Signed Release APK build and verification (persistent certificate, package/SDK/ABI, signature, checksum, artifact upload). Diagnostics upload skipped штатно.
+- Release v0.9.6/versionCode 18 остаётся последним стабильным; новый Release не публиковался. Физическая приёмка не проводилась.
 
 ## Журнал обновлений дорожной карты
 
