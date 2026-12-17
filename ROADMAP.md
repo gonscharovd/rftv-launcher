@@ -4,10 +4,11 @@
 
 ## Текущее состояние
 
-- Ветка разработки: `feature/uia-01-dock-tooltip-theme` (PR #66, открыт).
-- Базовый `main`: `508eefae00b08952b677a4f0c303d1a36e417da5` (squash merge PR #65); main CI `50034358757` — оба job success, включая Signed Release APK verification.
-- PR #66 HEAD после синхронизации документации: `82d09d5b64ac1a669fd25801678130bd90023f71`; implementation commit UIA-01: `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`.
-- PR CI run `50035434978` на HEAD `82d09d5b64ac1a669fd25801678130bd90023f71` завершён success: unit tests, Android Lint, Debug build, Debug metadata, все 20 wallpaper assets и diagnostics upload — success; Signed Release job skipped штатно для PR.
+- Актуальный `main`: `83afd8f31251eb43abb80c829579f2320e95ed86`; PR #66 (UIA-01) merged в этот commit.
+- Main CI run `50036340303` на актуальном main: оба job success, включая unit tests, Android Lint, Debug build/metadata, wallpaper checks и Signed Release APK verification.
+- Текущая feature-ветка: `feature/uia-04-home-weather-photo-overlay`, создана от указанного main; UIA-04 выполняется.
+- Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18; Release APK и постоянный сертификат сохранены без изменений.
+- PR #15 остаётся открытым и не затрагивается. Других открытых PR, кроме #15, нет. Физическая приёмка Sber TV не проводилась.
 - Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
 - Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
@@ -43,7 +44,7 @@
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
 
-PR #58–#65 merged. UIA-02 завершён (PR #59, CI `50021086845`), UIA-03 реализован и слит через PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`). PR #65 синхронизировал документацию после PR #64; merge `508eefae00b08952b677a4f0c303d1a36e417da5`, main CI `50034358757` полностью успешен, включая Signed Release APK verification. UIA-01 выполняется в PR #66; source commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`; PR CI run `50035434978` на HEAD `82d09d5b64ac1a669fd25801678130bd90023f71` полностью success (unit tests, lint, Debug build, metadata, 20 wallpaper checks, diagnostics upload); Signed Release job skipped штатно. PR #66 ожидает merge. Stable v0.9.6/versionCode 18 остаётся актуальным.
+PR #58–#66 merged. UIA-01 завершена: PR #66 squash-merged в `83afd8f31251eb43abb80c829579f2320e95ed86`; PR CI `50035906058` success, main CI `50036340303` оба job success, включая Signed Release APK verification. UIA-02 завершён (PR #59, CI `50021086845`), UIA-03 реализован и слит через PR #61 (CI `50028855355`). Stable v0.9.6/versionCode 18 остаётся актуальным. UIA-04 выполняется в `feature/uia-04-home-weather-photo-overlay`; отдельные изменения пользовательских функций не добавляются.
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
@@ -146,7 +147,17 @@ PR #58–#65 merged. UIA-02 завершён (PR #59, CI `50021086845`), UIA-03 
 
 ## Журнал выполнения
 
-### 2026-12-17 — UIA-01: Dock tooltip semantic theme variant — IN PROGRESS
+### 2026-12-17 — UIA-01: Dock tooltip semantic theme variant — DONE
+- PR #66 merged через squash; merge commit / актуальный main: `83afd8f31251eb43abb80c829579f2320e95ed86`.
+- PR CI `50035906058` и main CI `50036340303` — success; main CI включает Signed Release APK verification. Stable v0.9.6/versionCode 18 не менялся.
+- Реализованы semantic light/dark tooltip tokens, theme-aware drawable и передача активной темы из MainActivity. Unit test проверяет mapping и WCAG AA contrast после alpha compositing. DPAD/focus/visibility/positioning не изменялись.
+- Физическая проверка ТВ не проводилась.
+
+### 2026-12-17 — UIA-04: Home Weather Pill semantic photo-overlay tokens — IN PROGRESS
+- Владелец отдельно подтвердил реализацию. Feature branch `feature/uia-04-home-weather-photo-overlay` создана от main `83afd8f31251eb43abb80c829579f2320e95ed86`.
+- Исходный дефект подтверждён в Home: inline resting fill `0x7A171B22`, focused fill `0xC8FFFFFF`, жёстко заданные белый/тёмный text/icon colors в focus listener.
+- Цель: semantic light/dark photo-overlay tokens для resting/focused состояний; оставить pill полупрозрачным, проверить contrast после compositing на чёрном/белом backdrop, не менять обработку OK/DPAD/focus/геометрию.
+- UIA-05/06 не начинать. PR #15 не изменять.
 - Создана ветка `feature/uia-01-dock-tooltip-theme` от main `508eefae00b08952b677a4f0c303d1a36e417da5`; PR #66 открыт: https://github.com/gonscharovd/rftv-launcher/pull/66.
 - Implementation commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`: semantic tokens для light/dark fill/stroke/text в `RftvDesignSystem`; `DockTooltipDrawable` принимает тему; `MainActivity` передаёт актуальные цвета при создании/показе tooltip.
 - DPAD, focus, visibility, tooltip geometry и anchor positioning не изменялись.

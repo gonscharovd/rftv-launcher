@@ -1107,11 +1107,19 @@ class MainActivity : Activity() {
             clipToPadding = false
         }
 
-        val weatherIcon = RftvControlIconView(this, "weather")
+        val weatherPillColors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
+        val weatherIcon = RftvControlIconView(this, "weather").apply {
+            setTint(weatherPillColors.restingText)
+        }
         val weatherPill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = RftvDesignSystem.surface(this@MainActivity, 0x7A171B22, 26, 48)
+            background = RftvDesignSystem.surface(
+                this@MainActivity,
+                weatherPillColors.restingFill,
+                26,
+                weatherPillColors.restingStrokeAlpha
+            )
             setPadding(dp(18), dp(10), dp(22), dp(10))
             isFocusable = true
             isFocusableInTouchMode = true
@@ -1119,21 +1127,23 @@ class MainActivity : Activity() {
             contentDescription = "Погода в Челябинске. OK — прогноз"
             setOnClickListener { showWeather() }
             setOnFocusChangeListener { view, focused ->
+                val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
                 view.background = RftvDesignSystem.surface(
                     this@MainActivity,
-                    if (focused) 0xC8FFFFFF.toInt() else 0x7A171B22,
+                    if (focused) colors.focusedFill else colors.restingFill,
                     26,
-                    if (focused) 220 else 48
+                    if (focused) colors.focusedStrokeAlpha else colors.restingStrokeAlpha
                 )
-                homeWeatherText.setTextColor(if (focused) 0xFF17191F.toInt() else Color.WHITE)
-                weatherIcon.setTint(if (focused) 0xFF17191F.toInt() else Color.WHITE)
+                val textColor = if (focused) colors.focusedText else colors.restingText
+                homeWeatherText.setTextColor(textColor)
+                weatherIcon.setTint(textColor)
                 RftvDesignSystem.applyFocusScale(view, focused, 1.035f)
             }
         }
         homeWeatherText = TextView(this).apply {
-            text = "Челябинск\nПолучаем погоду…"
+            text = "Челябинск\\nПолучаем погоду…"
             textSize = RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP
-            setTextColor(Color.WHITE)
+            setTextColor(weatherPillColors.restingText)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 2
             setShadowLayer(4f, 0f, 1f, 0x66000000)

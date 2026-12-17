@@ -36,6 +36,20 @@ internal object RftvDesignSystem {
         const val DOCK_TOOLTIP_LIGHT_FILL = 0xF2F7FAFD.toInt()
         const val DOCK_TOOLTIP_LIGHT_STROKE = 0x668294A6
         const val DOCK_TOOLTIP_LIGHT_TEXT = 0xFF182330.toInt()
+        // Home actions sit directly on photography: keep both variants translucent while
+        // preserving readable text over the brightest and darkest bundled wallpapers.
+        const val HOME_WEATHER_DARK_RESTING_FILL = 0xB8171B22.toInt()
+        const val HOME_WEATHER_DARK_RESTING_STROKE_ALPHA = 92
+        const val HOME_WEATHER_DARK_RESTING_TEXT = 0xFFFFFFFF.toInt()
+        const val HOME_WEATHER_DARK_FOCUSED_FILL = 0xC8FFFFFF.toInt()
+        const val HOME_WEATHER_DARK_FOCUSED_STROKE_ALPHA = 220
+        const val HOME_WEATHER_DARK_FOCUSED_TEXT = 0xFF17191F.toInt()
+        const val HOME_WEATHER_LIGHT_RESTING_FILL = 0xB8F7FAFD.toInt()
+        const val HOME_WEATHER_LIGHT_RESTING_STROKE_ALPHA = 128
+        const val HOME_WEATHER_LIGHT_RESTING_TEXT = 0xFF182330.toInt()
+        const val HOME_WEATHER_LIGHT_FOCUSED_FILL = 0xD8FFFFFF.toInt()
+        const val HOME_WEATHER_LIGHT_FOCUSED_STROKE_ALPHA = 204
+        const val HOME_WEATHER_LIGHT_FOCUSED_TEXT = 0xFF182330.toInt()
         const val LIGHT_SETTINGS_SHELL_START = 0xF2F7F9FC.toInt()
         const val LIGHT_SETTINGS_SHELL_END = 0xEAE9EFF5.toInt()
         const val LIGHT_SETTINGS_SIDEBAR_START = 0xDCE7EDF4.toInt()
@@ -139,6 +153,35 @@ internal object RftvDesignSystem {
         DockTooltipColors(ColorTokens.DOCK_TOOLTIP_DARK_FILL, ColorTokens.DOCK_TOOLTIP_DARK_STROKE, ColorTokens.DOCK_TOOLTIP_DARK_TEXT)
     } else {
         DockTooltipColors(ColorTokens.DOCK_TOOLTIP_LIGHT_FILL, ColorTokens.DOCK_TOOLTIP_LIGHT_STROKE, ColorTokens.DOCK_TOOLTIP_LIGHT_TEXT)
+    }
+
+    data class HomeWeatherPillColors(
+        val restingFill: Int,
+        val restingStrokeAlpha: Int,
+        val restingText: Int,
+        val focusedFill: Int,
+        val focusedStrokeAlpha: Int,
+        val focusedText: Int
+    )
+
+    fun homeWeatherPillColors(dark: Boolean): HomeWeatherPillColors = if (dark) {
+        HomeWeatherPillColors(
+            ColorTokens.HOME_WEATHER_DARK_RESTING_FILL,
+            ColorTokens.HOME_WEATHER_DARK_RESTING_STROKE_ALPHA,
+            ColorTokens.HOME_WEATHER_DARK_RESTING_TEXT,
+            ColorTokens.HOME_WEATHER_DARK_FOCUSED_FILL,
+            ColorTokens.HOME_WEATHER_DARK_FOCUSED_STROKE_ALPHA,
+            ColorTokens.HOME_WEATHER_DARK_FOCUSED_TEXT
+        )
+    } else {
+        HomeWeatherPillColors(
+            ColorTokens.HOME_WEATHER_LIGHT_RESTING_FILL,
+            ColorTokens.HOME_WEATHER_LIGHT_RESTING_STROKE_ALPHA,
+            ColorTokens.HOME_WEATHER_LIGHT_RESTING_TEXT,
+            ColorTokens.HOME_WEATHER_LIGHT_FOCUSED_FILL,
+            ColorTokens.HOME_WEATHER_LIGHT_FOCUSED_STROKE_ALPHA,
+            ColorTokens.HOME_WEATHER_LIGHT_FOCUSED_TEXT
+        )
     }
 
     object Spacing {
