@@ -2,7 +2,6 @@ package com.rftv.launcher
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -12,7 +11,8 @@ import android.graphics.drawable.Drawable
 /** Compact macOS-style floating Dock label with a centered pointer. */
 internal class DockTooltipDrawable(
     context: Context,
-    private val textWidthPx: Float
+    private val textWidthPx: Float,
+    colors: RftvDesignSystem.DockTooltipColors
 ) : Drawable() {
     private val density = context.resources.displayMetrics.density
     private val radius = 6.5f * density
@@ -22,12 +22,12 @@ internal class DockTooltipDrawable(
     private val minBubbleWidth = 44f * density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0xEB1C1E24.toInt()
+        color = colors.fill
     }
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = maxOf(1f, 0.8f * density)
-        color = 0x2EFFFFFF
+        color = colors.stroke
     }
 
     override fun draw(canvas: Canvas) {
