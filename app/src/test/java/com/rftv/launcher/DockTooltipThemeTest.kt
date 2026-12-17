@@ -36,7 +36,7 @@ class DockTooltipThemeTest {
                 val compositedFill = composite(colors.fill, backdrop)
                 val ratio = contrastRatio(colors.text, compositedFill)
                 assertTrue(
-                    "dark=$dark backdrop=0x${backdrop.toUInt().toString(16)} contrast=$ratio",
+                    "dark=$dark backdrop=0x${Integer.toHexString(backdrop)} contrast=$ratio",
                     ratio > 4.5
                 )
             }
