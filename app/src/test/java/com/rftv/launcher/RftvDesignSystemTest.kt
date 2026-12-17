@@ -138,8 +138,8 @@ class RftvDesignSystemTest {
             RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP
         )
         assertTrue(sizes.all { it in 10f..26f })
-        assertEquals(11.5f, RftvDesignSystem.Size.TOOLTIP_TEXT_SP)
-        assertEquals(25f, RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP)
+        assertEquals(11.5f, RftvDesignSystem.Size.TOOLTIP_TEXT_SP, 0f)
+        assertEquals(25f, RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP, 0f)
     }
 
 }
