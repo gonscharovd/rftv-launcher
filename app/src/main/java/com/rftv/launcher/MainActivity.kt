@@ -1191,8 +1191,14 @@ class MainActivity : Activity() {
         }
         dock.addView(homeDockBackdropView, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
-            setBackgroundColor(Color.argb(154, 5, 11, 22))
+            // Keep the photographic blur visible; the final glass layer supplies tint and rim.
+            setBackgroundColor(Color.argb(76, 5, 11, 22))
             isFocusable = false
+        }, FrameLayout.LayoutParams(-1, -1))
+        dock.addView(View(this).apply {
+            background = RftvDesignSystem.dockSurface(this@MainActivity)
+            isFocusable = false
+            isClickable = false
         }, FrameLayout.LayoutParams(-1, -1))
         dockContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1201,7 +1207,7 @@ class MainActivity : Activity() {
             clipToPadding = false
         }
         buildDockContent()
-        dock.addView(dockContent, FrameLayout.LayoutParams(-1, dp(RftvDesignSystem.Size.DOCK_TILE_SIZE), Gravity.CENTER))
+        dock.addView(dockContent, FrameLayout.LayoutParams(-1, dp(dockHeightDp), Gravity.CENTER))
 
         val dockParams = FrameLayout.LayoutParams(
             calculateDockWidthPx(dockTileCount),
@@ -1282,13 +1288,30 @@ class MainActivity : Activity() {
         // Keep RFTV's favorites ordering and the dedicated All Apps entry.
         val firstRow = favorites.ifEmpty { visibleApps }
         dockTileCount = firstRow.size + 1
-        dockContent.addView(buildAppRow(firstRow), LinearLayout.LayoutParams(-1, dp(RftvDesignSystem.Size.DOCK_TILE_SIZE)))
+        dockContent.addView(buildAppRow(firstRow), LinearLayout.LayoutParams(-1, dp(dockHeightDp)))
         dock.post { updateDockWidth(dockTileCount) }
     }
 
     private fun buildAppRow(items: List<TvApp>): HorizontalScrollView {
-        val tileSize = dp(RftvDesignSystem.Size.DOCK_TILE_SIZE)
-        val iconSize = dp(RftvDesignSystem.Size.DOCK_ICON)
+        val tileWidth = dp(RftvDesignSystem.Size.DOCK_TILE_WIDTH)
+        val tileHeight = dp(dockHeightDp)
+        val iconSizeDp = minOf(
+            RftvDesignSystem.Size.DOCK_TILE_SIZE,
+            (dockHeightDp - 28).coerceAtLeast(36)
+        )
+        val iconSize = dp(iconSizeDp)
+        val labelHeightDp = minOf(
+            RftvDesignSystem.Size.DOCK_LABEL_HEIGHT,
+            (dockHeightDp / 4).coerceAtLeast(18)
+        )
+        val labelHeight = dp(labelHeightDp)
+        val labelWidth = dp(
+            minOf(
+                RftvDesignSystem.Size.DOCK_LABEL_WIDTH,
+                RftvDesignSystem.Size.DOCK_TILE_WIDTH -
+                    RftvDesignSystem.Size.DOCK_TILE_PADDING_HORIZONTAL * 2
+            )
+        )
         val tileGap = dp(RftvDesignSystem.Spacing.DOCK_TILE_GAP)
         val edgeInset = dp(RftvDesignSystem.Spacing.DOCK_EDGE_INSET)
         val scroll = HorizontalScrollView(this).apply {
@@ -1308,40 +1331,77 @@ class MainActivity : Activity() {
         }
 
         fun addTile(label: String, packageName: String?, drawable: android.graphics.drawable.Drawable?, glyph: String? = null) {
+            val labelView = TextView(this).apply {
+                text = label
+                textSize = RftvDesignSystem.Size.DOCK_LABEL_TEXT_SP
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(RftvDesignSystem.ColorTokens.LABEL_ON_GLASS)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                includeFontPadding = false
+                setPadding(dp(2), dp(RftvDesignSystem.Size.DOCK_LABEL_TOP_PADDING), dp(2), 0)
+            }
+            val glyphView = glyph?.let {
+                TextView(this).apply {
+                    text = it
+                    textSize = 25f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                }
+            }
+            val iconView: View = glyphView ?: ImageView(this).apply {
+                setImageDrawable(drawable)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            val tileContent = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isFocusable = false
+                addView(iconView, LinearLayout.LayoutParams(iconSize, iconSize))
+                addView(labelView, LinearLayout.LayoutParams(labelWidth, labelHeight))
+            }
             val tile = FrameLayout(this).apply {
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
                 contentDescription = label
                 tag = packageName ?: CatalogReturnPolicy.ALL_APPS_DOCK_TAG
+                setPadding(
+                    dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_HORIZONTAL),
+                    dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_TOP),
+                    dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_HORIZONTAL),
+                    dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_BOTTOM)
+                )
                 background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused = false)
                 clipChildren = false
                 clipToPadding = false
                 clipToOutline = true
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused)
+                    labelView.setTextColor(
+                        if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT
+                        else RftvDesignSystem.ColorTokens.LABEL_ON_GLASS
+                    )
+                    glyphView?.setTextColor(
+                        if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT
+                        else Color.WHITE
+                    )
                     view.animate().scaleX(if (focused) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
                         .scaleY(if (focused) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
+                        .translationY(if (focused) -dp(3).toFloat() else 0f)
                         .setDuration(RftvDesignSystem.Motion.DOCK_FOCUS_DURATION_MS).start()
                     view.elevation = if (focused) dp(RftvDesignSystem.Elevation.FOCUSED_TILE_DP).toFloat() else 0f
-                    updateDockTooltip(label, focused, view)
+                    val truncated = android.text.TextUtils.ellipsize(
+                        label, labelView.paint, labelWidth.toFloat(),
+                        android.text.TextUtils.TruncateAt.END
+                    ).toString() != label
+                    updateDockTooltip(label, focused && truncated, view)
                 }
                 setOnClickListener { packageName?.let(::launchApp) ?: showAppCatalog() }
             }
-            if (glyph != null) {
-                tile.addView(TextView(this).apply {
-                    text = glyph
-                    textSize = 25f
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
-                }, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
-            } else {
-                tile.addView(ImageView(this).apply {
-                    setImageDrawable(drawable)
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                }, FrameLayout.LayoutParams(tileSize, tileSize, Gravity.CENTER))
-            }
-            row.addView(tile, LinearLayout.LayoutParams(tileSize, tileSize).apply {
+            tile.addView(tileContent, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+            row.addView(tile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
                 leftMargin = tileGap / 2
                 rightMargin = tileGap / 2
             })
@@ -1349,7 +1409,7 @@ class MainActivity : Activity() {
 
         items.forEach { app -> addTile(app.label, app.packageName, app.icon) }
         addTile("Все приложения", null, null, "▦")
-        scroll.addView(row, ViewGroup.LayoutParams(-2, tileSize))
+        scroll.addView(row, ViewGroup.LayoutParams(-2, tileHeight))
         return scroll
     }
 
@@ -1814,8 +1874,11 @@ class MainActivity : Activity() {
         val controlCenterTop = dp(36)
         val dockClearance = dp(dockHeightDp + RftvDesignSystem.Spacing.DOCK_BOTTOM_INSET + 22)
         val controlCenterHeight = (resources.displayMetrics.heightPixels - controlCenterTop - dockClearance).coerceAtLeast(dp(320))
+        val screenWidthDp = (resources.displayMetrics.widthPixels /
+            resources.displayMetrics.density).toInt()
+        val controlCenterWidth = dp(RftvDesignSystem.controlCenterWidthDp(screenWidthDp))
         overlay.addView(card, FrameLayout.LayoutParams(
-            dp(RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH),
+            controlCenterWidth,
             controlCenterHeight, Gravity.TOP or Gravity.RIGHT
         ).apply { rightMargin = dp(28); topMargin = controlCenterTop })
         perf.buildMs = SystemClock.elapsedRealtime() - buildStartedAt
