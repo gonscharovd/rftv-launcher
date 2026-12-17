@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.6 (2026-12-17) — design polish candidate
+## 0.9.6 (2026-12-17) — stable Release
 
 - Fix Home glass-backdrop Bitmap ownership so scene switching cannot recycle an image while the blur worker is reading it.
 - Refine the Home Dock: persistent app labels, larger aspect-correct icons, clearer focused state, lighter scrim and a visible glass rim.
@@ -9,7 +9,12 @@
 - Improve Settings readability, DPAD navigation target height and responsive sidebar width.
 - Increase Liquid Glass translucency and restrained color saturation while keeping the existing low-resolution asynchronous blur pipeline.
 - Preserve favorites, Dock sizing preferences, app catalog, Settings sections, TV Manager, screensaver and OTA behavior.
-- Automated CI/Release checks are required before publication. Physical acceptance on Sber SDX-50U4123B remains pending.
+- [Stable Release v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6) published successfully; `draft=false`, `prerelease=false`.
+- APK: `com.rftv.launcher`, versionName `0.9.6`, versionCode `18`, 9,809,588 bytes; no native libraries (ABI-independent).
+- APK SHA-256: `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
+- Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (matches the permanent signing certificate).
+- Main Android CI #49994780577 and Publisher #49995207573 succeeded. Publisher verified the signed CI artifact and confirmed the Release asset digest matches the APK.
+- Physical acceptance on Sber SDX-50U4123B remains pending.
 
 ## 0.9.5 (2026-11-14) — stable Release
 
