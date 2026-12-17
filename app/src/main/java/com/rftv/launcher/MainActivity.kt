@@ -4432,15 +4432,34 @@ class MainActivity : Activity() {
         } ?: wallpaperView
         val source = (backdropView.drawable as? BitmapDrawable)?.bitmap ?: return
         if (source.isRecycled) return
+        // Dock crop is rendered synchronously into its own small bitmap before its
+        // blur task is queued. Never let a worker retain the scene/wallpaper bitmap:
+        // releaseHomeScene() may recycle it as soon as the user switches scenes.
         refreshDockGlassBackdrop(source)
-        glassBackdropLoadingKey = selectionKey
         val width = min(480, (resources.displayMetrics.widthPixels / 2).coerceAtLeast(240))
         val height = (width * 9f / 16f).toInt().coerceAtLeast(135)
+        val blurInput = try {
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { snapshot ->
+                Canvas(snapshot).drawBitmap(
+                    source,
+                    null,
+                    Rect(0, 0, width, height),
+                    Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+                )
+            }
+        } catch (_: Exception) {
+            return
+        }
+        glassBackdropLoadingKey = selectionKey
         glassBlurExecutor.execute {
             val blurred = try {
-                GlassBackdrop.createBlurredSnapshot(source, width, height, radius = 7, passes = 3)
+                GlassBackdrop.createBlurredSnapshot(
+                    blurInput, blurInput.width, blurInput.height, radius = 7, passes = 3
+                )
             } catch (_: Exception) {
                 null
+            } finally {
+                if (!blurInput.isRecycled) blurInput.recycle()
             }
             handler.post {
                 if (glassBackdropLoadingKey == selectionKey) glassBackdropLoadingKey = null
@@ -4456,7 +4475,6 @@ class MainActivity : Activity() {
                     activeGlassBackdropView?.setImageBitmap(blurred)
                 }
                 homeHeroBackdropView?.setImageBitmap(blurred)
-                refreshDockGlassBackdrop(source)
             }
         }
     }
