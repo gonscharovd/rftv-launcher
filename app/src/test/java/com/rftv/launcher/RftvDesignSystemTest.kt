@@ -33,7 +33,10 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.SETTINGS_SIDEBAR_WIDTH_FRACTION in 0.20f..0.32f)
         assertTrue(RftvDesignSystem.Size.SETTINGS_PANEL_WIDTH_FRACTION in 0.88f..0.96f)
         assertTrue(RftvDesignSystem.Size.SETTINGS_PANEL_HEIGHT_FRACTION in 0.82f..0.94f)
-        assertTrue(RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT in 32..48)
+        assertEquals(44, RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
+        assertEquals(256, RftvDesignSystem.settingsSidebarWidthDp(853))
+        assertEquals(300, RftvDesignSystem.settingsSidebarWidthDp(1177))
+        assertEquals(320, RftvDesignSystem.settingsSidebarWidthDp(1920))
     }
 
     @Test
@@ -65,6 +68,9 @@ class RftvDesignSystemTest {
         assertEquals(112, RftvDesignSystem.Size.DOCK_TILE_WIDTH)
         assertEquals(26, RftvDesignSystem.Size.DOCK_ICON)
         assertEquals(293, RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH)
+        assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_TITLE_SP >= 14f)
+        assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_SUBTITLE_SP >= 12f)
+        assertTrue(RftvDesignSystem.Size.CARD_BODY_SP >= 14f)
         assertEquals(341, RftvDesignSystem.controlCenterWidthDp(853))
         assertEquals(293, RftvDesignSystem.controlCenterWidthDp(720))
         assertEquals(420, RftvDesignSystem.controlCenterWidthDp(1920))
