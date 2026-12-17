@@ -1355,7 +1355,7 @@ class MainActivity : Activity() {
                 text = label
                 textSize = RftvDesignSystem.Size.DOCK_LABEL_TEXT_SP
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(RftvDesignSystem.ColorTokens.LABEL_ON_GLASS)
+                setTextColor(RftvDesignSystem.labelOnGlass(isDarkTheme()))
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -2378,11 +2378,11 @@ class MainActivity : Activity() {
         }
         sidebar.addView(TextView(this).apply {
             text = "RFTV"; textSize = RftvDesignSystem.Size.SETTINGS_BRAND_TEXT_SP; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE); setPadding(dp(10), dp(4), dp(10), dp(2))
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme())); setPadding(dp(10), dp(4), dp(10), dp(2))
         })
         sidebar.addView(TextView(this).apply {
             text = "НАСТРОЙКИ"; textSize = RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP; letterSpacing = .14f
-            setTextColor(RftvDesignSystem.ColorTokens.TEXT_SECONDARY); setPadding(dp(10), 0, dp(10), dp(18))
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme())); setPadding(dp(10), 0, dp(10), dp(18))
         })
         // The navigation list must scroll independently on compact TV panels;
         // otherwise the last sections can be clipped on high-density 720p TVs.
@@ -2410,7 +2410,7 @@ class MainActivity : Activity() {
         }
         header.addView(TextView(this).apply {
             text = "Настройки"; textSize = RftvDesignSystem.Size.SETTINGS_HEADER_TEXT_SP; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(Color.WHITE)
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val settingsCloseButton = glassButton("✕") { showHome() }.apply {
             id = View.generateViewId()
@@ -2428,7 +2428,7 @@ class MainActivity : Activity() {
         contentColumn.addView(detailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val settingsHintFooter = TextView(this).apply {
             textSize = RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP
-            setTextColor(0xB8FFFFFF.toInt())
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             background = RftvDesignSystem.settingsHintSurface(this@MainActivity, isDarkTheme())
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -2485,8 +2485,8 @@ class MainActivity : Activity() {
                 val icon = iconBox.getChildAt(0) as TextView
                 val label = item.getChildAt(1) as TextView
                 iconBox.background = RftvDesignSystem.settingsNavIconSurface(this, focused, isDarkTheme())
-                icon.setTextColor(if (focused) 0xFF111114.toInt() else if (selected) Color.WHITE else 0xD9FFFFFF.toInt())
-                label.setTextColor(if (focused) 0xFF111114.toInt() else if (selected) Color.WHITE else 0xC2FFFFFF.toInt())
+                icon.setTextColor(if (focused) 0xFF111114.toInt() else if (isDarkTheme()) { if (selected) Color.WHITE else 0xD9FFFFFF.toInt() } else RftvDesignSystem.secondaryText(false))
+                label.setTextColor(if (focused) 0xFF111114.toInt() else if (isDarkTheme()) { if (selected) Color.WHITE else 0xC2FFFFFF.toInt() } else RftvDesignSystem.secondaryText(false))
             }
         }
         fun renderSection(index: Int) {
@@ -4218,7 +4218,7 @@ class MainActivity : Activity() {
             text = title
             textSize = RftvDesignSystem.Size.PAGE_TITLE_SP
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
         }
         header.addView(heading, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.PANEL_HEADER_HEIGHT), 1f))
         header.addView(glassButton("Закрыть  ✕") {
@@ -4605,14 +4605,14 @@ class MainActivity : Activity() {
             text = subtitle
             textSize = RftvDesignSystem.Size.CARD_TITLE_SP
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             setPadding(0, dp(5), 0, 0)
         })
         if (detail.isNotEmpty()) {
             card.addView(TextView(this).apply {
                 text = detail
                 textSize = RftvDesignSystem.Size.CARD_BODY_SP
-                setTextColor(Color.LTGRAY)
+                setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 setPadding(0, dp(5), 0, 0)
             })
         }
@@ -4627,7 +4627,7 @@ class MainActivity : Activity() {
         TextView(this).apply {
             text = label
             textSize = RftvDesignSystem.Size.SECTION_TITLE_SP
-            setTextColor(Color.WHITE)
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             setPadding(dp(2), dp(14), 0, dp(2))
         }
 
@@ -4661,7 +4661,7 @@ class MainActivity : Activity() {
                 for (index in 0 until labels.childCount) {
                     (labels.getChildAt(index) as? TextView)?.setTextColor(
                         if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT
-                        else if (index == 0) Color.WHITE else Color.LTGRAY
+                        else if (index == 0) RftvDesignSystem.primaryText(isDarkTheme()) else RftvDesignSystem.secondaryText(isDarkTheme())
                     )
                 }
                 RftvDesignSystem.applyFocusScale(view, focused, 1.035f)
@@ -4671,13 +4671,13 @@ class MainActivity : Activity() {
             text = title
             textSize = RftvDesignSystem.Size.CONTROL_TITLE_SP
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             maxLines = 1
         })
         tile.addView(TextView(this).apply {
             text = subtitle
             textSize = RftvDesignSystem.Size.CONTROL_SUBTITLE_SP
-            setTextColor(Color.LTGRAY)
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             maxLines = 1
         })
         return tile
@@ -4688,7 +4688,7 @@ class MainActivity : Activity() {
             text = label
             textSize = RftvDesignSystem.Size.BUTTON_TEXT_SP
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             background = RftvDesignSystem.interactiveSurface(this@MainActivity, focused = false, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
             isFocusable = true
             isFocusableInTouchMode = true
@@ -4697,7 +4697,7 @@ class MainActivity : Activity() {
             setOnFocusChangeListener { view, focused ->
                 view.background = RftvDesignSystem.interactiveSurface(this@MainActivity, focused, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
                 (view as TextView).setTextColor(
-                    if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT else Color.WHITE
+                    if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT else RftvDesignSystem.primaryText(isDarkTheme())
                 )
                 RftvDesignSystem.applyFocusScale(view, focused, 1.035f)
             }
