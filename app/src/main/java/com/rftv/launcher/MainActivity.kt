@@ -2650,14 +2650,14 @@ class MainActivity : Activity() {
                     text = SettingsNavigationSpec.glyphFor(index)
                     textSize = RftvDesignSystem.Size.SETTINGS_NAV_GLYPH_SP
                     gravity = Gravity.CENTER
-                    setTextColor(0xD9FFFFFF.toInt())
+                    setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
                 addView(iconBox, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) })
                 addView(TextView(this@MainActivity).apply {
                     text = section.first
                     textSize = RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    setTextColor(0xC2FFFFFF.toInt())
+                    setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                     maxLines = 1
                 }, LinearLayout.LayoutParams(-2, -2))
                 setOnFocusChangeListener { view, focused ->
@@ -3794,8 +3794,8 @@ class MainActivity : Activity() {
                 hint = "Поиск по названию или package name"
                 setSingleLine(true)
                 textSize = RftvDesignSystem.Size.APP_SEARCH_TEXT_SP
-                setTextColor(Color.WHITE)
-                setHintTextColor(Color.LTGRAY)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 setPadding(dp(14), dp(10), dp(14), dp(10))
                 background = roundedGlass(Color.argb(RftvDesignSystem.GlassAlpha.SEARCH_FIELD, 255, 255, 255), RftvDesignSystem.Radius.CONTROL)
             }
