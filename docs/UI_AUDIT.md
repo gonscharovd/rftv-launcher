@@ -89,7 +89,7 @@ The system is substantial, but not yet universal: some drawable/resource and Hom
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status (updated after implementation): **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); CI run `50021086845` passed unit tests, Android Lint, Debug build and metadata/wallpaper checks. The remaining findings UIA-01, UIA-03, UIA-04, UIA-05 and UIA-06 remain open.
+Resolution status (updated after implementation): **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); CI run `50021086845` passed unit tests, Android Lint, Debug build and metadata/wallpaper checks. The remaining findings UIA-01, UIA-04, UIA-05 and UIA-06 remain open; UIA-03 is fixed by PR #61.
 
 Severity describes visual consistency risk, not a runtime crash.
 
@@ -115,7 +115,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Evidence: `RftvDialogTheme` defines white primary/secondary text and a dark glass gradient; `showAppActions` explicitly wraps the AlertDialog in this theme. The manifest base theme is Material.NoActionBar and does not provide a light/dark RFTV dialog variant.
 - Impact: the app action menu does not follow the active light theme, unlike the rest of the launcher surfaces.
 - Priority: P1.
-- Follow-up: select a theme-aware dialog style at creation time (or use a custom in-app glass panel if that matches the established interaction better); verify DPAD selection, Back and focus return. Do not globally restyle Android system dialogs.
+- Fixed by PR #61 (CI run `50024622808`): `showAppActions()` selects `RftvDialogTheme` or `RftvDialogThemeLight` through `RftvDialogThemePolicy` using the launcher's manual/automatic `isDarkTheme()` decision. The light variant retains the Material AlertDialog interaction and rounded layered porcelain-glass treatment. Unit tests cover both style mappings; CI unit tests, Android Lint and Debug build passed. Existing DPAD/OK, Back/dismiss and focus-return code paths were preserved rather than rewritten. Physical DPAD/TV visual validation remains outstanding. Do not globally restyle Android system dialogs.
 
 ### UIA-04 — Home weather pill uses hard-coded dark glass colors
 
@@ -159,7 +159,7 @@ There are no instrumented/UI screenshot tests in the audited source tree. Unit t
 ## 5. Recommended implementation order
 
 1. UIA-02 theme glyph tint (small and directly testable).
-2. UIA-03 app-action dialog light/dark variant, including DPAD/focus-return regression checks.
+2. UIA-03 app-action dialog light/dark variant — fixed by PR #61; physical DPAD/focus-return validation remains for TV acceptance.
 3. UIA-01 Dock tooltip semantic theme variant.
 4. UIA-04 Home weather action semantic photo-overlay tokens, after reviewing bright/dark wallpaper scenes.
 5. UIA-05 classify remaining literals; only then migrate genuine duplicates.

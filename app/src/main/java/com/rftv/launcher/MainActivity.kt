@@ -1622,7 +1622,7 @@ class MainActivity : Activity() {
         } else {
             arrayOf("Добавить в избранное", "Скрыть приложение")
         }
-        AlertDialog.Builder(ContextThemeWrapper(this, R.style.RftvDialogTheme))
+        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
             .setItems(actions) { _, which ->
                 if (isFavorite) {

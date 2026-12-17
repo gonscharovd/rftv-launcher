@@ -10,4 +10,15 @@
         <item name="android:windowMinWidthMajor">58%</item>
         <item name="android:windowMinWidthMinor">78%</item>
     </style>
+
+    <!-- Light porcelain-glass variant, selected only by the app-action dialog. -->
+    <style name="RftvDialogThemeLight" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/rftv_dialog_glass_light</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:colorAccent">@color/rftv_dialog_light_accent</item>
+        <item name="android:textColorPrimary">@color/rftv_dialog_light_text_primary</item>
+        <item name="android:textColorSecondary">@color/rftv_dialog_light_text_secondary</item>
+        <item name="android:windowMinWidthMajor">58%</item>
+        <item name="android:windowMinWidthMinor">78%</item>
+    </style>
 </resources>
