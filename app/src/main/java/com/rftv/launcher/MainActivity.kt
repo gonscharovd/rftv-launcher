@@ -1401,11 +1401,11 @@ class MainActivity : Activity() {
                     view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused, isDarkTheme())
                     labelView.setTextColor(
                         if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT
-                        else RftvDesignSystem.ColorTokens.LABEL_ON_GLASS
+                        else RftvDesignSystem.labelOnGlass(isDarkTheme())
                     )
                     glyphView?.setTextColor(
                         if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT
-                        else Color.WHITE
+                        else RftvDesignSystem.primaryText(isDarkTheme())
                     )
                     view.animate().scaleX(if (focused) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
                         .scaleY(if (focused) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
