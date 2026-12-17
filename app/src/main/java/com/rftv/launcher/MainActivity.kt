@@ -201,6 +201,7 @@ class MainActivity : Activity() {
     private val wallpaperFallbackAttempted = ConcurrentHashMap.newKeySet<String>()
     private val installedApps = mutableListOf<TvApp>()
     private var controlCenterReturnFocus: View? = null
+    private var controlCenterDockPreviousVisibility: Int? = null
     private var page = "home"
     private var activePanelTitle = ""
     private var settingsNavigationActive = false
@@ -1696,7 +1697,11 @@ class MainActivity : Activity() {
             controlCenterReturnFocus = currentFocus
                 ?.takeIf { it.tag != "rftv-control-center-trigger" }
                 ?: root.findViewWithTag("rftv-control-center-trigger")
+            controlCenterDockPreviousVisibility = dock.visibility
         }
+        // Control Center is a dedicated full-screen mode: the Home Dock must not
+        // remain visible beneath or behind the overlay.
+        dock.visibility = View.GONE
 
         val overlay = FrameLayout(this).apply {
             tag = "rftv-control-center"
@@ -1891,8 +1896,10 @@ class MainActivity : Activity() {
         card.alpha = 0f
         card.translationX = dp(18).toFloat()
         val controlCenterTop = dp(36)
-        val dockClearance = dp(dockHeightDp + RftvDesignSystem.Spacing.DOCK_BOTTOM_INSET + 22)
-        val controlCenterHeight = (resources.displayMetrics.heightPixels - controlCenterTop - dockClearance).coerceAtLeast(dp(320))
+        // The Dock is hidden while this mode is active, so use the full available
+        // vertical space instead of reserving a phantom Dock clearance.
+        val controlCenterBottomInset = dp(24)
+        val controlCenterHeight = (resources.displayMetrics.heightPixels - controlCenterTop - controlCenterBottomInset).coerceAtLeast(dp(320))
         val screenWidthDp = (resources.displayMetrics.widthPixels /
             resources.displayMetrics.density).toInt()
         val controlCenterWidth = dp(RftvDesignSystem.controlCenterWidthDp(screenWidthDp))
@@ -1942,6 +1949,10 @@ class MainActivity : Activity() {
         val overlay = root.findViewWithTag<View>("rftv-control-center") ?: return
         root.removeView(overlay)
         releaseOverlayBackdrop()
+        if (::dock.isInitialized) {
+            dock.visibility = controlCenterDockPreviousVisibility ?: View.VISIBLE
+        }
+        controlCenterDockPreviousVisibility = null
         val previous = controlCenterReturnFocus
         controlCenterReturnFocus = null
         if (previous != null && previous.isShown && previous.isFocusable && previous.requestFocus()) return
