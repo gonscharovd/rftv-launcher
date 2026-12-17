@@ -1400,11 +1400,11 @@ class MainActivity : Activity() {
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused, isDarkTheme())
                     labelView.setTextColor(
-                        if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT
+                        if (focused) RftvDesignSystem.focusedText(isDarkTheme())
                         else RftvDesignSystem.labelOnGlass(isDarkTheme())
                     )
                     glyphView?.setTextColor(
-                        if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT
+                        if (focused) RftvDesignSystem.focusedText(isDarkTheme())
                         else RftvDesignSystem.primaryText(isDarkTheme())
                     )
                     view.animate().scaleX(if (focused) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
@@ -1788,13 +1788,13 @@ class MainActivity : Activity() {
                         else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE,
                         if (focused) 2 else 1
                     )
-                    iconView.setTint(if (focused) RftvDesignSystem.ColorTokens.CONTROL_CENTER_FOCUSED_TEXT
+                    iconView.setTint(if (focused) RftvDesignSystem.controlCenterFocusedText(darkTheme)
                         else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_ICON)
                     val labels = (view as LinearLayout).getChildAt(1) as LinearLayout
                     for (i in 0 until labels.childCount) {
                         val child = labels.getChildAt(i)
                         if (child is TextView) child.setTextColor(
-                            if (focused) RftvDesignSystem.ColorTokens.CONTROL_CENTER_FOCUSED_TEXT
+                            if (focused) RftvDesignSystem.controlCenterFocusedText(darkTheme)
                             else if (child.tag == "metric" && darkTheme) Color.WHITE
                             else RftvDesignSystem.primaryText(darkTheme)
                         )
@@ -4660,7 +4660,7 @@ class MainActivity : Activity() {
                 val labels = view as LinearLayout
                 for (index in 0 until labels.childCount) {
                     (labels.getChildAt(index) as? TextView)?.setTextColor(
-                        if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT
+                        if (focused) RftvDesignSystem.focusedText(isDarkTheme())
                         else if (index == 0) RftvDesignSystem.primaryText(isDarkTheme()) else RftvDesignSystem.secondaryText(isDarkTheme())
                     )
                 }
@@ -4697,7 +4697,7 @@ class MainActivity : Activity() {
             setOnFocusChangeListener { view, focused ->
                 view.background = RftvDesignSystem.interactiveSurface(this@MainActivity, focused, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
                 (view as TextView).setTextColor(
-                    if (focused) RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT else RftvDesignSystem.primaryText(isDarkTheme())
+                    if (focused) RftvDesignSystem.focusedText(isDarkTheme()) else RftvDesignSystem.primaryText(isDarkTheme())
                 )
                 RftvDesignSystem.applyFocusScale(view, focused, 1.035f)
             }
