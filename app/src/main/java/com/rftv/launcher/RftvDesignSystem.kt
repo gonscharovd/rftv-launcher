@@ -15,6 +15,42 @@ import android.view.View
 internal object RftvDesignSystem {
     object ColorTokens {
         const val TEXT_PRIMARY = -1
+        // Light-theme palette: cool porcelain glass with ink typography.
+        const val LIGHT_TEXT_PRIMARY = 0xFF182330.toInt()
+        const val LIGHT_TEXT_SECONDARY = 0xFF526171.toInt()
+        const val LIGHT_TEXT_MUTED = 0xFF687787.toInt()
+        const val LIGHT_LABEL_ON_GLASS = 0xFF526171.toInt()
+        const val LIGHT_PANEL_SCRIM = 0x22FFFFFF
+        const val LIGHT_PANEL_GRADIENT_START = 0xEEF5F8FC.toInt()
+        const val LIGHT_PANEL_GRADIENT_END = 0xE8E8EEF4.toInt()
+        const val LIGHT_PANEL_SURFACE = 0xE8F4F7FA.toInt()
+        const val LIGHT_CONTROL_CENTER_SURFACE = 0xEAF3F7FB.toInt()
+        const val LIGHT_GLASS_STROKE = 0x668294A6
+        const val LIGHT_DOCK_SURFACE = 0xA6F7FAFD.toInt()
+        const val LIGHT_DOCK_STROKE = 0x6694A5B6
+        const val LIGHT_DOCK_TILE_FOCUSED = 0xFFE2EAF2.toInt()
+        const val LIGHT_DOCK_TILE_FOCUSED_STROKE = 0xFF9AABBC.toInt()
+        const val LIGHT_SETTINGS_SHELL_START = 0xF2F7F9FC.toInt()
+        const val LIGHT_SETTINGS_SHELL_END = 0xEAE9EFF5.toInt()
+        const val LIGHT_SETTINGS_SIDEBAR_START = 0xDCE7EDF4.toInt()
+        const val LIGHT_SETTINGS_SIDEBAR_END = 0xD4DCE5EE.toInt()
+        const val LIGHT_SETTINGS_HINT_SURFACE = 0xDCE3EAF1.toInt()
+        const val LIGHT_SETTINGS_HINT_STROKE = 0x668294A6
+        const val LIGHT_CARD_SURFACE_START = 0xDDFBFCFD.toInt()
+        const val LIGHT_CARD_SURFACE_END = 0xCFE8EEF4.toInt()
+        const val LIGHT_CARD_SURFACE_STROKE = 0x668294A6
+        const val LIGHT_INTERACTIVE_RESTING_TOP = 0xDCE7EDF3.toInt()
+        const val LIGHT_INTERACTIVE_RESTING_BOTTOM = 0xC9DDE5EE.toInt()
+        const val LIGHT_INTERACTIVE_FOCUSED_TOP = 0xFFFDFEFF.toInt()
+        const val LIGHT_INTERACTIVE_FOCUSED_BOTTOM = 0xFFE8EEF4.toInt()
+        const val LIGHT_CONTROL_CENTER_TILE_START = 0xDDFBFCFD.toInt()
+        const val LIGHT_CONTROL_CENTER_TILE_END = 0xCFE8EEF4.toInt()
+        const val LIGHT_CONTROL_CENTER_TILE_FOCUSED = 0xFFFDFEFF.toInt()
+        const val LIGHT_CONTROL_CENTER_STROKE = 0x668294A6
+        const val LIGHT_CONTROL_CENTER_SUBTITLE = 0xFF596A7A.toInt()
+        const val LIGHT_CONTROL_CENTER_ICON = 0xFF263747.toInt()
+        const val LIGHT_CONTROL_CENTER_FOCUSED_TEXT = 0xFF172330.toInt()
+        const val LIGHT_FOCUSED_TEXT = 0xFF172330.toInt()
         const val TEXT_SECONDARY = -2037517
         const val TEXT_MUTED = -4473925
         const val HOME_BACKDROP = -16777216
@@ -292,6 +328,11 @@ internal object RftvDesignSystem {
         const val SCREENSAVER_REVEAL_DURATION_MS = 280L
     }
 
+    fun primaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_PRIMARY else ColorTokens.LIGHT_TEXT_PRIMARY
+    fun secondaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_SECONDARY else ColorTokens.LIGHT_TEXT_SECONDARY
+    fun mutedText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_MUTED else ColorTokens.LIGHT_TEXT_MUTED
+    fun labelOnGlass(dark: Boolean): Int = if (dark) ColorTokens.LABEL_ON_GLASS else ColorTokens.LIGHT_LABEL_ON_GLASS
+
     fun controlCenterWidthDp(screenWidthDp: Int): Int {
         val desiredWidth = (screenWidthDp.coerceAtLeast(1) * Size.CONTROL_CENTER_WIDTH_FRACTION).toInt()
         return desiredWidth.coerceIn(Size.CONTROL_CENTER_PANEL_WIDTH, Size.CONTROL_CENTER_MAX_WIDTH)
@@ -355,76 +396,83 @@ internal object RftvDesignSystem {
         }
     }
 
-    fun interactiveSurface(context: Context, focused: Boolean, radiusDp: Int): LayerDrawable = glassSurface(
+    fun interactiveSurface(context: Context, focused: Boolean, radiusDp: Int, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
-        if (focused) intArrayOf(ColorTokens.INTERACTIVE_FOCUSED_TOP, ColorTokens.INTERACTIVE_FOCUSED_BOTTOM)
-        else intArrayOf(ColorTokens.INTERACTIVE_RESTING_TOP, ColorTokens.INTERACTIVE_RESTING_BOTTOM),
+        when {
+            dark && focused -> intArrayOf(ColorTokens.INTERACTIVE_FOCUSED_TOP, ColorTokens.INTERACTIVE_FOCUSED_BOTTOM)
+            dark -> intArrayOf(ColorTokens.INTERACTIVE_RESTING_TOP, ColorTokens.INTERACTIVE_RESTING_BOTTOM)
+            focused -> intArrayOf(ColorTokens.LIGHT_INTERACTIVE_FOCUSED_TOP, ColorTokens.LIGHT_INTERACTIVE_FOCUSED_BOTTOM)
+            else -> intArrayOf(ColorTokens.LIGHT_INTERACTIVE_RESTING_TOP, ColorTokens.LIGHT_INTERACTIVE_RESTING_BOTTOM)
+        },
         radiusDp,
-        if (focused) ColorTokens.SETTINGS_NAV_FOCUSED_STROKE else ColorTokens.DOCK_SURFACE_STROKE
+        if (dark) {
+            if (focused) ColorTokens.SETTINGS_NAV_FOCUSED_STROKE else ColorTokens.DOCK_SURFACE_STROKE
+        } else ColorTokens.LIGHT_GLASS_STROKE
     )
 
-    fun dockSurface(context: Context): LayerDrawable = glassSurface(
+    fun dockSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
-        intArrayOf(ColorTokens.DOCK_SURFACE, ColorTokens.DOCK_SURFACE),
+        if (dark) intArrayOf(ColorTokens.DOCK_SURFACE, ColorTokens.DOCK_SURFACE)
+        else intArrayOf(ColorTokens.LIGHT_DOCK_SURFACE, ColorTokens.LIGHT_DOCK_SURFACE),
         Radius.DOCK_SURFACE,
-        ColorTokens.DOCK_SURFACE_STROKE
+        if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_DOCK_STROKE
     )
 
-    fun dockTileSurface(context: Context, focused: Boolean): GradientDrawable =
+    fun dockTileSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable =
         GradientDrawable().apply {
-            setColor(if (focused) ColorTokens.DOCK_TILE_FOCUSED else Color.TRANSPARENT)
+            setColor(if (!focused) Color.TRANSPARENT else if (dark) ColorTokens.DOCK_TILE_FOCUSED else ColorTokens.LIGHT_DOCK_TILE_FOCUSED)
             cornerRadius = dp(context, Radius.DOCK_TILE).toFloat()
-            if (focused) setStroke(dp(context, 2), ColorTokens.DOCK_TILE_FOCUSED_STROKE)
+            if (focused) setStroke(dp(context, 2), if (dark) ColorTokens.DOCK_TILE_FOCUSED_STROKE else ColorTokens.LIGHT_DOCK_TILE_FOCUSED_STROKE)
         }
 
-    fun controlCenterSurface(context: Context): LayerDrawable =
-        glassSurface(context, intArrayOf(ColorTokens.CONTROL_CENTER_SURFACE, ColorTokens.CONTROL_CENTER_SURFACE), Radius.BUTTON, Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255))
+    fun controlCenterSurface(context: Context, dark: Boolean = true): LayerDrawable =
+        glassSurface(context, if (dark) intArrayOf(ColorTokens.CONTROL_CENTER_SURFACE, ColorTokens.CONTROL_CENTER_SURFACE) else intArrayOf(ColorTokens.LIGHT_CONTROL_CENTER_SURFACE, ColorTokens.LIGHT_CONTROL_CENTER_SURFACE), Radius.BUTTON, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE)
 
-    fun settingsShellSurface(context: Context): LayerDrawable = glassSurface(
+    fun settingsShellSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
-        intArrayOf(ColorTokens.SETTINGS_SHELL_START, ColorTokens.SETTINGS_SHELL_END),
+        if (dark) intArrayOf(ColorTokens.SETTINGS_SHELL_START, ColorTokens.SETTINGS_SHELL_END) else intArrayOf(ColorTokens.LIGHT_SETTINGS_SHELL_START, ColorTokens.LIGHT_SETTINGS_SHELL_END),
         Radius.SETTINGS_SHELL,
-        ColorTokens.CONTROL_CENTER_STROKE
+        if (dark) ColorTokens.CONTROL_CENTER_STROKE else ColorTokens.LIGHT_GLASS_STROKE
     )
 
-    fun settingsSidebarSurface(context: Context): LayerDrawable = glassSurface(
+    fun settingsSidebarSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
-        intArrayOf(ColorTokens.SETTINGS_SIDEBAR_START, ColorTokens.SETTINGS_SIDEBAR_END),
+        if (dark) intArrayOf(ColorTokens.SETTINGS_SIDEBAR_START, ColorTokens.SETTINGS_SIDEBAR_END) else intArrayOf(ColorTokens.LIGHT_SETTINGS_SIDEBAR_START, ColorTokens.LIGHT_SETTINGS_SIDEBAR_END),
         Radius.SETTINGS_SIDEBAR,
-        Color.argb(GlassAlpha.SURFACE_STROKE, 255, 255, 255)
+        if (dark) Color.argb(GlassAlpha.SURFACE_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE
     )
 
-    fun settingsNavigationSurface(context: Context, focused: Boolean, selected: Boolean): LayerDrawable {
+    fun settingsNavigationSurface(context: Context, focused: Boolean, selected: Boolean, dark: Boolean = true): LayerDrawable {
         val colors = when {
-            focused -> intArrayOf(ColorTokens.SETTINGS_NAV_FOCUSED_FILL, ColorTokens.SETTINGS_NAV_FOCUSED_FILL)
-            selected -> intArrayOf(ColorTokens.SETTINGS_NAV_SELECTED_TOP, ColorTokens.SETTINGS_NAV_SELECTED_BOTTOM)
+            focused -> if (dark) intArrayOf(ColorTokens.SETTINGS_NAV_FOCUSED_FILL, ColorTokens.SETTINGS_NAV_FOCUSED_FILL) else intArrayOf(ColorTokens.LIGHT_INTERACTIVE_FOCUSED_TOP, ColorTokens.LIGHT_INTERACTIVE_FOCUSED_BOTTOM)
+            selected -> if (dark) intArrayOf(ColorTokens.SETTINGS_NAV_SELECTED_TOP, ColorTokens.SETTINGS_NAV_SELECTED_BOTTOM) else intArrayOf(0x26334B63, 0x1C334B63)
             else -> intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
         }
         return glassSurface(
             context,
             colors,
             Radius.SETTINGS_NAV,
-            if (focused) ColorTokens.SETTINGS_NAV_FOCUSED_STROKE else ColorTokens.DOCK_SURFACE_STROKE
+            if (dark) { if (focused) ColorTokens.SETTINGS_NAV_FOCUSED_STROKE else ColorTokens.DOCK_SURFACE_STROKE } else ColorTokens.LIGHT_GLASS_STROKE
         )
     }
 
-    fun settingsHintSurface(context: Context): LayerDrawable = glassSurface(
+    fun settingsHintSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
-        intArrayOf(ColorTokens.SETTINGS_HINT_SURFACE, ColorTokens.SETTINGS_HINT_SURFACE),
+        if (dark) intArrayOf(ColorTokens.SETTINGS_HINT_SURFACE, ColorTokens.SETTINGS_HINT_SURFACE) else intArrayOf(ColorTokens.LIGHT_SETTINGS_HINT_SURFACE, ColorTokens.LIGHT_SETTINGS_HINT_SURFACE),
         Radius.SETTINGS_HINT,
-        ColorTokens.SETTINGS_HINT_STROKE
+        if (dark) ColorTokens.SETTINGS_HINT_STROKE else ColorTokens.LIGHT_SETTINGS_HINT_STROKE
     )
 
-    fun settingsNavIconSurface(context: Context, focused: Boolean): GradientDrawable = GradientDrawable().apply {
+    fun settingsNavIconSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable = GradientDrawable().apply {
         cornerRadius = dp(context, Radius.SETTINGS_NAV_ICON).toFloat()
-        setColor(if (focused) ColorTokens.SETTINGS_ICON_FOCUSED else ColorTokens.SETTINGS_ICON_RESTING)
+        setColor(if (dark) { if (focused) ColorTokens.SETTINGS_ICON_FOCUSED else ColorTokens.SETTINGS_ICON_RESTING } else if (focused) 0x18334B63 else 0x14334B63)
     }
 
-    fun panelSurface(context: Context): LayerDrawable =
-        glassSurface(context, intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE), Radius.DOCK, Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255))
+    fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =
+        glassSurface(context, if (dark) intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE) else intArrayOf(ColorTokens.LIGHT_PANEL_SURFACE, ColorTokens.LIGHT_PANEL_SURFACE), Radius.DOCK, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE)
 
-    fun cardSurface(context: Context): LayerDrawable =
-        glassSurface(context, intArrayOf(ColorTokens.CARD_SURFACE_START, ColorTokens.CARD_SURFACE_END), Radius.CARD, ColorTokens.CARD_SURFACE_STROKE)
+    fun cardSurface(context: Context, dark: Boolean = true): LayerDrawable =
+        glassSurface(context, if (dark) intArrayOf(ColorTokens.CARD_SURFACE_START, ColorTokens.CARD_SURFACE_END) else intArrayOf(ColorTokens.LIGHT_CARD_SURFACE_START, ColorTokens.LIGHT_CARD_SURFACE_END), Radius.CARD, if (dark) ColorTokens.CARD_SURFACE_STROKE else ColorTokens.LIGHT_CARD_SURFACE_STROKE)
 
     fun focusSurface(
         context: Context,
