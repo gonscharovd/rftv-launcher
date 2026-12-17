@@ -26,7 +26,7 @@
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
 
-PR #58 merged. Первый узкий кодовый блок UIA-02 выполняется в `fix/uia-02-control-icon-dynamic-tint`.
+PR #58 merged. UIA-02 реализован в `fix/uia-02-control-icon-dynamic-tint`: заливка theme glyph берёт актуальный `paint.color`; добавлен unit test для light/dark × focused/unfocused. Ожидается CI PR.
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
@@ -109,6 +109,11 @@ PR #58 merged. Первый узкий кодовый блок UIA-02 выпол
 
 ## Журнал выполнения
 
+### 2026-12-17 — UIA-02: динамический tint theme glyph
+- В `RftvControlIconView.drawTheme()` заливка теперь получает текущий tint экземпляра (`paint.color`) через тестируемую `RftvControlIconTintPolicy` вместо фиксированного `CONTROL_CENTER_ICON`.
+- Добавлен `RftvControlIconTintPolicyTest`: четыре варианта — dark/light × focused/unfocused, проверяется точное совпадение заливки с текущим tint.
+- Изменены только icon view, целевой unit test и ROADMAP; UIA-01/03/04/05/06 не затронуты. CI PR ожидается.
+
 ### 2026-12-17 — PR #58: карта экранов и аудит
 - PR #58 merged через squash; merge commit `9e127b02a330aac72fdf81ac9d399304ef464d73`.
 - CI run `50019971596`: source tests, Android Lint, Debug build, APK metadata и 20 wallpaper checks — success; Signed Release job skipped as expected for documentation-only changes.
@@ -134,7 +139,7 @@ PR #58 merged. Первый узкий кодовый блок UIA-02 выпол
 
 - 2026-12-17: создана актуальная рабочая очередь и протокол продолжения; исторические записи ниже сохранены.
 - 2026-12-17: PR #57 merged; CI green. Добавлена карта UI и первичный аудит: `docs/UI_AUDIT.md`.
-- 2026-12-17: PR #58 merged (CI `50019971596` green); начат отдельный implementation PR для UIA-02.
+- 2026-12-17: PR #58 merged (CI `50019971596` green); UIA-02 реализован в отдельной feature-ветке, CI ожидается.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
