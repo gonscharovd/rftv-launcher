@@ -28,7 +28,7 @@
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
 
-PR #58, PR #59 и PR #60 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845` — все обязательные проверки success. UIA-03 начат в feature-ветке `fix/uia-03-dialog-theme-parity`.
+PR #58, PR #59 и PR #60 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845` — все обязательные проверки success. UIA-03 реализован в PR #61; CI run `50024622808` прошёл, PR ожидает squash merge.
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
@@ -111,10 +111,12 @@ PR #58, PR #59 и PR #60 merged. UIA-02 завершён: `drawTheme()` испо
 
 ## Журнал выполнения
 
-### 2026-12-17 — UIA-03: theme-aware app-action dialog — IN PROGRESS
-- Создана feature-ветка `fix/uia-03-dialog-theme-parity` от main `b0a83211b707713e7753fb266131d380d069c5dc`.
-- Добавлена светлая porcelain-glass тема для `showAppActions()` и тестируемая политика выбора стиля; проверки CI ожидаются.
-- Изменение ограничено app-action AlertDialog; системные диалоги и другие UIA findings не затрагиваются. Release не выпускается.
+### 2026-12-17 — UIA-03: theme-aware app-action dialog — DONE (PR #61, ожидает merge)
+- Feature-ветка `fix/uia-03-dialog-theme-parity` от main `b0a83211b707713e7753fb266131d380d069c5dc`.
+- `showAppActions()` выбирает светлый/тёмный стиль по `isDarkTheme()`; сохранены существующий Material AlertDialog, DPAD/OK, Back/dismiss и код возврата фокуса.
+- Добавлена светлая porcelain Liquid Glass тема и три unit-теста выбора стиля для обеих тем.
+- CI run `50024622808`: unit tests, Android Lint, Debug build, Debug metadata и проверка 20 wallpaper assets — success. Signed Release job skipped.
+- Изменение ограничено app-action AlertDialog; системные диалоги и остальные UIA findings не затронуты. Физическая DPAD/TV-приёмка не проводилась; Release не выпускался.
 
 ### 2026-12-17 — UIA-02: динамический tint theme glyph — DONE
 - PR #59 merged через squash; merge commit `b04a220cde3671e37914f86506c184bc0b766405`.
@@ -151,7 +153,7 @@ PR #58, PR #59 и PR #60 merged. UIA-02 завершён: `drawTheme()` испо
 - 2026-12-17: PR #58 merged (CI `50019971596` green).
 - 2026-12-17: PR #59 merged (CI `50021086845` green); UIA-02 закрыт на уровне исходников и unit tests. Физическая приёмка не проводилась.
 - 2026-12-17: PR #60 merged (CI `50022321417` green); ROADMAP и UI audit синхронизированы.
-- 2026-12-17: начат UIA-03 в `fix/uia-03-dialog-theme-parity`; Release не выпускается.
+- 2026-12-17: UIA-03 реализован в PR #61; CI run `50024622808` green (tests/lint/Debug/metadata/20 wallpapers); PR ожидает merge. Release не выпускается.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
