@@ -241,6 +241,7 @@ internal object RftvDesignSystem {
         const val SETTINGS_PANEL_HEIGHT_FRACTION = 0.88f
         const val CONTROL_CENTER_WIDTH_FRACTION = 0.40f
         const val CONTROL_CENTER_PANEL_WIDTH = 293
+        const val CONTROL_CENTER_MAX_WIDTH = 420
         const val CONTROL_CENTER_HEIGHT_FRACTION = 0.91f
         const val CONTROL_CENTER_HEADER_TEXT_SP = 23f
         const val CONTROL_CENTER_ICON_TEXT_SP = 29f
@@ -273,6 +274,11 @@ internal object RftvDesignSystem {
         const val SECONDARY_REVEAL_DURATION_MS = 220L
         const val CONTROL_CENTER_REVEAL_DURATION_MS = 220L
         const val SCREENSAVER_REVEAL_DURATION_MS = 280L
+    }
+
+    fun controlCenterWidthDp(screenWidthDp: Int): Int {
+        val desiredWidth = (screenWidthDp.coerceAtLeast(1) * Size.CONTROL_CENTER_WIDTH_FRACTION).toInt()
+        return desiredWidth.coerceIn(Size.CONTROL_CENTER_PANEL_WIDTH, Size.CONTROL_CENTER_MAX_WIDTH)
     }
 
     fun surface(
