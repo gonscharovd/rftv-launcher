@@ -5,7 +5,7 @@
 ## Текущее состояние
 
 - Ветка: `main`
-- HEAD: `b0a83211b707713e7753fb266131d380d069c5dc` (PR #60, документационная синхронизация после UIA-02).
+- HEAD: `a07c6e37671472cbd3d5bc0525ac30001ffb23d2` (squash merge PR #61, UIA-03).
 - Последние изменения: PR #55 — семантическая светлая/тёмная палитра; PR #56 — theme-aware цвета фокуса. Оба слиты.
 - Последний стабильный Release: [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), versionCode 18.
 - Release APK: 9,809,588 bytes; SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
@@ -15,7 +15,11 @@
 - PR #58: `docs: inventory UI screens and record design audit`, squash merge commit `9e127b02a330aac72fdf81ac9d399304ef464d73`; CI run `50019971596` — source tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; signed Release job skipped (docs-only PR).
 - PR #59: `fix(ui): keep theme glyph fill in sync with dynamic tint`, squash merge commit `b04a220cde3671e37914f86506c184bc0b766405`; CI run `50021086845` — source tests, Android Lint, Debug build, metadata и 20 wallpaper checks success; Signed Release job skipped.
 - PR #60: `docs: record UIA-02 completion`, squash merge commit `b0a83211b707713e7753fb266131d380d069c5dc`; документационная синхронизация ROADMAP/UI_AUDIT после PR #59.
-- PR #61: `fix(ui): make app action dialog theme-aware`, ветка `fix/uia-03-dialog-theme-parity`, HEAD `e1889746924b013a971e24500cb5b89d0a515fda`; открыт, ожидает squash merge. CI run `50026313887`: source tests, Android Lint, Debug build, metadata и 20 wallpaper checks — success; Signed Release job skipped (ожидаемо).
+- PR #61: `fix(ui): make app action dialog theme-aware`, squash merge commit `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; CI run `50028855355` на HEAD `f57973c20e57f08a5e09ef42308e563aaea8cbb1` — source tests, Android Lint, Debug build, metadata, 20 wallpaper checks и diagnostics upload — success; Signed Release job skipped (ожидаемо для PR).
+- PR #62: `docs: enforce mandatory continuation protocol`, squash merge commit `5d9d50f2fda3a55f5d1ac3413429c641b171172f`; CI run `50028088870` — обязательные source/Debug проверки success.
+- Main CI run `50028584747` на commit `5d9d50f2fda3a55f5d1ac3413429c641b171172f` — оба job success, включая Signed Release APK verification: подписанный APK собран, проверены 20 wallpaper assets, package/SDK/ABI, подпись и checksum; артефакт загружен в CI. Это проверка артефакта, не публикация GitHub Release.
+- Main CI run `50029317125` на commit `a07c6e37671472cbd3d5bc0525ac30001ffb23d2` полностью завершён success: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification — success.
+- Publisher run `50029821595` завершён success; проверка APK/версии прошла, публикация Release пропущена штатно: собранный `versionCode 18` уже покрыт стабильным v0.9.6 (`versionCode 18`). Новый Release не создан.
 - Физическая приёмка на Sber SDX-50U4123B не подтверждена. Исходный код и CI не заменяют тест на ТВ.
 - Подтверждённый кодом UX: Control Center скрывает Dock через `GONE`, сохраняет/восстанавливает его видимость и возвращает фокус; Home содержит фото-сцену, крупные часы, погоду и Dock. Это пока source-level verification, не физическая приёмка.
 
@@ -29,7 +33,7 @@
 
 ### Этап 0. Базовая фиксация и аудит — IN PROGRESS
 
-PR #58, #59 и #60 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845` — все обязательные проверки success. UIA-03 реализован в PR #61 и CI run `50026313887` зелёный; PR ещё не слит.
+PR #58–#62 merged. UIA-02 завершён: `drawTheme()` использует актуальный `paint.color`; unit test покрывает light/dark × focused/unfocused. Доказательство: PR #59, CI run `50021086845`. UIA-03 реализован и слит через PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); CI run `50028855355` полностью успешен для source/Debug job. Main CI после merge — run `50029317125`, ожидает завершения.
 
 1. [x] Сверить main, последние PR, CI и стабильный Release.
 2. [x] Проверить актуальную реализацию Control Center/Dock: скрытие Dock, сохранение видимости, возврат фокуса, Back и границы DPAD.
@@ -97,7 +101,10 @@ PR #58, #59 и #60 merged. UIA-02 завершён: `drawTheme()` использ
 - Использовать только постоянный signing key и сверять сертификат с установленной версией.
 - До публикации проверять package, versionName/versionCode, min/target SDK, ABI, размер, SHA-256, сертификат и идентичность APK/asset.
 - Отдельно фиксировать исходники/тесты, CI, signed Release verification и физическую приёмку.
-- Не публиковать Release при провале любого обязательного шага. Стабильный Release публиковать только после полной проверки.
+- Владелец проекта заранее разрешил самостоятельно публиковать стабильные Release без дополнительного подтверждения, если технический руководитель считает сборку готовой.
+- Решение о публикации принимает технический руководитель по фактической готовности; разрешение не означает автоматическую публикацию каждого CI-артефакта.
+- Не публиковать Release при провале любого обязательного шага. До публикации проверить package, versionName/versionCode, min/target SDK, ABI, размер, SHA-256, постоянный сертификат и идентичность APK/asset. Увеличить versionCode; не заменять signing key.
+- Успешная Signed Release verification в CI сама по себе не означает публикацию Release и не подтверждает физическую приёмку на ТВ.
 
 ## Рабочий протокол между сессиями — ОБЯЗАТЕЛЕН
 
@@ -120,7 +127,7 @@ PR #58, #59 и #60 merged. UIA-02 завершён: `drawTheme()` использ
 ### ЖЁСТКОЕ ПРАВИЛО ЗАВЕРШЕНИЯ КАЖДОГО ОТВЕТА
 11. Каждый пользовательский ответ по проекту RFTV, включая промежуточный ответ при остановке/ожидании CI, ОБЯЗАН заканчиваться отдельным разделом **«Промпт для продолжения»** с готовым к копированию промптом. Это не опционально и не зависит от того, просил ли пользователь напомнить.
 12. Промпт должен начинаться с команды: «Продолжи RFTV Launcher. Сначала прочитай актуальный ROADMAP.md целиком и выполни обязательный стартовый протокол из него. Для UI-задач также прочитай docs/UI_AUDIT.md».
-13. В промпте обязательно указывать репозиторий, подтверждённые текущие ветку/PR/HEAD/CI, конкретную незавершённую задачу, что уже сделано, что запрещено повторять, условия продолжения и запреты проекта (не выпускать Release/не тестировать физически/не сливать PR — когда применимо).
+13. В промпте обязательно указывать репозиторий, подтверждённые текущие ветку/PR/HEAD/CI, конкретную незавершённую задачу, что уже сделано, что запрещено повторять, условия продолжения и действующие ограничения проекта. Не запрещать Release без причины: публикация стабильного Release заранее разрешена владельцем, но допустима только после полного gate-проверочного цикла. Не заявлять физическую приёмку без подтверждения владельца.
 14. Промпт должен ставить одну следующую задачу и сохранять контрольную точку. Если текущая задача не завершена, прямо запретить начинать следующую.
 15. Нельзя писать «всё завершено» или заканчивать ответ без промпта-продолжения. Перед отправкой ответа выполнить финальную самопроверку: «Есть ли в конце готовый следующий промпт?» Если нет — дополнить ответ.
 16. Если следующий шаг зависит от внешнего события (например, CI), промпт должен инструктировать повторно проверить событие по GitHub и продолжить только при выполнении условий; не выдавать ожидание за результат.
@@ -128,6 +135,18 @@ PR #58, #59 и #60 merged. UIA-02 завершён: `drawTheme()` использ
 
 
 ## Журнал выполнения
+
+### 2026-12-17 — PR #61: theme-aware app-action dialog / UIA-03 — MERGED
+- PR #61 слит через squash; merge commit `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`.
+- Feature HEAD перед merge: `f57973c20e57f08a5e09ef42308e563aaea8cbb1`; CI run `50028855355` — source tests, Android Lint, Debug build, metadata, 20 wallpaper checks и diagnostics upload success; Signed Release job skipped (ожидаемо для PR).
+- `showAppActions()` выбирает тему через `RftvDialogThemePolicy.styleFor(isDarkTheme())`; светлая тема использует porcelain-glass ресурсы, тёмная сохраняет исходную тему. Добавлены unit tests для обеих тем.
+- Сохранены Material AlertDialog, DPAD/OK, Back/dismiss и существующая логика возврата фокуса. Физическая проверка UI/DPAD на ТВ не выполнялась.
+- Main после merge: `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; push CI run `50029317125` полностью success, включая Signed Release APK verification.
+- Publisher run `50029821595` success; stable Release publication skipped because `versionCode 18` уже соответствует v0.9.6. Никакой новый Release не опубликован.
+
+### 2026-12-17 — PR #62: обязательный протокол продолжения — MERGED
+- PR #62 squash merge commit `5d9d50f2fda3a55f5d1ac3413429c641b171172f`; CI `50028088870` — обязательные source/Debug checks success.
+- Main push CI `50028584747` на этом commit полностью success: source/Debug job и Signed Release APK verification; артефакт CI проверен, GitHub Release не публиковался.
 
 ### 2026-12-17 — UIA-02: динамический tint theme glyph — DONE
 - PR #59 merged через squash; merge commit `b04a220cde3671e37914f86506c184bc0b766405`.
@@ -163,8 +182,11 @@ PR #58, #59 и #60 merged. UIA-02 завершён: `drawTheme()` использ
 - 2026-12-17: PR #57 merged; CI green. Добавлена карта UI и первичный аудит: `docs/UI_AUDIT.md`.
 - 2026-12-17: PR #58 merged (CI `50019971596` green).
 - 2026-12-17: PR #59 merged (CI `50021086845` green); UIA-02 закрыт на уровне исходников и unit tests. Физическая приёмка не проводилась.
-- 2026-12-17: PR #60 merged; main HEAD `b0a83211b707713e7753fb266131d380d069c5dc`.
-- 2026-12-17: PR #61 UIA-03 обновлён документацией; CI run `50026313887` полностью успешен для обязательного source/Debug job, Release job skipped. PR открыт и ожидает squash merge. Добавлен обязательный Continuation Protocol: каждый ответ по RFTV заканчивается копируемым промптом, который заставляет заново прочитать ROADMAP и сверить GitHub.
+- 2026-12-17: PR #60 merged; его main HEAD `b0a83211b707713e7753fb266131d380d069c5dc`.
+- 2026-12-17: PR #62 merged; main HEAD `5d9d50f2fda3a55f5d1ac3413429c641b171172f`; PR CI `50028088870` success; main CI `50028584747` полностью success, включая Signed Release APK verification (без публикации Release).
+- 2026-12-17: PR #61 merged; merge SHA `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; PR CI `50028855355` source/Debug success; main push CI `50029317125` запущен после merge.
+- 2026-12-17: обновлены правила Release: владелец заранее разрешил самостоятельную публикацию стабильного Release при выполнении полного технического gate; постоянный ключ защищён.
+- 2026-12-17: ранняя запись о PR #61 (CI `50026313887`, открытый PR) относится к состоянию до обновления ветки и финального CI `50028855355`; она superseded записью о merge PR #61 выше. В этой же ранней синхронизации PR #62 добавил обязательный Continuation Protocol.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 

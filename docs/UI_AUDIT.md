@@ -1,7 +1,7 @@
 # RFTV UI inventory and first-pass design audit
 
 Audit date: 2026-12-17  
-Audited base: `main` at `44a9681682016bbae6326f3e6698546764621044` (after PR #57).  
+Inventory baseline: `main` at `44a9681682016bbae6326f3e6698546764621044` (after PR #57); implementation status refreshed after PR #61 merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`.  
 Scope: source-level inventory and static theme/token review. No physical display inspection was performed. No production code was changed by this audit.
 
 ## 1. Application entry points and screen map
@@ -89,7 +89,7 @@ The system is substantial, but not yet universal: some drawable/resource and Hom
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status (updated after implementation): **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); CI run `50021086845` passed unit tests, Android Lint, Debug build and metadata/wallpaper checks. The remaining findings UIA-01, UIA-04, UIA-05 and UIA-06 remain open; UIA-03 is fixed by PR #61.
+Resolution status (refreshed after PR #61 merge): **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`), CI `50021086845`; **UIA-03 fixed** by PR #61, merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, feature HEAD `f57973c20e57f08a5e09ef42308e563aaea8cbb1`, CI `50028855355` (unit tests, Android Lint, Debug build, metadata, 20 wallpaper checks and diagnostics upload — success). UIA-01, UIA-04, UIA-05 and UIA-06 remain open. No physical TV validation is implied.
 
 Severity describes visual consistency risk, not a runtime crash.
 
@@ -109,13 +109,13 @@ Severity describes visual consistency risk, not a runtime crash.
 - Priority: P1 (small, directly reproducible code-path mismatch).
 - Resolution: `drawTheme()` now takes the fill color from the current instance `paint.color` through `RftvControlIconTintPolicy`; `RftvControlIconTintPolicyTest` covers light/dark × focused/unfocused. CI run `50021086845` passed. No physical TV validation is implied.
 
-### UIA-03 — App-action AlertDialog theme is dark-only
+### UIA-03 — App-action AlertDialog theme parity — FIXED
 
 - Files: `app/src/main/res/values/colors.xml`, `app/src/main/res/values/styles.xml`, `app/src/main/res/drawable/rftv_dialog_glass.xml`, use in `MainActivity.showAppActions`.
-- Evidence: `RftvDialogTheme` defines white primary/secondary text and a dark glass gradient; `showAppActions` explicitly wraps the AlertDialog in this theme. The manifest base theme is Material.NoActionBar and does not provide a light/dark RFTV dialog variant.
+- Evidence before the fix: `RftvDialogTheme` defined white primary/secondary text and a dark glass gradient, and `showAppActions` explicitly wrapped the AlertDialog in that theme. The light variant did not exist. This condition was corrected by PR #61; current implementation and CI evidence are recorded below.
 - Impact: the app action menu does not follow the active light theme, unlike the rest of the launcher surfaces.
 - Priority: P1.
-- Fixed by PR #61 (CI run `50024622808`): `showAppActions()` selects `RftvDialogTheme` or `RftvDialogThemeLight` through `RftvDialogThemePolicy` using the launcher's manual/automatic `isDarkTheme()` decision. The light variant retains the Material AlertDialog interaction and rounded layered porcelain-glass treatment. Unit tests cover both style mappings; CI unit tests, Android Lint and Debug build passed. Existing DPAD/OK, Back/dismiss and focus-return code paths were preserved rather than rewritten. Physical DPAD/TV visual validation remains outstanding. Do not globally restyle Android system dialogs.
+- Fixed by PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; CI run `50028855355`): `showAppActions()` selects `RftvDialogTheme` or `RftvDialogThemeLight` through `RftvDialogThemePolicy` using the launcher's manual/automatic `isDarkTheme()` decision. The light variant retains the Material AlertDialog interaction and rounded layered porcelain-glass treatment. Unit tests cover both style mappings; unit tests, Android Lint, Debug build, Debug metadata, 20 wallpaper checks and diagnostics upload passed. Existing DPAD/OK, Back/dismiss and focus-return code paths were preserved rather than rewritten. Physical DPAD/TV visual validation remains outstanding. Do not globally restyle Android system dialogs.
 
 ### UIA-04 — Home weather pill uses hard-coded dark glass colors
 
@@ -158,11 +158,11 @@ There are no instrumented/UI screenshot tests in the audited source tree. Unit t
 
 ## 5. Recommended implementation order
 
-1. UIA-02 theme glyph tint (small and directly testable).
-2. UIA-03 app-action dialog light/dark variant — fixed by PR #61; physical DPAD/focus-return validation remains for TV acceptance.
-3. UIA-01 Dock tooltip semantic theme variant.
-4. UIA-04 Home weather action semantic photo-overlay tokens, after reviewing bright/dark wallpaper scenes.
-5. UIA-05 classify remaining literals; only then migrate genuine duplicates.
-6. UIA-06 document the screensaver theme invariant or implement parity if required by current product direction.
+1. UIA-01 Dock tooltip semantic theme variant.
+2. UIA-04 Home weather action semantic photo-overlay tokens, after reviewing bright/dark wallpaper scenes.
+3. UIA-05 classify remaining literals; only then migrate genuine duplicates.
+4. UIA-06 document the screensaver theme invariant or implement parity if required by current product direction.
+
+UIA-02 and UIA-03 are implemented and covered by CI. UIA-03 still requires physical visual/DPAD acceptance as part of the target-TV checklist.
 
 Keep one logical change per PR. No new user-facing feature or screen is proposed. All findings are source-level; validate the result on a signed Release build and the target TV before claiming physical acceptance.
