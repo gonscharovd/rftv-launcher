@@ -214,7 +214,7 @@ class MainActivity : Activity() {
     private var themeMode = 2 // 0 light, 1 dark, 2 automatic
     private var wallpaperLight = 0
     private var wallpaperDark = 0
-    private var photoClockDarkText = false
+    @Volatile private var photoClockDarkText = false
     private var lightCarousel = false
     private var darkCarousel = false
     private var carouselIntervalMinutes = 5
