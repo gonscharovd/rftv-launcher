@@ -1,7 +1,7 @@
 # RFTV UI inventory and first-pass design audit
 
 Audit date: 2026-12-17  
-Inventory baseline: `main` at `44a9681682016bbae6326f3e6698546764621044` (after PR #57); implementation status refreshed after UIA-03 PR #61 merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`. Documentation-only PRs #62, #63 and #64 followed; current main HEAD is `c56ea0c80ff322f4292ab7b0a01c2dcc60647f4b` (main CI `50032528197` completed successfully, including Signed Release APK verification; PR #64 CI `50031584541` source/Debug checks success). Stable Release publication was not triggered; v0.9.6/versionCode 18 remains current. No app source changes occurred after UIA-03.  
+Inventory baseline: `main` at `508eefae00b08952b677a4f0c303d1a36e417da5` (after PR #65); main CI `50034358757` completed successfully, including Signed Release APK verification. UIA-01 implementation is in progress on `feature/uia-01-dock-tooltip-theme`, PR #66; source implementation commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`. PR CI run `50035434978` on final docs/source HEAD `82d09d5b64ac1a669fd25801678130bd90023f71` completed successfully (unit tests, lint, Debug build, metadata, 20 wallpaper checks and diagnostics upload); Signed Release job skipped as expected for PR. Stable Release v0.9.6/versionCode 18 remains current. No physical display inspection was performed.  
 Scope: source-level inventory and static theme/token review. No physical display inspection was performed. No production code was changed by this audit.
 
 ## 1. Application entry points and screen map
@@ -89,7 +89,7 @@ The system is substantial, but not yet universal: some drawable/resource and Hom
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status (refreshed after PR #61 merge): **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`), CI `50021086845`; **UIA-03 fixed** by PR #61, merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, feature HEAD `f57973c20e57f08a5e09ef42308e563aaea8cbb1`, CI `50028855355` (unit tests, Android Lint, Debug build, metadata, 20 wallpaper checks and diagnostics upload — success). UIA-01, UIA-04, UIA-05 and UIA-06 remain open. No physical TV validation is implied.
+Resolution status: **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`), CI `50021086845`; **UIA-03 fixed** by PR #61, merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`. **UIA-01 IN PROGRESS** in PR #66, implementation commit `4daa5402a8154aeb538102f1e2fe2796bc69d0a6`; semantic light/dark tooltip tokens and compositing-aware contrast tests added; PR CI run `50035434978` passed all Source/Debug checks; pending merge. UIA-04, UIA-05 and UIA-06 remain open. No physical TV validation is implied.
 
 Severity describes visual consistency risk, not a runtime crash.
 
@@ -99,7 +99,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Evidence: fill is fixed to `0xEB1C1E24`; border fixed to `0x2EFFFFFF`; the constructor receives no theme.
 - Impact: in light theme, the Dock name tooltip remains a dark bubble while other Dock surfaces switch to the porcelain palette. This may be a deliberate contrast choice, but currently it is not expressed as a semantic theme variant and cannot be tuned consistently.
 - Priority: P2.
-- Follow-up: pass the active theme or semantic tooltip colors; add unit tests for both variants and retain readable contrast.
+- Implementation in PR #66: semantic light/dark fill, stroke and text tokens are defined in `RftvDesignSystem`; `DockTooltipDrawable` consumes the resolved colors; `MainActivity` resolves colors from `isDarkTheme()` at creation and display time. `DockTooltipThemeTest` checks both token sets and WCAG contrast after compositing each translucent fill over black and white backdrops. The calculated minimums are 13.20:1 (dark) and 13.52:1 (light), above 4.5:1. PR CI run `50035434978` passed all Source/Debug checks; keep this finding IN PROGRESS until PR #66 is merged. Physical TV visual/DPAD acceptance remains outstanding. DPAD/focus/visibility/positioning paths were not modified.
 
 ### UIA-02 — Theme glyph fill ignores its dynamic tint — FIXED by PR #59
 
@@ -158,7 +158,7 @@ There are no instrumented/UI screenshot tests in the audited source tree. Unit t
 
 ## 5. Recommended implementation order
 
-1. UIA-01 Dock tooltip semantic theme variant.
+1. UIA-01 Dock tooltip semantic theme variant (IN PROGRESS, PR #66).
 2. UIA-04 Home weather action semantic photo-overlay tokens, after reviewing bright/dark wallpaper scenes.
 3. UIA-05 classify remaining literals; only then migrate genuine duplicates.
 4. UIA-06 document the screensaver theme invariant or implement parity if required by current product direction.
