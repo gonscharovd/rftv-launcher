@@ -109,7 +109,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Priority: P1 (small, directly reproducible code-path mismatch).
 - Resolution: `drawTheme()` now takes the fill color from the current instance `paint.color` through `RftvControlIconTintPolicy`; `RftvControlIconTintPolicyTest` covers light/dark × focused/unfocused. CI run `50021086845` passed. No physical TV validation is implied.
 
-### UIA-03 — App-action AlertDialog theme is dark-only
+### UIA-03 — App-action AlertDialog theme parity — FIXED
 
 - Files: `app/src/main/res/values/colors.xml`, `app/src/main/res/values/styles.xml`, `app/src/main/res/drawable/rftv_dialog_glass.xml`, use in `MainActivity.showAppActions`.
 - Evidence before the fix: `RftvDialogTheme` defined white primary/secondary text and a dark glass gradient, and `showAppActions` explicitly wrapped the AlertDialog in that theme. The light variant did not exist. This condition was corrected by PR #61; current implementation and CI evidence are recorded below.
