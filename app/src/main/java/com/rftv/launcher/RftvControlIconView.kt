@@ -66,7 +66,7 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
             close()
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON
+            color = RftvControlIconTintPolicy.themeFillColor(paint.color)
             style = Paint.Style.FILL
         }
         c.drawPath(half, fill)
@@ -120,4 +120,9 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
         c.drawLine(23f, 8f, 32f, 14f, paint)
         c.drawLine(41f, 8f, 32f, 14f, paint)
     }
+}
+
+/** Keeps the filled half of the theme glyph in sync with its current View tint. */
+internal object RftvControlIconTintPolicy {
+    fun themeFillColor(currentTint: Int): Int = currentTint
 }
