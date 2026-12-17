@@ -10,12 +10,13 @@
 - package `com.rftv.launcher`
 - Test target: Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 API 28 / ARMv7 / MediaTek MT9632. This is the first physical target, not a universal OEM profile.
 
-## Latest stable Release and candidate
+## Latest stable Release
 
-- Latest stable remains [v0.9.5](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.5), versionCode `17`, APK SHA-256 `be224eaf0d1a916b9a2b37ee09cf2c016ce807e2816d3b1f567fded1eca9304a`.
-- This PR prepares v0.9.6 / versionCode `18`; no v0.9.6 Release exists until the Publisher workflow completes successfully.
+- [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), published 2026-12-17, versionName `0.9.6`, versionCode `18`.
+- APK size: 9,809,588 bytes; APK SHA-256: `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Main CI after PR #50 (#49993881718) passed; signed Release build identity/SDK/ABI/signature and permanent certificate checks passed. It was still version 0.9.5 / code 17, not the next release.
+- Main CI #49994780577 and Publisher #49995207573 succeeded. Publisher verified the signed CI artifact and confirmed the published Release asset digest matches the APK.
+- Release is stable: `draft=false`, `prerelease=false`. No native libraries are packaged (ABI-independent).
 
 ## Merged design improvements
 
@@ -28,20 +29,17 @@
 - Existing Dock favorites/catalog, Control Center, Settings sections, TV Manager, screensaver and OTA behavior are retained.
 - Source/PR CI for #46–#50 passed: wallpaper source validation, unit tests, Android lint and Debug build/metadata checks. Physical TV acceptance is not confirmed.
 
-## v0.9.6 release scope
+## v0.9.6 stable Release scope
 
-- Candidate versionName `0.9.6`, versionCode `18`.
 - Includes only approved visual polish and the Home Bitmap lifecycle fix; no new user-facing sections or feature concepts.
-- Release only after main CI and Publisher verify package, version, SDK, ABI, APK size, SHA-256, permanent certificate and artifact identity.
-- Physical acceptance on Sber SDX-50U4123B remains unconfirmed. Use DEVICE_TESTING.md after the next stable OTA update.
+- Release artifact, package/version, SDK, ABI, APK size, SHA-256, permanent certificate and artifact identity have been verified by main CI and Publisher.
+- Physical acceptance on Sber SDX-50U4123B remains unconfirmed. Use DEVICE_TESTING.md for the OTA acceptance.
 - Final opacity, color and layout balance must be judged from the actual TV output; current review is source-level plus CI.
 
 ## Next work
 
-1. Complete PR #51 and verify v0.9.6 stable Release publication.
-2. Update README.md and DEVICE_TESTING.md from actual Release asset metadata.
-3. Have the user update the TV through OTA and complete the physical visual/remote checklist.
-4. Use observed TV screenshots and DPAD behavior for the final design calibration; do not infer physical performance from source code.
+1. Have the user update the TV through OTA and complete the physical visual/remote checklist.
+2. Use observed TV screenshots and DPAD behavior for the final design calibration; do not infer physical performance from source code.
 
 ## Boundaries
 
