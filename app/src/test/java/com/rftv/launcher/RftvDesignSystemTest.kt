@@ -154,6 +154,9 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED != RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_GLASS_STROKE ushr 24 and 0xFF) >= 80)
         assertNotEquals(RftvDesignSystem.primaryText(true), RftvDesignSystem.primaryText(false))
+        assertEquals(RftvDesignSystem.ColorTokens.LIGHT_FOCUSED_TEXT, RftvDesignSystem.focusedText(false))
+        assertEquals(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_FOCUSED_TEXT, RftvDesignSystem.controlCenterFocusedText(false))
+        assertEquals(RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT, RftvDesignSystem.focusedText(true))
     }
 
 }
