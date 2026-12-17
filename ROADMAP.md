@@ -184,7 +184,7 @@ PR #58–#62 merged. UIA-02 завершён: `drawTheme()` использует
 - 2026-12-17: PR #62 merged; main HEAD `5d9d50f2fda3a55f5d1ac3413429c641b171172f`; PR CI `50028088870` success; main CI `50028584747` полностью success, включая Signed Release APK verification (без публикации Release).
 - 2026-12-17: PR #61 merged; merge SHA `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; PR CI `50028855355` source/Debug success; main push CI `50029317125` запущен после merge.
 - 2026-12-17: обновлены правила Release: владелец заранее разрешил самостоятельную публикацию стабильного Release при выполнении полного технического gate; постоянный ключ защищён.
-- 2026-12-17: PR #61 UIA-03 обновлён документацией; CI run `50026313887` полностью успешен для обязательного source/Debug job, Release job skipped. PR открыт и ожидает squash merge. Добавлен обязательный Continuation Protocol: каждый ответ по RFTV заканчивается копируемым промптом, который заставляет заново прочитать ROADMAP и сверить GitHub.
+- 2026-12-17: ранняя запись о PR #61 (CI `50026313887`, открытый PR) относится к состоянию до обновления ветки и финального CI `50028855355`; она superseded записью о merge PR #61 выше. В этой же ранней синхронизации PR #62 добавил обязательный Continuation Protocol.
 
 Historical roadmap and release notes follow. Treat dated status snapshots below as history, not as current repository state.
 
