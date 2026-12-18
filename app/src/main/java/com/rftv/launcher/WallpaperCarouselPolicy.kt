@@ -7,7 +7,7 @@ internal object WallpaperCarouselPolicy {
     fun nextEnabledIndex(current: Int, enabled: Set<Int>, itemCount: Int): Int {
         if (itemCount <= 0 || enabled.isEmpty()) return current.coerceIn(0, (itemCount - 1).coerceAtLeast(0))
         for (step in 1..itemCount) {
-            val candidate = (current + step).mod(itemCount)
+            val candidate = (current + step) % itemCount
             if (candidate in enabled) return candidate
         }
         return current.coerceIn(0, itemCount - 1)
@@ -24,7 +24,8 @@ internal object WallpaperCarouselPolicy {
         return updated.filter { it in 0 until itemCount }.toSet()
     }
 
-    fun parseEnabledIndices(raw: Set<String>?, itemCount: Int): Set<Int> =
-        raw?.mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0 until itemCount } }?.toSet()
-            ?: (0 until itemCount).toSet()
+    fun parseEnabledIndices(raw: Set<String>?, itemCount: Int): Set<Int> {
+        val parsed = raw?.mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0 until itemCount } }?.toSet()
+        return parsed?.takeIf { it.isNotEmpty() } ?: (0 until itemCount).toSet()
+    }
 }
