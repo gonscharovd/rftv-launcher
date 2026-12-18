@@ -1,8 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-18  
-Current baseline: `main` at `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`; stable Release v0.9.9/versionCode 21 is published and installed on Sber SDX-50U4123B. The owner reported that everything works after installing v0.9.9; this is a general confirmation, not evidence that every item in the detailed physical checklist was individually exercised. The visual corrections described below were delivered in PR #69/#70 and v0.9.9. Current source cleanup branch: `chore/safe-dead-code-cleanup`; it does not intentionally alter visual output, screen hierarchy, navigation or user-facing behavior.  
-Scope: preserve the existing RFTV visual system while removing only code and assets proven unused. No new UI or user-facing features are proposed.
+Current baseline: `main` at `ed178ea273ba831410d4f13fe2480c0ed24b4283`; PR #72 merged with the Home clock typography/placement update. Stable Release remains v0.9.9/versionCode 21; v0.9.10/versionCode 22 is pending signed-release verification and OTA.  
+Current feature branch: `ui/app-catalog-dense-grid`. The current task is a targeted density/layout update to the existing app catalog.  
+Scope: preserve existing app actions, focus and navigation while removing catalog-only chrome and making the grid denser. No new app-management capability is proposed.
 
 ## 2. Existing design-system coverage
 
@@ -130,9 +131,17 @@ UIA-02 and UIA-03 are implemented and covered by CI. All visual items still requ
 The follow-up cleanup removes only implementation remnants proven unused by a repository-wide reference scan: scene glass JPEGs and their decode/recycle path; obsolete photo-clock contrast sampling and its policy; the superseded `RftvGlassClockTextView`; and unused legacy clock/Dock-label tokens. The five scene backgrounds, four transparent foreground cut-outs, 20 photo wallpapers, current clock/date styling, active Dock tokens and all user-facing flows remain. CI must validate the reduced scene asset set (9 assets: five backgrounds plus four foregrounds). This cleanup is not a visual redesign and must not change rendered output.
 
 
-### UIA-09 — Home clock weight, scale and alignment — IN PROGRESS
+### UIA-09 — Home clock weight, scale and alignment — MERGED / RELEASE PENDING
 - Owner feedback (2026-12-18): the clock font is too bold; clock should be smaller and move into the upper-left quarter; weekday and date should sit to its right on two lines instead of below.
 - Baseline: `MainActivity.kt` used a centered vertical stack, 132sp `sans-serif-medium` time and a single-line date.
 - Proposed implementation: system `sans-serif-light` typeface (Android Roboto Light; no proprietary SF Pro asset), 88sp time, 18sp two-line weekday/date, horizontal row anchored at 64/104 units on the 960×540 grid. Keep the existing white/photo-safe treatment with a restrained shadow.
 - Scope: only Home clock/date presentation and its design tokens; preserve the clock update cadence, locale formatting, wallpaper, weather, Dock, focus/navigation and settings.
-- Validation: source tests, lint, Debug build and CI are required; physical visual acceptance remains pending OTA and owner confirmation.
+- Validation: PR CI run `50287080328` passed (unit tests, Android Lint, Debug build and asset checks); Main CI signed artifact/Release verification and physical visual acceptance remain pending.
+
+
+### UIA-10 — App catalog density and chrome — IN PROGRESS
+- Owner feedback (2026-12-18): the current catalog feels too sparse (approximately 4 columns × 3 visible rows). Target is 6 columns × 4 visible rows.
+- Remove only catalog-specific chrome: title header, Close button, count/help info card. Keep Back key as the close path and preserve focus return to the Dock catalog action.
+- Compact geometry: 6 columns; 56-unit icons; 100-unit tile height; 12sp labels; taller catalog-only panel with no header. Additional apps remain reachable by vertical scrolling.
+- Preserve sorting, hidden/favorite state, click-to-launch, long-OK actions, DPAD focus graph, app icon loading/cache and refresh after package changes.
+- Validation: source tests, Android Lint, Debug build and CI; physical TV layout/DPAD review pending OTA and owner confirmation.

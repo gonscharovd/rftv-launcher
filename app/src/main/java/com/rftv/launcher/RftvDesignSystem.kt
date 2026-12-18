@@ -304,6 +304,10 @@ internal object RftvDesignSystem {
         const val CONTROL_CENTER_DP = 28
     }
 
+    object Grid {
+        const val APP_CATALOG_COLUMNS = 6
+    }
+
     object Size {
         const val DOCK_ICON = 26
         const val DOCK_TILE_SIZE = 56
@@ -326,7 +330,10 @@ internal object RftvDesignSystem {
         const val OTA_STATUS_SP = 14f
         const val SETTINGS_NAV_GLYPH_SP = 17f
         const val SETTINGS_NAV_LABEL_SP = 17f
-        const val CATALOG_APP_LABEL_SP = 15f
+        const val CATALOG_APP_LABEL_SP = 12f
+        const val CATALOG_APP_ICON = 56
+        const val CATALOG_APP_TILE_HEIGHT = 100
+        const val CATALOG_PANEL_HEIGHT_FRACTION = 0.94f
         const val WALLPAPER_CHIP_LABEL_SP = 12f
         const val WALLPAPER_INDEX_SP = 12f
         const val APP_SEARCH_TEXT_SP = 16f
