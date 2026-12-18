@@ -1411,7 +1411,7 @@ class MainActivity : Activity() {
                         .setDuration(RftvDesignSystem.Motion.DOCK_FOCUS_DURATION_MS).start()
                     view.elevation = if (focused || floating) dp(RftvDesignSystem.Elevation.FOCUSED_TILE_DP).toFloat() else 0f
                     // App names are shown only in the floating tooltip for the focused tile.
-                    updateDockTooltip(label, focused, view)
+                    updateDockTooltip(label, focused && dockReorderPackage == null, view)
                 }
                 setOnClickListener { packageName?.let(::launchApp) ?: showAppCatalog() }
                 if (packageName != null) {
