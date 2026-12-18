@@ -128,3 +128,11 @@ UIA-02 and UIA-03 are implemented and covered by CI. All visual items still requ
 ## 6. Dead-code cleanup boundary (2026-12-18)
 
 The follow-up cleanup removes only implementation remnants proven unused by a repository-wide reference scan: scene glass JPEGs and their decode/recycle path; obsolete photo-clock contrast sampling and its policy; the superseded `RftvGlassClockTextView`; and unused legacy clock/Dock-label tokens. The five scene backgrounds, four transparent foreground cut-outs, 20 photo wallpapers, current clock/date styling, active Dock tokens and all user-facing flows remain. CI must validate the reduced scene asset set (9 assets: five backgrounds plus four foregrounds). This cleanup is not a visual redesign and must not change rendered output.
+
+
+### UIA-09 — Home clock weight, scale and alignment — IN PROGRESS
+- Owner feedback (2026-12-18): the clock font is too bold; clock should be smaller and move into the upper-left quarter; weekday and date should sit to its right on two lines instead of below.
+- Baseline: `MainActivity.kt` used a centered vertical stack, 132sp `sans-serif-medium` time and a single-line date.
+- Proposed implementation: system `sans-serif-light` typeface (Android Roboto Light; no proprietary SF Pro asset), 88sp time, 18sp two-line weekday/date, horizontal row anchored at 64/104 units on the 960×540 grid. Keep the existing white/photo-safe treatment with a restrained shadow.
+- Scope: only Home clock/date presentation and its design tokens; preserve the clock update cadence, locale formatting, wallpaper, weather, Dock, focus/navigation and settings.
+- Validation: source tests, lint, Debug build and CI are required; physical visual acceptance remains pending OTA and owner confirmation.
