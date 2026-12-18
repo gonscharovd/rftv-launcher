@@ -9,7 +9,7 @@
 - APK v0.9.9: package `com.rftv.launcher`, minSdk 24, targetSdk 28; размер 9,816,756 bytes; SHA-256 `146c12fcf525b63d26eb20ef8111c642cbcc32ea65427afa3584cfdfdaabcbce`; подписан постоянным Release-сертификатом.
 - Пользователь установил v0.9.9 на Sber SDX-50U4123B и подтвердил «всё работает». Это общее подтверждение; отдельные пункты подробного физического чек-листа не считаются проверенными без конкретного сообщения.
 - Текущая рабочая ветка: `chore/safe-dead-code-cleanup`, создана от указанного main. PR #15 открыт и не затрагивается.
-- Текущая задача: удалить только подтверждённый мёртвый код/ресурсы сцен, обновить unit tests и CI asset-count checks. Не менять UI, поведение, настройки, навигацию, пользовательские данные или OTA.
+- Текущая задача: PR #71 с безопасной очисткой открыт; Android CI `50277398869` завершился SUCCESS (scene packaging, unit tests, Android Lint, Debug build, metadata и assets). Ожидается merge; UI, поведение, настройки, навигация, данные и OTA не менялись.
 
 ## Цель текущего цикла
 
@@ -20,10 +20,10 @@
 1. [x] Сверить main, ветки, PR #15, последний стабильный Release и CI.
 2. [x] Выполнить read-only аудит всех 85 файлов дерева main и подтвердить ссылки на кандидаты.
 3. [x] Создать feature-ветку от `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`.
-4. [ ] Удалить неиспользуемые glass scene assets/loading, clock contrast policy, старый glass clock view и устаревшие design tokens.
-5. [ ] Обновить scene asset packaging, Debug/Release CI checks и связанные unit tests.
-6. [ ] Выполнить unit tests, Android Lint, Debug build и CI на итоговом SHA.
-7. [ ] Открыть PR только после успешного CI; Release не публиковать в рамках этой очистки.
+4. [x] Удалить неиспользуемые glass scene assets/loading, clock contrast policy, старый glass clock view и устаревшие design tokens.
+5. [x] Обновить scene asset packaging, Debug/Release CI checks и связанные unit tests.
+6. [x] Выполнить unit tests, Android Lint, Debug build и CI на итоговом SHA (`50277398869` — SUCCESS).
+7. [ ] Выполнить merge PR #71 после успешного CI; versionCode не повышать, так как пользовательское поведение не менялось и v0.9.9/versionCode 21 уже опубликован.
 
 ## Ограничения
 
@@ -120,11 +120,12 @@
 
 ## Журнал выполнения
 
-### 2026-12-18 — Safe dead-code cleanup — IN PROGRESS
+### 2026-12-18 — Safe dead-code cleanup — CHECKS PASSED / AWAITING MERGE
 - Baseline: main `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`, stable v0.9.9/versionCode 21; Main CI `50273329733` and Publisher `50273770647` passed.
 - Read-only scan covered all 85 tracked files. Confirmed unused scene glass bitmap (loaded/recycled but never rendered), clock contrast sampling whose result no longer affects the white Home clock, obsolete `RftvGlassClockTextView`, unused Dock-label/legacy clock tokens, and test-only `SOURCE_BASE_URL`.
 - Active wallpaper photographs, scene backgrounds/transparent foregrounds, current clock/date tokens, Dock geometry/focus tokens, user preferences and OTA are out of scope.
-- Feature branch: `chore/safe-dead-code-cleanup`. Source edits and CI checks are being prepared; no Release publication and no physical-device changes.
+- Feature branch: `chore/safe-dead-code-cleanup`; PR #71. CI `50277398869` SUCCESS: wallpaper/scene packaging, unit tests, Android Lint, Debug build, Debug package metadata, all 20 wallpaper assets and all 9 scene assets (including transparent alpha) verified. CI Debug artifact uploaded for diagnostics only; not installed on TV.
+- Release signing job was skipped on the PR branch as designed. No Release was published; versionCode remains 21 because this is an internal cleanup, and stable v0.9.9 already uses 21. Main CI/Publisher after merge must still be checked. No physical-device changes or OTA.
 
 ### 2026-12-18 — Visual cohesion v1 — IN PROGRESS
 - Получена обратная связь владельца после OTA v0.9.7: текущий внешний вид не соответствует ожидаемому премиальному качеству. Владелец разрешил полный визуальный проход без изменения структуры.
