@@ -144,6 +144,25 @@ internal object RftvDesignSystem {
         const val SETTINGS_SIDEBAR_BOTTOM = 0x33272B34
         const val SETTINGS_NAV_SELECTED_TOP = 0x50FFFFFF
         const val SETTINGS_NAV_SELECTED_BOTTOM = 0x36FFFFFF
+        const val SETTINGS_NAV_FOCUSED_TEXT = 0xFF111114.toInt()
+        const val SETTINGS_NAV_SELECTED_TEXT = 0xFFFFFFFF.toInt()
+        const val SETTINGS_NAV_ICON_RESTING_TEXT = 0xD9FFFFFF.toInt()
+        const val SETTINGS_NAV_LABEL_RESTING_TEXT = 0xC2FFFFFF.toInt()
+        const val HOME_EDGE_GRADIENT_TOP = 0x32000000
+        const val HOME_EDGE_GRADIENT_UPPER_MID = 0x08000000
+        const val HOME_EDGE_GRADIENT_LOWER_MID = 0x14000000
+        const val HOME_EDGE_GRADIENT_BOTTOM = 0x78000000
+        const val HOME_WEATHER_SHADOW = 0x66000000
+        const val HOME_DATE_TEXT = 0xE8FFFFFF.toInt()
+        const val HOME_DATE_SHADOW = 0x99000000.toInt()
+        const val DOCK_BACKDROP_TINT = 0x26050B16
+        const val PANEL_BACKDROP_TINT = 0x38050B16
+        const val OVERLAY_BACKDROP_TINT = 0x48050B16
+        const val PANEL_BACKDROP_GRADIENT_START = 0x2008101E
+        const val PANEL_BACKDROP_GRADIENT_END = 0x3808101E
+        const val OVERLAY_BACKDROP_FALLBACK = 0xFF10141C.toInt()
+        const val CONTROL_CENTER_METRIC_PROGRESS = 0xFF63B7FF.toInt()
+        const val CONTROL_CENTER_METRIC_TRACK = 0x447C8CA2
         const val SETTINGS_NAV_FOCUSED_STROKE = 0xF2FFFFFF.toInt()
         const val INTERACTIVE_FOCUSED_TEXT = 0xFF17191F.toInt()
     }
@@ -418,6 +437,17 @@ internal object RftvDesignSystem {
         scaledSp(value, designScalePx(context), context.resources.displayMetrics.density)
 
     fun px(context: Context, value: Int): Int = dp(context, value)
+
+    fun settingsNavigationTextColor(dark: Boolean, focused: Boolean, selected: Boolean, icon: Boolean): Int = when {
+        focused -> ColorTokens.SETTINGS_NAV_FOCUSED_TEXT
+        !dark -> secondaryText(false)
+        selected -> ColorTokens.SETTINGS_NAV_SELECTED_TEXT
+        icon -> ColorTokens.SETTINGS_NAV_ICON_RESTING_TEXT
+        else -> ColorTokens.SETTINGS_NAV_LABEL_RESTING_TEXT
+    }
+
+    fun searchFieldFill(dark: Boolean): Int =
+        if (dark) 0x30FFFFFF else 0xB8FFFFFF.toInt()
 
     fun primaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_PRIMARY else ColorTokens.LIGHT_TEXT_PRIMARY
     fun secondaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_SECONDARY else ColorTokens.LIGHT_TEXT_SECONDARY
