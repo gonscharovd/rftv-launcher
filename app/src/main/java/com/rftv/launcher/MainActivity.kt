@@ -1227,8 +1227,6 @@ class MainActivity : Activity() {
             clipChildren = false
             clipToPadding = false
             clipToOutline = false
-            clipChildren = false
-            clipToPadding = false
             elevation = dp(20).toFloat()
         }
         homeDockBackdropView = ImageView(this).apply {
