@@ -4,11 +4,11 @@
 
 ## Текущее состояние
 
-- Актуальный main: `ed178ea273ba831410d4f13fe2480c0ed24b4283`; PR #72 merged.
+- Актуальный main: `1a87024841882f404758a53e4f304c065be2455a`; PR #73 (каталог 6×4) merged.
 - Последний стабильный Release: v0.9.9 / versionCode 21. Изменения главного экрана подготовлены в main, следующий Release — v0.9.10 / versionCode 22; подписанный Release и Main CI для merge SHA ещё не подтверждены.
 - Постоянный Release signing certificate не менялся. PR #15 не затрагивался.
 - PR #72: часы Home переведены на системный `sans-serif-light`, 88sp; дата/день недели справа в две строки; 960×540 отступы. PR CI run `50287080328` — SUCCESS; merge SHA `ed178ea273ba831410d4f13fe2480c0ed24b4283`.
-- Текущая feature-ветка: `ui/unified-app-icons-focus-ring`; PR #74 открыт. CI run `50289412845` выявил Kotlin type mismatch в фоне плитки каталога; исправление готовится. Стабильный Release остаётся v0.9.9/versionCode 21. Физическая проверка новых изменений — только после подписанного Release через OTA.
+- Текущая feature-ветка: `ui/unified-app-icons-focus-ring`; PR #74 открыт. Первый CI run `50289412845` выявил и подтвердил Kotlin type mismatch в фоне плитки каталога; исправление внесено. Последний head включает общий focus outline и правки Control Center; CI run `50290518867` ожидается. Стабильный Release остаётся v0.9.9/versionCode 21. Физическая проверка новых изменений — только после подписанного Release через OTA.
 
 ## Текущая задача — каталог приложений 6×4
 
@@ -432,3 +432,11 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Implementation: shared rounded image mask and frame in Dock/catalog; equal icon geometry; theme-aware 2-unit outline on the focused app only. Preserve DPAD, OK, long-OK, launch, scrolling, tooltip and focus restore.
 - No weather-window redesign has been implemented yet; it remains a separate approved task. Do not claim it is delivered.
 - Validation: source review, unit tests, Android Lint, Debug build and CI required. Debug APK is CI-only; TV physical acceptance only after signed Release OTA and owner confirmation.
+
+
+### 2026-12-18 — Control Center bounds and shared focus outline — IN PROGRESS
+- Owner request: keep every Control Center item inside the panel; use one visual language across Dock, catalog, Control Center and Settings: typography, sizes, spacing, colors and focus treatment.
+- Theme rule: light theme / light wallpapers use a dark-gray focused outline; dark theme / dark wallpapers use a light-gray focused outline.
+- Implementation: add safe horizontal content insets and clip-safe focus scaling inside Control Center; clamp panel width to available screen width; centralize focus outline color/width in RftvDesignSystem and apply it to app icons, Control Center tiles, Settings navigation and shared interactive surfaces.
+- Preserve current panel opening/closing, actions, settings, DPAD graph, focus return and persistence.
+- Validation: source tests, Android Lint, Debug build and CI for final PR head. No Debug APK on TV; no physical acceptance until signed Release OTA and owner feedback.
