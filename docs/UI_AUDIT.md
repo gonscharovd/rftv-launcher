@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-18  
 Current baseline: `main` at `81528f0edc3d16a05a09614802b4ba455a61f30d`; PR #77 merged. Stable Release `v0.9.11` / versionCode 23 remains latest; Main CI `50297985545` passed, Publisher `50298387733` skipped publication because versionCode 23 already exists.  
-Current feature branch: `ui/fullscreen-weather-forecast`. Current task: keep the existing Home weather pill unchanged and open a dedicated full-screen forecast window when it is activated. Release target is `v0.9.12` / versionCode 24.  
+Current feature branch: `ui/fullscreen-weather-forecast`; PR #78 is open. Current task: keep the existing Home weather pill unchanged and open a dedicated full-screen forecast window when it is activated. Release target is `v0.9.12` / versionCode 24.  
 Scope: preserve existing weather providers, shared cache/fallback, Home pill layout/action, theme palette, DPAD/Back navigation and all unrelated screens.
 
 ## 2. Existing design-system coverage
