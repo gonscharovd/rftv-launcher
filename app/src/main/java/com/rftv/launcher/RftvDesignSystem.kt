@@ -28,7 +28,7 @@ internal object RftvDesignSystem {
         const val LIGHT_CONTROL_CENTER_SURFACE = 0xDDF3F7FB.toInt()
         const val LIGHT_GLASS_STROKE = 0x7A8294A6
         const val LIGHT_DOCK_SURFACE = 0x96F7FAFD.toInt()
-        const val LIGHT_DOCK_STROKE = 0x8094A5B6
+        const val LIGHT_DOCK_STROKE = 0x8094A5B6.toInt()
         const val LIGHT_DOCK_TILE_FOCUSED = 0xFFE2EAF2.toInt()
         const val LIGHT_DOCK_TILE_FOCUSED_STROKE = 0xFF9AABBC.toInt()
         const val DOCK_TOOLTIP_DARK_FILL = 0xEB1C1E24.toInt()
