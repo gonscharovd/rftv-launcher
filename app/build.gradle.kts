@@ -168,12 +168,13 @@ val packageWallpapers by tasks.registering {
         val sourceRevision = Regex("""const val SOURCE_REVISION = "([0-9a-f]{40})"""")
             .find(sceneSourceText)?.groupValues?.get(1)
             ?: error("Layered scene source revision is missing or invalid")
-        val scenePattern = Regex("""SceneAsset\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(null|"[^"]*"),\s*"([^"]+)",\s*(true|false)\)""")
+        val scenePattern = Regex("""SceneAsset\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(null|"[^"]*")\)""")
         val sceneMatches = scenePattern.findAll(sceneSourceText).toList()
         check(sceneMatches.size == 5) {
             "Expected exactly 5 layered scene definitions, found ${sceneMatches.size}"
         }
         val sceneDir = root.resolve("scenes")
+        if (sceneDir.exists()) check(sceneDir.deleteRecursively()) { "Could not clear stale layered scene assets" }
         sceneDir.mkdirs()
 
         fun fetchSceneAsset(sourceName: String, targetName: String, webp: Boolean) {
@@ -247,15 +248,13 @@ val packageWallpapers by tasks.registering {
             val id = match.groupValues[1]
             val background = match.groupValues[3]
             val foregroundToken = match.groupValues[4]
-            val glass = match.groupValues[5]
             fetchSceneAsset(background, "$id-bg.jpg", webp = false)
             if (foregroundToken != "null") {
                 val foreground = foregroundToken.removeSurrounding("\"")
                 if (foreground.isNotBlank()) fetchSceneAsset(foreground, "$id-fg.webp", webp = true)
             }
-            fetchSceneAsset(glass, "$id-glass.jpg", webp = false)
         }
-        val expectedSceneAssets = sceneMatches.size * 2 + sceneMatches.count { it.groupValues[4] != "null" }
+        val expectedSceneAssets = sceneMatches.size + sceneMatches.count { it.groupValues[4] != "null" }
         check(sceneDir.listFiles()?.count { it.isFile && !it.name.endsWith(".part") } == expectedSceneAssets) {
             "Bundled scene asset set is incomplete"
         }

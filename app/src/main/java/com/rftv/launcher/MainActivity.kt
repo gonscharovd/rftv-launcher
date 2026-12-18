@@ -226,7 +226,6 @@ class MainActivity : Activity() {
     private var themeMode = 2 // 0 light, 1 dark, 2 automatic
     private var wallpaperLight = 0
     private var wallpaperDark = 0
-    @Volatile private var photoClockDarkText = false
     private var lightCarousel = false
     private var darkCarousel = false
     private var carouselIntervalMinutes = 5
@@ -251,14 +250,11 @@ class MainActivity : Activity() {
     private data class LoadedHomeScene(
         val id: String,
         val background: Bitmap,
-        val foreground: Bitmap?,
-        val glass: Bitmap,
-        val darkClock: Boolean
+        val foreground: Bitmap?
     ) {
         fun recycle() {
             if (!background.isRecycled) background.recycle()
             foreground?.takeIf { !it.isRecycled }?.recycle()
-            if (!glass.isRecycled) glass.recycle()
         }
     }
 
@@ -723,21 +719,18 @@ class MainActivity : Activity() {
             val foreground = scene.foregroundAsset?.let {
                 decodeSceneBitmap(it, Bitmap.Config.ARGB_8888, targetWidth, targetHeight)
             }
-            val glass = decodeSceneBitmap(scene.glassAsset, Bitmap.Config.RGB_565, 480, 270)
             handler.post {
                 if (generation != sceneLoadGeneration || isFinishing) {
                     background?.takeIf { !it.isRecycled }?.recycle()
                     foreground?.takeIf { !it.isRecycled }?.recycle()
-                    glass?.takeIf { !it.isRecycled }?.recycle()
                     return@post
                 }
                 loadingHomeSceneId = null
-                if (background == null || glass == null ||
+                if (background == null ||
                     (scene.foregroundAsset != null && foreground == null)
                 ) {
                     background?.takeIf { !it.isRecycled }?.recycle()
                     foreground?.takeIf { !it.isRecycled }?.recycle()
-                    glass?.takeIf { !it.isRecycled }?.recycle()
                     homeSceneId = "photos"
                     prefs.edit().putString("home_scene_id", homeSceneId).apply()
                     lastAppliedWallpaperKey = null
@@ -745,7 +738,7 @@ class MainActivity : Activity() {
                     return@post
                 }
                 val previous = loadedHomeScene
-                val loaded = LoadedHomeScene(scene.id, background, foreground, glass, scene.darkClock)
+                val loaded = LoadedHomeScene(scene.id, background, foreground)
                 loadedHomeScene = loaded
                 activateLoadedHomeScene(loaded)
                 previous?.recycle()
@@ -883,15 +876,6 @@ class MainActivity : Activity() {
         }
 
         fun finish(bitmap: Bitmap?, completed: Boolean, failure: Boolean = false) {
-            // Sample only the clock's central text area off the UI thread. The sample is
-            // deliberately tiny and is reused for both cached previews and full images.
-            val adaptiveClockDarkText = if (target === wallpaperView && bitmap != null) {
-                try {
-                    ClockContrastPolicy.shouldUseDarkText(bitmap)
-                } catch (_: Exception) {
-                    photoClockDarkText
-                }
-            } else null
             handler.post {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
                 if (target.tag != tag) {
@@ -923,9 +907,6 @@ class MainActivity : Activity() {
                         target.setImageBitmap(bitmap)
                     }
                     target.contentDescription = "${photo.title} — ${photo.author}"
-                    if (target === wallpaperView && adaptiveClockDarkText != null) {
-                        photoClockDarkText = adaptiveClockDarkText
-                    }
                     if (target === wallpaperView) refreshGlassBackdrop()
                 } else if (failure) {
                     wallpaperFailedKeys.add(tag)

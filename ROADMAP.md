@@ -4,27 +4,26 @@
 
 ## Текущее состояние
 
-- Актуальный `main`: `d94adc8a7cb00c127841c3c08fce613741d0c11c`; PR #69 merged.
-- Последний стабильный Release: [v0.9.8](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.8), versionCode 20; Main CI `50240514131` и Publisher `50240879612` — SUCCESS.
-- APK v0.9.8: package `com.rftv.launcher`, minSdk 24, targetSdk 28; SHA-256 `8578fc542341579e6e06ab56621577277a42ba45e91538076de8861c6861ef9e`; подписан постоянным Release-сертификатом.
-- Пользователь установил v0.9.8 на Sber SDX-50U4123B и прислал фото Home. Подтверждены проблемы: часы сливаются с фотографией и перекрываются foreground-пейзажем; Dock чрезмерно широкий; подписи под иконками дублируют tooltip; настройки ширины/высоты Dock не управляются с пульта.
-- Текущая ветка `fix/tv-visual-feedback-v098`, PR #70 от main. PR #15 не затрагивать.
-- В PR #70 готовятся точечные визуальные исправления и versionName `0.9.9` / versionCode `21`. CI итогового SHA должен быть проверен до merge.
-- Физическая приёмка v0.9.8 не пройдена; Debug APK на ТВ не устанавливался. Физическая приёмка новых изменений возможна только после stable Release OTA и подтверждения владельца.
+- Актуальный `main`: `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`; PR #70 merged.
+- Последний стабильный Release: [v0.9.9](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.9), versionCode 21; Main CI `50273329733` и Publisher `50273770647` — SUCCESS.
+- APK v0.9.9: package `com.rftv.launcher`, minSdk 24, targetSdk 28; размер 9,816,756 bytes; SHA-256 `146c12fcf525b63d26eb20ef8111c642cbcc32ea65427afa3584cfdfdaabcbce`; подписан постоянным Release-сертификатом.
+- Пользователь установил v0.9.9 на Sber SDX-50U4123B и подтвердил «всё работает». Это общее подтверждение; отдельные пункты подробного физического чек-листа не считаются проверенными без конкретного сообщения.
+- Текущая рабочая ветка: `chore/safe-dead-code-cleanup`, создана от указанного main. PR #15 открыт и не затрагивается.
+- Текущая задача: удалить только подтверждённый мёртвый код/ресурсы сцен, обновить unit tests и CI asset-count checks. Не менять UI, поведение, настройки, навигацию, пользовательские данные или OTA.
 
 ## Цель текущего цикла
 
-Исправить конкретные дефекты, показанные на фото Sber: самостоятельные читаемые часы, компактный Dock без постоянных подписей, надёжное DPAD-управление параметрами Dock. Не менять структуру экранов, навигацию и функции.
+Безопасно убрать подтверждённый мёртвый код и ресурсы, не меняя пользовательское поведение, внешний вид, настройки, навигацию, данные и OTA.
 
 ## План работ — актуальная очередь
 
-1. [x] Получить и разобрать фотографию Home с реального ТВ.
-2. [x] Установить причину наложения foreground-сцены на часы и проверить реализацию Dock/SeekBar.
-3. [ ] Завершить PR #70: source review, unit tests, Android Lint, Debug build и CI для итогового SHA.
-4. [ ] Merge только после успешного CI; проверить Main CI и signed Release APK с постоянным сертификатом.
-5. [ ] Опубликовать stable v0.9.9/versionCode 21 только после проверки package, version, ABI, размера, SHA-256, подписи и четырёх assets.
-6. [ ] Пользователь устанавливает v0.9.9 через OTA; проверить часы, Dock, DPAD и возврат фокуса.
-7. [ ] Зафиксировать физическую приёмку только после прямого подтверждения владельца.
+1. [x] Сверить main, ветки, PR #15, последний стабильный Release и CI.
+2. [x] Выполнить read-only аудит всех 85 файлов дерева main и подтвердить ссылки на кандидаты.
+3. [x] Создать feature-ветку от `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`.
+4. [ ] Удалить неиспользуемые glass scene assets/loading, clock contrast policy, старый glass clock view и устаревшие design tokens.
+5. [ ] Обновить scene asset packaging, Debug/Release CI checks и связанные unit tests.
+6. [ ] Выполнить unit tests, Android Lint, Debug build и CI на итоговом SHA.
+7. [ ] Открыть PR только после успешного CI; Release не публиковать в рамках этой очистки.
 
 ## Ограничения
 
@@ -120,6 +119,12 @@
 
 
 ## Журнал выполнения
+
+### 2026-12-18 — Safe dead-code cleanup — IN PROGRESS
+- Baseline: main `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`, stable v0.9.9/versionCode 21; Main CI `50273329733` and Publisher `50273770647` passed.
+- Read-only scan covered all 85 tracked files. Confirmed unused scene glass bitmap (loaded/recycled but never rendered), clock contrast sampling whose result no longer affects the white Home clock, obsolete `RftvGlassClockTextView`, unused Dock-label/legacy clock tokens, and test-only `SOURCE_BASE_URL`.
+- Active wallpaper photographs, scene backgrounds/transparent foregrounds, current clock/date tokens, Dock geometry/focus tokens, user preferences and OTA are out of scope.
+- Feature branch: `chore/safe-dead-code-cleanup`. Source edits and CI checks are being prepared; no Release publication and no physical-device changes.
 
 ### 2026-12-18 — Visual cohesion v1 — IN PROGRESS
 - Получена обратная связь владельца после OTA v0.9.7: текущий внешний вид не соответствует ожидаемому премиальному качеству. Владелец разрешил полный визуальный проход без изменения структуры.
