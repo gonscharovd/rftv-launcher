@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-18  
 Current baseline: `main` at `a8a5991fae1b7c6122f5ab5e26fbd407e6db21ad`; stable Release `v0.9.11` / versionCode 23 is published and installed by the owner.  
-Current feature branch: `ui/dock-catalog-controlcenter-polish`. Current task: compact Dock spacing and focus, add remote-driven Dock reorder/remove, make app catalog density adaptive, and correct Control Center glyph tint initialization.  
+Current feature branch: `ui/dock-catalog-controlcenter-polish`; PR #77 is open. Current task: compact Dock spacing and focus, add remote-driven Dock reorder/remove, make app catalog density adaptive, and correct Control Center glyph tint initialization.  
 Scope: preserve app launching, package visibility, settings persistence, DPAD navigation and focus return. Dock removal affects only Dock membership, not catalog visibility. Weather card layout remains awaiting product clarification.
 
 ## 2. Existing design-system coverage
