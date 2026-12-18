@@ -153,3 +153,11 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Implementation in `ui/unified-app-icons-focus-ring`: shared icon frame/mask, CENTER_CROP into the same rounded-square viewport, shared radius/inset tokens, and a 2-unit contrasting focus stroke on the icon frame. Catalog tile focus fill is removed so the icon outline is the primary focus marker; Dock retains its existing glass tile feedback and tooltip.
 - Scope guard: only app icon rendering/focus appearance in Dock and catalog. Preserve app icon cache/loading, tile sizes, labels, DPAD graph, OK/long-OK, launch, tooltip, scrolling and focus restoration.
 - Tests: design-system token assertions for icon radius, inset, stroke width and light-theme stroke color. CI and physical TV validation pending.
+
+
+### UIA-12 — Control Center bounds and shared focus outline — IN PROGRESS
+- Owner feedback (2026-12-18): Control Center items must remain within the panel; all screens should share the same typography, sizing, spacing, colors and focus principles. Light theme/light wallpapers require a dark-gray outline; dark theme/dark wallpapers require a light-gray outline.
+- Baseline evidence: Control Center tiles used a separate focus treatment; the Settings navigation used a weaker light-theme border; panel width was clamped to a minimum but not explicitly to available physical screen width. The content had no horizontal safe inset for focus scaling.
+- Implementation: add horizontal safe insets and non-clipping child containers to Control Center; clamp panel width to available screen area; centralize outline color and width in RftvDesignSystem. Apply the same semantic outline to app icon frames, Control Center tiles, Settings navigation and shared interactive surfaces.
+- Preserve panel placement/open/close behavior, existing tile actions, theme selection, DPAD focus graph, focus return and persisted settings.
+- Validation: source tests, Android Lint, Debug build and CI are pending for the final branch head. No physical TV validation is implied.
