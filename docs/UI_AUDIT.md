@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-18  
-Inventory baseline: `main` at `17273fc07aac5ec5bb003e312287e148bcf0d971` (after PR #68 merge). Stable Release v0.9.7/versionCode 19 is published and the owner installed it on Sber SDX-50U4123B, but reports that the visual result is unsatisfactory. This is physical user feedback, not visual acceptance. No owner-provided TV screenshots were available during this source-level pass. Current implementation branch: `feature/visual-cohesion-v1`, based on the stated main SHA; CI is pending.  
+Inventory baseline: `main` at `17273fc07aac5ec5bb003e312287e148bcf0d971` (after PR #68 merge). Stable Release v0.9.7/versionCode 19 is published and the owner installed it on Sber SDX-50U4123B, but reports that the visual result is unsatisfactory. This is physical user feedback, not visual acceptance. No owner-provided TV screenshots were available during this source-level pass. Current implementation branch: `feature/visual-cohesion-v1`, PR #69 open against the stated main SHA; PR CI for the final head is pending.  
 Scope: source-level inventory, direct comparison with tvOS Launcher source/screenshots, and visual-system calibration. No screen hierarchy, navigation, actions, or user-facing feature changes are intended. Physical display inspection/acceptance remains pending.
 
 ## 2. Existing design-system coverage
@@ -84,7 +84,7 @@ Severity describes visual consistency risk, not a runtime crash.
 
 - Donor review: tvOS Launcher source `src/com/techgenius/tvoslauncher/Ui.java` and screenshots `screenshots_en/Home.png`, `screenshots_en/controlpanel.png`, `screenshots_en/Setting1.png`. The useful ideas are the 960×540 design grid, clear photographic Home, luminous translucent Dock rim, large readable focus, consistent type hierarchy, and compact right-side Control Panel. No donor screen hierarchy or functionality is being copied.
 - RFTV baseline: `MainActivity.dp()` used Android density while TextView sizes were passed as SP directly. This did not provide a stable physical design grid across TVs. Several dark surfaces also had 76–79% opacity, with additional backdrop scrims; generic focus scale was 1.035 and Dock scale 1.13.
-- Current branch: `feature/visual-cohesion-v1`, based on main `17273fc07aac5ec5bb003e312287e148bcf0d971`.
+- Current branch: `feature/visual-cohesion-v1`, PR #69 open against main `17273fc07aac5ec5bb003e312287e148bcf0d971`.
 - Implementation: central 960×540 resolution scaling for layout and text; density-independent conversion while respecting user font scale; common scale in MainActivity, screensaver Activity, DreamService and glass clock.
 - Material calibration: reduced opacity of dark panels/Settings/Control Center; brighter glass rim/highlights; increased backdrop saturation/brightness while retaining the existing asynchronous low-resolution blur; reduced excess backdrop tint; refined Dock, tile, Settings navigation and type sizes; unified generic/Dock/Control Center focus scales.
 - Semantic roles: navigation colors, search field fills, Home photo-edge/date/shadow, backdrop tint, metric progress and fallback colors moved into the design system. Intentional wallpaper and risk/status colors remain separate.
