@@ -27,6 +27,12 @@ class WallpaperCarouselPolicyTest {
     }
 
     @Test
+    fun emptyOrInvalidPreferenceAlsoFallsBackToAllWallpapers() {
+        assertEquals((0 until 10).toSet(), WallpaperCarouselPolicy.parseEnabledIndices(emptySet(), 10))
+        assertEquals((0 until 10).toSet(), WallpaperCarouselPolicy.parseEnabledIndices(setOf("bad", "20"), 10))
+    }
+
+    @Test
     fun intervalChoicesAreExactlyTheRequestedOptions() {
         assertEquals(listOf(1, 5, 10, 30, 60), WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES)
     }
