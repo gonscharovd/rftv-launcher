@@ -1102,7 +1102,7 @@ class MainActivity : Activity() {
         root.addView(View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x32000000, 0x08000000, 0x14000000, 0x78000000.toInt())
+                intArrayOf(RftvDesignSystem.ColorTokens.HOME_EDGE_GRADIENT_TOP, RftvDesignSystem.ColorTokens.HOME_EDGE_GRADIENT_UPPER_MID, RftvDesignSystem.ColorTokens.HOME_EDGE_GRADIENT_LOWER_MID, RftvDesignSystem.ColorTokens.HOME_EDGE_GRADIENT_BOTTOM)
             )
             isFocusable = false
         }, FrameLayout.LayoutParams(-1, -1))
@@ -1145,7 +1145,7 @@ class MainActivity : Activity() {
                 val textColor = if (focused) colors.focusedText else colors.restingText
                 homeWeatherText.setTextColor(textColor)
                 weatherIcon.setTint(textColor)
-                RftvDesignSystem.applyFocusScale(view, focused, 1.035f)
+                RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
             }
         }
         homeWeatherText = TextView(this).apply {
@@ -1154,7 +1154,7 @@ class MainActivity : Activity() {
             setTextColor(weatherPillColors.restingText)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 2
-            setShadowLayer(4f, 0f, 1f, 0x66000000)
+            setShadowLayer(4f, 0f, 1f, RftvDesignSystem.ColorTokens.HOME_WEATHER_SHADOW)
             isFocusable = false
         }
         weatherPill.addView(weatherIcon, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
@@ -1180,17 +1180,17 @@ class MainActivity : Activity() {
             text = "09:41"
             textSize = sp(RftvDesignSystem.Size.CLOCK_TEXT_SP)
             letterSpacing = RftvDesignSystem.Size.CLOCK_LETTER_SPACING
-            setTextColor(Color.WHITE)
+            setTextColor(RftvDesignSystem.ColorTokens.TEXT_PRIMARY)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             gravity = Gravity.CENTER
         }
         dateText = TextView(this).apply {
             textSize = sp(RftvDesignSystem.Size.DATE_TEXT_SP)
             letterSpacing = 0.025f
-            setTextColor(0xE8FFFFFF.toInt())
+            setTextColor(RftvDesignSystem.ColorTokens.HOME_DATE_TEXT)
             gravity = Gravity.CENTER
             setPadding(0, dp(4), 0, 0)
-            setShadowLayer(8f, 0f, 2f, 0x99000000.toInt())
+            setShadowLayer(8f, 0f, 2f, RftvDesignSystem.ColorTokens.HOME_DATE_SHADOW)
         }
         timeColumn.addView(clockText, LinearLayout.LayoutParams(-2, -2))
         timeColumn.addView(dateText, LinearLayout.LayoutParams(-2, -2).apply {
@@ -1230,7 +1230,7 @@ class MainActivity : Activity() {
         dock.addView(homeDockBackdropView, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
             // Keep the photographic blur visible; the final glass layer supplies tint and rim.
-            setBackgroundColor(Color.argb(38, 5, 11, 22))
+            setBackgroundColor(RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT)
             isFocusable = false
         }, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
@@ -1815,7 +1815,7 @@ class MainActivity : Activity() {
                         val child = labels.getChildAt(i)
                         if (child is TextView) child.setTextColor(
                             if (focused) RftvDesignSystem.controlCenterFocusedText(darkTheme)
-                            else if (child.tag == "metric" && darkTheme) Color.WHITE
+                            else if (child.tag == "metric" && darkTheme) RftvDesignSystem.ColorTokens.TEXT_PRIMARY
                             else RftvDesignSystem.primaryText(darkTheme)
                         )
                     }
@@ -1851,8 +1851,8 @@ class MainActivity : Activity() {
                 val progress = android.widget.ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 100
                     progress = metricPercent.coerceIn(0, 100)
-                    progressTintList = android.content.res.ColorStateList.valueOf(0xFF63B7FF.toInt())
-                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x447C8CA2)
+                    progressTintList = android.content.res.ColorStateList.valueOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_METRIC_PROGRESS)
+                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_METRIC_TRACK)
                 }
                 labels.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(4) })
             }
@@ -2038,7 +2038,7 @@ class MainActivity : Activity() {
                         card.addView(TextView(this).apply {
                             text = details.joinToString("\n")
                             textSize = sp(RftvDesignSystem.Size.DIAGNOSTICS_BODY_SP)
-                            setTextColor(0xFFE4EAF2.toInt())
+                            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                             setPadding(0, dp(8), 0, 0)
                         })
                         body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
@@ -2504,8 +2504,8 @@ class MainActivity : Activity() {
                 val icon = iconBox.getChildAt(0) as TextView
                 val label = item.getChildAt(1) as TextView
                 iconBox.background = RftvDesignSystem.settingsNavIconSurface(this, focused, isDarkTheme())
-                icon.setTextColor(if (focused) 0xFF111114.toInt() else if (isDarkTheme()) { if (selected) Color.WHITE else 0xD9FFFFFF.toInt() } else RftvDesignSystem.secondaryText(false))
-                label.setTextColor(if (focused) 0xFF111114.toInt() else if (isDarkTheme()) { if (selected) Color.WHITE else 0xC2FFFFFF.toInt() } else RftvDesignSystem.secondaryText(false))
+                icon.setTextColor(RftvDesignSystem.settingsNavigationTextColor(isDarkTheme(), focused, selected, icon = true))
+                label.setTextColor(RftvDesignSystem.settingsNavigationTextColor(isDarkTheme(), focused, selected, icon = false))
             }
         }
         fun renderSection(index: Int) {
@@ -2894,7 +2894,7 @@ class MainActivity : Activity() {
                     setPadding(dp(8), dp(10), dp(8), dp(10))
                     setOnFocusChangeListener { view, focused ->
                         view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused, isDarkTheme())
-                        RftvDesignSystem.applyFocusScale(view, focused, 1.045f)
+                        RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
                         if (focused) catalogFocusedPackage = app.packageName
                     }
                     setOnClickListener { launchApp(app.packageName) }
@@ -3329,7 +3329,7 @@ class MainActivity : Activity() {
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 setPadding(dp(14), dp(10), dp(14), dp(10))
-                background = roundedGlass(Color.argb(RftvDesignSystem.GlassAlpha.SEARCH_FIELD, 255, 255, 255), RftvDesignSystem.Radius.CONTROL)
+                background = roundedGlass(RftvDesignSystem.searchFieldFill(isDarkTheme()), RftvDesignSystem.Radius.CONTROL)
             }
             body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -3816,7 +3816,7 @@ class MainActivity : Activity() {
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 setPadding(dp(14), dp(10), dp(14), dp(10))
-                background = roundedGlass(Color.argb(RftvDesignSystem.GlassAlpha.SEARCH_FIELD, 255, 255, 255), RftvDesignSystem.Radius.CONTROL)
+                background = roundedGlass(RftvDesignSystem.searchFieldFill(isDarkTheme()), RftvDesignSystem.Radius.CONTROL)
             }
             body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -4220,7 +4220,7 @@ class MainActivity : Activity() {
         val panelBackground = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(44, 8, 16, 30), Color.argb(80, 8, 16, 30))
+                intArrayOf(RftvDesignSystem.ColorTokens.PANEL_BACKDROP_GRADIENT_START, RftvDesignSystem.ColorTokens.PANEL_BACKDROP_GRADIENT_END)
             )
         }
         val shell = LinearLayout(this).apply {
@@ -4362,7 +4362,7 @@ class MainActivity : Activity() {
         }
         container.addView(backdrop, 0, FrameLayout.LayoutParams(-1, -1))
         container.addView(View(this).apply {
-            setBackgroundColor(Color.argb(88, 5, 11, 22))
+            setBackgroundColor(RftvDesignSystem.ColorTokens.PANEL_BACKDROP_TINT)
             isFocusable = false
         }, 1, FrameLayout.LayoutParams(-1, -1))
         activeGlassBackdropView = backdrop
@@ -4376,11 +4376,11 @@ class MainActivity : Activity() {
             colorFilter = glassBackdropColorFilter
             contentDescription = "Размытый снимок экрана Liquid Glass"
             isFocusable = false
-            setBackgroundColor(Color.rgb(16, 20, 28))
+            setBackgroundColor(RftvDesignSystem.ColorTokens.OVERLAY_BACKDROP_FALLBACK)
         }
         container.addView(backdrop, 0, FrameLayout.LayoutParams(-1, -1))
         container.addView(View(this).apply {
-            setBackgroundColor(Color.argb(96, 5, 11, 22))
+            setBackgroundColor(RftvDesignSystem.ColorTokens.OVERLAY_BACKDROP_TINT)
             isFocusable = false
         }, 1, FrameLayout.LayoutParams(-1, -1))
         activeGlassBackdropView = backdrop
@@ -4683,7 +4683,7 @@ class MainActivity : Activity() {
                         else if (index == 0) RftvDesignSystem.primaryText(isDarkTheme()) else RftvDesignSystem.secondaryText(isDarkTheme())
                     )
                 }
-                RftvDesignSystem.applyFocusScale(view, focused, 1.035f)
+                RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
             }
         }
         tile.addView(TextView(this).apply {
@@ -4718,7 +4718,7 @@ class MainActivity : Activity() {
                 (view as TextView).setTextColor(
                     if (focused) RftvDesignSystem.focusedText(isDarkTheme()) else RftvDesignSystem.primaryText(isDarkTheme())
                 )
-                RftvDesignSystem.applyFocusScale(view, focused, 1.035f)
+                RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
             }
         }
     }
