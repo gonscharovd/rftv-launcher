@@ -342,7 +342,7 @@ class MainActivity : Activity() {
             if (page == "home" && ::clockText.isInitialized) {
                 val now = Date()
                 clockText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-                dateText.text = SimpleDateFormat("EEEE\\nd MMMM", Locale.getDefault())
+                dateText.text = SimpleDateFormat("EEEE\nd MMMM", Locale.getDefault())
                     .format(now).replaceFirstChar { it.uppercase() }
                 // Automatic day/night mode is checked here, but unchanged wallpaper
                 // selections do not recreate drawables or touch the image pipeline.
