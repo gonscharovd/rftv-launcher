@@ -4,12 +4,13 @@
 
 ## Текущее состояние
 
-- Актуальный main: PR #74 (иконки/фокус/Control Center) merged; merge SHA `a9a0ab4b02594e3f77b702af5db9a3ca1ead6add`. Main CI для merge SHA ещё не найден/не подтверждён.
-- Последний стабильный Release: v0.9.9 / versionCode 21. Изменения главного экрана подготовлены в main, следующий Release — v0.9.10 / versionCode 22; подписанный Release и Main CI для merge SHA ещё не подтверждены.
-- Постоянный Release signing certificate не менялся. PR #15 не затрагивался.
-- PR #72: часы Home переведены на системный `sans-serif-light`, 88sp; дата/день недели справа в две строки; 960×540 отступы. PR CI run `50287080328` — SUCCESS; merge SHA `ed178ea273ba831410d4f13fe2480c0ed24b4283`.
-- PR #74 объединён после успешных unit tests, Android Lint и Debug verification в CI run `50290518867`. Подписанный Release пока не выпускался; стабильный Release остаётся v0.9.9/versionCode 21. Физическая проверка изменений — только после подписанного Release через OTA.
-- Текущая feature-ветка: `settings/appearance-cleanup`; PR для упрощения настроек ещё не создан.
+- Актуальный main: PR #75 (упрощение настроек и объединение Dock во «Внешний вид») merged в `ea4a90defae21564835df5aa3b779d953688ccb1`.
+- Стабильный Release `v0.9.10` / versionCode 22 опубликован, но собран с более раннего commit `ed178ea273ba831410d4f13fe2480c0ed24b4283`; он НЕ содержит PR #73, #74 и #75. Не рекомендовать OTA v0.9.10 для проверки полного набора изменений.
+- Main CI для merge SHA `ea4a90defae21564835df5aa3b779d953688ccb1`: source tests и wallpaper validation прошли; Android Lint и signed Release build/asset/identity/signature/SHA-256 verification прошли; CI run `50293236220` на момент записи завершает оставшиеся шаги Debug verification. Signed artifact загружен CI.
+- Publisher workflow для этого SHA должен быть проверен отдельно: текущий versionCode 22 уже покрыт опубликованным v0.9.10, поэтому автоматическая публикация должна быть пропущена.
+- Подготовка полного релиза: feature branch `release/v0.9.11-version-bump`; планируемые versionName `0.9.11` / versionCode 23. Изменение только версии и актуализация статуса; постоянный Release signing certificate не меняется.
+- Постоянный сертификат: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. PR #15 не затрагивался.
+- Физическая проверка полного набора изменений возможна только после публикации v0.9.11 и установки через OTA владельцем.
 
 ## Текущая задача — каталог приложений 6×4
 
@@ -449,3 +450,11 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Carousel: store enabled wallpaper indexes independently for day/night; older installs default to all ten enabled. Rotation skips excluded images and never permits disabling the final available wallpaper.
 - Preserve existing theme persistence, selected wallpapers, photo caching, launcher actions, DPAD navigation, nested settings return targets and screensaver/TV Manager behavior.
 - Validation pending: unit tests, Android Lint, Debug build and CI. Do not install Debug APK on TV; no Release/OTA until full signed-artifact checks.
+
+
+### 2026-12-18 — Release consolidation preparation — IN PROGRESS
+- Owner requested one stable OTA delivery containing all current UI/settings changes.
+- PR #75 merged to main as `ea4a90defae21564835df5aa3b779d953688ccb1`. Existing stable `v0.9.10` points to older commit `ed178ea273ba831410d4f13fe2480c0ed24b4283`, so it omits PR #73–#75.
+- Main CI run `50293236220`: source tests, wallpaper source validation, Android Lint, signed Release build, 20 wallpaper/9 scene asset checks, APK identity/SDK/ABI/signature and SHA-256 verification passed; remaining Debug verification steps were still running at journal update.
+- Existing stable v0.9.10 already uses versionCode 22. Release publisher correctly skips a build with an already-covered versionCode. Prepare next monotonic version `0.9.11` / versionCode `23` in a dedicated release-prep branch. No signing key changes.
+- Next: CI for version-bump PR, merge, Main CI signed artifact gate, verify Publisher creates stable v0.9.11 with all four assets and matching SHA/signature. Only then tell owner OTA is ready. Physical TV acceptance remains pending.
