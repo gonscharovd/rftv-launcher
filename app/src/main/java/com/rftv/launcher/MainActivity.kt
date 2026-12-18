@@ -4182,21 +4182,23 @@ class MainActivity : Activity() {
             setPadding(dp(RftvDesignSystem.Spacing.XL), verticalInset, dp(RftvDesignSystem.Spacing.XL), verticalInset)
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        if (!isCatalog) {
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val heading = TextView(this).apply {
+                text = title
+                textSize = sp(RftvDesignSystem.Size.PAGE_TITLE_SP)
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+            }
+            header.addView(heading, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.PANEL_HEADER_HEIGHT), 1f))
+            header.addView(glassButton("Закрыть  ✕") {
+                showHome()
+            }, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.PANEL_CLOSE_HEIGHT)))
+            shell.addView(header)
         }
-        val heading = TextView(this).apply {
-            text = title
-            textSize = sp(RftvDesignSystem.Size.PAGE_TITLE_SP)
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-        }
-        header.addView(heading, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.PANEL_HEADER_HEIGHT), 1f))
-        header.addView(glassButton("Закрыть  ✕") {
-            showHome()
-        }, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.PANEL_CLOSE_HEIGHT)))
-        if (!isCatalog) shell.addView(header)
 
         val scroll = ScrollView(this).apply {
             isFillViewport = false
