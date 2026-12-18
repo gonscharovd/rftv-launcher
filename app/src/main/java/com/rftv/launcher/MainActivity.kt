@@ -230,7 +230,7 @@ class MainActivity : Activity() {
     private var lightCarousel = false
     private var darkCarousel = false
     private var carouselIntervalMinutes = 5
-    private var dockWidthPercent = 88
+    private var dockWidthPercent = 76
     private var dockTileCount = 3
     private var dockHeightDp = 74
     private var screensaverTimeoutMinutes = 15
@@ -373,7 +373,7 @@ class MainActivity : Activity() {
         lightCarousel = prefs.getBoolean("wallpaper_light_carousel", false)
         darkCarousel = prefs.getBoolean("wallpaper_dark_carousel", false)
         carouselIntervalMinutes = prefs.getInt("wallpaper_interval", 5).coerceIn(1, 60)
-        dockWidthPercent = prefs.getInt("dock_width", 88)
+        dockWidthPercent = prefs.getInt("dock_width", 76).coerceIn(65, 100)
         dockHeightDp = prefs.getInt("dock_height", 74).coerceIn(70, 110)
         screensaverTimeoutMinutes = prefs.getInt("screensaver_timeout_minutes", 15).coerceIn(0, 60)
         favoritePackages.addAll(prefs.getString("favorite_packages_order", "")!!.split("|").filter { it.isNotBlank() })
@@ -488,12 +488,6 @@ class MainActivity : Activity() {
         homeSceneForegroundView?.setImageDrawable(null)
         homeSceneBackgroundView = null
         homeSceneForegroundView = null
-        if (::clockText.isInitialized) {
-            (clockText as? RftvGlassClockTextView)?.apply {
-                setGlassTexture(null)
-                setDarkText(false)
-            }
-        }
         loadedHomeScene?.recycle()
         loadedHomeScene = null
         wallpaperExecutor.shutdownNow()
@@ -766,10 +760,6 @@ class MainActivity : Activity() {
         homeSceneBackgroundView?.visibility = View.VISIBLE
         homeSceneForegroundView?.visibility = if (scene.foreground != null) View.VISIBLE else View.GONE
         wallpaperView.visibility = View.GONE
-        (clockText as? RftvGlassClockTextView)?.apply {
-            setGlassTexture(scene.glass)
-            setDarkText(scene.darkClock)
-        }
     }
 
     private fun releaseHomeScene() {
@@ -780,11 +770,6 @@ class MainActivity : Activity() {
         homeSceneBackgroundView?.visibility = View.GONE
         homeSceneForegroundView?.visibility = View.GONE
         if (::wallpaperView.isInitialized) wallpaperView.visibility = View.VISIBLE
-        (clockText as? RftvGlassClockTextView)?.apply {
-            setGlassTexture(null)
-            // Preserve contrast for the currently visible photo while the next image loads.
-            setDarkText(photoClockDarkText)
-        }
         loadedHomeScene?.recycle()
         loadedHomeScene = null
         activeGlassBackdropKey = null
@@ -940,7 +925,6 @@ class MainActivity : Activity() {
                     target.contentDescription = "${photo.title} — ${photo.author}"
                     if (target === wallpaperView && adaptiveClockDarkText != null) {
                         photoClockDarkText = adaptiveClockDarkText
-                        (clockText as? RftvGlassClockTextView)?.setDarkText(adaptiveClockDarkText)
                     }
                     if (target === wallpaperView) refreshGlassBackdrop()
                 } else if (failure) {
@@ -1176,13 +1160,16 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             isFocusable = false
         }
-        clockText = RftvGlassClockTextView(this).apply {
+        clockText = TextView(this).apply {
             text = "09:41"
             textSize = sp(RftvDesignSystem.Size.CLOCK_TEXT_SP)
-            letterSpacing = RftvDesignSystem.Size.CLOCK_LETTER_SPACING
-            setTextColor(RftvDesignSystem.ColorTokens.TEXT_PRIMARY)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            letterSpacing = -0.025f
+            setTextColor(0xFFF9FBFF.toInt())
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
+            includeFontPadding = false
+            // A standalone, readable clock: no wallpaper texture, glass gradient or outline.
+            setShadowLayer(dp(7).toFloat(), 0f, dp(2).toFloat(), 0x99000000.toInt())
         }
         dateText = TextView(this).apply {
             textSize = sp(RftvDesignSystem.Size.DATE_TEXT_SP)
@@ -1212,6 +1199,8 @@ class MainActivity : Activity() {
             contentDescription = "Прозрачный передний план сцены"
         }
         root.addView(homeSceneForegroundView, FrameLayout.LayoutParams(-1, -1))
+        // Scene foreground belongs behind the clock; it must never mask the digits.
+        heroFrame.bringToFront()
         applyWallpaper()
 
         dock = FrameLayout(this).apply {
@@ -1338,18 +1327,6 @@ class MainActivity : Activity() {
             (dockHeightDp - 28).coerceAtLeast(36)
         )
         val iconSize = dp(iconSizeDp)
-        val labelHeightDp = minOf(
-            RftvDesignSystem.Size.DOCK_LABEL_HEIGHT,
-            (dockHeightDp / 4).coerceAtLeast(18)
-        )
-        val labelHeight = dp(labelHeightDp)
-        val labelWidth = dp(
-            minOf(
-                RftvDesignSystem.Size.DOCK_LABEL_WIDTH,
-                RftvDesignSystem.Size.DOCK_TILE_WIDTH -
-                    RftvDesignSystem.Size.DOCK_TILE_PADDING_HORIZONTAL * 2
-            )
-        )
         val tileGap = dp(RftvDesignSystem.Spacing.DOCK_TILE_GAP)
         val edgeInset = dp(RftvDesignSystem.Spacing.DOCK_EDGE_INSET)
         val scroll = HorizontalScrollView(this).apply {
@@ -1369,17 +1346,6 @@ class MainActivity : Activity() {
         }
 
         fun addTile(label: String, packageName: String?, drawable: android.graphics.drawable.Drawable?, glyph: String? = null) {
-            val labelView = TextView(this).apply {
-                text = label
-                textSize = sp(RftvDesignSystem.Size.DOCK_LABEL_TEXT_SP)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(RftvDesignSystem.labelOnGlass(isDarkTheme()))
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                includeFontPadding = false
-                setPadding(dp(2), dp(RftvDesignSystem.Size.DOCK_LABEL_TOP_PADDING), dp(2), 0)
-            }
             val glyphView = glyph?.let {
                 TextView(this).apply {
                     text = it
@@ -1392,12 +1358,9 @@ class MainActivity : Activity() {
                 setImageDrawable(drawable)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
-            val tileContent = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
+            val tileContent = FrameLayout(this).apply {
                 isFocusable = false
-                addView(iconView, LinearLayout.LayoutParams(iconSize, iconSize))
-                addView(labelView, LinearLayout.LayoutParams(labelWidth, labelHeight))
+                addView(iconView, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
             }
             val tile = FrameLayout(this).apply {
                 isFocusable = true
@@ -1417,10 +1380,6 @@ class MainActivity : Activity() {
                 clipToOutline = true
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused, isDarkTheme())
-                    labelView.setTextColor(
-                        if (focused) RftvDesignSystem.focusedText(isDarkTheme())
-                        else RftvDesignSystem.labelOnGlass(isDarkTheme())
-                    )
                     glyphView?.setTextColor(
                         if (focused) RftvDesignSystem.focusedText(isDarkTheme())
                         else RftvDesignSystem.primaryText(isDarkTheme())
@@ -1430,11 +1389,8 @@ class MainActivity : Activity() {
                         .translationY(if (focused) -dp(3).toFloat() else 0f)
                         .setDuration(RftvDesignSystem.Motion.DOCK_FOCUS_DURATION_MS).start()
                     view.elevation = if (focused) dp(RftvDesignSystem.Elevation.FOCUSED_TILE_DP).toFloat() else 0f
-                    val truncated = android.text.TextUtils.ellipsize(
-                        label, labelView.paint, labelWidth.toFloat(),
-                        android.text.TextUtils.TruncateAt.END
-                    ).toString() != label
-                    updateDockTooltip(label, focused && truncated, view)
+                    // App names are shown only in the floating tooltip for the focused tile.
+                    updateDockTooltip(label, focused, view)
                 }
                 setOnClickListener { packageName?.let(::launchApp) ?: showAppCatalog() }
             }
@@ -4655,6 +4611,23 @@ class MainActivity : Activity() {
             max = maximum - minimum
             progress = current - minimum
             isFocusable = true
+            isFocusableInTouchMode = true
+            // Android TV SeekBar handling varies by OEM. Handle DPAD explicitly so
+            // settings remain adjustable even when the platform does not route keys
+            // to the native SeekBar implementation.
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val nextProgress = when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> (progress - 1).coerceAtLeast(0)
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> (progress + 1).coerceAtMost(max)
+                    else -> return@setOnKeyListener false
+                }
+                if (nextProgress != progress) {
+                    progress = nextProgress
+                    changed(minimum + nextProgress)
+                }
+                true
+            }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (fromUser) changed(minimum + progress)
