@@ -1716,12 +1716,12 @@ class MainActivity : Activity() {
 
             fun render(snapshot: RftvWeatherRepository.Snapshot) {
                 placeText.text = snapshot.place
-                temperatureText.text = "\${snapshot.temperature}°"
+                temperatureText.text = "${snapshot.temperature}°"
                 conditionText.text = RftvWeatherRepository.weatherDescription(snapshot.code)
                 weatherIcon.setWeatherCode(snapshot.code)
-                feelsText.text = "Ощущается: \${snapshot.feelsLike}°"
-                humidityText.text = "Влажность: \${snapshot.humidity}%"
-                windText.text = "Ветер: \${snapshot.wind} \${snapshot.windUnit}"
+                feelsText.text = "Ощущается: ${snapshot.feelsLike}°"
+                humidityText.text = "Влажность: ${snapshot.humidity}%"
+                windText.text = "Ветер: ${snapshot.wind} ${snapshot.windUnit}"
 
                 forecastRow.removeAllViews()
                 snapshot.days.take(5).forEachIndexed { index, day ->
@@ -1755,7 +1755,7 @@ class MainActivity : Activity() {
                         maxLines = 2
                     }
                     val temperatures = TextView(this).apply {
-                        text = "\${day.maximum}°   \${day.minimum}°"
+                        text = "${day.maximum}°   ${day.minimum}°"
                         textSize = sp(16f)
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         setTextColor(primary)
@@ -1774,7 +1774,7 @@ class MainActivity : Activity() {
                     })
                 }
                 val updated = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(snapshot.fetchedAt))
-                statusText.text = "Обновлено в $updated · \${snapshot.provider}"
+                statusText.text = "Обновлено в $updated · ${snapshot.provider}"
             }
 
             val cached = RftvWeatherRepository.cached(this)
