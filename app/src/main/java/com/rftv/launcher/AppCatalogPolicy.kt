@@ -8,8 +8,8 @@ internal object AppCatalogPolicy {
     /** Keep up to four rows in the first viewport, expanding cells when the catalog is sparse. */
     fun columnsFor(appCount: Int, maxColumns: Int = 6, preferredRows: Int = 4): Int {
         if (appCount <= 0) return 1
-        val safeRows = preferredRows.coerceAtLeast(1)
-        return ((appCount + safeRows - 1) / safeRows).coerceIn(1, maxColumns.coerceAtLeast(1))
+        val desiredColumns = kotlin.math.ceil(kotlin.math.sqrt(appCount * 1.5)).toInt()
+        return desiredColumns.coerceIn(1, maxColumns.coerceAtLeast(1))
     }
 
     fun rowsFor(appCount: Int, columns: Int): Int {
