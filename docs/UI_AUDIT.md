@@ -1,9 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-18  
-Current baseline: `main` at `ed178ea273ba831410d4f13fe2480c0ed24b4283`; PR #72 merged with the Home clock typography/placement update. Stable Release remains v0.9.9/versionCode 21; v0.9.10/versionCode 22 is pending signed-release verification and OTA.  
-Current feature branch: `settings/appearance-cleanup`. Current task: simplify Launcher Settings navigation and consolidate theme, wallpaper, carousel and Dock controls into Appearance.  
-Scope: preserve existing app actions, focus and navigation while removing catalog-only chrome and making the grid denser. No new app-management capability is proposed.
+Current baseline: `main` at `a8a5991fae1b7c6122f5ab5e26fbd407e6db21ad`; stable Release `v0.9.11` / versionCode 23 is published and installed by the owner.  
+Current feature branch: `ui/dock-catalog-controlcenter-polish`. Current task: compact Dock spacing and focus, add remote-driven Dock reorder/remove, make app catalog density adaptive, and correct Control Center glyph tint initialization.  
+Scope: preserve app launching, package visibility, settings persistence, DPAD navigation and focus return. Dock removal affects only Dock membership, not catalog visibility. Weather card layout remains awaiting product clarification.
 
 ## 2. Existing design-system coverage
 
@@ -99,6 +99,29 @@ Severity describes visual consistency risk, not a runtime crash.
 - Change in PR #70: render the time as a regular TextView with a medium sans-serif face, clean near-white fill and a restrained dark shadow; remove texture/gradient/outline rendering from the Home clock path; place the clock layer above the scene foreground so the full glyphs remain visible.
 - Keep the existing clock position, time/date update path and Home hierarchy. No new clock settings or features.
 - Validation: PR #70 merged, Main CI and signed v0.9.9 Release publisher passed; the owner installed the release and reported that everything works. No additional claims about individual screen/DPAD checklist items are made.
+
+### UIA-14 — Dock spacing, focus and remote-driven ordering — IN PROGRESS
+
+- Owner feedback after installing v0.9.11: Dock app tiles are too far apart; both the app icon and the whole Dock tile appear focused; long-OK should expose remove/reorder actions.
+- Implementation on `ui/dock-catalog-controlcenter-polish`: Dock tile width is reduced to 82 design units and horizontal gap to 4; `DockWidthPolicy` uses matching geometry and a two-tile minimum.
+- The focused app keeps its existing rounded icon outline, while the whole Dock tile no longer draws a second focus surface. The All Apps action uses a dedicated four-tile vector glyph rather than a text character.
+- Long-OK on a Dock app opens Move / Remove from Dock. Move mode raises the selected tile, shows a position hint, accepts DPAD_LEFT/RIGHT to preview ordering, OK to save and Back to cancel. The existing persisted favorite package order is reused; removing an app does not hide it from the app catalog.
+- Preserve the All Apps action even when Dock membership becomes empty. No app is deleted and no user data is removed.
+- Unit tests, lint, build and CI are pending; no physical DPAD acceptance is claimed.
+
+### UIA-15 — Adaptive app catalog grid — IN PROGRESS
+
+- Owner feedback: large catalogs should show up to 6 columns × 4 rows and scroll vertically beyond the first viewport; small catalogs should expand across the available panel rather than retaining an unnecessarily sparse fixed grid.
+- `AppCatalogPolicy` now selects a balanced column count based on app count, capped at 6. Tile height and icon size expand when the catalog contains fewer rows; dense catalogs retain compact 100-unit tiles and scroll beyond four rows.
+- Preserve app sorting, icon cache, long-OK actions, click-to-launch, DPAD focus graph, scroll-into-view and return focus.
+- Tests cover column caps, row counts, sparse tile/icon expansion and dense-grid sizing. CI and physical TV review remain pending.
+
+### UIA-16 — Control Center glyph initial tint — IN PROGRESS
+
+- Owner feedback: settings glyphs are not visible until focused and then remain visible after focus leaves.
+- Root cause: `RftvControlIconView` defaults to the dark-theme white tint; `makeTile` only applied a theme-aware tint from the focus listener, so no correct resting tint was set at construction.
+- The initial tint is now assigned when each glyph is created. Subtitle labels are tagged and restored to the secondary semantic text color when focus leaves; focused states continue using the shared focus color.
+- Unit tests, lint, build and CI are pending. Physical light/dark theme verification remains outstanding.
 
 ## 4. Test coverage inventory
 
