@@ -31,6 +31,7 @@ internal object RftvDesignSystem {
         const val LIGHT_DOCK_STROKE = 0x8094A5B6.toInt()
         const val LIGHT_DOCK_TILE_FOCUSED = 0xFFE2EAF2.toInt()
         const val LIGHT_DOCK_TILE_FOCUSED_STROKE = 0xFF9AABBC.toInt()
+        const val APP_ICON_LIGHT_FOCUS_STROKE = 0xFF303B48.toInt()
         const val DOCK_TOOLTIP_DARK_FILL = 0xEB1C1E24.toInt()
         const val DOCK_TOOLTIP_DARK_STROKE = 0x2EFFFFFF
         const val DOCK_TOOLTIP_DARK_TEXT = 0xFFFFFFFF.toInt()
@@ -287,6 +288,7 @@ internal object RftvDesignSystem {
         const val DOCK_SURFACE = 23
         const val DOCK_PILL = 76
         const val DOCK_TILE = 13
+        const val APP_ICON = 13
         const val CONTROL_CENTER_PANEL = 26
         const val CONTROL_CENTER_TILE = 28
         const val SCREENSAVER_DETAILS = 24
@@ -310,6 +312,8 @@ internal object RftvDesignSystem {
 
     object Size {
         const val DOCK_ICON = 26
+        const val APP_ICON_FRAME_INSET = 3
+        const val APP_ICON_FOCUS_STROKE = 2
         const val DOCK_TILE_SIZE = 56
         const val DOCK_TILE_WIDTH = 118
         const val DOCK_TILE_HEIGHT = 122
