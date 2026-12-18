@@ -4,22 +4,24 @@
 
 ## Текущее состояние
 
-- Актуальный `main`: `d0e3ddf0569bfe211f21d2e925f24fd9ed46fc2a`; PR #71 merged.
-- Последний стабильный Release: [v0.9.9](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.9), versionCode 21; Main CI `50278341278` — SUCCESS. Publisher последнего стабильного Release — SUCCESS.
-- APK v0.9.9: package `com.rftv.launcher`, minSdk 24, targetSdk 28; подписан постоянным Release-сертификатом. APK физически установлен на Sber SDX-50U4123B; владелец подтвердил, что всё работает.
-- Последняя внутренняя очистка: PR #71 merged в `d0e3ddf0569bfe211f21d2e925f24fd9ed46fc2a`; PR #15 не затрагивался.
-- Текущая feature-ветка: `ui/home-clock-left-layout`, создана от актуального main. PR для текущей задачи ещё не открыт.
-- Текущая задача: изменить только композицию часов Home — лёгкий системный шрифт, меньший размер, верхняя левая четверть; день недели и дата справа в две строки. Навигация, поведение, обои, погода, Dock и остальные экраны вне scope.
+- Актуальный main: `ed178ea273ba831410d4f13fe2480c0ed24b4283`; PR #72 merged.
+- Последний стабильный Release: v0.9.9 / versionCode 21. Изменения главного экрана подготовлены в main, следующий Release — v0.9.10 / versionCode 22; подписанный Release и Main CI для merge SHA ещё не подтверждены.
+- Постоянный Release signing certificate не менялся. PR #15 не затрагивался.
+- PR #72: часы Home переведены на системный `sans-serif-light`, 88sp; дата/день недели справа в две строки; 960×540 отступы. PR CI run `50287080328` — SUCCESS; merge SHA `ed178ea273ba831410d4f13fe2480c0ed24b4283`.
+- Текущая feature-ветка: `ui/app-catalog-dense-grid`, создана от merge SHA PR #72.
+- Текущая задача: каталог приложений — сетка 6 колонок, компактные плитки, убрать заголовок/кнопку закрытия и информационные подсказки; Back сохраняет закрытие каталога. Не менять логику запуска/избранного/скрытия/фокуса.
+- Физическая проверка часов и каталога остаётся pending до установки подписанного Release через OTA и подтверждения владельца.
 
-## Текущая задача — Home clock layout
+## Текущая задача — каталог приложений 6×4
 
-1. [x] Изучить актуальные ROADMAP.md и docs/UI_AUDIT.md, проверить main, ветки, PR, CI и Release.
-2. [x] Подтвердить текущую реализацию: Home clock использует TextView с `sans-serif-medium`, размер 132sp, центрированную вертикальную колонку; дата отображается одной строкой.
-3. [ ] Перенести часы в верхнюю левую четверть, уменьшить размер и применить тонкий системный `sans-serif-light`; день недели и дата — справа в две строки.
-4. [ ] Проверить unit tests, Android Lint, Debug build и CI.
-5. [ ] Открыть PR и пройти проверки итогового SHA. При успехе merge в main.
-6. [ ] Проверить Main CI, подписанный Release APK, versionCode 22 / versionName 0.9.10, ABI, SHA-256 и постоянный сертификат; опубликовать stable Release только после полного gate.
-7. [ ] Владелец устанавливает обновление через OTA и проверяет геометрию/читаемость на ТВ. Физическая приёмка до его подтверждения не заявляется.
+1. [x] Прочитать актуальные ROADMAP.md и docs/UI_AUDIT.md, проверить main, PR #72, ветку и CI.
+2. [x] Подтвердить текущую реализацию: динамические 3–6 колонок, 142-unit плитки, верхний infoCard с количеством/инструкцией, общий header с заголовком и кнопкой «Закрыть».
+3. [ ] Сделать фиксированные 6 колонок и компактные плитки, рассчитанные на четыре ряда в видимой области; более длинный список прокручивается.
+4. [ ] Убрать header каталога и информационный блок; сохранить Back, DPAD, OK, long-OK и возврат фокуса.
+5. [ ] Проверить unit tests, Android Lint, Debug build и CI.
+6. [ ] Открыть PR и пройти проверки итогового SHA. Не менять versionCode 22 / versionName 0.9.10 повторно.
+7. [ ] После merge проверить Main CI и подписанный Release v0.9.10 (package, versionCode, ABI, размер, SHA-256, постоянный сертификат) и опубликовать только после полного gate.
+8. [ ] Физическая проверка после OTA: часы/дата, 6×4 каталог, фокус DPAD, запуск OK, Back, длинное OK, прокрутка списка.
 
 ## Ограничения
 
@@ -415,3 +417,11 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Feature branch: `ui/home-clock-left-layout`.
 - Planned implementation: Android system `sans-serif-light` (Roboto Light fallback, no bundled proprietary Apple font), 88sp clock, 18sp weekday/date, horizontal lockup anchored at 64/104 design units. Time format/update cadence and all other Home behavior stay unchanged.
 - Release target: v0.9.10/versionCode 22 after all source/CI/signed APK checks pass. Never install Debug APK on the TV; physical review only after OTA and owner feedback.
+
+
+### 2026-12-18 — App catalog compact 6×4 grid — IN PROGRESS
+- Owner request: replace the current sparse 4×3 visible layout with a denser 6-column × 4-row viewport; remove catalog title, Close button and count/help hints.
+- Baseline: PR #72 merged at `ed178ea273ba831410d4f13fe2480c0ed24b4283`; PR CI `50287080328` SUCCESS. Stable release remains v0.9.9 until signed v0.9.10 passes all release checks.
+- Scope: catalog presentation only. Preserve installed/hidden/favorite app logic, launch, long-OK actions, focus restore, DPAD grid navigation, Back close and scrolling beyond 24 apps.
+- Planned geometry: six columns, 56-unit icons, 100-unit tile height, 12sp labels, catalog-only taller panel without header.
+- Version remains 0.9.10 / versionCode 22; do not increment again for this same unreleased delivery.
