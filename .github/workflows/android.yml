@@ -98,7 +98,7 @@ jobs:
                   assert data[:3] == bytes((0xFF, 0xD8, 0xFF)), f"{name} is not JPEG"
               scene_names = [name for name in archive.namelist()
                              if name.startswith("assets/scenes/") and name.rsplit("/", 1)[-1].endswith((".jpg", ".webp"))]
-              assert len(scene_names) == 14, f"Expected 14 layered scene assets, found {len(scene_names)}"
+              assert len(scene_names) == 9, f"Expected 9 layered scene assets, found {len(scene_names)}"
               for name in scene_names:
                   data = archive.read(name)
                   assert len(data) > 10_000, f"{name} is too small"
@@ -202,7 +202,7 @@ jobs:
                   assert data[:3] == bytes((0xFF, 0xD8, 0xFF)), f"{name} is not JPEG"
               scene_names = [name for name in archive.namelist()
                              if name.startswith("assets/scenes/") and name.rsplit("/", 1)[-1].endswith((".jpg", ".webp"))]
-              assert len(scene_names) == 14, f"Expected 14 layered scene assets, found {len(scene_names)}"
+              assert len(scene_names) == 9, f"Expected 9 layered scene assets, found {len(scene_names)}"
               for name in scene_names:
                   data = archive.read(name)
                   assert len(data) > 10_000, f"{name} is too small"

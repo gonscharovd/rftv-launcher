@@ -1,8 +1,8 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-18  
-Current baseline: `main` at `d94adc8a7cb00c127841c3c08fce613741d0c11c`; stable Release v0.9.8/versionCode 20 is published and installed on Sber SDX-50U4123B. The owner supplied a real Home photo and confirmed: clock text is unreadable/visually merged with the photo and partly covered by the scene foreground; Dock is too wide; persistent app labels duplicate the focused tooltip; Dock sizing controls are not usable from the remote. This is actionable physical feedback, not visual acceptance. Current implementation branch: `fix/tv-visual-feedback-v098`, PR #70 against main.  
-Scope: targeted visual corrections only. No screen hierarchy, navigation, app actions or new user-facing features are intended. Physical acceptance of the corrections remains pending OTA and owner confirmation.
+Current baseline: `main` at `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`; stable Release v0.9.9/versionCode 21 is published and installed on Sber SDX-50U4123B. The owner reported that everything works after installing v0.9.9; this is a general confirmation, not evidence that every item in the detailed physical checklist was individually exercised. The visual corrections described below were delivered in PR #69/#70 and v0.9.9. Current source cleanup branch: `chore/safe-dead-code-cleanup`; it does not intentionally alter visual output, screen hierarchy, navigation or user-facing behavior.  
+Scope: preserve the existing RFTV visual system while removing only code and assets proven unused. No new UI or user-facing features are proposed.
 
 ## 2. Existing design-system coverage
 
@@ -29,7 +29,7 @@ The system is not yet a claim of pixel-perfect tvOS parity. It is an RFTV design
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`); **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); **UIA-03 fixed** by PR #61 (`a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); **UIA-04 fixed** by PR #67 (merge `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`). PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI verified the signed Release APK. Physical TV visual/DPAD acceptance remains outstanding. UIA-05 color-role classification and UIA-06 screensaver sizing are now included in the broader UIA-07 visual-cohesion pass; they are source-level changes pending CI and OTA validation.
+Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`); **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); **UIA-03 fixed** by PR #61 (`a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); **UIA-04 fixed** by PR #67 (merge `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`). PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI verified the signed Release APK. Physical TV visual/DPAD acceptance remains outstanding. UIA-05 color-role classification and UIA-06 screensaver sizing were included in the visual-cohesion pass and delivered in the stable v0.9.9 baseline. The owner reports that everything works; detailed visual acceptance remains limited to the feedback explicitly provided.
 
 Severity describes visual consistency risk, not a runtime crash.
 
@@ -80,30 +80,30 @@ Severity describes visual consistency risk, not a runtime crash.
 - Both screensaver renderers now use the same 960×540 display grid for layout units and text sizing as MainActivity. The existing dark ambient presentation is intentionally retained; launcher light/dark theme is not forced onto the screensaver.
 - CI and physical readability/contrast validation on the target TV remain pending.
 
-### UIA-07 — Global visual cohesion and density-independent geometry — IN PROGRESS
+### UIA-07 — Global visual cohesion and density-independent geometry — DONE
 
 - Donor review: tvOS Launcher source `src/com/techgenius/tvoslauncher/Ui.java` and screenshots `screenshots_en/Home.png`, `screenshots_en/controlpanel.png`, `screenshots_en/Setting1.png`. The useful ideas are the 960×540 design grid, clear photographic Home, luminous translucent Dock rim, large readable focus, consistent type hierarchy, and compact right-side Control Panel. No donor screen hierarchy or functionality is being copied.
 - RFTV baseline: `MainActivity.dp()` used Android density while TextView sizes were passed as SP directly. This did not provide a stable physical design grid across TVs. Several dark surfaces also had 76–79% opacity, with additional backdrop scrims; generic focus scale was 1.035 and Dock scale 1.13.
-- Current branch: `feature/visual-cohesion-v1`, PR #69 open against main `17273fc07aac5ec5bb003e312287e148bcf0d971`.
+- Delivered through PR #69 and the follow-up clock/Dock fixes in PR #70; stable v0.9.9 is published from main `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`.
 - Implementation: central 960×540 resolution scaling for layout and text; density-independent conversion while respecting user font scale; common scale in MainActivity, DockTooltipDrawable, screensaver Activity, DreamService and glass clock.
 - Material calibration: reduced opacity of dark panels/Settings/Control Center; brighter glass rim/highlights; increased backdrop saturation/brightness while retaining the existing asynchronous low-resolution blur; reduced excess backdrop tint; refined Dock, tile, Settings navigation and type sizes; unified generic/Dock/Control Center focus scales.
 - Semantic roles: navigation colors, search field fills, Home photo-edge/date/shadow, backdrop tint, metric progress and fallback colors moved into the design system. Intentional wallpaper and risk/status colors remain separate.
 - Scope guard: no screen tree, navigation order, feature, app action or settings persistence is changed. Existing Dock SeekBar controls gain explicit DPAD_LEFT/RIGHT handling; focus navigation and surrounding navigation order remain unchanged.
-- Tests added/updated for 720p/1080p/4K scaling, density conversion, semantic navigation colors and backdrop alpha. CI has not yet run; no physical screenshot/acceptance is available. This item remains IN PROGRESS until CI and the next signed Release are checked on the TV.
+- Tests added/updated for 720p/1080p/4K scaling, density conversion, semantic navigation colors and backdrop alpha. Main CI and the signed v0.9.9 Release publisher passed. Owner confirmed the installed release works; no per-screen screenshot matrix is recorded.
 
-### UIA-08 — Home clock must be independent of photographic scene — FIX IN PR #70
+### UIA-08 — Home clock must be independent of photographic scene — FIXED / RELEASED v0.9.9
 
 - Evidence: the Home clock used `RftvGlassClockTextView`, which mapped the scene's glass/texture bitmap into glyphs and switched text luminance according to wallpaper metadata. The transparent foreground scene was inserted above the clock, so mountain silhouettes could mask the digits.
 - Owner feedback/photo from Sber SDX-50U4123B: clock is unreadable and visually blends into the wallpaper.
 - Change in PR #70: render the time as a regular TextView with a medium sans-serif face, clean near-white fill and a restrained dark shadow; remove texture/gradient/outline rendering from the Home clock path; place the clock layer above the scene foreground so the full glyphs remain visible.
 - Keep the existing clock position, time/date update path and Home hierarchy. No new clock settings or features.
-- Validation: source-level and CI checks pending for the final PR head; physical readability remains pending signed Release OTA.
+- Validation: PR #70 merged, Main CI and signed v0.9.9 Release publisher passed; the owner installed the release and reported that everything works. No additional claims about individual screen/DPAD checklist items are made.
 
 ## 4. Test coverage inventory
 
 Existing unit tests include:
 - design system: `RftvDesignSystemTest`;
-- Home scene and clock contrast: `RftvHomeSceneSpecTest`, `ClockContrastPolicyTest`;
+- Home scene catalog: `RftvHomeSceneSpecTest`. The former `ClockContrastPolicy` and its test were removed after the Home clock became a fixed white TextView and contrast sampling no longer affected rendering;
 - Dock width: `DockWidthPolicyTest`;
 - backdrop and sizing: `GlassBackdropTest`, `OverlaySnapshotSizingTest`;
 - catalogue return/policy: `AppCatalogPolicyTest`, `CatalogReturnPolicyTest`;
@@ -117,9 +117,14 @@ There are no instrumented/UI screenshot tests in the audited source tree. Unit t
 ## 5. Recommended implementation order
 
 1. UIA-01 through UIA-04 — DONE in main; stable delivery v0.9.7 published.
-2. UIA-07 global visual cohesion — IN PROGRESS in `feature/visual-cohesion-v1`; finish source review and CI before merge.
+2. UIA-07 global visual cohesion — DONE and delivered in stable v0.9.9.
 3. Publish the next signed stable Release only after verifying versionCode, permanent certificate, APK identity, checksum and publisher assets.
 4. Install by OTA on Sber SDX-50U4123B; compare Home, Dock, Control Center, Settings and screensaver against the intended visual direction.
 5. Revisit remaining UIA-05 literals only where a reproducible visual inconsistency remains. UIA-06 retains the intentional dark ambient screensaver unless TV feedback identifies a real problem.
 
 UIA-02 and UIA-03 are implemented and covered by CI. All visual items still require physical TV review before acceptance. Keep one logical change per PR; no new user-facing feature or screen is proposed.
+
+
+## 6. Dead-code cleanup boundary (2026-12-18)
+
+The follow-up cleanup removes only implementation remnants proven unused by a repository-wide reference scan: scene glass JPEGs and their decode/recycle path; obsolete photo-clock contrast sampling and its policy; the superseded `RftvGlassClockTextView`; and unused legacy clock/Dock-label tokens. The five scene backgrounds, four transparent foreground cut-outs, 20 photo wallpapers, current clock/date styling, active Dock tokens and all user-facing flows remain. CI must validate the reduced scene asset set (9 assets: five backgrounds plus four foregrounds). This cleanup is not a visual redesign and must not change rendered output.
