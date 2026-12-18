@@ -100,10 +100,8 @@ internal class RftvGlassClockTextView(context: Context) : TextView(context) {
         textPaint.clearShadowLayer()
         textPaint.shader = null
         textPaint.style = Paint.Style.STROKE
-        // A restrained dark contour keeps the glass digits legible where a bright
-        // sky meets dark mountain ridges; the photo texture remains visible inside.
-        textPaint.strokeWidth = (1.35f * density).coerceAtLeast(1.5f)
-        textPaint.color = if (darkText) 0x44000000 else 0xB8000000.toInt()
+        textPaint.strokeWidth = (0.75f * density).coerceAtLeast(1f)
+        textPaint.color = if (darkText) 0x55000000 else RftvDesignSystem.ColorTokens.CLOCK_GLASS_RIM
         super.onDraw(canvas)
 
         // Scene glass is mapped into the glyphs; fallback scenes use the cached gradient.
@@ -115,7 +113,7 @@ internal class RftvGlassClockTextView(context: Context) : TextView(context) {
             RftvDesignSystem.Size.CLOCK_SHADOW_RADIUS * density,
             0f,
             RftvDesignSystem.Size.CLOCK_SHADOW_DY * density,
-            if (darkText) 0x33000000 else 0xCC000000.toInt()
+            if (darkText) 0x33000000 else RftvDesignSystem.ColorTokens.CLOCK_SHADOW
         )
         super.onDraw(canvas)
 
