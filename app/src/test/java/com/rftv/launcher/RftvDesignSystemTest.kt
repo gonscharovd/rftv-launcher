@@ -127,6 +127,22 @@ class RftvDesignSystemTest {
     }
 
     @Test
+    fun navigationAndBackdropColorsUseSemanticRoles() {
+        assertEquals(RftvDesignSystem.ColorTokens.SETTINGS_NAV_FOCUSED_TEXT,
+            RftvDesignSystem.settingsNavigationTextColor(true, true, false, icon = true))
+        assertEquals(RftvDesignSystem.ColorTokens.SETTINGS_NAV_SELECTED_TEXT,
+            RftvDesignSystem.settingsNavigationTextColor(true, false, true, icon = false))
+        assertEquals(RftvDesignSystem.ColorTokens.SETTINGS_NAV_LABEL_RESTING_TEXT,
+            RftvDesignSystem.settingsNavigationTextColor(true, false, false, icon = false))
+        assertEquals(RftvDesignSystem.ColorTokens.LIGHT_TEXT_SECONDARY,
+            RftvDesignSystem.settingsNavigationTextColor(false, false, false, icon = true))
+        assertTrue((RftvDesignSystem.searchFieldFill(true) ushr 24 and 0xFF) <
+            (RftvDesignSystem.searchFieldFill(false) ushr 24 and 0xFF))
+        assertTrue((RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT ushr 24 and 0xFF) <
+            (RftvDesignSystem.ColorTokens.OVERLAY_BACKDROP_TINT ushr 24 and 0xFF))
+    }
+
+    @Test
     fun semanticRiskColorsRemainDistinct() {
         assertTrue(RftvDesignSystem.ColorTokens.RISK_CRITICAL != RftvDesignSystem.ColorTokens.RISK_REVIEW)
         assertEquals(-1, RftvDesignSystem.ColorTokens.TEXT_PRIMARY)
