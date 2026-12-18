@@ -23,7 +23,7 @@ The system is substantial, but not yet universal: some drawable/resource and Hom
 - `px(context, value)` scales layout/radius/spacing units against the display resolution, not the OEM's density setting.
 - `sp(context, value)` converts design units into Android SP while preserving the user's font scale.
 - Logical screen width/height helpers keep width policies consistent across 720p, 1080p and 4K.
-- MainActivity, ScreensaverActivity, RftvDreamService and the glass clock use the shared conversion.
+- MainActivity, DockTooltipDrawable, ScreensaverActivity, RftvDreamService and the glass clock use the shared conversion.
 
 The system is not yet a claim of pixel-perfect tvOS parity. It is an RFTV design grid and semantic palette, tested at source level. Remaining photo-specific and status/risk colors must be classified by role rather than indiscriminately replaced.
 
@@ -85,7 +85,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Donor review: tvOS Launcher source `src/com/techgenius/tvoslauncher/Ui.java` and screenshots `screenshots_en/Home.png`, `screenshots_en/controlpanel.png`, `screenshots_en/Setting1.png`. The useful ideas are the 960×540 design grid, clear photographic Home, luminous translucent Dock rim, large readable focus, consistent type hierarchy, and compact right-side Control Panel. No donor screen hierarchy or functionality is being copied.
 - RFTV baseline: `MainActivity.dp()` used Android density while TextView sizes were passed as SP directly. This did not provide a stable physical design grid across TVs. Several dark surfaces also had 76–79% opacity, with additional backdrop scrims; generic focus scale was 1.035 and Dock scale 1.13.
 - Current branch: `feature/visual-cohesion-v1`, PR #69 open against main `17273fc07aac5ec5bb003e312287e148bcf0d971`.
-- Implementation: central 960×540 resolution scaling for layout and text; density-independent conversion while respecting user font scale; common scale in MainActivity, screensaver Activity, DreamService and glass clock.
+- Implementation: central 960×540 resolution scaling for layout and text; density-independent conversion while respecting user font scale; common scale in MainActivity, DockTooltipDrawable, screensaver Activity, DreamService and glass clock.
 - Material calibration: reduced opacity of dark panels/Settings/Control Center; brighter glass rim/highlights; increased backdrop saturation/brightness while retaining the existing asynchronous low-resolution blur; reduced excess backdrop tint; refined Dock, tile, Settings navigation and type sizes; unified generic/Dock/Control Center focus scales.
 - Semantic roles: navigation colors, search field fills, Home photo-edge/date/shadow, backdrop tint, metric progress and fallback colors moved into the design system. Intentional wallpaper and risk/status colors remain separate.
 - Scope guard: no screen tree, navigation order, feature, action, settings persistence or DPAD handler is intentionally changed.
