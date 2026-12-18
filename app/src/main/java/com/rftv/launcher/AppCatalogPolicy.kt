@@ -7,7 +7,7 @@ internal object AppCatalogPolicy {
 
     /** Keep up to four rows in the first viewport, expanding cells when the catalog is sparse. */
     fun columnsFor(appCount: Int, maxColumns: Int = 6): Int {
-        if (appCount <= 0) return 1
+        if (appCount <= 1) return 1
         val desiredColumns = kotlin.math.ceil(kotlin.math.sqrt(appCount * 1.5)).toInt()
         return desiredColumns.coerceIn(1, maxColumns.coerceAtLeast(1))
     }
