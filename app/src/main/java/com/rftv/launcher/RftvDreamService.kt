@@ -103,7 +103,7 @@ class RftvDreamService : DreamService() {
     }
 
     private fun buildScreen() {
-        val screenHeightDp = resources.configuration.screenHeightDp
+        val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(this)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
         val newsCardHeightDp = (screenHeightDp - 116 - topCardHeightDp).coerceIn(220, 620)
         val frame = FrameLayout(this).apply {
@@ -134,14 +134,14 @@ class RftvDreamService : DreamService() {
         val clockCard = glassCard()
         val time = TextView(this).apply {
             text = "00:00"
-            textSize = if (screenHeightDp < 760) 52f else RftvDesignSystem.Size.SCREENSAVER_CLOCK_TEXT_SP
+            textSize = sp(RftvDesignSystem.Size.SCREENSAVER_CLOCK_TEXT_SP)
             letterSpacing = -0.045f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setShadowLayer(12f, 0f, 2f, Color.argb(150, 0, 0, 0))
         }
         val day = TextView(this).apply {
-            textSize = 18f
+            textSize = sp(18f)
             setTextColor(Color.argb(220, 255, 255, 255))
         }
         clockCard.addView(time, LinearLayout.LayoutParams(-1, -2))
@@ -183,7 +183,7 @@ class RftvDreamService : DreamService() {
         content.addView(news, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp + 18)))
         content.addView(TextView(this).apply {
             text = "RFTV  ·  Экран ожидания"
-            textSize = 13f
+            textSize = sp(13f)
             gravity = Gravity.CENTER
             setTextColor(Color.argb(175, 255, 255, 255))
             setPadding(0, dp(12), 0, 0)
@@ -210,14 +210,14 @@ class RftvDreamService : DreamService() {
 
     private fun cardCaption(value: String) = TextView(this).apply {
         text = value
-        textSize = 11f
+        textSize = sp(11f)
         letterSpacing = 0.15f
         setTextColor(Color.argb(190, 255, 255, 255))
     }
 
     private fun cardValue(value: String) = TextView(this).apply {
         text = value
-        textSize = 22f
+        textSize = sp(22f)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER_VERTICAL
@@ -226,7 +226,7 @@ class RftvDreamService : DreamService() {
 
     private fun newsHeading(value: String) = TextView(this).apply {
         text = value
-        textSize = 20f
+        textSize = sp(20f)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         letterSpacing = 0.08f
         setTextColor(Color.WHITE)
@@ -235,14 +235,16 @@ class RftvDreamService : DreamService() {
 
     private fun newsValue(value: String) = TextView(this).apply {
         text = value
-        textSize = 17f
+        textSize = sp(17f)
         setTextColor(Color.WHITE)
         maxLines = 8
         setLineSpacing(dp(4).toFloat(), 1f)
         setPadding(dp(6), dp(6), dp(6), dp(6))
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int = RftvDesignSystem.px(this, value)
+
+    private fun sp(value: Float): Float = RftvDesignSystem.sp(this, value)
 
     private fun updateClock() {
         val now = Date()
