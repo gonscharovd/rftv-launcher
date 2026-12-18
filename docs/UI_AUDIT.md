@@ -1,9 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-18  
-Current baseline: `main` at `a8a5991fae1b7c6122f5ab5e26fbd407e6db21ad`; stable Release `v0.9.11` / versionCode 23 is published and installed by the owner.  
-Current feature branch: `ui/dock-catalog-controlcenter-polish`; PR #77 is open. Current task: compact Dock spacing and focus, add remote-driven Dock reorder/remove, make app catalog density adaptive, and correct Control Center glyph tint initialization.  
-Scope: preserve app launching, package visibility, settings persistence, DPAD navigation and focus return. Dock removal affects only Dock membership, not catalog visibility. Weather card layout remains awaiting product clarification.
+Current baseline: `main` at `81528f0edc3d16a05a09614802b4ba455a61f30d`; PR #77 merged. Stable Release `v0.9.11` / versionCode 23 remains latest; Main CI `50297985545` passed, Publisher `50298387733` skipped publication because versionCode 23 already exists.  
+Current feature branch: `ui/fullscreen-weather-forecast`. Current task: keep the existing Home weather pill unchanged and open a dedicated full-screen forecast window when it is activated. Release target is `v0.9.12` / versionCode 24.  
+Scope: preserve existing weather providers, shared cache/fallback, Home pill layout/action, theme palette, DPAD/Back navigation and all unrelated screens.
 
 ## 2. Existing design-system coverage
 
@@ -122,6 +122,15 @@ Severity describes visual consistency risk, not a runtime crash.
 - Root cause: `RftvControlIconView` defaults to the dark-theme white tint; `makeTile` only applied a theme-aware tint from the focus listener, so no correct resting tint was set at construction.
 - The initial tint is now assigned when each glyph is created. Subtitle labels are tagged and restored to the secondary semantic text color when focus leaves; focused states continue using the shared focus color.
 - Unit tests, lint, build and CI are pending. Physical light/dark theme verification remains outstanding.
+
+### UIA-17 — Full-screen weather forecast — IN PROGRESS
+
+- Owner clarified the desired behavior: the Home weather pill stays exactly as it is; selecting it opens a full-screen weather window, matching the previously discussed RFTV weather sketch.
+- The window uses the existing `RftvWeatherRepository`: Open-Meteo → MET Norway → wttr.in, shared 15-minute cache, and stale-cache fallback. Do not introduce a second provider stack or change the Home pill.
+- Current conditions are presented as a prominent hero: city, temperature, condition, feels-like temperature, humidity and wind. A five-day forecast is shown as five compact cards with day/date, a vector weather glyph, condition and max/min temperatures.
+- New `RftvWeatherIconView` draws simple vector glyphs for clear/partly-cloudy/cloud/fog/rain/snow/storm; this avoids OEM emoji-font differences and has no external image/network dependency.
+- `showPanel` now supports an opt-in full-screen layout. Only the weather screen uses it; other panels retain their previous dimensions. Back and the visible Back control both return Home.
+- Source/CI validation and physical TV acceptance are pending. The weather request is asynchronous and does not block panel opening; cached data renders immediately when available.
 
 ## 4. Test coverage inventory
 
