@@ -3026,14 +3026,14 @@ class MainActivity : Activity() {
         val updated = WallpaperCarouselPolicy.toggleEnabled(current, index, if (dark) darkWallpapers.size else lightWallpapers.size)
         if (dark) {
             darkCarouselEnabledWallpapers = updated.toMutableSet()
-            prefs.edit().putStringSet("wallpaper_dark_carousel_items", updated.map(Int::toString).toSet()).apply()
+            prefs.edit().putStringSet("wallpaper_dark_carousel_items", updated.map { it.toString() }.toMutableSet()).apply()
             if (wallpaperDark !in updated) {
                 wallpaperDark = WallpaperCarouselPolicy.nextEnabledIndex(wallpaperDark, updated, darkWallpapers.size)
                 prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
             }
         } else {
             lightCarouselEnabledWallpapers = updated.toMutableSet()
-            prefs.edit().putStringSet("wallpaper_light_carousel_items", updated.map(Int::toString).toSet()).apply()
+            prefs.edit().putStringSet("wallpaper_light_carousel_items", updated.map { it.toString() }.toMutableSet()).apply()
             if (wallpaperLight !in updated) {
                 wallpaperLight = WallpaperCarouselPolicy.nextEnabledIndex(wallpaperLight, updated, lightWallpapers.size)
                 prefs.edit().putInt("wallpaper_light", wallpaperLight).apply()
