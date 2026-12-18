@@ -1702,6 +1702,7 @@ class MainActivity : Activity() {
             elevation = dp(RftvDesignSystem.Elevation.CONTROL_CENTER_DP).toFloat()
             isFocusable = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            clipChildren = false
         }
         val header = TextView(this).apply {
             text = "Пункт управления"
@@ -1720,11 +1721,15 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             clipToPadding = false
+            setPadding(dp(RftvDesignSystem.Spacing.CONTROL_CENTER_PADDING), 0,
+                dp(RftvDesignSystem.Spacing.CONTROL_CENTER_PADDING), 0)
+            clipChildren = false
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             isFocusable = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            clipChildren = false
         }
 
         fun makeTile(icon: String, title: String, subtitle: String, metricPercent: Int? = null, action: () -> Unit): LinearLayout {
@@ -1757,9 +1762,8 @@ class MainActivity : Activity() {
                             RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                         RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
-                        if (focused) RftvDesignSystem.primaryText(darkTheme)
-                        else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE,
-                        if (focused) 2 else 1
+                        RftvDesignSystem.focusOutlineColor(darkTheme),
+                        if (focused) RftvDesignSystem.Size.FOCUS_OUTLINE_STROKE else 1
                     )
                     iconView.setTint(if (focused) RftvDesignSystem.controlCenterFocusedText(darkTheme)
                         else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_ICON)
@@ -1887,11 +1891,15 @@ class MainActivity : Activity() {
         // empty column on tall displays.
         val controlCenterHeight = minOf(availableControlCenterHeight, dp(480))
         val screenWidthDp = RftvDesignSystem.designScreenWidthUnits(this)
-        val controlCenterWidth = dp(RftvDesignSystem.controlCenterWidthDp(screenWidthDp))
+        val controlCenterRightInset = dp(RftvDesignSystem.Spacing.CONTROL_CENTER_RIGHT_INSET)
+        val desiredControlCenterWidth = dp(RftvDesignSystem.controlCenterWidthDp(screenWidthDp))
+        val availableControlCenterWidth = (resources.displayMetrics.widthPixels - controlCenterRightInset * 2)
+            .coerceAtLeast(dp(240))
+        val controlCenterWidth = minOf(desiredControlCenterWidth, availableControlCenterWidth)
         overlay.addView(card, FrameLayout.LayoutParams(
             controlCenterWidth,
             controlCenterHeight, Gravity.TOP or Gravity.RIGHT
-        ).apply { rightMargin = dp(28); topMargin = controlCenterTop })
+        ).apply { rightMargin = controlCenterRightInset; topMargin = controlCenterTop })
         perf.buildMs = SystemClock.elapsedRealtime() - buildStartedAt
         val layoutStartedAt = SystemClock.elapsedRealtime()
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -2927,9 +2935,7 @@ class MainActivity : Activity() {
         cornerRadius = dp(RftvDesignSystem.Radius.APP_ICON).toFloat()
         setStroke(
             dp(if (focused) RftvDesignSystem.Size.APP_ICON_FOCUS_STROKE else 1),
-            if (focused) {
-                if (isDarkTheme()) Color.WHITE else RftvDesignSystem.ColorTokens.APP_ICON_LIGHT_FOCUS_STROKE
-            } else Color.TRANSPARENT
+            if (focused) RftvDesignSystem.focusOutlineColor(isDarkTheme()) else Color.TRANSPARENT
         )
     }
 
