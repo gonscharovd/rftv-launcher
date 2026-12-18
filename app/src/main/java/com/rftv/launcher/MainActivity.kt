@@ -4182,8 +4182,9 @@ class MainActivity : Activity() {
             setPadding(dp(RftvDesignSystem.Spacing.XL), verticalInset, dp(RftvDesignSystem.Spacing.XL), verticalInset)
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
+        var header: LinearLayout? = null
         if (!isCatalog) {
-            val header = LinearLayout(this).apply {
+            header = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
@@ -4244,7 +4245,7 @@ class MainActivity : Activity() {
         // only for informational panels without focusable controls.
         body.post {
             if (isCatalog) return@post
-            if (!requestFirstFocusable(body)) header.getChildAt(1)?.requestFocus()
+            if (!requestFirstFocusable(body)) header?.getChildAt(1)?.requestFocus()
         }
     }
 
