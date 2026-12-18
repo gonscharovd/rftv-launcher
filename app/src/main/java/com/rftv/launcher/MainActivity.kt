@@ -1347,10 +1347,13 @@ class MainActivity : Activity() {
                     setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 }
             }
-            val iconView: View = glyphView ?: ImageView(this).apply {
+            val appImage = if (glyphView == null) ImageView(this).apply {
                 setImageDrawable(drawable)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = appIconImageMask()
+                clipToOutline = true
+            } else null
+            val iconView: View = glyphView ?: createAppIconFrame(appImage!!)
             val tileContent = FrameLayout(this).apply {
                 isFocusable = false
                 addView(iconView, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
@@ -1373,6 +1376,7 @@ class MainActivity : Activity() {
                 clipToOutline = true
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused, isDarkTheme())
+                    if (appImage != null && iconView is FrameLayout) setAppIconFocused(iconView, focused)
                     glyphView?.setTextColor(
                         if (focused) RftvDesignSystem.focusedText(isDarkTheme())
                         else RftvDesignSystem.primaryText(isDarkTheme())
@@ -1698,6 +1702,7 @@ class MainActivity : Activity() {
             elevation = dp(RftvDesignSystem.Elevation.CONTROL_CENTER_DP).toFloat()
             isFocusable = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            clipChildren = false
         }
         val header = TextView(this).apply {
             text = "Пункт управления"
@@ -1716,11 +1721,15 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             clipToPadding = false
+            setPadding(dp(RftvDesignSystem.Spacing.CONTROL_CENTER_PADDING), 0,
+                dp(RftvDesignSystem.Spacing.CONTROL_CENTER_PADDING), 0)
+            clipChildren = false
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             isFocusable = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            clipChildren = false
         }
 
         fun makeTile(icon: String, title: String, subtitle: String, metricPercent: Int? = null, action: () -> Unit): LinearLayout {
@@ -1753,9 +1762,8 @@ class MainActivity : Activity() {
                             RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                         RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
-                        if (focused) RftvDesignSystem.primaryText(darkTheme)
-                        else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE,
-                        if (focused) 2 else 1
+                        RftvDesignSystem.focusOutlineColor(darkTheme),
+                        if (focused) RftvDesignSystem.Size.FOCUS_OUTLINE_STROKE else 1
                     )
                     iconView.setTint(if (focused) RftvDesignSystem.controlCenterFocusedText(darkTheme)
                         else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_ICON)
@@ -1883,11 +1891,15 @@ class MainActivity : Activity() {
         // empty column on tall displays.
         val controlCenterHeight = minOf(availableControlCenterHeight, dp(480))
         val screenWidthDp = RftvDesignSystem.designScreenWidthUnits(this)
-        val controlCenterWidth = dp(RftvDesignSystem.controlCenterWidthDp(screenWidthDp))
+        val controlCenterRightInset = dp(RftvDesignSystem.Spacing.CONTROL_CENTER_RIGHT_INSET)
+        val desiredControlCenterWidth = dp(RftvDesignSystem.controlCenterWidthDp(screenWidthDp))
+        val availableControlCenterWidth = (resources.displayMetrics.widthPixels - controlCenterRightInset * 2)
+            .coerceAtLeast(dp(240))
+        val controlCenterWidth = minOf(desiredControlCenterWidth, availableControlCenterWidth)
         overlay.addView(card, FrameLayout.LayoutParams(
             controlCenterWidth,
             controlCenterHeight, Gravity.TOP or Gravity.RIGHT
-        ).apply { rightMargin = dp(28); topMargin = controlCenterTop })
+        ).apply { rightMargin = controlCenterRightInset; topMargin = controlCenterTop })
         perf.buildMs = SystemClock.elapsedRealtime() - buildStartedAt
         val layoutStartedAt = SystemClock.elapsedRealtime()
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -2833,6 +2845,14 @@ class MainActivity : Activity() {
             }
             val tiles = mutableListOf<View>()
             visibleApps.forEachIndexed { index, app ->
+                val icon = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    contentDescription = app.label
+                    isFocusable = false
+                    background = appIconImageMask()
+                    clipToOutline = true
+                }
+                val iconFrame = createAppIconFrame(icon)
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
@@ -2841,20 +2861,15 @@ class MainActivity : Activity() {
                     isClickable = true
                     tag = app.packageName
                     contentDescription = app.label
-                    background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused = false, dark = isDarkTheme())
+                    setBackgroundColor(Color.TRANSPARENT)
                     setPadding(dp(4), dp(3), dp(4), dp(3))
                     setOnFocusChangeListener { view, focused ->
-                        view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused, isDarkTheme())
+                        setAppIconFocused(iconFrame, focused)
                         RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
                         if (focused) catalogFocusedPackage = app.packageName
                     }
                     setOnClickListener { launchApp(app.packageName) }
                     setOnLongClickListener { showAppActions(app); true }
-                }
-                val icon = ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = app.label
-                    isFocusable = false
                 }
                 val label = TextView(this).apply {
                     text = app.label
@@ -2865,7 +2880,7 @@ class MainActivity : Activity() {
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setPadding(0, dp(3), 0, 0)
                 }
-                tile.addView(icon, LinearLayout.LayoutParams(dp(RftvDesignSystem.Size.CATALOG_APP_ICON), dp(RftvDesignSystem.Size.CATALOG_APP_ICON)))
+                tile.addView(iconFrame, LinearLayout.LayoutParams(dp(RftvDesignSystem.Size.CATALOG_APP_ICON), dp(RftvDesignSystem.Size.CATALOG_APP_ICON)))
                 tile.addView(label, LinearLayout.LayoutParams(-1, dp(32)))
                 val id = View.generateViewId()
                 tile.id = id
@@ -2897,6 +2912,35 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun appIconImageMask(): GradientDrawable = GradientDrawable().apply {
+        setColor(Color.TRANSPARENT)
+        cornerRadius = dp(RftvDesignSystem.Radius.APP_ICON).toFloat()
+    }
+
+    private fun createAppIconFrame(image: ImageView): FrameLayout = FrameLayout(this).apply {
+        isFocusable = false
+        clipChildren = false
+        clipToPadding = false
+        setPadding(dp(RftvDesignSystem.Size.APP_ICON_FRAME_INSET), dp(RftvDesignSystem.Size.APP_ICON_FRAME_INSET),
+            dp(RftvDesignSystem.Size.APP_ICON_FRAME_INSET), dp(RftvDesignSystem.Size.APP_ICON_FRAME_INSET))
+        background = appIconFocusSurface(false)
+        addView(image, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        tag = "rftv-app-icon-frame"
+    }
+
+    private fun appIconFocusSurface(focused: Boolean): GradientDrawable = GradientDrawable().apply {
+        setColor(Color.TRANSPARENT)
+        cornerRadius = dp(RftvDesignSystem.Radius.APP_ICON).toFloat()
+        setStroke(
+            dp(if (focused) RftvDesignSystem.Size.APP_ICON_FOCUS_STROKE else 1),
+            if (focused) RftvDesignSystem.focusOutlineColor(isDarkTheme()) else Color.TRANSPARENT
+        )
+    }
+
+    private fun setAppIconFocused(frame: View, focused: Boolean) {
+        frame.background = appIconFocusSurface(focused)
     }
 
     private fun loadCatalogIcon(packageId: String, target: ImageView) {

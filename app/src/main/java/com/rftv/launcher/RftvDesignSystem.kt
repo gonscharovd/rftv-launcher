@@ -31,6 +31,9 @@ internal object RftvDesignSystem {
         const val LIGHT_DOCK_STROKE = 0x8094A5B6.toInt()
         const val LIGHT_DOCK_TILE_FOCUSED = 0xFFE2EAF2.toInt()
         const val LIGHT_DOCK_TILE_FOCUSED_STROKE = 0xFF9AABBC.toInt()
+        const val APP_ICON_LIGHT_FOCUS_STROKE = 0xFF303B48.toInt()
+        const val FOCUS_OUTLINE_DARK = 0xFFE5EAF0.toInt()
+        const val FOCUS_OUTLINE_LIGHT = 0xFF303B48.toInt()
         const val DOCK_TOOLTIP_DARK_FILL = 0xEB1C1E24.toInt()
         const val DOCK_TOOLTIP_DARK_STROKE = 0x2EFFFFFF
         const val DOCK_TOOLTIP_DARK_TEXT = 0xFFFFFFFF.toInt()
@@ -287,6 +290,7 @@ internal object RftvDesignSystem {
         const val DOCK_SURFACE = 23
         const val DOCK_PILL = 76
         const val DOCK_TILE = 13
+        const val APP_ICON = 13
         const val CONTROL_CENTER_PANEL = 26
         const val CONTROL_CENTER_TILE = 28
         const val SCREENSAVER_DETAILS = 24
@@ -310,6 +314,9 @@ internal object RftvDesignSystem {
 
     object Size {
         const val DOCK_ICON = 26
+        const val APP_ICON_FRAME_INSET = 3
+        const val APP_ICON_FOCUS_STROKE = 2
+        const val FOCUS_OUTLINE_STROKE = 2
         const val DOCK_TILE_SIZE = 56
         const val DOCK_TILE_WIDTH = 118
         const val DOCK_TILE_HEIGHT = 122
@@ -444,6 +451,8 @@ internal object RftvDesignSystem {
     fun searchFieldFill(dark: Boolean): Int =
         if (dark) 0x30FFFFFF else 0xB8FFFFFF.toInt()
 
+    fun focusOutlineColor(dark: Boolean): Int = if (dark) ColorTokens.FOCUS_OUTLINE_DARK else ColorTokens.FOCUS_OUTLINE_LIGHT
+
     fun primaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_PRIMARY else ColorTokens.LIGHT_TEXT_PRIMARY
     fun secondaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_SECONDARY else ColorTokens.LIGHT_TEXT_SECONDARY
     fun mutedText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_MUTED else ColorTokens.LIGHT_TEXT_MUTED
@@ -523,9 +532,8 @@ internal object RftvDesignSystem {
             else -> intArrayOf(ColorTokens.LIGHT_INTERACTIVE_RESTING_TOP, ColorTokens.LIGHT_INTERACTIVE_RESTING_BOTTOM)
         },
         radiusDp,
-        if (dark) {
-            if (focused) ColorTokens.SETTINGS_NAV_FOCUSED_STROKE else ColorTokens.DOCK_SURFACE_STROKE
-        } else ColorTokens.LIGHT_GLASS_STROKE
+        if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_GLASS_STROKE,
+        if (focused) Size.FOCUS_OUTLINE_STROKE else 1
     )
 
     fun dockSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
@@ -570,7 +578,8 @@ internal object RftvDesignSystem {
             context,
             colors,
             Radius.SETTINGS_NAV,
-            if (dark) { if (focused) ColorTokens.SETTINGS_NAV_FOCUSED_STROKE else ColorTokens.DOCK_SURFACE_STROKE } else ColorTokens.LIGHT_GLASS_STROKE
+            if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_GLASS_STROKE,
+            if (focused) Size.FOCUS_OUTLINE_STROKE else 1
         )
     }
 
