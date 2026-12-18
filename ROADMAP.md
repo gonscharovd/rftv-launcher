@@ -8,7 +8,7 @@
 - Последний стабильный Release: v0.9.9 / versionCode 21. Изменения главного экрана подготовлены в main, следующий Release — v0.9.10 / versionCode 22; подписанный Release и Main CI для merge SHA ещё не подтверждены.
 - Постоянный Release signing certificate не менялся. PR #15 не затрагивался.
 - PR #72: часы Home переведены на системный `sans-serif-light`, 88sp; дата/день недели справа в две строки; 960×540 отступы. PR CI run `50287080328` — SUCCESS; merge SHA `ed178ea273ba831410d4f13fe2480c0ed24b4283`.
-- Текущая feature-ветка: `ui/unified-app-icons-focus-ring`.nding до установки подписанного Release через OTA и подтверждения владельца.
+- Текущая feature-ветка: `ui/unified-app-icons-focus-ring`; PR #74 открыт. CI run `50289412845` выявил Kotlin type mismatch в фоне плитки каталога; исправление готовится. Стабильный Release остаётся v0.9.9/versionCode 21. Физическая проверка новых изменений — только после подписанного Release через OTA.
 
 ## Текущая задача — каталог приложений 6×4
 
