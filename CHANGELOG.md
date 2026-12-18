@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — visual cohesion v1 (in progress)
+
+- Introduce a 960×540 resolution-independent design grid for Home, Dock, Control Center, Settings and screensaver surfaces; preserve Android user font scaling.
+- Refine translucent glass materials, backdrop tint/saturation, rim highlights, typography, focus scale and key TV-distance dimensions.
+- Keep existing screen structure, navigation, actions, settings and feature behavior unchanged.
+- Automated CI and physical TV validation are pending; these changes are not part of a stable Release yet.
+
+## 0.9.7 (2026-12-18) — stable Release
+
+- [Stable Release v0.9.7](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.7) published successfully; `draft=false`, `prerelease=false`.
+- PR #68 merged into main at `17273fc07aac5ec5bb003e312287e148bcf0d971`; Main CI `50230108037` and Publisher workflow `50230439274` succeeded.
+- APK: `com.rftv.launcher`, versionName `0.9.7`, versionCode `19`, 9,815,712 bytes; no native libraries (ABI-independent).
+- APK SHA-256: `efac8f3699b6ae56f9f919c33d987e9a2cde8a557eea3d404ca474bd38edf29c`.
+- Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (matches the permanent signing certificate).
+- Release contains `app-release.apk`, `app-release.apk.sha256`, `apk-metadata.txt`, and `signature.txt`; publisher verified the APK digest and size against the signed CI artifact.
+- Contains UIA-04 semantic Home weather photo-overlay tokens and the earlier Dock tooltip improvements. Physical visual acceptance is not confirmed; the owner reports that the current appearance remains unsatisfactory.
+
 ## 0.9.6 (2026-12-17) — stable Release
 
 - Fix Home glass-backdrop Bitmap ownership so scene switching cannot recycle an image while the blur worker is reading it.
