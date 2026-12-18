@@ -217,7 +217,7 @@ internal object RftvDesignSystem {
         const val HOME_WALLPAPER_RIGHT_INSET = 56
         const val HOME_WALLPAPER_DOCK_GAP = 38
         const val DOCK_CONTENT_PADDING = 10
-        const val DOCK_TILE_GAP = 10
+        const val DOCK_TILE_GAP = 4
         const val DOCK_EDGE_INSET = 13
         const val DOCK_CONTENT_HORIZONTAL_PADDING = 13
         const val DOCK_BOTTOM_INSET = 14
@@ -318,7 +318,7 @@ internal object RftvDesignSystem {
         const val APP_ICON_FOCUS_STROKE = 2
         const val FOCUS_OUTLINE_STROKE = 2
         const val DOCK_TILE_SIZE = 56
-        const val DOCK_TILE_WIDTH = 118
+        const val DOCK_TILE_WIDTH = 82
         const val DOCK_TILE_HEIGHT = 122
         const val DOCK_FOCUS_SCALE = 1.16f
         const val DATE_SHADOW_RADIUS = 10f
