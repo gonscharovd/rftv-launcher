@@ -1353,7 +1353,7 @@ class MainActivity : Activity() {
                 background = appIconImageMask()
                 clipToOutline = true
             } else null
-            val iconView: View = glyphView ?: createAppIconFrame(appImage!!, iconSize)
+            val iconView: View = glyphView ?: createAppIconFrame(appImage!!)
             val tileContent = FrameLayout(this).apply {
                 isFocusable = false
                 addView(iconView, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
@@ -2837,6 +2837,14 @@ class MainActivity : Activity() {
             }
             val tiles = mutableListOf<View>()
             visibleApps.forEachIndexed { index, app ->
+                val icon = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    contentDescription = app.label
+                    isFocusable = false
+                    background = appIconImageMask()
+                    clipToOutline = true
+                }
+                val iconFrame = createAppIconFrame(icon)
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
@@ -2855,14 +2863,6 @@ class MainActivity : Activity() {
                     setOnClickListener { launchApp(app.packageName) }
                     setOnLongClickListener { showAppActions(app); true }
                 }
-                val icon = ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    contentDescription = app.label
-                    isFocusable = false
-                    background = appIconImageMask()
-                    clipToOutline = true
-                }
-                val iconFrame = createAppIconFrame(icon, dp(RftvDesignSystem.Size.CATALOG_APP_ICON))
                 val label = TextView(this).apply {
                     text = app.label
                     textSize = sp(RftvDesignSystem.Size.CATALOG_APP_LABEL_SP)
@@ -2911,7 +2911,7 @@ class MainActivity : Activity() {
         cornerRadius = dp(RftvDesignSystem.Radius.APP_ICON).toFloat()
     }
 
-    private fun createAppIconFrame(image: ImageView, sizePx: Int): FrameLayout = FrameLayout(this).apply {
+    private fun createAppIconFrame(image: ImageView): FrameLayout = FrameLayout(this).apply {
         isFocusable = false
         clipChildren = false
         clipToPadding = false
