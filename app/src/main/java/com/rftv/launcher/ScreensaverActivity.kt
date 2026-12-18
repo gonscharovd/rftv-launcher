@@ -124,7 +124,7 @@ class ScreensaverActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val screenHeightDp = resources.configuration.screenHeightDp
+        val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(this)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
         val newsCardHeightDp = (screenHeightDp - 116 - topCardHeightDp).coerceIn(220, 620)
         val root = FrameLayout(this).apply {
@@ -165,14 +165,14 @@ class ScreensaverActivity : Activity() {
         val clockCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
         clock = TextView(this).apply {
             text = "00:00"
-            textSize = if (screenHeightDp < 760) 52f else RftvDesignSystem.Size.SCREENSAVER_CLOCK_TEXT_SP
+            textSize = sp(RftvDesignSystem.Size.SCREENSAVER_CLOCK_TEXT_SP)
             letterSpacing = -0.045f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             setShadowLayer(12f, 0f, 2f, Color.argb(150, 0, 0, 0))
         }
         date = TextView(this).apply {
-            textSize = 18f
+            textSize = sp(18f)
             setTextColor(Color.argb(220, 255, 255, 255))
             setPadding(0, dp(2), 0, 0)
         }
@@ -233,7 +233,7 @@ class ScreensaverActivity : Activity() {
         content.addView(newsRow, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp + 18)))
         content.addView(TextView(this).apply {
             text = "RFTV  ·  Нажмите любую кнопку, чтобы продолжить"
-            textSize = 13f
+            textSize = sp(13f)
             setTextColor(Color.argb(175, 255, 255, 255))
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, 0)
@@ -255,14 +255,14 @@ class ScreensaverActivity : Activity() {
 
     private fun cardCaption(value: String) = TextView(this).apply {
         text = value
-        textSize = 11f
+        textSize = sp(11f)
         letterSpacing = 0.15f
         setTextColor(Color.argb(190, 255, 255, 255))
     }
 
     private fun cardValue(value: String) = TextView(this).apply {
         text = value
-        textSize = 22f
+        textSize = sp(22f)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER_VERTICAL
@@ -271,7 +271,7 @@ class ScreensaverActivity : Activity() {
 
     private fun sectionHeading(value: String) = TextView(this).apply {
         text = value
-        textSize = 20f
+        textSize = sp(20f)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         letterSpacing = 0.08f
         setTextColor(Color.WHITE)
@@ -290,7 +290,7 @@ class ScreensaverActivity : Activity() {
 
     private fun newsItem(value: String): TextView = TextView(this).apply {
         text = value
-        textSize = 16f
+        textSize = sp(16f)
         setTextColor(Color.WHITE)
         maxLines = 4
         setLineSpacing(dp(3).toFloat(), 1f)
@@ -388,7 +388,9 @@ class ScreensaverActivity : Activity() {
         }
     }
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = RftvDesignSystem.px(this, value)
+
+    private fun sp(value: Float) = RftvDesignSystem.sp(this, value)
 
     companion object {
         fun launch(activity: Activity) {
