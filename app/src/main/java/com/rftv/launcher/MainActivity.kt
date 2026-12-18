@@ -1635,48 +1635,153 @@ class MainActivity : Activity() {
     }
 
     private fun showWeather() {
-        showPanel("Погода · прогноз на 5 дней") { body ->
-            val currentCard = TextView(this).apply {
-                text = "Челябинск · получаем текущие условия…"
-                textSize = sp(RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                setPadding(dp(26), dp(22), dp(26), dp(22))
-                background = RftvDesignSystem.cardSurface(this@MainActivity, isDarkTheme())
+        showPanel("Погода", fullScreen = true) { body ->
+            val darkTheme = isDarkTheme()
+            val primary = RftvDesignSystem.primaryText(darkTheme)
+            val secondary = RftvDesignSystem.secondaryText(darkTheme)
+            val hero = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = RftvDesignSystem.cardSurface(this@MainActivity, darkTheme)
+                setPadding(dp(28), dp(22), dp(28), dp(22))
+            }
+            val weatherIcon = RftvWeatherIconView(this, 3, primary)
+            hero.addView(weatherIcon, LinearLayout.LayoutParams(dp(96), dp(96)).apply {
+                rightMargin = dp(24)
+            })
+
+            val currentColumn = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            body.addView(currentCard, LinearLayout.LayoutParams(-1, -2))
-            body.addView(sectionLabel("ПРОГНОЗ НА БЛИЖАЙШИЕ ДНИ"))
-            val daysContainer = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
+            val placeText = TextView(this).apply {
+                text = "Челябинск"
+                textSize = sp(18f)
+                setTextColor(secondary)
             }
-            body.addView(daysContainer, LinearLayout.LayoutParams(-1, -2))
+            val temperatureText = TextView(this).apply {
+                text = "—°"
+                textSize = sp(68f)
+                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                setTextColor(primary)
+                includeFontPadding = false
+            }
+            val conditionText = TextView(this).apply {
+                text = "Получаем текущие условия…"
+                textSize = sp(20f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(primary)
+                maxLines = 2
+            }
+            currentColumn.addView(placeText)
+            currentColumn.addView(temperatureText)
+            currentColumn.addView(conditionText)
+            hero.addView(currentColumn, LinearLayout.LayoutParams(0, -2, 1.25f))
+
+            val metricsColumn = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(18), 0, 0, 0)
+            }
+            fun metricLine(label: String): TextView = TextView(this).apply {
+                text = label
+                textSize = sp(17f)
+                setTextColor(secondary)
+                setPadding(0, dp(5), 0, dp(5))
+                maxLines = 1
+            }
+            val feelsText = metricLine("Ощущается: —°")
+            val humidityText = metricLine("Влажность: —%")
+            val windText = metricLine("Ветер: —")
+            metricsColumn.addView(feelsText)
+            metricsColumn.addView(humidityText)
+            metricsColumn.addView(windText)
+            hero.addView(metricsColumn, LinearLayout.LayoutParams(0, -2, 1f))
+            body.addView(hero, LinearLayout.LayoutParams(-1, -2))
+
+            body.addView(sectionLabel("ПРОГНОЗ НА 5 ДНЕЙ"))
+            val forecastRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            body.addView(forecastRow, LinearLayout.LayoutParams(-1, -2))
+
+            val statusText = TextView(this).apply {
+                text = "Данные погоды загружаются…"
+                textSize = sp(13f)
+                setTextColor(secondary)
+                setPadding(dp(4), dp(12), dp(4), 0)
+            }
+            body.addView(statusText, LinearLayout.LayoutParams(-1, -2))
 
             fun render(snapshot: RftvWeatherRepository.Snapshot) {
-                currentCard.text = buildString {
-                    append("${snapshot.temperature}° · ")
-                    append(RftvWeatherRepository.weatherDescription(snapshot.code))
-                    append("\n${snapshot.place}")
-                    append("\nОщущается ${snapshot.feelsLike}° · ветер ${snapshot.wind} ${snapshot.windUnit}")
-                    if (snapshot.humidity > 0) append(" · влажность ${snapshot.humidity}%")
-                }
-                daysContainer.removeAllViews()
-                snapshot.days.forEachIndexed { index, day ->
-                    daysContainer.addView(infoCard(
-                        if (index == 0) "СЕГОДНЯ" else "ДЕНЬ ${index + 1}",
-                        day.label,
-                        "${RftvWeatherRepository.weatherDescription(day.code)} · ${day.minimum}° … ${day.maximum}°"
-                    ))
+                placeText.text = snapshot.place
+                temperatureText.text = "${snapshot.temperature}°"
+                conditionText.text = RftvWeatherRepository.weatherDescription(snapshot.code)
+                weatherIcon.setWeatherCode(snapshot.code)
+                feelsText.text = "Ощущается: ${snapshot.feelsLike}°"
+                humidityText.text = "Влажность: ${snapshot.humidity}%"
+                windText.text = "Ветер: ${snapshot.wind} ${snapshot.windUnit}"
+
+                forecastRow.removeAllViews()
+                snapshot.days.take(5).forEachIndexed { index, day ->
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        background = RftvDesignSystem.cardSurface(this@MainActivity, darkTheme)
+                        setPadding(dp(10), dp(14), dp(10), dp(14))
+                    }
+                    val dayName = TextView(this).apply {
+                        text = if (index == 0) "СЕГОДНЯ" else day.label.substringBefore(",").uppercase(Locale.getDefault())
+                        textSize = sp(13f)
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(secondary)
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                    }
+                    val dateText = TextView(this).apply {
+                        text = day.label.substringAfter(",", day.label).trim()
+                        textSize = sp(12f)
+                        setTextColor(secondary)
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                    }
+                    val dayIcon = RftvWeatherIconView(this, day.code, primary)
+                    val condition = TextView(this).apply {
+                        text = RftvWeatherRepository.weatherDescription(day.code)
+                        textSize = sp(13f)
+                        setTextColor(primary)
+                        gravity = Gravity.CENTER
+                        maxLines = 2
+                    }
+                    val temperatures = TextView(this).apply {
+                        text = "${day.maximum}°   ${day.minimum}°"
+                        textSize = sp(16f)
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(primary)
+                        gravity = Gravity.CENTER
+                    }
+                    card.addView(dayName, LinearLayout.LayoutParams(-1, -2))
+                    card.addView(dateText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+                    card.addView(dayIcon, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+                        topMargin = dp(8)
+                        bottomMargin = dp(8)
+                    })
+                    card.addView(condition, LinearLayout.LayoutParams(-1, dp(36)))
+                    card.addView(temperatures, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                    forecastRow.addView(card, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        if (index > 0) leftMargin = dp(10)
+                    })
                 }
                 val updated = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(snapshot.fetchedAt))
-                daysContainer.addView(infoCard("ИСТОЧНИК ДАННЫХ", snapshot.provider, "Обновлено в $updated"))
+                statusText.text = "Обновлено в $updated · ${snapshot.provider}"
             }
 
             val cached = RftvWeatherRepository.cached(this)
             if (cached != null) {
                 render(cached)
             } else {
-                daysContainer.addView(infoCard("ПРОГНОЗ", "Загрузка…", "Проверяем несколько независимых погодных источников"))
+                statusText.text = "Получаем прогноз из погодных источников…"
             }
 
             networkExecutor.execute {
@@ -1687,16 +1792,14 @@ class MainActivity : Activity() {
                     null
                 }
                 handler.post {
-                    if (isFinishing || page != "panel" || activePanelTitle != "Погода · прогноз на 5 дней") return@post
+                    if (isFinishing || page != "panel" || activePanelTitle != "Погода") return@post
                     if (result != null) {
                         render(result)
                     } else if (cached == null) {
-                        daysContainer.removeAllViews()
-                        daysContainer.addView(infoCard(
-                            "НЕТ СВЯЗИ",
-                            "Прогноз не получен",
-                            "Не удалось подключиться к Open-Meteo, MET Norway или wttr.in. Повторная попытка будет выполнена автоматически."
-                        ))
+                        conditionText.text = "Погода временно недоступна"
+                        statusText.text = "Нет подключения. Последние сохранённые данные появятся автоматически, когда сеть восстановится."
+                    } else {
+                        statusText.text = "Нет сети · показаны последние сохранённые данные"
                     }
                 }
             }
@@ -4295,7 +4398,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showPanel(title: String, content: (LinearLayout) -> Unit) {
+    private fun showPanel(title: String, fullScreen: Boolean = false, content: (LinearLayout) -> Unit) {
         val isCatalog = title == "Каталог приложений"
         val perf = if (isCatalog) beginOverlayPerf("app_catalog") else null
         val backdropSnapshot = perf?.let { captureBackdropSnapshot(it) }
@@ -4319,8 +4422,13 @@ class MainActivity : Activity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = RftvDesignSystem.panelSurface(this@MainActivity, isDarkTheme())
-            val verticalInset = if (isCatalog) dp(8) else dp(RftvDesignSystem.Spacing.LG)
-            setPadding(dp(RftvDesignSystem.Spacing.XL), verticalInset, dp(RftvDesignSystem.Spacing.XL), verticalInset)
+            val verticalInset = when {
+                fullScreen -> dp(20)
+                isCatalog -> dp(8)
+                else -> dp(RftvDesignSystem.Spacing.LG)
+            }
+            val horizontalInset = if (fullScreen) dp(28) else dp(RftvDesignSystem.Spacing.XL)
+            setPadding(horizontalInset, verticalInset, horizontalInset, verticalInset)
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
         var header: LinearLayout? = null
@@ -4336,30 +4444,40 @@ class MainActivity : Activity() {
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             }
             header.addView(heading, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.PANEL_HEADER_HEIGHT), 1f))
-            header.addView(glassButton("Закрыть  ✕") {
+            header.addView(glassButton(if (fullScreen) "Назад  ←" else "Закрыть  ✕") {
                 showHome()
             }, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.PANEL_CLOSE_HEIGHT)))
             shell.addView(header)
         }
 
         val scroll = ScrollView(this).apply {
-            isFillViewport = false
+            isFillViewport = fullScreen
             clipToPadding = false
+            isVerticalScrollBarEnabled = !fullScreen
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            if (isCatalog) setPadding(0, 0, 0, 0)
-            else setPadding(0, dp(RftvDesignSystem.Spacing.PANEL_BODY_TOP), 0, dp(RftvDesignSystem.Spacing.PANEL_BODY_BOTTOM))
+            when {
+                isCatalog -> setPadding(0, 0, 0, 0)
+                fullScreen -> setPadding(dp(8), dp(18), dp(8), dp(12))
+                else -> setPadding(0, dp(RftvDesignSystem.Spacing.PANEL_BODY_TOP), 0, dp(RftvDesignSystem.Spacing.PANEL_BODY_BOTTOM))
+            }
         }
         content(body)
         scroll.addView(body)
         shell.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(panelBackground, FrameLayout.LayoutParams(-1, -1))
-        root.addView(shell, FrameLayout.LayoutParams(
-            (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt(),
-            (resources.displayMetrics.heightPixels * if (isCatalog) RftvDesignSystem.Size.CATALOG_PANEL_HEIGHT_FRACTION else RftvDesignSystem.Size.SETTINGS_PANEL_HEIGHT_FRACTION).toInt(),
-            Gravity.CENTER
-        ))
+        val panelWidth = if (fullScreen) {
+            (resources.displayMetrics.widthPixels - dp(36)).coerceAtLeast(dp(280))
+        } else {
+            (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
+        }
+        val panelHeight = if (fullScreen) {
+            (resources.displayMetrics.heightPixels - dp(32)).coerceAtLeast(dp(240))
+        } else {
+            (resources.displayMetrics.heightPixels * if (isCatalog) RftvDesignSystem.Size.CATALOG_PANEL_HEIGHT_FRACTION else RftvDesignSystem.Size.SETTINGS_PANEL_HEIGHT_FRACTION).toInt()
+        }
+        root.addView(shell, FrameLayout.LayoutParams(panelWidth, panelHeight, Gravity.CENTER))
         if (perf != null) perf.buildMs = SystemClock.elapsedRealtime() - buildStartedAt
         val layoutStartedAt = if (perf != null) SystemClock.elapsedRealtime() else 0L
         setContentView(root)
