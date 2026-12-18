@@ -1519,7 +1519,10 @@ class MainActivity : Activity() {
         }
         updateDockReorderHint()
         buildDockContent()
-        dockContent.post { dockContent.findViewWithTag<View>(app.packageName)?.requestFocus() }
+        dockContent.post {
+            val target = dockContent.findViewWithTag<View>(app.packageName)
+            if (target?.requestFocus() != true) focusFirstApp()
+        }
     }
 
     private fun updateDockReorderHint() {
@@ -1538,7 +1541,10 @@ class MainActivity : Activity() {
         favoritePackages.add(to, packageId)
         buildDockContent()
         updateDockReorderHint()
-        dockContent.post { dockContent.findViewWithTag<View>(packageId)?.requestFocus() }
+        dockContent.post {
+            val target = dockContent.findViewWithTag<View>(packageId)
+            if (target?.requestFocus() != true) focusFirstApp()
+        }
     }
 
     private fun finishDockReorder(save: Boolean) {
@@ -1554,7 +1560,8 @@ class MainActivity : Activity() {
         dockReorderHint?.let { (it.parent as? ViewGroup)?.removeView(it) }
         buildDockContent()
         dockContent.post {
-            dockContent.findViewWithTag<View>(packageId)?.requestFocus() ?: focusFirstApp()
+            val target = dockContent.findViewWithTag<View>(packageId)
+            if (target?.requestFocus() != true) focusFirstApp()
         }
     }
 
