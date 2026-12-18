@@ -34,7 +34,7 @@
 5. [x] Добавлены unit tests для разрешений 720p/1080p/4K, density scaling, палитры и семантических цветов.
 6. [ ] Завершить source review, исправить найденные ошибки, выполнить unit tests, Android Lint и Debug build.
 7. [ ] Открыть PR, пройти один CI gate для итогового SHA и merge только при полном успехе.
-8. [ ] После merge подготовить versionName `0.9.8` / versionCode `20`, проверить постоянную подпись, signed APK, checksum и все assets; опубликовать stable Release только после полного gate.
+8. [x] Подготовить versionName `0.9.8` / versionCode `20` внутри PR #69. [ ] После merge проверить Main CI signed artifact, постоянную подпись, checksum и все assets; опубликовать stable Release только после полного gate.
 
 ### 2. OTA и визуальная проверка на ТВ — BLOCKED до v0.9.8
 
