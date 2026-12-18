@@ -136,7 +136,7 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Baseline: `MainActivity.kt` used a centered vertical stack, 132sp `sans-serif-medium` time and a single-line date.
 - Proposed implementation: system `sans-serif-light` typeface (Android Roboto Light; no proprietary SF Pro asset), 88sp time, 18sp two-line weekday/date, horizontal row anchored at 64/104 units on the 960×540 grid. Keep the existing white/photo-safe treatment with a restrained shadow.
 - Scope: only Home clock/date presentation and its design tokens; preserve the clock update cadence, locale formatting, wallpaper, weather, Dock, focus/navigation and settings.
-- Validation: source tests, lint, Debug build and CI are required; physical visual acceptance remains pending OTA and owner confirmation.
+- Validation: PR CI run `50287080328` passed (unit tests, Android Lint, Debug build and asset checks); Main CI signed artifact/Release verification and physical visual acceptance remain pending.
 
 
 ### UIA-10 — App catalog density and chrome — IN PROGRESS
