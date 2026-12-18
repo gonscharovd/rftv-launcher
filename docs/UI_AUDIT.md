@@ -88,7 +88,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Implementation: central 960×540 resolution scaling for layout and text; density-independent conversion while respecting user font scale; common scale in MainActivity, DockTooltipDrawable, screensaver Activity, DreamService and glass clock.
 - Material calibration: reduced opacity of dark panels/Settings/Control Center; brighter glass rim/highlights; increased backdrop saturation/brightness while retaining the existing asynchronous low-resolution blur; reduced excess backdrop tint; refined Dock, tile, Settings navigation and type sizes; unified generic/Dock/Control Center focus scales.
 - Semantic roles: navigation colors, search field fills, Home photo-edge/date/shadow, backdrop tint, metric progress and fallback colors moved into the design system. Intentional wallpaper and risk/status colors remain separate.
-- Scope guard: no screen tree, navigation order, feature, action, settings persistence or DPAD handler is intentionally changed.
+- Scope guard: no screen tree, navigation order, feature, app action or settings persistence is changed. Existing Dock SeekBar controls gain explicit DPAD_LEFT/RIGHT handling; focus navigation and surrounding navigation order remain unchanged.
 - Tests added/updated for 720p/1080p/4K scaling, density conversion, semantic navigation colors and backdrop alpha. CI has not yet run; no physical screenshot/acceptance is available. This item remains IN PROGRESS until CI and the next signed Release are checked on the TV.
 
 ### UIA-08 — Home clock must be independent of photographic scene — FIX IN PR #70
