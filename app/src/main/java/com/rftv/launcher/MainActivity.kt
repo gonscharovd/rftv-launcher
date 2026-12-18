@@ -149,7 +149,15 @@ class MainActivity : Activity() {
     private val wallpaperExecutor = Executors.newSingleThreadExecutor()
     private val glassBlurExecutor = Executors.newSingleThreadExecutor()
     private val glassBackdropColorFilter by lazy(LazyThreadSafetyMode.NONE) {
-        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(1.12f) })
+        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+            setSaturation(1.18f)
+            postConcat(android.graphics.ColorMatrix(floatArrayOf(
+                1.04f, 0f, 0f, 0f, 6f,
+                0f, 1.04f, 0f, 0f, 6f,
+                0f, 0f, 1.04f, 0f, 6f,
+                0f, 0f, 0f, 1f, 0f
+            )))
+        })
     }
     private val appIconExecutor = Executors.newFixedThreadPool(2)
     private val appIconCache = object : LruCache<String, Bitmap>(4 * 1024) {
@@ -1094,7 +1102,7 @@ class MainActivity : Activity() {
         root.addView(View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x3A000000, 0x08000000, 0x18000000, 0x92000000.toInt())
+                intArrayOf(0x32000000, 0x08000000, 0x14000000, 0x78000000.toInt())
             )
             isFocusable = false
         }, FrameLayout.LayoutParams(-1, -1))
@@ -1102,7 +1110,7 @@ class MainActivity : Activity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(46), dp(28), dp(46), 0)
+            setPadding(dp(RftvDesignSystem.Spacing.HOME_TOP_HORIZONTAL_INSET), dp(RftvDesignSystem.Spacing.HOME_TOP_INSET), dp(RftvDesignSystem.Spacing.HOME_TOP_HORIZONTAL_INSET), 0)
             clipChildren = false
             clipToPadding = false
         }
@@ -1117,7 +1125,7 @@ class MainActivity : Activity() {
             background = RftvDesignSystem.surface(
                 this@MainActivity,
                 weatherPillColors.restingFill,
-                26,
+                RftvDesignSystem.Radius.BUTTON,
                 weatherPillColors.restingStrokeAlpha
             )
             setPadding(dp(18), dp(10), dp(22), dp(10))
@@ -1131,7 +1139,7 @@ class MainActivity : Activity() {
                 view.background = RftvDesignSystem.surface(
                     this@MainActivity,
                     if (focused) colors.focusedFill else colors.restingFill,
-                    26,
+                    RftvDesignSystem.Radius.BUTTON,
                     if (focused) colors.focusedStrokeAlpha else colors.restingStrokeAlpha
                 )
                 val textColor = if (focused) colors.focusedText else colors.restingText
@@ -1142,24 +1150,24 @@ class MainActivity : Activity() {
         }
         homeWeatherText = TextView(this).apply {
             text = "Челябинск\nПолучаем погоду…"
-            textSize = RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP
+            textSize = sp(RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP)
             setTextColor(weatherPillColors.restingText)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 2
             setShadowLayer(4f, 0f, 1f, 0x66000000)
             isFocusable = false
         }
-        weatherPill.addView(weatherIcon, LinearLayout.LayoutParams(dp(30), dp(30)).apply {
+        weatherPill.addView(weatherIcon, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
             rightMargin = dp(12)
         })
         weatherPill.addView(homeWeatherText, LinearLayout.LayoutParams(-2, -2))
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(66)).apply {
+        top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(60)).apply {
             rightMargin = dp(12)
         })
         top.addView(glassButton("⚙") { showControlCenter() }.apply {
             tag = "rftv-control-center-trigger"
-        }, LinearLayout.LayoutParams(dp(62), dp(62)))
+        }, LinearLayout.LayoutParams(dp(60), dp(60)))
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         // The clock is the hero. No enclosing card: the photograph remains the visual surface.
@@ -1170,14 +1178,14 @@ class MainActivity : Activity() {
         }
         clockText = RftvGlassClockTextView(this).apply {
             text = "09:41"
-            textSize = RftvDesignSystem.Size.CLOCK_TEXT_SP
+            textSize = sp(RftvDesignSystem.Size.CLOCK_TEXT_SP)
             letterSpacing = RftvDesignSystem.Size.CLOCK_LETTER_SPACING
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             gravity = Gravity.CENTER
         }
         dateText = TextView(this).apply {
-            textSize = RftvDesignSystem.Size.DATE_TEXT_SP
+            textSize = sp(RftvDesignSystem.Size.DATE_TEXT_SP)
             letterSpacing = 0.025f
             setTextColor(0xE8FFFFFF.toInt())
             gravity = Gravity.CENTER
@@ -1222,7 +1230,7 @@ class MainActivity : Activity() {
         dock.addView(homeDockBackdropView, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
             // Keep the photographic blur visible; the final glass layer supplies tint and rim.
-            setBackgroundColor(Color.argb(76, 5, 11, 22))
+            setBackgroundColor(Color.argb(38, 5, 11, 22))
             isFocusable = false
         }, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
@@ -1250,7 +1258,7 @@ class MainActivity : Activity() {
         root.addView(dock, dockParams)
         dock.post { refreshDockGlassBackdrop() }
         dockTooltip = TextView(this).apply {
-            textSize = RftvDesignSystem.Size.TOOLTIP_TEXT_SP
+            textSize = sp(RftvDesignSystem.Size.TOOLTIP_TEXT_SP)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             val tooltipColors = RftvDesignSystem.dockTooltipColors(isDarkTheme())
             setTextColor(tooltipColors.text)
@@ -1291,8 +1299,7 @@ class MainActivity : Activity() {
     }
 
     private fun calculateDockWidthPx(tileCount: Int): Int {
-        val density = resources.displayMetrics.density
-        val screenWidthDp = (resources.displayMetrics.widthPixels / density).toInt()
+        val screenWidthDp = RftvDesignSystem.designScreenWidthUnits(this)
         val widthDp = DockWidthPolicy.widthDp(
             tileCount = tileCount,
             screenWidthDp = screenWidthDp,
@@ -1364,7 +1371,7 @@ class MainActivity : Activity() {
         fun addTile(label: String, packageName: String?, drawable: android.graphics.drawable.Drawable?, glyph: String? = null) {
             val labelView = TextView(this).apply {
                 text = label
-                textSize = RftvDesignSystem.Size.DOCK_LABEL_TEXT_SP
+                textSize = sp(RftvDesignSystem.Size.DOCK_LABEL_TEXT_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(RftvDesignSystem.labelOnGlass(isDarkTheme()))
                 gravity = Gravity.CENTER
@@ -1376,7 +1383,7 @@ class MainActivity : Activity() {
             val glyphView = glyph?.let {
                 TextView(this).apply {
                     text = it
-                    textSize = RftvDesignSystem.Size.DOCK_ACTION_GLYPH_TEXT_SP
+                    textSize = sp(RftvDesignSystem.Size.DOCK_ACTION_GLYPH_TEXT_SP)
                     gravity = Gravity.CENTER
                     setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 }
@@ -1553,7 +1560,7 @@ class MainActivity : Activity() {
         showPanel("Погода · прогноз на 5 дней") { body ->
             val currentCard = TextView(this).apply {
                 text = "Челябинск · получаем текущие условия…"
-                textSize = RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP
+                textSize = sp(RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(dp(26), dp(22), dp(26), dp(22))
@@ -1745,7 +1752,7 @@ class MainActivity : Activity() {
         }
         val header = TextView(this).apply {
             text = "Пункт управления"
-            textSize = RftvDesignSystem.Size.CONTROL_CENTER_HEADER_TEXT_SIZE_SP
+            textSize = sp(RftvDesignSystem.Size.CONTROL_CENTER_HEADER_TEXT_SIZE_SP)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(RftvDesignSystem.primaryText(darkTheme))
             gravity = Gravity.CENTER_VERTICAL
@@ -1826,7 +1833,7 @@ class MainActivity : Activity() {
             }
             labels.addView(TextView(this).apply {
                 text = title
-                textSize = RftvDesignSystem.Size.CONTROL_CENTER_TILE_TITLE_SP
+                textSize = sp(RftvDesignSystem.Size.CONTROL_CENTER_TILE_TITLE_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(RftvDesignSystem.primaryText(darkTheme))
                 maxLines = 1
@@ -1835,7 +1842,7 @@ class MainActivity : Activity() {
             })
             labels.addView(TextView(this).apply {
                 text = subtitle
-                textSize = RftvDesignSystem.Size.CONTROL_CENTER_TILE_SUBTITLE_SP
+                textSize = sp(RftvDesignSystem.Size.CONTROL_CENTER_TILE_SUBTITLE_SP)
                 setTextColor(if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_SUBTITLE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_SUBTITLE)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -1926,8 +1933,7 @@ class MainActivity : Activity() {
         // Keep the panel visually compact; it should not stretch into an oversized
         // empty column on tall displays.
         val controlCenterHeight = minOf(availableControlCenterHeight, dp(480))
-        val screenWidthDp = (resources.displayMetrics.widthPixels /
-            resources.displayMetrics.density).toInt()
+        val screenWidthDp = RftvDesignSystem.designScreenWidthUnits(this)
         val controlCenterWidth = dp(RftvDesignSystem.controlCenterWidthDp(screenWidthDp))
         overlay.addView(card, FrameLayout.LayoutParams(
             controlCenterWidth,
@@ -2018,7 +2024,7 @@ class MainActivity : Activity() {
                         }
                         card.addView(TextView(this).apply {
                             text = "#${record.openCount} · $title · ${if (record.temperature == "cold") "холодное" else "повторное"}"
-                            textSize = RftvDesignSystem.Size.DIAGNOSTICS_RECORD_TITLE_SP
+                            textSize = sp(RftvDesignSystem.Size.DIAGNOSTICS_RECORD_TITLE_SP)
                             typeface = Typeface.DEFAULT_BOLD
                             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                         })
@@ -2031,7 +2037,7 @@ class MainActivity : Activity() {
                         )
                         card.addView(TextView(this).apply {
                             text = details.joinToString("\n")
-                            textSize = RftvDesignSystem.Size.DIAGNOSTICS_BODY_SP
+                            textSize = sp(RftvDesignSystem.Size.DIAGNOSTICS_BODY_SP)
                             setTextColor(0xFFE4EAF2.toInt())
                             setPadding(0, dp(8), 0, 0)
                         })
@@ -2059,7 +2065,7 @@ class MainActivity : Activity() {
             body.addView(infoCard("RFTV LAUNCHER", "Версия $installedVersion · build $installedCode", "Android TV · package $packageName"))
             val status = TextView(this).apply {
                 text = otaStatus
-                textSize = RftvDesignSystem.Size.OTA_STATUS_SP
+                textSize = sp(RftvDesignSystem.Size.OTA_STATUS_SP)
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(dp(4), dp(8), dp(4), dp(8))
             }
@@ -2390,11 +2396,11 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 0)
         }
         sidebar.addView(TextView(this).apply {
-            text = "RFTV"; textSize = RftvDesignSystem.Size.SETTINGS_BRAND_TEXT_SP; typeface = Typeface.DEFAULT_BOLD
+            text = "RFTV"; textSize = sp(RftvDesignSystem.Size.SETTINGS_BRAND_TEXT_SP); typeface = Typeface.DEFAULT_BOLD
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme())); setPadding(dp(10), dp(4), dp(10), dp(2))
         })
         sidebar.addView(TextView(this).apply {
-            text = "НАСТРОЙКИ"; textSize = RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP; letterSpacing = .14f
+            text = "НАСТРОЙКИ"; textSize = sp(RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP); letterSpacing = .14f
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme())); setPadding(dp(10), 0, dp(10), dp(18))
         })
         // The navigation list must scroll independently on compact TV panels;
@@ -2422,7 +2428,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(TextView(this).apply {
-            text = "Настройки"; textSize = RftvDesignSystem.Size.SETTINGS_HEADER_TEXT_SP; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            text = "Настройки"; textSize = sp(RftvDesignSystem.Size.SETTINGS_HEADER_TEXT_SP); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val settingsCloseButton = glassButton("✕") { showHome() }.apply {
@@ -2440,7 +2446,7 @@ class MainActivity : Activity() {
         detailScroll.addView(detail)
         contentColumn.addView(detailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val settingsHintFooter = TextView(this).apply {
-            textSize = RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP
+            textSize = sp(RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP)
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             background = RftvDesignSystem.settingsHintSurface(this@MainActivity, isDarkTheme())
             maxLines = 1
@@ -2661,14 +2667,14 @@ class MainActivity : Activity() {
                 }
                 iconBox.addView(TextView(this@MainActivity).apply {
                     text = SettingsNavigationSpec.glyphFor(index)
-                    textSize = RftvDesignSystem.Size.SETTINGS_NAV_GLYPH_SP
+                    textSize = sp(RftvDesignSystem.Size.SETTINGS_NAV_GLYPH_SP)
                     gravity = Gravity.CENTER
                     setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
                 addView(iconBox, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) })
                 addView(TextView(this@MainActivity).apply {
                     text = section.first
-                    textSize = RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP
+                    textSize = sp(RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP)
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                     maxLines = 1
@@ -2683,7 +2689,7 @@ class MainActivity : Activity() {
             settingsNavViews += item
             navigationList.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
         }
-        val settingsScreenWidthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        val settingsScreenWidthDp = RftvDesignSystem.designScreenWidthUnits(this)
         val settingsSidebarWidth = dp(RftvDesignSystem.settingsSidebarWidthDp(settingsScreenWidthDp))
         shell.addView(sidebar, LinearLayout.LayoutParams(settingsSidebarWidth, -1).apply { rightMargin = dp(26) })
         shell.addView(contentColumn, LinearLayout.LayoutParams(0, -1, 1f))
@@ -2901,7 +2907,7 @@ class MainActivity : Activity() {
                 }
                 val label = TextView(this).apply {
                     text = app.label
-                    textSize = RftvDesignSystem.Size.CATALOG_APP_LABEL_SP
+                    textSize = sp(RftvDesignSystem.Size.CATALOG_APP_LABEL_SP)
                     setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                     gravity = Gravity.CENTER
                     maxLines = 2
@@ -2993,7 +2999,7 @@ class MainActivity : Activity() {
             val selected = homeSceneId == id
             val chip = TextView(this).apply {
                 text = if (selected) "✓  $title" else title
-                textSize = RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP
+                textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 gravity = Gravity.CENTER
@@ -3147,7 +3153,7 @@ class MainActivity : Activity() {
             item.addView(preview, LinearLayout.LayoutParams(dp(116), dp(66)))
             item.addView(TextView(this).apply {
                 text = if (index == selected) "✓  " + (index + 1) else (index + 1).toString()
-                textSize = RftvDesignSystem.Size.WALLPAPER_INDEX_SP
+                textSize = sp(RftvDesignSystem.Size.WALLPAPER_INDEX_SP)
                 gravity = Gravity.CENTER
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(0, dp(4), 0, 0)
@@ -3319,7 +3325,7 @@ class MainActivity : Activity() {
             val search = android.widget.EditText(this).apply {
                 hint = "Поиск по названию или package name"
                 setSingleLine(true)
-                textSize = RftvDesignSystem.Size.APP_SEARCH_TEXT_SP
+                textSize = sp(RftvDesignSystem.Size.APP_SEARCH_TEXT_SP)
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -3806,7 +3812,7 @@ class MainActivity : Activity() {
             val search = android.widget.EditText(this).apply {
                 hint = "Поиск по названию или package name"
                 setSingleLine(true)
-                textSize = RftvDesignSystem.Size.APP_SEARCH_TEXT_SP
+                textSize = sp(RftvDesignSystem.Size.APP_SEARCH_TEXT_SP)
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -3858,7 +3864,7 @@ class MainActivity : Activity() {
                     val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     val titleView = TextView(this).apply {
                         text = label
-                        textSize = RftvDesignSystem.Size.TV_PACKAGE_TITLE_SP
+                        textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_TITLE_SP)
                         setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                         maxLines = 1
                         isFocusable = true
@@ -3871,7 +3877,7 @@ class MainActivity : Activity() {
                     }
                     val detailView = TextView(this).apply {
                         text = "${app.packageName}\n${if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное" else "Пользовательское"} · ${when { suspended -> "Приостановлено системой"; disabled -> "Отключено"; else -> "Включено" }} · ${when { protected -> "Защищено"; owned != null -> "Изменено RFTV"; preview?.profileMatched == true -> "Есть справочный профиль"; else -> "Нет проверенного профиля" }} · ${if (preview?.decision?.requiresExplicitWarning == true) "Низкая уверенность / зависимости не проверены" else "Подробнее — OK"}"
-                        textSize = RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP
+                        textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP)
                         setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                         maxLines = 2
                     }
@@ -4229,7 +4235,7 @@ class MainActivity : Activity() {
         }
         val heading = TextView(this).apply {
             text = title
-            textSize = RftvDesignSystem.Size.PAGE_TITLE_SP
+            textSize = sp(RftvDesignSystem.Size.PAGE_TITLE_SP)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
         }
@@ -4610,13 +4616,13 @@ class MainActivity : Activity() {
         }
         card.addView(TextView(this).apply {
             text = title
-            textSize = RftvDesignSystem.Size.CARD_LABEL_SP
+            textSize = sp(RftvDesignSystem.Size.CARD_LABEL_SP)
             letterSpacing = 0.1f
             setTextColor(RftvDesignSystem.labelOnGlass(isDarkTheme()))
         })
         card.addView(TextView(this).apply {
             text = subtitle
-            textSize = RftvDesignSystem.Size.CARD_TITLE_SP
+            textSize = sp(RftvDesignSystem.Size.CARD_TITLE_SP)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             setPadding(0, dp(5), 0, 0)
@@ -4624,7 +4630,7 @@ class MainActivity : Activity() {
         if (detail.isNotEmpty()) {
             card.addView(TextView(this).apply {
                 text = detail
-                textSize = RftvDesignSystem.Size.CARD_BODY_SP
+                textSize = sp(RftvDesignSystem.Size.CARD_BODY_SP)
                 setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                 setPadding(0, dp(5), 0, 0)
             })
@@ -4639,7 +4645,7 @@ class MainActivity : Activity() {
     private fun sectionLabel(label: String): TextView =
         TextView(this).apply {
             text = label
-            textSize = RftvDesignSystem.Size.SECTION_TITLE_SP
+            textSize = sp(RftvDesignSystem.Size.SECTION_TITLE_SP)
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             setPadding(dp(2), dp(14), 0, dp(2))
         }
@@ -4682,14 +4688,14 @@ class MainActivity : Activity() {
         }
         tile.addView(TextView(this).apply {
             text = title
-            textSize = RftvDesignSystem.Size.CONTROL_TITLE_SP
+            textSize = sp(RftvDesignSystem.Size.CONTROL_TITLE_SP)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             maxLines = 1
         })
         tile.addView(TextView(this).apply {
             text = subtitle
-            textSize = RftvDesignSystem.Size.CONTROL_SUBTITLE_SP
+            textSize = sp(RftvDesignSystem.Size.CONTROL_SUBTITLE_SP)
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             maxLines = 1
         })
@@ -4699,7 +4705,7 @@ class MainActivity : Activity() {
     private fun glassButton(label: String, action: () -> Unit): TextView {
         return TextView(this).apply {
             text = label
-            textSize = RftvDesignSystem.Size.BUTTON_TEXT_SP
+            textSize = sp(RftvDesignSystem.Size.BUTTON_TEXT_SP)
             gravity = Gravity.CENTER
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             background = RftvDesignSystem.interactiveSurface(this@MainActivity, focused = false, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
@@ -4763,6 +4769,7 @@ class MainActivity : Activity() {
     private fun roundedGlass(color: Int, radius: Int): GradientDrawable =
         RftvDesignSystem.surface(this, color, radius)
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int = RftvDesignSystem.px(this, value)
+
+    private fun sp(value: Float): Float = RftvDesignSystem.sp(this, value)
 }
