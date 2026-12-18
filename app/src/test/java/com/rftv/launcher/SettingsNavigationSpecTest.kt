@@ -7,12 +7,12 @@ import org.junit.Test
 class SettingsNavigationSpecTest {
     @Test
     fun everySettingsSectionHasAnIcon() {
-        assertEquals(8, SettingsNavigationSpec.SECTION_GLYPHS.size)
+        assertEquals(5, SettingsNavigationSpec.SECTION_GLYPHS.size)
     }
 
     @Test
     fun missingFutureGlyphUsesSafeFallbackInsteadOfThrowing() {
-        assertEquals("•", SettingsNavigationSpec.glyphFor(8))
+        assertEquals("•", SettingsNavigationSpec.glyphFor(5))
     }
 
     @Test
@@ -22,7 +22,7 @@ class SettingsNavigationSpecTest {
 
     @Test
     fun nestedSettingsReturnTargetsAreStableAndUnique() {
-        assertEquals(8, SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size)
+        assertEquals(7, SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size)
         assertEquals(
             SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size,
             SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.toSet().size

@@ -2,7 +2,7 @@ package com.rftv.launcher
 
 /** Shared settings navigation model; prevents section/icon index drift. */
 internal object SettingsNavigationSpec {
-    val SECTION_GLYPHS = listOf("⌂", "◉", "▣", "◷", "▦", "▤", "ⓘ", "⚙")
+    val SECTION_GLYPHS = listOf("◉", "◷", "▦", "▤", "ⓘ")
 
     const val RETURN_APP_CATALOG = "settings:return:app-catalog"
     const val RETURN_HIDDEN_APPS = "settings:return:hidden-apps"
@@ -10,7 +10,6 @@ internal object SettingsNavigationSpec {
     const val RETURN_TV_CLEANUP = "settings:return:tv-cleanup"
     const val RETURN_TV_DISABLED = "settings:return:tv-disabled"
     const val RETURN_TV_LOG = "settings:return:tv-log"
-    const val RETURN_DIAGNOSTICS = "settings:return:diagnostics"
     const val RETURN_ABOUT = "settings:return:about"
 
     val SUBPAGE_RETURN_TAGS = listOf(
@@ -20,7 +19,6 @@ internal object SettingsNavigationSpec {
         RETURN_TV_CLEANUP,
         RETURN_TV_DISABLED,
         RETURN_TV_LOG,
-        RETURN_DIAGNOSTICS,
         RETURN_ABOUT
     )
 

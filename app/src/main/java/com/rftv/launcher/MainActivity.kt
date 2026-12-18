@@ -228,6 +228,8 @@ class MainActivity : Activity() {
     private var wallpaperDark = 0
     private var lightCarousel = false
     private var darkCarousel = false
+    private var lightCarouselEnabledWallpapers: MutableSet<Int> = (0 until 10).toMutableSet()
+    private var darkCarouselEnabledWallpapers: MutableSet<Int> = (0 until 10).toMutableSet()
     private var carouselIntervalMinutes = 5
     private var dockWidthPercent = 76
     private var dockTileCount = 3
@@ -316,11 +318,15 @@ class MainActivity : Activity() {
         override fun run() {
             if (page == "home") {
                 if (homeSceneId == "photos" && isDarkTheme() && darkCarousel) {
-                    wallpaperDark = (wallpaperDark + 1) % darkWallpapers.size
+                    wallpaperDark = WallpaperCarouselPolicy.nextEnabledIndex(
+                        wallpaperDark, darkCarouselEnabledWallpapers, darkWallpapers.size
+                    )
                     prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
                     applyWallpaper()
                 } else if (homeSceneId == "photos" && !isDarkTheme() && lightCarousel) {
-                    wallpaperLight = (wallpaperLight + 1) % lightWallpapers.size
+                    wallpaperLight = WallpaperCarouselPolicy.nextEnabledIndex(
+                        wallpaperLight, lightCarouselEnabledWallpapers, lightWallpapers.size
+                    )
                     prefs.edit().putInt("wallpaper_light", wallpaperLight).apply()
                     applyWallpaper()
                 }
@@ -368,7 +374,15 @@ class MainActivity : Activity() {
         ) ?: "auto"
         lightCarousel = prefs.getBoolean("wallpaper_light_carousel", false)
         darkCarousel = prefs.getBoolean("wallpaper_dark_carousel", false)
-        carouselIntervalMinutes = prefs.getInt("wallpaper_interval", 5).coerceIn(1, 60)
+        lightCarouselEnabledWallpapers = WallpaperCarouselPolicy.parseEnabledIndices(
+            prefs.getStringSet("wallpaper_light_carousel_items", null), lightWallpapers.size
+        ).toMutableSet()
+        darkCarouselEnabledWallpapers = WallpaperCarouselPolicy.parseEnabledIndices(
+            prefs.getStringSet("wallpaper_dark_carousel_items", null), darkWallpapers.size
+        ).toMutableSet()
+        carouselIntervalMinutes = prefs.getInt("wallpaper_interval", 5).let { saved ->
+            WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES.minByOrNull { kotlin.math.abs(it - saved) } ?: 5
+        }
         dockWidthPercent = prefs.getInt("dock_width", 76).coerceIn(65, 100)
         dockHeightDp = prefs.getInt("dock_height", 74).coerceIn(70, 110)
         screensaverTimeoutMinutes = prefs.getInt("screensaver_timeout_minutes", 15).coerceIn(0, 60)
@@ -2417,13 +2431,10 @@ class MainActivity : Activity() {
         }
         contentColumn.addView(settingsHintFooter, LinearLayout.LayoutParams(-1, dp(34)))
         val sections = listOf(
-            Triple("Обзор", "Быстрый доступ к настройкам", { showLauncherSettings() }),
-            Triple("Внешний вид", "Обои и визуальное оформление", { showAppearanceSettings() }),
-            Triple("Dock", "Размер и пропорции панели", { showDockSettings() }),
+            Triple("Внешний вид", "Тема, обои и панель Dock", { }),
             Triple("Заставка", "Таймер и экран ожидания", { showScreensaverSettings() }),
             Triple("Приложения", "Каталог, избранное и скрытые", { showAppSettings() }),
             Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager() }),
-            Triple("Диагностика", "Показатели открытия каталога и Control Center", { showDiagnosticsScreen() }),
             Triple("О системе", "Версия и OTA-обновления", { showAboutSystem() })
         )
         val navItems = mutableListOf<LinearLayout>()
@@ -2474,67 +2485,39 @@ class MainActivity : Activity() {
                 settingsReturnFocusTag = null
                 settingsDetailScrollY = 0
             }
-            selectedIndex = index
-            settingsSelectedIndex = index
-            settingsHintFooter.text = when (index) {
-                0 -> "Вверх/вниз — обзор · ОК — открыть · Назад — закрыть"
-                1 -> "Вверх/вниз — выбор обоев · ОК — применить · Назад — настройки"
-                2 -> "Вверх/вниз — параметры Dock · ОК — изменить · Назад — настройки"
-                3 -> "Вверх/вниз — интервал · ОК — выбрать · Назад — настройки"
-                4 -> "Вверх/вниз — приложения · ОК — открыть · Назад — настройки"
-                5 -> "Вверх/вниз — разделы ТВ · ОК — открыть · Назад — настройки"
-                6 -> "ОК — открыть диагностику · Назад — настройки"
-                else -> "ОК — открыть сведения и OTA · Назад — настройки"
+            selectedIndex = index.coerceIn(0, sections.lastIndex)
+            settingsSelectedIndex = selectedIndex
+            settingsHintFooter.text = when (selectedIndex) {
+                0 -> "Вверх/вниз — тема и обои · ОК — изменить · Назад — закрыть"
+                1 -> "Вверх/вниз — интервал · ОК — выбрать · Назад — настройки"
+                2 -> "Вверх/вниз — приложения · ОК — открыть · Назад — настройки"
+                3 -> "Вверх/вниз — разделы ТВ · ОК — открыть · Назад — настройки"
+                else -> "ОК — сведения и OTA · Назад — настройки"
             }
             refreshNavigation()
             detail.removeAllViews()
-            val section = sections[index]
-            val label = when (index) {
-                0 -> "ЦЕНТР НАСТРОЕК"; 1 -> "ВНЕШНИЙ ВИД"; 2 -> "ПАНЕЛЬ ПРИЛОЖЕНИЙ"
-                3 -> "ЭКРАН ОЖИДАНИЯ"; 4 -> "УПРАВЛЕНИЕ ПРИЛОЖЕНИЯМИ"
-                5 -> "ДИАГНОСТИКА УСТРОЙСТВА"; 6 -> "ДИАГНОСТИКА RFTV"; else -> "СИСТЕМА И ОБНОВЛЕНИЯ"
+            val section = sections[selectedIndex]
+            val label = when (selectedIndex) {
+                0 -> "ВНЕШНИЙ ВИД"
+                1 -> "ЭКРАН ОЖИДАНИЯ"
+                2 -> "УПРАВЛЕНИЕ ПРИЛОЖЕНИЯМИ"
+                3 -> "TV MANAGER"
+                else -> "СИСТЕМА И ОБНОВЛЕНИЯ"
             }
             detail.addView(infoCard(label, section.first, section.second))
-            when (index) {
-                0 -> {
-                    detail.addView(sectionLabel("БЫСТРЫЙ ДОСТУП"))
-                    for (target in 1..7) {
-                        val entry = sections[target]
-                        detail.addView(controlTile(entry.first, entry.second) {
-                            renderSection(target)
-                            navItems.getOrNull(target)?.requestFocus()
-                        }, LinearLayout.LayoutParams(-1, dp(66)).apply { bottomMargin = dp(8) })
-                    }
-                }
+            when (selectedIndex) {
+                0 -> addWallpaperSettings(detail)
                 1 -> {
-                    detail.addView(sectionLabel("ОБОИ И ОФОРМЛЕНИЕ"))
-                    addWallpaperSettings(detail)
-                }
-                2 -> {
-                    detail.addView(sectionLabel("ШИРИНА DOCK · $dockWidthPercent%"))
-                    detail.addView(settingSlider(65, 100, dockWidthPercent) { value ->
-                        dockWidthPercent = value
-                        prefs.edit().putInt("dock_width", value).apply()
-                        updateDockSize()
-                    })
-                    detail.addView(sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp"))
-                    detail.addView(settingSlider(70, 110, dockHeightDp) { value ->
-                        dockHeightDp = value
-                        prefs.edit().putInt("dock_height", value).apply()
-                        updateDockSize()
-                    })
-                }
-                3 -> {
                     detail.addView(sectionLabel("АВТОЗАПУСК ПОСЛЕ БЕЗДЕЙСТВИЯ"))
                     listOf(0, 5, 15, 30, 60).forEach { minutes ->
-                        val label = if (minutes == 0) "Отключено" else "$minutes минут"
+                        val optionLabel = if (minutes == 0) "Отключено" else "$minutes минут"
                         detail.addView(controlTile(
-                            if (screensaverTimeoutMinutes == minutes) "✓  $label" else label,
-                            if (screensaverTimeoutMinutes == minutes) "Текущий интервал" else "Запуск через $label"
+                            if (screensaverTimeoutMinutes == minutes) "✓  $optionLabel" else optionLabel,
+                            if (screensaverTimeoutMinutes == minutes) "Текущий интервал" else "Запуск через $optionLabel"
                         ) {
                             screensaverTimeoutMinutes = minutes
                             prefs.edit().putInt("screensaver_timeout_minutes", minutes).apply()
-                            renderSection(3)
+                            renderSection(1)
                             detail.post { requestFirstFocusable(detail) }
                         }, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(7) })
                     }
@@ -2542,7 +2525,7 @@ class MainActivity : Activity() {
                         openSettings("android.settings.DREAM_SETTINGS")
                     }, LinearLayout.LayoutParams(-1, dp(64)))
                 }
-                4 -> {
+                2 -> {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_APP_CATALOG,
                         "Каталог приложений",
@@ -2555,11 +2538,11 @@ class MainActivity : Activity() {
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(controlTile("Обновить список приложений", "Повторно прочитать установленные приложения Android") {
                         loadInstalledApps()
-                        renderSection(4)
+                        renderSection(2)
                         detail.post { requestFirstFocusable(detail) }
                     }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
-                5 -> {
+                3 -> {
                     val matchedProfiles = TvManagerProfiles.matchingProfiles()
                     detail.addView(infoCard(
                         "АНАЛИЗ УСТРОЙСТВА",
@@ -2587,13 +2570,6 @@ class MainActivity : Activity() {
                         "История действий TV Manager"
                     ) { showTvOperationLog() }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
-                6 -> {
-                    detail.addView(nestedSettingsTile(
-                        SettingsNavigationSpec.RETURN_DIAGNOSTICS,
-                        "Открыть диагностику",
-                        "Последние 10 открытий · память и скорость"
-                    ) { showDiagnosticsScreen() }, LinearLayout.LayoutParams(-1, dp(76)))
-                }
                 else -> {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_ABOUT,
@@ -2607,7 +2583,7 @@ class MainActivity : Activity() {
             if (firstRight != null) {
                 if (firstRight.id == View.NO_ID) firstRight.id = View.generateViewId()
                 navItems.forEach { it.nextFocusRightId = firstRight.id }
-                firstRight.nextFocusLeftId = navItems.getOrNull(index)?.id ?: View.NO_ID
+                firstRight.nextFocusLeftId = navItems.getOrNull(selectedIndex)?.id ?: View.NO_ID
                 firstRight.nextFocusUpId = settingsCloseButton.id
                 settingsCloseButton.nextFocusDownId = firstRight.id
             }
@@ -2676,43 +2652,6 @@ class MainActivity : Activity() {
             } else {
                 navItems.getOrNull(settingsSelectedIndex)?.requestFocus()
             }
-        }
-    }
-
-    private fun showAppearanceSettings() {
-        showPanel("Внешний вид и обои") { body ->
-            body.addView(infoCard(
-                "ОФОРМЛЕНИЕ RFTV",
-                "tvOS Glass",
-                "Полноэкранная фотографическая сцена, тёмное стекло, деликатные блики, пространственная глубина и выразительный фокус."
-            ))
-            addWallpaperSettings(body)
-            body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
-                LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(14) })
-        }
-    }
-
-    private fun showDockSettings() {
-        showPanel("Настройки Dock") { body ->
-            body.addView(infoCard(
-                "ПАНЕЛЬ ПРИЛОЖЕНИЙ",
-                "Размер и пропорции",
-                "Настройки применяются сразу на главном экране и сохраняются автоматически."
-            ))
-            body.addView(sectionLabel("ШИРИНА DOCK · $dockWidthPercent%"))
-            body.addView(settingSlider(65, 100, dockWidthPercent) { value ->
-                dockWidthPercent = value
-                prefs.edit().putInt("dock_width", value).apply()
-                updateDockSize()
-            })
-            body.addView(sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp"))
-            body.addView(settingSlider(70, 110, dockHeightDp) { value ->
-                dockHeightDp = value
-                prefs.edit().putInt("dock_height", value).apply()
-                updateDockSize()
-            })
-            body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
-                LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(18) })
         }
     }
 
@@ -2971,139 +2910,155 @@ class MainActivity : Activity() {
     }
 
     private fun addWallpaperSettings(body: LinearLayout) {
-        body.addView(sectionLabel("СЦЕНЫ tvOS"))
-        val activeSceneTitle = when (homeSceneId) {
-            "auto" -> "Автоматически · день / ночь"
-            "photos" -> "Фотообои · 20 фотографий"
-            else -> RftvHomeSceneSpec.find(homeSceneId)?.title ?: "Автоматически · день / ночь"
-        }
-        body.addView(infoCard(
-            "ГЛАВНЫЙ ЭКРАН",
-            activeSceneTitle,
-            "Авто переключает ночную и дневную сцены по теме. Фотообои сохраняют отдельные дневную и ночную карусели."
-        ))
-        val sceneChoices = listOf("auto" to "Авто", "photos" to "Фотообои") +
-            RftvHomeSceneSpec.ALL.map { it.id to it.title }
-        val sceneRow = LinearLayout(this).apply {
+        body.addView(sectionLabel("ТЕМА"))
+        val themeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             clipChildren = false
-            clipToPadding = false
         }
-        sceneChoices.forEach { (id, title) ->
-            val selected = homeSceneId == id
+        listOf(0 to "Светлая", 1 to "Тёмная", 2 to "Автоматически").forEach { (mode, title) ->
+            val selected = themeMode == mode
             val chip = TextView(this).apply {
                 text = if (selected) "✓  $title" else title
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 gravity = Gravity.CENTER
-                minWidth = dp(92)
-                setPadding(dp(14), 0, dp(14), 0)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                setPadding(dp(12), 0, dp(12), 0)
                 isFocusable = true
                 isClickable = true
                 background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                        this@MainActivity, focused || themeMode == mode, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
                     )
                 }
                 setOnClickListener {
-                    homeSceneId = id
-                    prefs.edit().putString("home_scene_id", id).apply()
-                    lastAppliedWallpaperKey = null
+                    themeMode = mode
+                    prefs.edit().putInt("theme_mode", themeMode).apply()
+                    activatePhotoWallpapers()
                     applyWallpaper()
                     showLauncherSettings()
                 }
             }
-            sceneRow.addView(chip, LinearLayout.LayoutParams(-2, dp(48)).apply {
-                rightMargin = dp(8)
+            themeRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (mode > 0) leftMargin = dp(8)
             })
         }
-        body.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            clipChildren = false
-            clipToPadding = false
-            addView(sceneRow)
-        }, LinearLayout.LayoutParams(-1, dp(56)))
-        body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · " + (wallpaperLight + 1) + "/10"))
-        body.addView(infoCard("СВЕТЛАЯ ТЕМА", "Обои " + (wallpaperLight + 1) + " из 10",
-            if (lightCarousel) "Режим: карусель · смена каждые " + carouselIntervalMinutes + " мин."
-            else "Режим: один выбранный фон"))
+        body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
+
+        body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size} · ${lightCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(false))
-        val dayActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        dayActions.addView(glassButton("◀") {
-            activatePhotoWallpapers()
-            wallpaperLight = (wallpaperLight - 1 + lightWallpapers.size) % lightWallpapers.size
-            prefs.edit().putInt("wallpaper_light", wallpaperLight).apply()
-            lastAppliedWallpaperKey = null
-            applyWallpaper()
-            showLauncherSettings()
-        }, LinearLayout.LayoutParams(dp(72), dp(48)))
-        dayActions.addView(glassButton("Следующий фон") {
-            activatePhotoWallpapers()
-            wallpaperLight = (wallpaperLight + 1) % lightWallpapers.size
-            prefs.edit().putInt("wallpaper_light", wallpaperLight).apply()
-            lastAppliedWallpaperKey = null
-            applyWallpaper()
-            showLauncherSettings()
-        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(8) })
-        body.addView(dayActions)
         body.addView(glassButton(if (lightCarousel) "Дневная карусель: ВКЛ" else "Дневная карусель: ВЫКЛ") {
             activatePhotoWallpapers()
             lightCarousel = !lightCarousel
             prefs.edit().putBoolean("wallpaper_light_carousel", lightCarousel).apply()
+            handler.removeCallbacks(carouselTask)
+            handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
             showLauncherSettings()
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
-        body.addView(sectionLabel("НОЧНЫЕ ОБОИ · " + (wallpaperDark + 1) + "/10"))
-        body.addView(infoCard("ТЁМНАЯ ТЕМА", "Обои " + (wallpaperDark + 1) + " из 10",
-            if (darkCarousel) "Режим: карусель · смена каждые " + carouselIntervalMinutes + " мин."
-            else "Режим: один выбранный фон"))
+        body.addView(sectionLabel("НОЧНЫЕ ОБОИ · ${wallpaperDark + 1}/${darkWallpapers.size} · ${darkCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(true))
-        val nightActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        nightActions.addView(glassButton("◀") {
-            activatePhotoWallpapers()
-            wallpaperDark = (wallpaperDark - 1 + darkWallpapers.size) % darkWallpapers.size
-            prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
-            lastAppliedWallpaperKey = null
-            applyWallpaper()
-            showLauncherSettings()
-        }, LinearLayout.LayoutParams(dp(72), dp(48)))
-        nightActions.addView(glassButton("Следующий фон") {
-            activatePhotoWallpapers()
-            wallpaperDark = (wallpaperDark + 1) % darkWallpapers.size
-            prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
-            lastAppliedWallpaperKey = null
-            applyWallpaper()
-            showLauncherSettings()
-        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(8) })
-        body.addView(nightActions)
         body.addView(glassButton(if (darkCarousel) "Ночная карусель: ВКЛ" else "Ночная карусель: ВЫКЛ") {
             activatePhotoWallpapers()
             darkCarousel = !darkCarousel
             prefs.edit().putBoolean("wallpaper_dark_carousel", darkCarousel).apply()
+            handler.removeCallbacks(carouselTask)
+            handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
             showLauncherSettings()
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
-        body.addView(sectionLabel("ИНТЕРВАЛ КАРУСЕЛИ · " + carouselIntervalMinutes + " мин."))
-        body.addView(settingSlider(1, 60, carouselIntervalMinutes) { value ->
-            carouselIntervalMinutes = value
-            prefs.edit().putInt("wallpaper_interval", value).apply()
+        body.addView(sectionLabel("ИНТЕРВАЛ СМЕНЫ ОБОЕВ"))
+        val intervalRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+        }
+        WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES.forEach { minutes ->
+            val selected = carouselIntervalMinutes == minutes
+            val chip = TextView(this).apply {
+                val intervalLabel = if (minutes == 60) "1 час" else "$minutes мин."
+                text = if (selected) "✓ $intervalLabel" else intervalLabel
+                textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                isFocusable = true
+                isClickable = true
+                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused || carouselIntervalMinutes == minutes,
+                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                    )
+                }
+                setOnClickListener {
+                    carouselIntervalMinutes = minutes
+                    prefs.edit().putInt("wallpaper_interval", minutes).apply()
+                    handler.removeCallbacks(carouselTask)
+                    handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
+                    showLauncherSettings()
+                }
+            }
+            intervalRow.addView(chip, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                if (minutes != 1) leftMargin = dp(6)
+            })
+        }
+        body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
+
+        body.addView(sectionLabel("ПАНЕЛЬ DOCK"))
+        body.addView(sectionLabel("ШИРИНА DOCK · $dockWidthPercent%"))
+        body.addView(settingSlider(65, 100, dockWidthPercent) { value ->
+            dockWidthPercent = value
+            prefs.edit().putInt("dock_width", value).apply()
+            updateDockSize()
         })
+        body.addView(sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp"))
+        body.addView(settingSlider(70, 110, dockHeightDp) { value ->
+            dockHeightDp = value
+            prefs.edit().putInt("dock_height", value).apply()
+            updateDockSize()
+        })
+    }
+
+    private fun toggleWallpaperCarouselItem(dark: Boolean, index: Int) {
+        val current = if (dark) darkCarouselEnabledWallpapers else lightCarouselEnabledWallpapers
+        val updated = WallpaperCarouselPolicy.toggleEnabled(current, index, if (dark) darkWallpapers.size else lightWallpapers.size)
+        if (dark) {
+            darkCarouselEnabledWallpapers = updated.toMutableSet()
+            prefs.edit().putStringSet("wallpaper_dark_carousel_items", updated.map { it.toString() }.toMutableSet()).apply()
+            if (wallpaperDark !in updated) {
+                wallpaperDark = WallpaperCarouselPolicy.nextEnabledIndex(wallpaperDark, updated, darkWallpapers.size)
+                prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
+            }
+        } else {
+            lightCarouselEnabledWallpapers = updated.toMutableSet()
+            prefs.edit().putStringSet("wallpaper_light_carousel_items", updated.map { it.toString() }.toMutableSet()).apply()
+            if (wallpaperLight !in updated) {
+                wallpaperLight = WallpaperCarouselPolicy.nextEnabledIndex(wallpaperLight, updated, lightWallpapers.size)
+                prefs.edit().putInt("wallpaper_light", wallpaperLight).apply()
+            }
+        }
+        lastAppliedWallpaperKey = null
+        applyWallpaper()
+        showLauncherSettings()
     }
 
     private fun wallpaperPicker(dark: Boolean): HorizontalScrollView {
         val palettes = if (dark) darkWallpapers else lightWallpapers
         val selected = if (dark) wallpaperDark else wallpaperLight
+        val enabled = if (dark) darkCarouselEnabledWallpapers else lightCarouselEnabledWallpapers
         val picker = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            clipChildren = false
+            clipToPadding = false
         }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
         }
         palettes.forEachIndexed { index, colors ->
             val item = LinearLayout(this).apply {
@@ -3112,15 +3067,12 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isFocusableInTouchMode = true
                 setPadding(dp(5), dp(5), dp(5), dp(5))
-                background = roundedGlass(
-                    if (index == selected) Color.argb(RftvDesignSystem.GlassAlpha.PALETTE_SELECTED, 255, 255, 255)
-                    else Color.argb(RftvDesignSystem.GlassAlpha.PALETTE_RESTING, 255, 255, 255), RftvDesignSystem.Radius.CARD
+                background = RftvDesignSystem.interactiveSurface(
+                    this@MainActivity, index == selected, RftvDesignSystem.Radius.CARD, isDarkTheme()
                 )
                 setOnFocusChangeListener { view, focused ->
-                    if (focused) view.background = roundedGlass(Color.argb(RftvDesignSystem.GlassAlpha.PALETTE_FOCUSED, 255, 255, 255), RftvDesignSystem.Radius.CARD)
-                    else view.background = roundedGlass(
-                        if (index == selected) Color.argb(RftvDesignSystem.GlassAlpha.PALETTE_SELECTED, 255, 255, 255)
-                        else Color.argb(RftvDesignSystem.GlassAlpha.PALETTE_RESTING, 255, 255, 255), RftvDesignSystem.Radius.CARD
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused || index == selected, RftvDesignSystem.Radius.CARD, isDarkTheme()
                     )
                 }
                 setOnClickListener {
@@ -3143,17 +3095,41 @@ class MainActivity : Activity() {
                     GradientDrawable.Orientation.TL_BR,
                     intArrayOf(colors[0], colors[1], colors[2])
                 ).apply { cornerRadius = dp(10).toFloat() }
+                isFocusable = false
             }
             loadPhoto(index, dark, preview, thumbnail = true)
             item.addView(preview, LinearLayout.LayoutParams(dp(116), dp(66)))
             item.addView(TextView(this).apply {
-                text = if (index == selected) "✓  " + (index + 1) else (index + 1).toString()
+                text = if (index == selected) "Выбраны · ${index + 1}" else "Обои ${index + 1}"
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_INDEX_SP)
                 gravity = Gravity.CENTER
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                setPadding(0, dp(4), 0, 0)
+                maxLines = 1
+                setPadding(0, dp(4), 0, dp(2))
             })
-            row.addView(item, LinearLayout.LayoutParams(dp(130), dp(100)).apply {
+            val isEnabled = index in enabled
+            val carouselToggle = TextView(this).apply {
+                text = if (isEnabled) "✓ В карусели" else "Исключено"
+                textSize = sp(RftvDesignSystem.Size.WALLPAPER_INDEX_SP)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                background = RftvDesignSystem.interactiveSurface(
+                    this@MainActivity, false, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                )
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                    )
+                }
+                setOnClickListener { toggleWallpaperCarouselItem(dark, index) }
+            }
+            item.addView(carouselToggle, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
+            row.addView(item, LinearLayout.LayoutParams(dp(138), dp(142)).apply {
                 rightMargin = dp(8)
             })
         }
