@@ -8,7 +8,7 @@
 - Последний stable Release: `v0.9.11` / versionCode 23. Пользователь установил его на ТВ. Он предшествует merge PR #77, поэтому текущие Dock/catalog/Control Center изменения ещё не доставлены через OTA.
 - Main CI `50297985545` для `81528f0edc3d16a05a09614802b4ba455a61f30d` завершился SUCCESS, включая Signed Release APK verification. Publisher `50298387733` завершился SUCCESS, но публикацию пропустил: versionCode 23 уже опубликован.
 - Постоянный сертификат Release SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Текущая feature-ветка: `ui/fullscreen-weather-forecast`; PR ещё не открыт.
+- Текущая feature-ветка: `ui/fullscreen-weather-forecast`; PR #78 открыт, текущий head будет обновлён после синхронизации этого статуса.
 - На main находятся изменения PR #77: компактный Dock, долгий OK для перемещения/удаления из Dock, адаптивный каталог и исправление иконок Control Center. PR CI `50297557659` и Main CI `50297985545` — SUCCESS. Физическая проверка этих изменений ожидает OTA.
 - Текущая задача: полноэкранное окно погоды по нажатию на существующую Home-плашку. Сама плашка и её отображение остаются прежними. Окно использует существующий погодный repository/cache/fallback и показывает текущие условия + прогноз на 5 дней.
 - Release target: `v0.9.12` / versionCode 24; версия подготовлена в текущей feature-ветке. Только один логический PR; полный CI и проверка постоянной подписи перед публикацией.
@@ -21,7 +21,7 @@
 3. [x] Создать feature-ветку от актуального main и подготовить versionName `0.9.12` / versionCode 24.
 4. [x] Реализовать полноэкранную стеклянную панель с крупной текущей температурой, погодной пиктограммой, ощущаемой температурой, влажностью, ветром и 5 дневными карточками.
 5. [x] Сохранить существующий Home pill, погодные источники, общий cache и fallback; сетевые запросы остаются на background executor.
-6. [ ] Source review, unit tests, Android Lint и Debug build; открыть PR и пройти CI на финальном SHA.
+6. [x] Выполнить source review и открыть PR #78; [ ] завершить unit tests, Android Lint, Debug build и CI на финальном SHA.
 7. [ ] После merge проверить Main CI и signed Release APK: package/versionCode/SDK/ABI/size/SHA-256/постоянный сертификат; проверить Publisher и stable Release assets.
 8. [ ] После OTA пользователь проверяет Home pill (без изменений), открытие fullscreen, данные/иконки/5-дневный прогноз, Back/DPAD, offline cache и сохранность настроек.
 
