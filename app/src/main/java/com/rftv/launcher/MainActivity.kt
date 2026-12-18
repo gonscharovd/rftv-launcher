@@ -2947,7 +2947,7 @@ class MainActivity : Activity() {
         }
         body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
 
-        body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size}"))
+        body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size} · ${lightCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(false))
         body.addView(glassButton(if (lightCarousel) "Дневная карусель: ВКЛ" else "Дневная карусель: ВЫКЛ") {
             activatePhotoWallpapers()
@@ -2958,7 +2958,7 @@ class MainActivity : Activity() {
             showLauncherSettings()
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
-        body.addView(sectionLabel("НОЧНЫЕ ОБОИ · ${wallpaperDark + 1}/${darkWallpapers.size}"))
+        body.addView(sectionLabel("НОЧНЫЕ ОБОИ · ${wallpaperDark + 1}/${darkWallpapers.size} · ${darkCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(true))
         body.addView(glassButton(if (darkCarousel) "Ночная карусель: ВКЛ" else "Ночная карусель: ВЫКЛ") {
             activatePhotoWallpapers()
@@ -2978,7 +2978,8 @@ class MainActivity : Activity() {
         WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES.forEach { minutes ->
             val selected = carouselIntervalMinutes == minutes
             val chip = TextView(this).apply {
-                text = if (selected) "✓ ${minutes}м" else "${minutes}м"
+                val intervalLabel = if (minutes == 60) "1 час" else "$minutes мин."
+                text = if (selected) "✓ $intervalLabel" else intervalLabel
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
@@ -3108,7 +3109,7 @@ class MainActivity : Activity() {
             })
             val isEnabled = index in enabled
             val carouselToggle = TextView(this).apply {
-                text = if (isEnabled) "✓ В карусели" else "＋ Не включать"
+                text = if (isEnabled) "✓ В карусели" else "Исключено"
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_INDEX_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
