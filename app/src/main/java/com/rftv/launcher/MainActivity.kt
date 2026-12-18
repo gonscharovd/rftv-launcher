@@ -2936,6 +2936,7 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     themeMode = mode
                     prefs.edit().putInt("theme_mode", themeMode).apply()
+                    activatePhotoWallpapers()
                     applyWallpaper()
                     showLauncherSettings()
                 }
@@ -2977,8 +2978,7 @@ class MainActivity : Activity() {
         WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES.forEach { minutes ->
             val selected = carouselIntervalMinutes == minutes
             val chip = TextView(this).apply {
-                text = if (selected) "✓
-${minutes}м" else "${minutes}м"
+                text = if (selected) "✓ ${minutes}м" else "${minutes}м"
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
