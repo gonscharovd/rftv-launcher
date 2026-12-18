@@ -2806,27 +2806,29 @@ class MainActivity : Activity() {
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
 
         showPanel("Каталог приложений") { body ->
-            body.addView(infoCard(
-                "УСТАНОВЛЕННЫЕ ПРИЛОЖЕНИЯ",
-                "${visibleApps.size} доступно",
-                "Нажми OK для запуска. Удерживай OK, чтобы изменить избранное или скрыть приложение."
-            ))
             if (visibleApps.isEmpty()) {
-                body.addView(infoCard("Каталог пуст", "Нет доступных приложений", "Обнови список приложений или проверь их установку в настройках Android."))
+                body.addView(TextView(this).apply {
+                    text = "Нет приложений"
+                    textSize = sp(16f)
+                    setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+                    gravity = Gravity.CENTER
+                    setPadding(dp(16), dp(32), dp(16), dp(32))
+                    isFocusable = false
+                }, LinearLayout.LayoutParams(-1, -2))
                 return@showPanel
             }
 
             val screenWidth = resources.displayMetrics.widthPixels
             val panelWidth = (screenWidth * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
-            val contentWidth = (panelWidth - dp(64)).coerceAtLeast(dp(420))
-            val columns = (contentWidth / dp(178)).coerceIn(3, 6)
+            val contentWidth = (panelWidth - dp(72)).coerceAtLeast(dp(420))
+            val columns = RftvDesignSystem.Grid.APP_CATALOG_COLUMNS
             val cellWidth = contentWidth / columns
             val grid = GridLayout(this).apply {
                 columnCount = columns
                 orientation = GridLayout.HORIZONTAL
                 useDefaultMargins = false
                 alignmentMode = GridLayout.ALIGN_BOUNDS
-                setPadding(dp(4), dp(8), dp(4), dp(12))
+                setPadding(dp(4), dp(2), dp(4), dp(2))
                 descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             }
             val tiles = mutableListOf<View>()
@@ -2840,7 +2842,7 @@ class MainActivity : Activity() {
                     tag = app.packageName
                     contentDescription = app.label
                     background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused = false, dark = isDarkTheme())
-                    setPadding(dp(8), dp(10), dp(8), dp(10))
+                    setPadding(dp(4), dp(3), dp(4), dp(3))
                     setOnFocusChangeListener { view, focused ->
                         view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused, isDarkTheme())
                         RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
@@ -2861,10 +2863,10 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(0, dp(8), 0, 0)
+                    setPadding(0, dp(3), 0, 0)
                 }
-                tile.addView(icon, LinearLayout.LayoutParams(dp(76), dp(76)))
-                tile.addView(label, LinearLayout.LayoutParams(-1, dp(42)))
+                tile.addView(icon, LinearLayout.LayoutParams(dp(RftvDesignSystem.Size.CATALOG_APP_ICON), dp(RftvDesignSystem.Size.CATALOG_APP_ICON)))
+                tile.addView(label, LinearLayout.LayoutParams(-1, dp(32)))
                 val id = View.generateViewId()
                 tile.id = id
                 tiles += tile
@@ -2873,8 +2875,8 @@ class MainActivity : Activity() {
                     GridLayout.spec(index % columns)
                 ).apply {
                     width = cellWidth
-                    height = dp(142)
-                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                    height = dp(RftvDesignSystem.Size.CATALOG_APP_TILE_HEIGHT)
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
                 loadCatalogIcon(app.packageName, icon)
             }
@@ -4153,7 +4155,8 @@ class MainActivity : Activity() {
     }
 
     private fun showPanel(title: String, content: (LinearLayout) -> Unit) {
-        val perf = if (title == "Каталог приложений") beginOverlayPerf("app_catalog") else null
+        val isCatalog = title == "Каталог приложений"
+        val perf = if (isCatalog) beginOverlayPerf("app_catalog") else null
         val backdropSnapshot = perf?.let { captureBackdropSnapshot(it) }
         releaseOverlayBackdrop()
         val buildStartedAt = if (perf != null) SystemClock.elapsedRealtime() else 0L
@@ -4175,7 +4178,8 @@ class MainActivity : Activity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = RftvDesignSystem.panelSurface(this@MainActivity, isDarkTheme())
-            setPadding(dp(RftvDesignSystem.Spacing.XL), dp(RftvDesignSystem.Spacing.LG), dp(RftvDesignSystem.Spacing.XL), dp(RftvDesignSystem.Spacing.LG))
+            val verticalInset = if (isCatalog) dp(8) else dp(RftvDesignSystem.Spacing.LG)
+            setPadding(dp(RftvDesignSystem.Spacing.XL), verticalInset, dp(RftvDesignSystem.Spacing.XL), verticalInset)
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
         val header = LinearLayout(this).apply {
@@ -4190,10 +4194,9 @@ class MainActivity : Activity() {
         }
         header.addView(heading, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.PANEL_HEADER_HEIGHT), 1f))
         header.addView(glassButton("Закрыть  ✕") {
-            if (title == "Каталог приложений") returnFocusToCatalogButton = true
             showHome()
         }, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.PANEL_CLOSE_HEIGHT)))
-        shell.addView(header)
+        if (!isCatalog) shell.addView(header)
 
         val scroll = ScrollView(this).apply {
             isFillViewport = false
@@ -4201,7 +4204,8 @@ class MainActivity : Activity() {
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(RftvDesignSystem.Spacing.PANEL_BODY_TOP), 0, dp(RftvDesignSystem.Spacing.PANEL_BODY_BOTTOM))
+            if (isCatalog) setPadding(0, 0, 0, 0)
+            else setPadding(0, dp(RftvDesignSystem.Spacing.PANEL_BODY_TOP), 0, dp(RftvDesignSystem.Spacing.PANEL_BODY_BOTTOM))
         }
         content(body)
         scroll.addView(body)
@@ -4209,7 +4213,7 @@ class MainActivity : Activity() {
         root.addView(panelBackground, FrameLayout.LayoutParams(-1, -1))
         root.addView(shell, FrameLayout.LayoutParams(
             (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt(),
-            (resources.displayMetrics.heightPixels * RftvDesignSystem.Size.SETTINGS_PANEL_HEIGHT_FRACTION).toInt(),
+            (resources.displayMetrics.heightPixels * if (isCatalog) RftvDesignSystem.Size.CATALOG_PANEL_HEIGHT_FRACTION else RftvDesignSystem.Size.SETTINGS_PANEL_HEIGHT_FRACTION).toInt(),
             Gravity.CENTER
         ))
         if (perf != null) perf.buildMs = SystemClock.elapsedRealtime() - buildStartedAt
@@ -4237,7 +4241,7 @@ class MainActivity : Activity() {
         // the panel usable immediately with a TV remote; fall back to Close
         // only for informational panels without focusable controls.
         body.post {
-            if (title == "Каталог приложений") return@post
+            if (isCatalog) return@post
             if (!requestFirstFocusable(body)) header.getChildAt(1)?.requestFocus()
         }
     }
