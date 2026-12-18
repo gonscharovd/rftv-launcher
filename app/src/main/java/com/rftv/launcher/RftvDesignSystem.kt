@@ -206,6 +206,9 @@ internal object RftvDesignSystem {
         const val XXL = 54
         const val HOME_TOP_INSET = 34
         const val HOME_TOP_HORIZONTAL_INSET = 48
+        const val HOME_CLOCK_LEFT_INSET = 64
+        const val HOME_CLOCK_TOP_INSET = 104
+        const val HOME_CLOCK_DATE_GAP = 18
         const val HOME_DOCK_HORIZONTAL_INSET = 54
         const val HOME_ACTION_GAP = 12
         const val HOME_WALLPAPER_RIGHT_INSET = 56
@@ -329,8 +332,8 @@ internal object RftvDesignSystem {
         const val APP_SEARCH_TEXT_SP = 16f
         const val TV_PACKAGE_TITLE_SP = 16f
         const val TV_PACKAGE_DETAIL_SP = 12f
-        const val CLOCK_TEXT_SP = 132f
-        const val DATE_TEXT_SP = 22f
+        const val CLOCK_TEXT_SP = 88f
+        const val DATE_TEXT_SP = 18f
         const val HOME_WEATHER_TEXT_SP = 19f
         const val PAGE_TITLE_SP = 29f
         const val CONTROL_CENTER_TITLE_SP = 21f
