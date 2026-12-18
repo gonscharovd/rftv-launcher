@@ -4453,7 +4453,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply {
             isFillViewport = fullScreen
             clipToPadding = false
-            isVerticalScrollBarEnabled = false
+            isVerticalScrollBarEnabled = !fullScreen
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
