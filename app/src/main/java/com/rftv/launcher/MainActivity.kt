@@ -234,6 +234,9 @@ class MainActivity : Activity() {
     private var dockWidthPercent = 76
     private var dockTileCount = 3
     private var dockHeightDp = 74
+    private var dockReorderPackage: String? = null
+    private var dockReorderOriginalOrder: List<String> = emptyList()
+    private var dockReorderHint: TextView? = null
     private var screensaverTimeoutMinutes = 15
     private val idleScreensaverTask = object : Runnable {
         override fun run() {
@@ -527,6 +530,15 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
+            if (dockReorderPackage != null) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_BACK -> { finishDockReorder(save = false); return true }
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { moveDockReorder(-1); return true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { moveDockReorder(1); return true }
+                    KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> { finishDockReorder(save = true); return true }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> return true
+                }
+            }
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (page == "home") {
                     val controlCenter = root.findViewWithTag<View>("rftv-control-center")
@@ -1214,7 +1226,9 @@ class MainActivity : Activity() {
             background = RftvDesignSystem.dockSurface(this@MainActivity, isDarkTheme())
             clipChildren = false
             clipToPadding = false
-            clipToOutline = true
+            clipToOutline = false
+            clipChildren = false
+            clipToPadding = false
             elevation = dp(20).toFloat()
         }
         homeDockBackdropView = ImageView(this).apply {
@@ -1318,9 +1332,10 @@ class MainActivity : Activity() {
     private fun buildDockContent() {
         dockContent.removeAllViews()
         val visibleApps = installedApps.filter { it.packageName !in hiddenPackages }
-        val favorites = visibleApps.filter { it.packageName in favoritePackages }
-        // Keep RFTV's favorites ordering and the dedicated All Apps entry.
-        val firstRow = favorites.ifEmpty { visibleApps }
+        val visibleByPackage = visibleApps.associateBy { it.packageName }
+        // Dock membership and ordering are explicit: removing the final app leaves
+        // the All Apps entry instead of silently repopulating the Dock.
+        val firstRow = favoritePackages.mapNotNull { visibleByPackage[it] }
         dockTileCount = firstRow.size + 1
         dockContent.addView(buildAppRow(firstRow), LinearLayout.LayoutParams(-1, dp(dockHeightDp)))
         dock.post { updateDockWidth(dockTileCount) }
@@ -1354,11 +1369,8 @@ class MainActivity : Activity() {
 
         fun addTile(label: String, packageName: String?, drawable: android.graphics.drawable.Drawable?, glyph: String? = null) {
             val glyphView = glyph?.let {
-                TextView(this).apply {
-                    text = it
-                    textSize = sp(RftvDesignSystem.Size.DOCK_ACTION_GLYPH_TEXT_SP)
-                    gravity = Gravity.CENTER
-                    setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                RftvControlIconView(this, it).apply {
+                    setTint(RftvDesignSystem.primaryText(isDarkTheme()))
                 }
             }
             val appImage = if (glyphView == null) ImageView(this).apply {
@@ -1384,26 +1396,39 @@ class MainActivity : Activity() {
                     dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_HORIZONTAL),
                     dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_BOTTOM)
                 )
-                background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused = false, dark = isDarkTheme())
+                setBackgroundColor(Color.TRANSPARENT)
                 clipChildren = false
                 clipToPadding = false
                 clipToOutline = true
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.dockTileSurface(this@MainActivity, focused, isDarkTheme())
                     if (appImage != null && iconView is FrameLayout) setAppIconFocused(iconView, focused)
-                    glyphView?.setTextColor(
+                    glyphView?.setTint(
                         if (focused) RftvDesignSystem.focusedText(isDarkTheme())
                         else RftvDesignSystem.primaryText(isDarkTheme())
                     )
-                    view.animate().scaleX(if (focused) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
-                        .scaleY(if (focused) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
-                        .translationY(if (focused) -dp(3).toFloat() else 0f)
+                    val floating = packageName != null && packageName == dockReorderPackage
+                    view.animate().scaleX(if (focused || floating) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
+                        .scaleY(if (focused || floating) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
+                        .translationY(if (floating) -dp(12).toFloat() else if (focused) -dp(3).toFloat() else 0f)
                         .setDuration(RftvDesignSystem.Motion.DOCK_FOCUS_DURATION_MS).start()
-                    view.elevation = if (focused) dp(RftvDesignSystem.Elevation.FOCUSED_TILE_DP).toFloat() else 0f
+                    view.elevation = if (focused || floating) dp(RftvDesignSystem.Elevation.FOCUSED_TILE_DP).toFloat() else 0f
                     // App names are shown only in the floating tooltip for the focused tile.
                     updateDockTooltip(label, focused, view)
                 }
                 setOnClickListener { packageName?.let(::launchApp) ?: showAppCatalog() }
+                if (packageName != null) {
+                    setOnLongClickListener {
+                        val app = items.firstOrNull { it.packageName == packageName }
+                        if (app != null) showDockAppActions(app)
+                        true
+                    }
+                    if (packageName == dockReorderPackage) {
+                        scaleX = RftvDesignSystem.Size.DOCK_FOCUS_SCALE
+                        scaleY = RftvDesignSystem.Size.DOCK_FOCUS_SCALE
+                        translationY = -dp(12).toFloat()
+                        elevation = dp(RftvDesignSystem.Elevation.FOCUSED_TILE_DP).toFloat()
+                    }
+                }
             }
             tile.addView(tileContent, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
             row.addView(tile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
@@ -1413,7 +1438,7 @@ class MainActivity : Activity() {
         }
 
         items.forEach { app -> addTile(app.label, app.packageName, app.icon) }
-        addTile("Все приложения", null, null, "▦")
+        addTile("Все приложения", null, null, "apps")
         scroll.addView(row, ViewGroup.LayoutParams(-2, tileHeight))
         return scroll
     }
@@ -1452,6 +1477,87 @@ class MainActivity : Activity() {
         val rowScroll = dockContent.getChildAt(0) as? HorizontalScrollView ?: return
         val row = rowScroll.getChildAt(0) as? LinearLayout ?: return
         row.getChildAt(0)?.requestFocus()
+    }
+
+    private fun showDockAppActions(app: TvApp) {
+        val actions = arrayOf("Переместить", "Убрать из Dock")
+        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+            .setTitle(app.label)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> startDockReorder(app)
+                    1 -> {
+                        favoritePackages.remove(app.packageName)
+                        persistAppLists()
+                        buildDockContent()
+                        dockContent.post { focusFirstApp() }
+                    }
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun startDockReorder(app: TvApp) {
+        if (app.packageName !in favoritePackages) return
+        dockReorderOriginalOrder = favoritePackages.toList()
+        dockReorderPackage = app.packageName
+        if (dockReorderHint == null) {
+            dockReorderHint = TextView(this).apply {
+                textSize = sp(14f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                gravity = Gravity.CENTER
+                setPadding(dp(18), dp(8), dp(18), dp(8))
+                background = RftvDesignSystem.cardSurface(this@MainActivity, isDarkTheme())
+                isFocusable = false
+            }
+        }
+        dockReorderHint?.let { hint ->
+            (hint.parent as? ViewGroup)?.removeView(hint)
+            root.addView(hint, FrameLayout.LayoutParams(-2, dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = dp(dockHeightDp + RftvDesignSystem.Spacing.DOCK_BOTTOM_INSET + 10)
+            })
+        }
+        updateDockReorderHint()
+        buildDockContent()
+        dockContent.post { dockContent.findViewWithTag<View>(app.packageName)?.requestFocus() }
+    }
+
+    private fun updateDockReorderHint() {
+        val packageId = dockReorderPackage ?: return
+        val position = favoritePackages.indexOf(packageId) + 1
+        dockReorderHint?.text = "Перемещение · $position из ${favoritePackages.size} · ◀ ▶ · OK сохранить · Назад отменить"
+    }
+
+    private fun moveDockReorder(delta: Int) {
+        val packageId = dockReorderPackage ?: return
+        val from = favoritePackages.indexOf(packageId)
+        if (from < 0) return
+        val to = (from + delta).coerceIn(0, favoritePackages.lastIndex)
+        if (to == from) return
+        favoritePackages.removeAt(from)
+        favoritePackages.add(to, packageId)
+        buildDockContent()
+        updateDockReorderHint()
+        dockContent.post { dockContent.findViewWithTag<View>(packageId)?.requestFocus() }
+    }
+
+    private fun finishDockReorder(save: Boolean) {
+        val packageId = dockReorderPackage ?: return
+        if (save) {
+            persistAppLists()
+        } else {
+            favoritePackages.clear()
+            favoritePackages.addAll(dockReorderOriginalOrder)
+        }
+        dockReorderPackage = null
+        dockReorderOriginalOrder = emptyList()
+        dockReorderHint?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        buildDockContent()
+        dockContent.post {
+            dockContent.findViewWithTag<View>(packageId)?.requestFocus() ?: focusFirstApp()
+        }
     }
 
     private fun nextWallpaper() {
@@ -1747,7 +1853,10 @@ class MainActivity : Activity() {
         }
 
         fun makeTile(icon: String, title: String, subtitle: String, metricPercent: Int? = null, action: () -> Unit): LinearLayout {
-            val iconView = RftvControlIconView(this@MainActivity, icon)
+            val iconView = RftvControlIconView(this@MainActivity, icon).apply {
+                setTint(if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON
+                    else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_ICON)
+            }
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1786,8 +1895,11 @@ class MainActivity : Activity() {
                         val child = labels.getChildAt(i)
                         if (child is TextView) child.setTextColor(
                             if (focused) RftvDesignSystem.controlCenterFocusedText(darkTheme)
-                            else if (child.tag == "metric" && darkTheme) RftvDesignSystem.ColorTokens.TEXT_PRIMARY
-                            else RftvDesignSystem.primaryText(darkTheme)
+                            else when (child.tag) {
+                                "subtitle" -> RftvDesignSystem.secondaryText(darkTheme)
+                                "metric" -> if (darkTheme) RftvDesignSystem.ColorTokens.TEXT_PRIMARY else RftvDesignSystem.primaryText(darkTheme)
+                                else -> RftvDesignSystem.primaryText(darkTheme)
+                            }
                         )
                     }
                     RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.CONTROL_CENTER_FOCUS_SCALE)
@@ -1814,7 +1926,8 @@ class MainActivity : Activity() {
             labels.addView(TextView(this).apply {
                 text = subtitle
                 textSize = sp(RftvDesignSystem.Size.CONTROL_CENTER_TILE_SUBTITLE_SP)
-                setTextColor(if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_SUBTITLE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_SUBTITLE)
+                setTextColor(RftvDesignSystem.secondaryText(darkTheme))
+                tag = "subtitle"
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
@@ -2772,7 +2885,10 @@ class MainActivity : Activity() {
             val screenWidth = resources.displayMetrics.widthPixels
             val panelWidth = (screenWidth * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
             val contentWidth = (panelWidth - dp(72)).coerceAtLeast(dp(420))
-            val columns = RftvDesignSystem.Grid.APP_CATALOG_COLUMNS
+            val columns = AppCatalogPolicy.columnsFor(visibleApps.size, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
+            val rows = AppCatalogPolicy.rowsFor(visibleApps.size, columns)
+            val tileHeight = AppCatalogPolicy.tileHeightUnits(rows)
+            val iconSize = AppCatalogPolicy.iconSizeUnits(tileHeight)
             val cellWidth = contentWidth / columns
             val grid = GridLayout(this).apply {
                 columnCount = columns
@@ -2819,7 +2935,7 @@ class MainActivity : Activity() {
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setPadding(0, dp(3), 0, 0)
                 }
-                tile.addView(iconFrame, LinearLayout.LayoutParams(dp(RftvDesignSystem.Size.CATALOG_APP_ICON), dp(RftvDesignSystem.Size.CATALOG_APP_ICON)))
+                tile.addView(iconFrame, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
                 tile.addView(label, LinearLayout.LayoutParams(-1, dp(32)))
                 val id = View.generateViewId()
                 tile.id = id
@@ -2829,7 +2945,7 @@ class MainActivity : Activity() {
                     GridLayout.spec(index % columns)
                 ).apply {
                     width = cellWidth
-                    height = dp(RftvDesignSystem.Size.CATALOG_APP_TILE_HEIGHT)
+                    height = dp(tileHeight)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
                 loadCatalogIcon(app.packageName, icon)
