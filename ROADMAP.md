@@ -8,9 +8,7 @@
 - Последний стабильный Release: v0.9.9 / versionCode 21. Изменения главного экрана подготовлены в main, следующий Release — v0.9.10 / versionCode 22; подписанный Release и Main CI для merge SHA ещё не подтверждены.
 - Постоянный Release signing certificate не менялся. PR #15 не затрагивался.
 - PR #72: часы Home переведены на системный `sans-serif-light`, 88sp; дата/день недели справа в две строки; 960×540 отступы. PR CI run `50287080328` — SUCCESS; merge SHA `ed178ea273ba831410d4f13fe2480c0ed24b4283`.
-- Текущая feature-ветка: `ui/app-catalog-dense-grid`, создана от merge SHA PR #72.
-- Текущая задача: каталог приложений — сетка 6 колонок, компактные плитки, убрать заголовок/кнопку закрытия и информационные подсказки; Back сохраняет закрытие каталога. Не менять логику запуска/избранного/скрытия/фокуса.
-- Физическая проверка часов и каталога остаётся pending до установки подписанного Release через OTA и подтверждения владельца.
+- Текущая feature-ветка: `ui/unified-app-icons-focus-ring`.nding до установки подписанного Release через OTA и подтверждения владельца.
 
 ## Текущая задача — каталог приложений 6×4
 
@@ -425,3 +423,12 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Scope: catalog presentation only. Preserve installed/hidden/favorite app logic, launch, long-OK actions, focus restore, DPAD grid navigation, Back close and scrolling beyond 24 apps.
 - Planned geometry: six columns, 56-unit icons, 100-unit tile height, 12sp labels, catalog-only taller panel without header.
 - Version remains 0.9.10 / versionCode 22; do not increment again for this same unreleased delivery.
+
+
+### 2026-12-18 — Unified app icons and focus ring — IN PROGRESS
+- Owner request: app icons in Dock and the full app catalog should share a consistent iOS-like square size and rounded corners. The focused app icon itself must have a clear white outline in dark theme and dark outline in light theme.
+- Baseline: PR #73 (catalog 6-column layout and removal of header/close/help chrome) merged at `1a87024841882f404758a53e4f304c065be2455a`; PR CI run `50288726102` SUCCESS. Main CI for merge SHA is pending confirmation.
+- Feature branch: `ui/unified-app-icons-focus-ring`.
+- Implementation: shared rounded image mask and frame in Dock/catalog; equal icon geometry; theme-aware 2-unit outline on the focused app only. Preserve DPAD, OK, long-OK, launch, scrolling, tooltip and focus restore.
+- No weather-window redesign has been implemented yet; it remains a separate approved task. Do not claim it is delivered.
+- Validation: source review, unit tests, Android Lint, Debug build and CI required. Debug APK is CI-only; TV physical acceptance only after signed Release OTA and owner confirmation.
