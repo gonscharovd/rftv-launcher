@@ -488,12 +488,6 @@ class MainActivity : Activity() {
         homeSceneForegroundView?.setImageDrawable(null)
         homeSceneBackgroundView = null
         homeSceneForegroundView = null
-        if (::clockText.isInitialized) {
-            (clockText as? RftvGlassClockTextView)?.apply {
-                setGlassTexture(null)
-                setDarkText(false)
-            }
-        }
         loadedHomeScene?.recycle()
         loadedHomeScene = null
         wallpaperExecutor.shutdownNow()
@@ -766,10 +760,6 @@ class MainActivity : Activity() {
         homeSceneBackgroundView?.visibility = View.VISIBLE
         homeSceneForegroundView?.visibility = if (scene.foreground != null) View.VISIBLE else View.GONE
         wallpaperView.visibility = View.GONE
-        (clockText as? RftvGlassClockTextView)?.apply {
-            setGlassTexture(scene.glass)
-            setDarkText(scene.darkClock)
-        }
     }
 
     private fun releaseHomeScene() {
@@ -780,11 +770,6 @@ class MainActivity : Activity() {
         homeSceneBackgroundView?.visibility = View.GONE
         homeSceneForegroundView?.visibility = View.GONE
         if (::wallpaperView.isInitialized) wallpaperView.visibility = View.VISIBLE
-        (clockText as? RftvGlassClockTextView)?.apply {
-            setGlassTexture(null)
-            // Preserve contrast for the currently visible photo while the next image loads.
-            setDarkText(photoClockDarkText)
-        }
         loadedHomeScene?.recycle()
         loadedHomeScene = null
         activeGlassBackdropKey = null
@@ -940,7 +925,6 @@ class MainActivity : Activity() {
                     target.contentDescription = "${photo.title} — ${photo.author}"
                     if (target === wallpaperView && adaptiveClockDarkText != null) {
                         photoClockDarkText = adaptiveClockDarkText
-                        (clockText as? RftvGlassClockTextView)?.setDarkText(adaptiveClockDarkText)
                     }
                     if (target === wallpaperView) refreshGlassBackdrop()
                 } else if (failure) {
@@ -1176,13 +1160,16 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             isFocusable = false
         }
-        clockText = RftvGlassClockTextView(this).apply {
+        clockText = TextView(this).apply {
             text = "09:41"
             textSize = sp(RftvDesignSystem.Size.CLOCK_TEXT_SP)
-            letterSpacing = RftvDesignSystem.Size.CLOCK_LETTER_SPACING
-            setTextColor(RftvDesignSystem.ColorTokens.TEXT_PRIMARY)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            letterSpacing = -0.025f
+            setTextColor(0xFFF9FBFF.toInt())
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
+            includeFontPadding = false
+            // A standalone, readable clock: no wallpaper texture, glass gradient or outline.
+            setShadowLayer(dp(7).toFloat(), 0f, dp(2).toFloat(), 0x99000000.toInt())
         }
         dateText = TextView(this).apply {
             textSize = sp(RftvDesignSystem.Size.DATE_TEXT_SP)
@@ -1212,6 +1199,8 @@ class MainActivity : Activity() {
             contentDescription = "Прозрачный передний план сцены"
         }
         root.addView(homeSceneForegroundView, FrameLayout.LayoutParams(-1, -1))
+        // Scene foreground belongs behind the clock; it must never mask the digits.
+        heroFrame.bringToFront()
         applyWallpaper()
 
         dock = FrameLayout(this).apply {
