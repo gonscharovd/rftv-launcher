@@ -1,7 +1,7 @@
 # RFTV UI inventory and first-pass design audit
 
-Audit date: 2026-12-17  
-Inventory baseline: `main` at `83afd8f31251eb43abb80c829579f2320e95ed86` (after PR #66 merge). UIA-01 is merged and complete. UIA-04 is implemented in PR #67 on `feature/uia-04-home-weather-photo-overlay` (source commit `971f3e81fb951dfe643cfff20450ee61ab6f733f`; verification checkpoint `6812f6598e1a9d2b8c7c8fa7ed46b1b837e78c12`). PR CI `50054894718` and push CI `50054887276` passed unit tests, Android Lint, Debug build/metadata and 20 wallpaper checks. Signed Release job was skipped as expected for a PR. Stable Release v0.9.6/versionCode 18 remains current. No physical display inspection was performed.  
+Audit date: 2026-12-18  
+Inventory baseline: `main` at `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab` (after PR #67 merge). UIA-01 through UIA-04 are implemented in main. PR #67 merge SHA is `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`; PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI included Source tests and Debug verification plus Signed Release APK verification. The verified main APK was versionName `0.9.6` / versionCode `18`, package `com.rftv.launcher`, ABI-independent, SHA-256 `c6963f7fb3f2f7a099ac90b547266e7d0a2ef047f1785967e5ce71c5ab891b15`, signed with the persistent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Stable Release v0.9.6/versionCode 18 remains current pending v0.9.7 release preparation. No physical display inspection was performed.  
 Scope: source-level inventory and static theme/token review. No physical display inspection was performed. No production code was changed by this audit.
 
 ## 1. Application entry points and screen map
@@ -89,7 +89,7 @@ The system is substantial, but not yet universal: some drawable/resource and Hom
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`), PR CI `50035906058` and main CI `50036340303` success; **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`), CI `50021086845`; **UIA-03 fixed** by PR #61, merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`, CI `50028855355`. **UIA-04 implemented / CI verified** in PR #67, source commit `971f3e81fb951dfe643cfff20450ee61ab6f733f`; verification checkpoint `6812f6598e1a9d2b8c7c8fa7ed46b1b837e78c12`; PR CI `50054894718` and push CI `50054887276` passed. Physical TV visual/DPAD acceptance remains outstanding. UIA-05 and UIA-06 remain open. No physical TV validation is implied.
+Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`); **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); **UIA-03 fixed** by PR #61 (`a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); **UIA-04 fixed** by PR #67 (merge `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`). PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI verified the signed Release APK. Physical TV visual/DPAD acceptance remains outstanding. UIA-05 and UIA-06 are deferred audit items, not release blockers. No physical TV validation is implied.
 
 Severity describes visual consistency risk, not a runtime crash.
 
@@ -123,7 +123,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Evidence on main baseline `83afd8f31251eb43abb80c829579f2320e95ed86`: resting surface `0x7A171B22`, focused surface `0xC8FFFFFF`, white resting text/icon and fixed near-black focused text/icon are inline in the Home focus listener.
 - Impact: the weather action stays dark-glass regardless of selected light/dark theme while surrounding Home/Dock surfaces change. The pill must remain a translucent photo-overlay action, not become an opaque card.
 - Priority: P2.
-- Implementation in PR #67 on `feature/uia-04-home-weather-photo-overlay` (source commit `971f3e81fb951dfe643cfff20450ee61ab6f733f`): explicit light/dark resting/focused fill, stroke-alpha and text tokens are defined in `RftvDesignSystem`; label and icon share the resolved state color. `HomeWeatherPillThemeTest` verifies token mapping, translucent fills and WCAG AA contrast after compositing over black and white photo extremes. Existing 26dp radius, 66dp height, padding, click action, focus scale and listener behavior are preserved. PR CI `50054894718` and push CI `50054887276` passed unit tests, Android Lint, Debug build/metadata and all 20 wallpaper checks; Signed Release verification was skipped as expected for a PR. Physical TV visual/DPAD acceptance remains outstanding.
+- Implemented and merged by PR #67, merge SHA `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab` (feature source commit `2925e94147c25828cb0640c3aefb82fd0991929b`). Explicit light/dark resting/focused fill, stroke-alpha and text tokens are defined in `RftvDesignSystem`; label and icon share the resolved state color. `HomeWeatherPillThemeTest` verifies token mapping, translucent fills and WCAG AA contrast after compositing over black and white photo extremes. Existing 26dp radius, 66dp height, padding, click action, focus scale and listener behavior are preserved. Also fixed multiline weather placeholder newline behavior. PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI verified the signed Release APK; stable v0.9.6 still needs the versionCode bump/release path to deliver this change to the TV. Physical TV visual/DPAD acceptance remains outstanding.
 
 ### UIA-05 — Remaining one-off color literals need role classification
 
@@ -158,10 +158,10 @@ There are no instrumented/UI screenshot tests in the audited source tree. Unit t
 
 ## 5. Recommended implementation order
 
-1. UIA-01 Dock tooltip semantic theme variant — DONE (PR #66, merge `83afd8f31251eb43abb80c829579f2320e95ed86`, CI `50035906058` / `50036340303`).
-2. UIA-04 Home weather action semantic photo-overlay tokens — IN PROGRESS on `feature/uia-04-home-weather-photo-overlay`.
-3. UIA-05 classify remaining literals; only then migrate genuine duplicates.
-4. UIA-06 document the screensaver theme invariant or implement parity if required by current product direction.
+1. UIA-01 Dock tooltip semantic theme variant — DONE (PR #66).
+2. UIA-04 Home weather action semantic photo-overlay tokens — DONE (PR #67, merge `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`).
+3. Next product step: deliver UIA-04 in stable v0.9.7, then validate on the target TV and fix concrete findings.
+4. UIA-05 remaining color literals and UIA-06 screensaver theme parity — DEFERRED; neither is a release blocker. Resume only if a real defect or agreed design decision makes it valuable.
 
 UIA-02 and UIA-03 are implemented and covered by CI. UIA-03 still requires physical visual/DPAD acceptance as part of the target-TV checklist.
 
