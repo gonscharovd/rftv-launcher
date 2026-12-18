@@ -2853,7 +2853,7 @@ class MainActivity : Activity() {
                     isClickable = true
                     tag = app.packageName
                     contentDescription = app.label
-                    background = Color.TRANSPARENT
+                    setBackgroundColor(Color.TRANSPARENT)
                     setPadding(dp(4), dp(3), dp(4), dp(3))
                     setOnFocusChangeListener { view, focused ->
                         setAppIconFocused(iconFrame, focused)
