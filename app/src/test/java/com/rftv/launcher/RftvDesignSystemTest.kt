@@ -76,7 +76,7 @@ class RftvDesignSystemTest {
         assertEquals(293, RftvDesignSystem.controlCenterWidthDp(720))
         assertEquals(400, RftvDesignSystem.controlCenterWidthDp(1920))
         assertTrue(RftvDesignSystem.Radius.CONTROL_CENTER_TILE >= 24)
-        assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_WIDTH_FRACTION in 0.38f..0.48f)
+        assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_WIDTH_FRACTION in 0.34f..0.42f)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_HEIGHT_FRACTION in 0.85f..0.96f)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_HEIGHT in 64..88)
         assertEquals(293, RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH)
