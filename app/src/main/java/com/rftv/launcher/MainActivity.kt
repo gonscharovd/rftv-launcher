@@ -1128,7 +1128,7 @@ class MainActivity : Activity() {
                 RftvDesignSystem.Radius.BUTTON,
                 weatherPillColors.restingStrokeAlpha
             )
-            setPadding(dp(18), dp(10), dp(22), dp(10))
+            setPadding(dp(18), dp(8), dp(22), dp(8))
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
@@ -1162,7 +1162,7 @@ class MainActivity : Activity() {
         })
         weatherPill.addView(homeWeatherText, LinearLayout.LayoutParams(-2, -2))
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(60)).apply {
+        top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(66)).apply {
             rightMargin = dp(12)
         })
         top.addView(glassButton("⚙") { showControlCenter() }.apply {
