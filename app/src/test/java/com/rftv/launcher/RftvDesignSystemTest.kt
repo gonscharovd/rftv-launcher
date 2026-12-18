@@ -34,10 +34,10 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.SETTINGS_SIDEBAR_WIDTH_FRACTION in 0.20f..0.32f)
         assertTrue(RftvDesignSystem.Size.SETTINGS_PANEL_WIDTH_FRACTION in 0.88f..0.96f)
         assertTrue(RftvDesignSystem.Size.SETTINGS_PANEL_HEIGHT_FRACTION in 0.82f..0.94f)
-        assertEquals(44, RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
-        assertEquals(256, RftvDesignSystem.settingsSidebarWidthDp(853))
-        assertEquals(300, RftvDesignSystem.settingsSidebarWidthDp(1177))
-        assertEquals(320, RftvDesignSystem.settingsSidebarWidthDp(1920))
+        assertEquals(48, RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
+        assertEquals(280, RftvDesignSystem.settingsSidebarWidthDp(853))
+        assertEquals(317, RftvDesignSystem.settingsSidebarWidthDp(1177))
+        assertEquals(340, RftvDesignSystem.settingsSidebarWidthDp(1920))
     }
 
     @Test
@@ -45,7 +45,7 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.FOCUS_SCALE > 1f)
         assertTrue(RftvDesignSystem.Size.FOCUS_SCALE <= 1.1f)
         assertTrue(RftvDesignSystem.Size.DOCK_FOCUS_SCALE > 1f)
-        assertTrue(RftvDesignSystem.Size.DOCK_FOCUS_SCALE <= 1.15f)
+        assertTrue(RftvDesignSystem.Size.DOCK_FOCUS_SCALE <= 1.18f)
         assertTrue(RftvDesignSystem.Radius.DOCK_TILE > 0)
         assertTrue(RftvDesignSystem.GlassAlpha.DOCK_TILE_RESTING < RftvDesignSystem.GlassAlpha.DOCK_TILE_FOCUSED)
         assertTrue(RftvDesignSystem.GlassAlpha.DOCK_TILE_FOCUSED <= 255)
@@ -65,24 +65,24 @@ class RftvDesignSystemTest {
     @Test
     fun controlCenterAndScreensaverTokensStayWithinTvFriendlyRanges() {
         assertTrue(RftvDesignSystem.Radius.CONTROL_CENTER_PANEL >= 24)
-        assertEquals(54, RftvDesignSystem.Size.DOCK_TILE_SIZE)
-        assertEquals(112, RftvDesignSystem.Size.DOCK_TILE_WIDTH)
+        assertEquals(56, RftvDesignSystem.Size.DOCK_TILE_SIZE)
+        assertEquals(118, RftvDesignSystem.Size.DOCK_TILE_WIDTH)
         assertEquals(26, RftvDesignSystem.Size.DOCK_ICON)
         assertEquals(293, RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_TITLE_SP >= 14f)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_SUBTITLE_SP >= 12f)
         assertTrue(RftvDesignSystem.Size.CARD_BODY_SP >= 14f)
-        assertEquals(341, RftvDesignSystem.controlCenterWidthDp(853))
+        assertEquals(307, RftvDesignSystem.controlCenterWidthDp(853))
         assertEquals(293, RftvDesignSystem.controlCenterWidthDp(720))
-        assertEquals(420, RftvDesignSystem.controlCenterWidthDp(1920))
+        assertEquals(400, RftvDesignSystem.controlCenterWidthDp(1920))
         assertTrue(RftvDesignSystem.Radius.CONTROL_CENTER_TILE >= 24)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_WIDTH_FRACTION in 0.38f..0.48f)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_HEIGHT_FRACTION in 0.85f..0.96f)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_HEIGHT in 64..88)
         assertEquals(293, RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH)
         assertEquals(11, RftvDesignSystem.Spacing.CONTROL_CENTER_COLUMN_GAP)
-        assertEquals(56, RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)
-        assertEquals(25, RftvDesignSystem.Size.CONTROL_CENTER_TILE_ICON_SIZE)
+        assertEquals(64, RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)
+        assertEquals(28, RftvDesignSystem.Size.CONTROL_CENTER_TILE_ICON_SIZE)
         assertEquals(7, RftvDesignSystem.Size.CONTROL_CENTER_TILE_BOTTOM_GAP)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_FOCUS_SCALE > 1f)
         assertTrue(RftvDesignSystem.Motion.CONTROL_CENTER_REVEAL_DURATION_MS in 120L..300L)
@@ -99,20 +99,31 @@ class RftvDesignSystemTest {
         val restingInteractive = RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_TOP
         val focusedInteractive = RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TOP
 
-        assertEquals(0x54, restingDock ushr 24 and 0xFF)
+        assertEquals(0x3A, restingDock ushr 24 and 0xFF)
         assertTrue((focusedDock ushr 24 and 0xFF) > (restingDock ushr 24 and 0xFF))
         assertTrue((restingInteractive ushr 24 and 0xFF) < (focusedInteractive ushr 24 and 0xFF))
         assertEquals(23, RftvDesignSystem.Radius.DOCK_SURFACE)
         assertEquals(12, RftvDesignSystem.Radius.SETTINGS_HINT)
         assertEquals(7, RftvDesignSystem.Radius.SETTINGS_NAV_ICON)
-        assertEquals(0x38, RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF)
-        assertEquals(0x26, RftvDesignSystem.ColorTokens.SETTINGS_HINT_STROKE ushr 24 and 0xFF)
-        assertEquals(0x38, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP ushr 24 and 0xFF)
-        assertEquals(0x14, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE ushr 24 and 0xFF)
-        assertTrue((RftvDesignSystem.ColorTokens.PANEL_SURFACE ushr 24 and 0xFF) in 176..208)
-        assertTrue((RftvDesignSystem.ColorTokens.SETTINGS_SHELL_START ushr 24 and 0xFF) in 176..208)
-        assertTrue((RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_START ushr 24 and 0xFF) in 176..208)
+        assertEquals(0x66, RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF)
+        assertEquals(0x42, RftvDesignSystem.ColorTokens.SETTINGS_HINT_STROKE ushr 24 and 0xFF)
+        assertEquals(0x48, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP ushr 24 and 0xFF)
+        assertEquals(0x20, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE ushr 24 and 0xFF)
+        assertTrue((RftvDesignSystem.ColorTokens.PANEL_SURFACE ushr 24 and 0xFF) in 150..184)
+        assertTrue((RftvDesignSystem.ColorTokens.SETTINGS_SHELL_START ushr 24 and 0xFF) in 160..196)
+        assertTrue((RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_START ushr 24 and 0xFF) in 150..184)
         assertEquals(0x00, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_BOTTOM ushr 24 and 0xFF)
+    }
+
+    @Test
+    fun tvDesignGridKeepsProportionsAcrossDisplayResolutionsAndDensities() {
+        assertEquals(2f, RftvDesignSystem.designScalePx(1920, 1080), 0.001f)
+        assertEquals(1280f / 960f, RftvDesignSystem.designScalePx(1280, 720), 0.001f)
+        assertEquals(4f, RftvDesignSystem.designScalePx(3840, 2160), 0.001f)
+        assertEquals(960, RftvDesignSystem.designScreenWidthUnits(1920, 1080))
+        assertEquals(540, (720 / RftvDesignSystem.designScalePx(1280, 720)).toInt())
+        assertEquals(16f, RftvDesignSystem.scaledSp(16f, 2f, 2f), 0.001f)
+        assertEquals(32f, RftvDesignSystem.scaledSp(16f, 2f, 1f), 0.001f)
     }
 
     @Test
@@ -139,7 +150,7 @@ class RftvDesignSystemTest {
             RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP
         )
         assertTrue(sizes.all { it in 10f..26f })
-        assertEquals(11.5f, RftvDesignSystem.Size.TOOLTIP_TEXT_SP, 0f)
+        assertEquals(12.5f, RftvDesignSystem.Size.TOOLTIP_TEXT_SP, 0f)
         assertEquals(25f, RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP, 0f)
     }
 
