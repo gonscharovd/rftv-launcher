@@ -4,26 +4,22 @@
 
 ## Текущее состояние
 
-- Актуальный `main`: `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`; PR #70 merged.
-- Последний стабильный Release: [v0.9.9](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.9), versionCode 21; Main CI `50273329733` и Publisher `50273770647` — SUCCESS.
-- APK v0.9.9: package `com.rftv.launcher`, minSdk 24, targetSdk 28; размер 9,816,756 bytes; SHA-256 `146c12fcf525b63d26eb20ef8111c642cbcc32ea65427afa3584cfdfdaabcbce`; подписан постоянным Release-сертификатом.
-- Пользователь установил v0.9.9 на Sber SDX-50U4123B и подтвердил «всё работает». Это общее подтверждение; отдельные пункты подробного физического чек-листа не считаются проверенными без конкретного сообщения.
-- Текущая рабочая ветка: `chore/safe-dead-code-cleanup`, создана от указанного main. PR #15 открыт и не затрагивается.
-- Текущая задача: PR #71 с безопасной очисткой открыт; Android CI `50277398869` завершился SUCCESS (scene packaging, unit tests, Android Lint, Debug build, metadata и assets). Ожидается merge; UI, поведение, настройки, навигация, данные и OTA не менялись.
+- Актуальный `main`: `d0e3ddf0569bfe211f21d2e925f24fd9ed46fc2a`; PR #71 merged.
+- Последний стабильный Release: [v0.9.9](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.9), versionCode 21; Main CI `50278341278` — SUCCESS. Publisher последнего стабильного Release — SUCCESS.
+- APK v0.9.9: package `com.rftv.launcher`, minSdk 24, targetSdk 28; подписан постоянным Release-сертификатом. APK физически установлен на Sber SDX-50U4123B; владелец подтвердил, что всё работает.
+- Последняя внутренняя очистка: PR #71 merged в `d0e3ddf0569bfe211f21d2e925f24fd9ed46fc2a`; PR #15 не затрагивался.
+- Текущая feature-ветка: `ui/home-clock-left-layout`, создана от актуального main. PR для текущей задачи ещё не открыт.
+- Текущая задача: изменить только композицию часов Home — лёгкий системный шрифт, меньший размер, верхняя левая четверть; день недели и дата справа в две строки. Навигация, поведение, обои, погода, Dock и остальные экраны вне scope.
 
-## Цель текущего цикла
+## Текущая задача — Home clock layout
 
-Безопасно убрать подтверждённый мёртвый код и ресурсы, не меняя пользовательское поведение, внешний вид, настройки, навигацию, данные и OTA.
-
-## План работ — актуальная очередь
-
-1. [x] Сверить main, ветки, PR #15, последний стабильный Release и CI.
-2. [x] Выполнить read-only аудит всех 85 файлов дерева main и подтвердить ссылки на кандидаты.
-3. [x] Создать feature-ветку от `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`.
-4. [x] Удалить неиспользуемые glass scene assets/loading, clock contrast policy, старый glass clock view и устаревшие design tokens.
-5. [x] Обновить scene asset packaging, Debug/Release CI checks и связанные unit tests.
-6. [x] Выполнить unit tests, Android Lint, Debug build и CI на итоговом SHA (`50277398869` — SUCCESS).
-7. [ ] Выполнить merge PR #71 после успешного CI; versionCode не повышать, так как пользовательское поведение не менялось и v0.9.9/versionCode 21 уже опубликован.
+1. [x] Изучить актуальные ROADMAP.md и docs/UI_AUDIT.md, проверить main, ветки, PR, CI и Release.
+2. [x] Подтвердить текущую реализацию: Home clock использует TextView с `sans-serif-medium`, размер 132sp, центрированную вертикальную колонку; дата отображается одной строкой.
+3. [ ] Перенести часы в верхнюю левую четверть, уменьшить размер и применить тонкий системный `sans-serif-light`; день недели и дата — справа в две строки.
+4. [ ] Проверить unit tests, Android Lint, Debug build и CI.
+5. [ ] Открыть PR и пройти проверки итогового SHA. При успехе merge в main.
+6. [ ] Проверить Main CI, подписанный Release APK, versionCode 22 / versionName 0.9.10, ABI, SHA-256 и постоянный сертификат; опубликовать stable Release только после полного gate.
+7. [ ] Владелец устанавливает обновление через OTA и проверяет геометрию/читаемость на ТВ. Физическая приёмка до его подтверждения не заявляется.
 
 ## Ограничения
 
@@ -411,3 +407,11 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Обои: все 20 настоящих Unsplash-фото пакуются в APK на этапе сборки и восстанавливаются в локальный кэш; picker preview создаётся из локального full image.
 - Погода: Open-Meteo → MET Norway → wttr.in, общий кэш для Home/прогноза/заставки.
 - versionName 0.9.0 / versionCode 12. Stable Release опубликован 2026-11-10. Физическая приёмка v0.9.0 не проводилась.
+
+
+### 2026-12-18 — Home clock typography and placement — IN PROGRESS
+- Owner request: часы выглядят слишком жирными и крупными; перенести их в левую верхнюю четверть, дату и день недели поставить справа в две строки.
+- Baseline: main `d0e3ddf0569bfe211f21d2e925f24fd9ed46fc2a`, stable v0.9.9/versionCode 21; Main CI `50278341278` SUCCESS.
+- Feature branch: `ui/home-clock-left-layout`.
+- Planned implementation: Android system `sans-serif-light` (Roboto Light fallback, no bundled proprietary Apple font), 88sp clock, 18sp weekday/date, horizontal lockup anchored at 64/104 design units. Time format/update cadence and all other Home behavior stay unchanged.
+- Release target: v0.9.10/versionCode 22 after all source/CI/signed APK checks pass. Never install Debug APK on the TV; physical review only after OTA and owner feedback.
