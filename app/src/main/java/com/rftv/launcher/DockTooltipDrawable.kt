@@ -14,7 +14,7 @@ internal class DockTooltipDrawable(
     private val textWidthPx: Float,
     colors: RftvDesignSystem.DockTooltipColors
 ) : Drawable() {
-    private val density = context.resources.displayMetrics.density
+    private val density = RftvDesignSystem.designScalePx(context)
     private val radius = 6.5f * density
     private val pointerWidth = 9.5f * density
     private val pointerHeight = 5f * density

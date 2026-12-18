@@ -1,80 +1,8 @@
-# RFTV UI inventory and first-pass design audit
+# RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-18  
-Inventory baseline: `main` at `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab` (after PR #67 merge). UIA-01 through UIA-04 are implemented in main. PR #67 merge SHA is `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`; PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI included Source tests and Debug verification plus Signed Release APK verification. The verified main APK was versionName `0.9.6` / versionCode `18`, package `com.rftv.launcher`, ABI-independent, SHA-256 `c6963f7fb3f2f7a099ac90b547266e7d0a2ef047f1785967e5ce71c5ab891b15`, signed with the persistent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Stable Release v0.9.6/versionCode 18 remains current pending v0.9.7 release preparation. No physical display inspection was performed.  
-Scope: source-level inventory and static theme/token review. No physical display inspection was performed. No production code was changed by this audit.
-
-## 1. Application entry points and screen map
-
-The UI is implemented programmatically with Android Views. There are no XML screen layouts under `app/src/main/res/layout`.
-
-### Manifest entry points
-
-- `.MainActivity`: HOME / DEFAULT and LEANBACK_LAUNCHER; landscape.
-- `.ScreensaverActivity`: manually launched full-screen screensaver Activity; landscape.
-- `.RftvDreamService`: Android DreamService entry point, gated by OS/firmware availability and user selection in system settings.
-- `.OtaInstallReceiver`: internal receiver for OTA installation result.
-- Shizuku provider and AIDL shell service support TV Manager operations; they are not user-facing screens.
-
-### MainActivity screens and overlays
-
-| Screen / surface | Main implementation | Entry / role |
-|---|---|---|
-| Home scene | `showHome`, `applyHomeScene`, `activatePhotoWallpapers` | Main launcher surface: layered photo scene, clock/date, weather pill, top actions and Dock |
-| Dock | `buildDockContent`, `buildAppRow`, `updateDockTooltip` | Favourite apps, launch, focus and tooltip |
-| Control Center | `showControlCenter`, `closeControlCenter`, `controlTile` | Right-side quick controls and shortcuts |
-| Weather details | `showWeather` | Current weather and five-day forecast panel |
-| Generic glass panel | `showPanel` | Shared panel shell/header/body/close behavior |
-| Settings hub | `showLauncherSettings` | Sidebar and right content area |
-| Appearance settings | `showAppearanceSettings` | Theme and visual settings |
-| Dock settings | `showDockSettings` | Existing Dock size/proportion controls |
-| Screensaver settings | `showScreensaverSettings` | Existing screensaver timer/settings |
-| App settings | `showAppSettings` | Existing catalogue/favourite/hidden-app settings |
-| Wallpaper quick settings | `showWallpaperQuickSettings` | Existing wallpaper selection and carousel controls |
-| Wallpaper picker | `wallpaperPicker`, `addWallpaperSettings` | Existing day/night wallpaper selection |
-| App catalog | `showAppCatalog` | Installed-app grid and launch |
-| Hidden apps | `showHiddenApps`, `showHiddenAppsPage` | Hidden-app management |
-| App action dialog | `showAppActions` | Favourite/order/hide actions; Android AlertDialog |
-| Diagnostics | `showDiagnosticsScreen` | Overlay open timing and memory diagnostics |
-| About / OTA | `showAboutSystem`, `downloadLatestAndInstall`, `showPanel` | Version and updater status/actions |
-| TV Manager hub | `showTvManager` | Device/package/cleanup navigation |
-| TV device information | `showTvDeviceInfo` | Device and firmware facts |
-| Package list | `showTvPackages` | Installed package classification/search |
-| Package details | `showTvPackageDetails` | Per-package explanation and supported operations |
-| ADB diagnostics | `showTvAdb` | ADB state/capability information |
-| Cleanup overview | `showTvCleanup` | Safe candidate/profile overview |
-| Automatic cleanup | `showTvAutomaticCleanup` | Existing automatic profile flow; safety checks required |
-| Manual cleanup | `showTvManualCleanup` | Existing manual selection flow |
-| Disabled packages | `showTvDisabledPackages` | Existing state/recovery view |
-| Operation log | `showTvOperationLog` | Existing operation history |
-| TV Manager profile | `showTvManagerProfile` | Existing profile detail |
-| TV Cleaner | `showCleaner` | Existing user-app uninstall entry; Android confirmation remains authoritative |
-
-### Separate screensaver surfaces
-
-- `ScreensaverActivity.buildScreen`: manually launched dashboard screen.
-- `RftvDreamService.buildScreen`: system DreamService presentation.
-- Shared repositories/session: `ScreensaverDashboardRepository`, `ScreensaverSession`, `RftvWeatherRepository`.
-
-### Shared UI and policy components
-
-- `RftvDesignSystem.kt`: color, spacing, alpha, radius, elevation, size, motion tokens; theme-aware surface helpers.
-- `RftvGlassClockTextView.kt`: glass clock text shader/rim.
-- `RftvControlIconView.kt`: vector icons for Control Center.
-- `DockTooltipDrawable.kt`: floating Dock label.
-- `GlassBackdrop.kt`: low-resolution snapshot blur.
-- `RftvHomeSceneSpec.kt`, `ClockContrastPolicy.kt`, `DockWidthPolicy.kt`, `OverlaySnapshotSizing.kt`, `AppCatalogPolicy.kt`, `CatalogReturnPolicy.kt`, `SettingsNavigationSpec.kt`: presentation/navigation policies.
-- `OverlayDiagnosticsStore.kt`: diagnostics persistence.
-- TV Manager policies/controllers: `PackageAnalysisPolicy`, `PackageChangePolicy`, `PackageOperationPolicy`, `TvManagerProfiles`, `TvManagerOperationStore`, `TvManagerPackageController`, `TvManagerShellService`, `TvManagerShizukuBridge`, `AdbAccessDiagnostics`.
-- OTA: `OtaInstallReceiver.kt` and OTA methods in MainActivity.
-
-### Resource surfaces
-
-- `drawable/rftv_dialog_glass.xml`: Android dialog glass background.
-- `values/colors.xml`, `values/styles.xml`: app-action dialog palette/theme.
-- `drawable/rftv_banner.xml`: launcher banner.
-- `xml/rftv_dream.xml`: DreamService metadata.
-- No XML screen layouts; the screens are assembled in Kotlin.
+Inventory baseline: `main` at `17273fc07aac5ec5bb003e312287e148bcf0d971` (after PR #68 merge). Stable Release v0.9.7/versionCode 19 is published and the owner installed it on Sber SDX-50U4123B, but reports that the visual result is unsatisfactory. This is physical user feedback, not visual acceptance. No owner-provided TV screenshots were available during this source-level pass. Current implementation branch: `feature/visual-cohesion-v1`, PR #69 open against the stated main SHA; PR CI for the final head is pending.  
+Scope: source-level inventory, direct comparison with tvOS Launcher source/screenshots, and visual-system calibration. No screen hierarchy, navigation, actions, or user-facing feature changes are intended. Physical display inspection/acceptance remains pending.
 
 ## 2. Existing design-system coverage
 
@@ -87,9 +15,21 @@ The UI is implemented programmatically with Android Views. There are no XML scre
 
 The system is substantial, but not yet universal: some drawable/resource and Home-specific colors bypass the semantic palette. A literal color is not automatically a defect (some scene overlays intentionally preserve contrast); each occurrence must be classified by role before migration.
 
+## 2. Existing design-system coverage
+
+`RftvDesignSystem.kt` defines semantic light/dark palettes, glass surfaces, alpha, radii, spacing, elevation, sizing, motion and reusable focus/material helpers. The current branch extends this foundation with a resolution-independent 960×540 design grid:
+
+- `designScalePx(widthPx, heightPx)` uses `min(maxDimension / 960, minDimension / 540)`, matching the donor's physical design-grid principle.
+- `px(context, value)` scales layout/radius/spacing units against the display resolution, not the OEM's density setting.
+- `sp(context, value)` converts design units into Android SP while preserving the user's font scale.
+- Logical screen width/height helpers keep width policies consistent across 720p, 1080p and 4K.
+- MainActivity, DockTooltipDrawable, ScreensaverActivity, RftvDreamService and the glass clock use the shared conversion.
+
+The system is not yet a claim of pixel-perfect tvOS parity. It is an RFTV design grid and semantic palette, tested at source level. Remaining photo-specific and status/risk colors must be classified by role rather than indiscriminately replaced.
+
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`); **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); **UIA-03 fixed** by PR #61 (`a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); **UIA-04 fixed** by PR #67 (merge `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`). PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI verified the signed Release APK. Physical TV visual/DPAD acceptance remains outstanding. UIA-05 and UIA-06 are deferred audit items, not release blockers. No physical TV validation is implied.
+Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`); **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); **UIA-03 fixed** by PR #61 (`a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); **UIA-04 fixed** by PR #67 (merge `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`). PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI verified the signed Release APK. Physical TV visual/DPAD acceptance remains outstanding. UIA-05 color-role classification and UIA-06 screensaver sizing are now included in the broader UIA-07 visual-cohesion pass; they are source-level changes pending CI and OTA validation.
 
 Severity describes visual consistency risk, not a runtime crash.
 
@@ -123,23 +63,33 @@ Severity describes visual consistency risk, not a runtime crash.
 - Evidence on main baseline `83afd8f31251eb43abb80c829579f2320e95ed86`: resting surface `0x7A171B22`, focused surface `0xC8FFFFFF`, white resting text/icon and fixed near-black focused text/icon are inline in the Home focus listener.
 - Impact: the weather action stays dark-glass regardless of selected light/dark theme while surrounding Home/Dock surfaces change. The pill must remain a translucent photo-overlay action, not become an opaque card.
 - Priority: P2.
-- Implemented and merged by PR #67, merge SHA `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab` (feature source commit `2925e94147c25828cb0640c3aefb82fd0991929b`). Explicit light/dark resting/focused fill, stroke-alpha and text tokens are defined in `RftvDesignSystem`; label and icon share the resolved state color. `HomeWeatherPillThemeTest` verifies token mapping, translucent fills and WCAG AA contrast after compositing over black and white photo extremes. Existing 26dp radius, 66dp height, padding, click action, focus scale and listener behavior are preserved. Also fixed multiline weather placeholder newline behavior. PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI verified the signed Release APK; stable v0.9.6 still needs the versionCode bump/release path to deliver this change to the TV. Physical TV visual/DPAD acceptance remains outstanding.
+- Implemented and merged by PR #67, merge SHA `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab` (feature source commit `2925e94147c25828cb0640c3aefb82fd0991929b`). Explicit light/dark resting/focused fill, stroke-alpha and text tokens are defined in `RftvDesignSystem`; label and icon share the resolved state color. `HomeWeatherPillThemeTest` verifies token mapping, translucent fills and WCAG AA contrast after compositing over black and white photo extremes. At merge, the pill used 26dp radius and 66dp height. Visual cohesion v1 deliberately recalibrates it to the shared 28dp button radius and 66dp height, with a 28dp weather glyph; the click action, padding model, focus listener and return behavior remain unchanged. The multiline placeholder fix is retained. Stable v0.9.7 now delivers UIA-04; the owner installed it but reports that the overall visual quality is still unsatisfactory. Physical visual acceptance is therefore not confirmed.
 
-### UIA-05 — Remaining one-off color literals need role classification
+### UIA-05 — Remaining one-off color literals need role classification — PARTIALLY ADDRESSED IN VISUAL COHESION V1
 
 - File: `app/src/main/java/com/rftv/launcher/MainActivity.kt`.
-- Evidence on audited base: wallpaper fallback gradients (around 688), Home overlay/date contrast (1097, 1124, 1128–1129, 1139, 1172, 1175), diagnostics progress tint (1834–1835), a system-info label (2022), and Settings navigation label colors (2488–2489).
-- Impact: palette changes may not propagate consistently; some literals are intentionally scene-specific and should stay separate.
-- Priority: P2 audit item, not an instruction to replace all literals.
-- Follow-up: annotate/classify each as scene treatment, semantic state, status color or accidental duplicate. Migrate only accidental duplicates.
+- Semantic roles now cover Home edge/date/weather shadows, Dock and overlay backdrop tint, panel backdrop gradient/fallback, Control Center metric progress, Settings navigation text, and theme-aware search-field fills.
+- Wallpaper palette values and photo-specific contrast overlays remain intentionally scene-specific. Risk colors and permission states remain data/status-driven and must not be collapsed into generic theme colors.
+- The previous hard-coded Settings navigation label/icon colors and diagnostics body text were moved to semantic theme resolution.
+- Remaining one-offs require classification only when they affect visual consistency; do not replace all literals indiscriminately.
+- Status: implementation is in the current feature branch; CI and physical visual acceptance are pending.
 
-### UIA-06 — Screensaver theme parity is not yet demonstrated
+### UIA-06 — Screensaver sizing parity — PARTIALLY ADDRESSED IN VISUAL COHESION V1
 
 - Files: `ScreensaverActivity.kt`, `RftvDreamService.kt`, `RftvDesignSystem.kt`.
-- Evidence: screensaver uses a dedicated dark gradient and dedicated text/glass tokens; no light/dark selection path was confirmed in this static pass.
-- Impact: may be intentional (ambient screensaver is consistently dark), but this is not yet documented as a product rule.
-- Priority: P3.
-- Follow-up: confirm desired invariant. If screensaver is intentionally always dark, document and test it rather than forcing launcher theme into it.
+- Both screensaver renderers now use the same 960×540 display grid for layout units and text sizing as MainActivity. The existing dark ambient presentation is intentionally retained; launcher light/dark theme is not forced onto the screensaver.
+- CI and physical readability/contrast validation on the target TV remain pending.
+
+### UIA-07 — Global visual cohesion and density-independent geometry — IN PROGRESS
+
+- Donor review: tvOS Launcher source `src/com/techgenius/tvoslauncher/Ui.java` and screenshots `screenshots_en/Home.png`, `screenshots_en/controlpanel.png`, `screenshots_en/Setting1.png`. The useful ideas are the 960×540 design grid, clear photographic Home, luminous translucent Dock rim, large readable focus, consistent type hierarchy, and compact right-side Control Panel. No donor screen hierarchy or functionality is being copied.
+- RFTV baseline: `MainActivity.dp()` used Android density while TextView sizes were passed as SP directly. This did not provide a stable physical design grid across TVs. Several dark surfaces also had 76–79% opacity, with additional backdrop scrims; generic focus scale was 1.035 and Dock scale 1.13.
+- Current branch: `feature/visual-cohesion-v1`, PR #69 open against main `17273fc07aac5ec5bb003e312287e148bcf0d971`.
+- Implementation: central 960×540 resolution scaling for layout and text; density-independent conversion while respecting user font scale; common scale in MainActivity, DockTooltipDrawable, screensaver Activity, DreamService and glass clock.
+- Material calibration: reduced opacity of dark panels/Settings/Control Center; brighter glass rim/highlights; increased backdrop saturation/brightness while retaining the existing asynchronous low-resolution blur; reduced excess backdrop tint; refined Dock, tile, Settings navigation and type sizes; unified generic/Dock/Control Center focus scales.
+- Semantic roles: navigation colors, search field fills, Home photo-edge/date/shadow, backdrop tint, metric progress and fallback colors moved into the design system. Intentional wallpaper and risk/status colors remain separate.
+- Scope guard: no screen tree, navigation order, feature, action, settings persistence or DPAD handler is intentionally changed.
+- Tests added/updated for 720p/1080p/4K scaling, density conversion, semantic navigation colors and backdrop alpha. CI has not yet run; no physical screenshot/acceptance is available. This item remains IN PROGRESS until CI and the next signed Release are checked on the TV.
 
 ## 4. Test coverage inventory
 
@@ -158,11 +108,10 @@ There are no instrumented/UI screenshot tests in the audited source tree. Unit t
 
 ## 5. Recommended implementation order
 
-1. UIA-01 Dock tooltip semantic theme variant — DONE (PR #66).
-2. UIA-04 Home weather action semantic photo-overlay tokens — DONE (PR #67, merge `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`).
-3. Next product step: deliver UIA-04 in stable v0.9.7, then validate on the target TV and fix concrete findings.
-4. UIA-05 remaining color literals and UIA-06 screensaver theme parity — DEFERRED; neither is a release blocker. Resume only if a real defect or agreed design decision makes it valuable.
+1. UIA-01 through UIA-04 — DONE in main; stable delivery v0.9.7 published.
+2. UIA-07 global visual cohesion — IN PROGRESS in `feature/visual-cohesion-v1`; finish source review and CI before merge.
+3. Publish the next signed stable Release only after verifying versionCode, permanent certificate, APK identity, checksum and publisher assets.
+4. Install by OTA on Sber SDX-50U4123B; compare Home, Dock, Control Center, Settings and screensaver against the intended visual direction.
+5. Revisit remaining UIA-05 literals only where a reproducible visual inconsistency remains. UIA-06 retains the intentional dark ambient screensaver unless TV feedback identifies a real problem.
 
-UIA-02 and UIA-03 are implemented and covered by CI. UIA-03 still requires physical visual/DPAD acceptance as part of the target-TV checklist.
-
-Keep one logical change per PR. No new user-facing feature or screen is proposed. All findings are source-level; validate the result on a signed Release build and the target TV before claiming physical acceptance.
+UIA-02 and UIA-03 are implemented and covered by CI. All visual items still require physical TV review before acceptance. Keep one logical change per PR; no new user-facing feature or screen is proposed.

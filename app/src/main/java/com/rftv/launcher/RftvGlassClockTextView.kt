@@ -18,7 +18,7 @@ import android.widget.TextView
  * the screen, allocate bitmaps or run blur work; the shader is rebuilt only on resize.
  */
 internal class RftvGlassClockTextView(context: Context) : TextView(context) {
-    private val density = resources.displayMetrics.density
+    private val density = RftvDesignSystem.designScalePx(context)
     private val textureMatrix = Matrix()
     private var glassShader: Shader? = null
     private var darkGlassShader: Shader? = null
