@@ -83,7 +83,7 @@ class RftvDesignSystemTest {
         assertEquals(11, RftvDesignSystem.Spacing.CONTROL_CENTER_COLUMN_GAP)
         assertEquals(64, RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)
         assertEquals(28, RftvDesignSystem.Size.CONTROL_CENTER_TILE_ICON_SIZE)
-        assertEquals(7, RftvDesignSystem.Size.CONTROL_CENTER_TILE_BOTTOM_GAP)
+        assertEquals(8, RftvDesignSystem.Size.CONTROL_CENTER_TILE_BOTTOM_GAP)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_FOCUS_SCALE > 1f)
         assertTrue(RftvDesignSystem.Motion.CONTROL_CENTER_REVEAL_DURATION_MS in 120L..300L)
         assertTrue(RftvDesignSystem.GlassAlpha.CONTROL_CENTER_TILE_RESTING in 0..255)
