@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-18  
 Current baseline: `main` at `ed178ea273ba831410d4f13fe2480c0ed24b4283`; PR #72 merged with the Home clock typography/placement update. Stable Release remains v0.9.9/versionCode 21; v0.9.10/versionCode 22 is pending signed-release verification and OTA.  
-Current feature branch: `ui/unified-app-icons-focus-ring`. Current task: unify app icon geometry and add theme-aware focus outline in Dock and app catalog.nt task is a targeted density/layout update to the existing app catalog.  
+Current feature branch: `ui/unified-app-icons-focus-ring`. Current task: unify app icon geometry and theme-aware focus outlines across Dock, app catalog, Control Center and Settings. Preserve all existing actions and DPAD navigation.  
 Scope: preserve existing app actions, focus and navigation while removing catalog-only chrome and making the grid denser. No new app-management capability is proposed.
 
 ## 2. Existing design-system coverage
