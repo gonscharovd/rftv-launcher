@@ -76,7 +76,7 @@ class RftvDesignSystemTest {
     fun controlCenterAndScreensaverTokensStayWithinTvFriendlyRanges() {
         assertTrue(RftvDesignSystem.Radius.CONTROL_CENTER_PANEL >= 24)
         assertEquals(56, RftvDesignSystem.Size.DOCK_TILE_SIZE)
-        assertEquals(118, RftvDesignSystem.Size.DOCK_TILE_WIDTH)
+        assertEquals(82, RftvDesignSystem.Size.DOCK_TILE_WIDTH)
         assertEquals(26, RftvDesignSystem.Size.DOCK_ICON)
         assertEquals(293, RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_TITLE_SP >= 14f)
