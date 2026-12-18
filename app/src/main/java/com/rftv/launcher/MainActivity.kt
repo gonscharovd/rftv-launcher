@@ -342,7 +342,7 @@ class MainActivity : Activity() {
             if (page == "home" && ::clockText.isInitialized) {
                 val now = Date()
                 clockText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-                dateText.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault())
+                dateText.text = SimpleDateFormat("EEEE\\nd MMMM", Locale.getDefault())
                     .format(now).replaceFirstChar { it.uppercase() }
                 // Automatic day/night mode is checked here, but unchanged wallpaper
                 // selections do not recreate drawables or touch the image pipeline.
@@ -1135,42 +1135,54 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(60), dp(60)))
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
-        // The clock is the hero. No enclosing card: the photograph remains the visual surface.
-        val timeColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+        // Compact iOS-inspired clock lockup: light system sans-serif, with weekday/date
+        // in a two-line column. Keep it in the upper-left safe area, clear of top actions.
+        val timeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             isFocusable = false
+            clipChildren = false
+            clipToPadding = false
         }
         clockText = TextView(this).apply {
             text = "09:41"
             textSize = sp(RftvDesignSystem.Size.CLOCK_TEXT_SP)
-            letterSpacing = -0.025f
+            letterSpacing = -0.035f
             setTextColor(0xFFF9FBFF.toInt())
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             includeFontPadding = false
-            // A standalone, readable clock: no wallpaper texture, glass gradient or outline.
-            setShadowLayer(dp(7).toFloat(), 0f, dp(2).toFloat(), 0x99000000.toInt())
+            // Keep the digits crisp over photography without a heavy halo.
+            setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x88000000.toInt())
         }
         dateText = TextView(this).apply {
             textSize = sp(RftvDesignSystem.Size.DATE_TEXT_SP)
-            letterSpacing = 0.025f
+            letterSpacing = 0.015f
             setTextColor(RftvDesignSystem.ColorTokens.HOME_DATE_TEXT)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(4), 0, 0)
-            setShadowLayer(8f, 0f, 2f, RftvDesignSystem.ColorTokens.HOME_DATE_SHADOW)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            includeFontPadding = false
+            maxLines = 2
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setShadowLayer(4f, 0f, dp(1).toFloat(), RftvDesignSystem.ColorTokens.HOME_DATE_SHADOW)
         }
-        timeColumn.addView(clockText, LinearLayout.LayoutParams(-2, -2))
-        timeColumn.addView(dateText, LinearLayout.LayoutParams(-2, -2).apply {
-            topMargin = dp(4)
+        timeRow.addView(clockText, LinearLayout.LayoutParams(-2, -2))
+        timeRow.addView(dateText, LinearLayout.LayoutParams(-2, -2).apply {
+            marginStart = dp(RftvDesignSystem.Spacing.HOME_CLOCK_DATE_GAP)
         })
         val heroFrame = FrameLayout(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             isFocusable = false
             isClickable = false
         }
-        heroFrame.addView(timeColumn, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        root.addView(heroFrame, FrameLayout.LayoutParams(-1, dp(390), Gravity.CENTER))
+        heroFrame.addView(
+            timeRow,
+            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                marginStart = dp(RftvDesignSystem.Spacing.HOME_CLOCK_LEFT_INSET)
+                topMargin = dp(RftvDesignSystem.Spacing.HOME_CLOCK_TOP_INSET)
+            }
+        )
+        root.addView(heroFrame, FrameLayout.LayoutParams(-1, -1))
         homeSceneForegroundView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             visibility = View.GONE
