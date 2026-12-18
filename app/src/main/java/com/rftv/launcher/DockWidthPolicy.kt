@@ -18,6 +18,6 @@ internal object DockWidthPolicy {
     private const val TILE_SIZE_DP = 82
     private const val TILE_GAP_DP = 4
     private const val HORIZONTAL_INSETS_DP = 26
-    private const val MINIMUM_TILES = 3
+    private const val MINIMUM_TILES = 2
     private const val SCREEN_SIDE_INSET_DP = 54
 }
