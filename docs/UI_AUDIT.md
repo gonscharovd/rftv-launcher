@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-18  
 Current baseline: `main` at `ed178ea273ba831410d4f13fe2480c0ed24b4283`; PR #72 merged with the Home clock typography/placement update. Stable Release remains v0.9.9/versionCode 21; v0.9.10/versionCode 22 is pending signed-release verification and OTA.  
-Current feature branch: `ui/unified-app-icons-focus-ring`. Current task: unify app icon geometry and theme-aware focus outlines across Dock, app catalog, Control Center and Settings. Preserve all existing actions and DPAD navigation.  
+Current feature branch: `settings/appearance-cleanup`. Current task: simplify Launcher Settings navigation and consolidate theme, wallpaper, carousel and Dock controls into Appearance.  
 Scope: preserve existing app actions, focus and navigation while removing catalog-only chrome and making the grid denser. No new app-management capability is proposed.
 
 ## 2. Existing design-system coverage
@@ -161,3 +161,13 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Implementation: add horizontal safe insets and non-clipping child containers to Control Center; clamp panel width to available screen area; centralize outline color and width in RftvDesignSystem. Apply the same semantic outline to app icon frames, Control Center tiles, Settings navigation and shared interactive surfaces.
 - Preserve panel placement/open/close behavior, existing tile actions, theme selection, DPAD focus graph, focus return and persisted settings.
 - Validation: source tests, Android Lint, Debug build and CI are pending for the final branch head. No physical TV validation is implied.
+
+
+### UIA-13 — Launcher Settings information architecture and Appearance — IN PROGRESS
+- Owner request (2026-12-18): remove Overview and Diagnostics navigation tabs; remove unrelated tvOS scene presets from Appearance; make Appearance the single place for theme, wallpaper, carousel and Dock settings.
+- New navigation: Appearance, Screensaver, Apps, TV Manager, About. Diagnostics implementation is not deleted from the codebase; only its unnecessary top-level settings tab is removed.
+- Appearance contents: Light/Dark/Automatic theme; separate day/night wallpaper selectors; per-wallpaper include/exclude from carousel; per-theme carousel on/off; interval choices exactly 1, 5, 10, 30, 60 minutes; Dock width and height controls.
+- Legacy wallpaper carousel preferences default to all ten day/night photos enabled. At least one photo per theme must remain eligible; rotation skips excluded images.
+- Remove tvOS scene preset picker and the separate Dock navigation page; retain underlying scene/photo engine and wallpaper cache because the photo renderer still depends on them.
+- Preserve DPAD focus graph, nested page return targets, settings persistence and all existing app/TV Manager/screensaver functions.
+- Validation: pure carousel policy tests plus Settings navigation tests, Android Lint, Debug build and CI. Physical TV acceptance pending signed Release OTA.
