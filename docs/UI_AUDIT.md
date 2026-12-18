@@ -1,8 +1,8 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-18  
-Inventory baseline: `main` at `17273fc07aac5ec5bb003e312287e148bcf0d971` (after PR #68 merge). Stable Release v0.9.7/versionCode 19 is published and the owner installed it on Sber SDX-50U4123B, but reports that the visual result is unsatisfactory. This is physical user feedback, not visual acceptance. No owner-provided TV screenshots were available during this source-level pass. Current implementation branch: `feature/visual-cohesion-v1`, PR #69 open against the stated main SHA; PR CI for the final head is pending.  
-Scope: source-level inventory, direct comparison with tvOS Launcher source/screenshots, and visual-system calibration. No screen hierarchy, navigation, actions, or user-facing feature changes are intended. Physical display inspection/acceptance remains pending.
+Current baseline: `main` at `d94adc8a7cb00c127841c3c08fce613741d0c11c`; stable Release v0.9.8/versionCode 20 is published and installed on Sber SDX-50U4123B. The owner supplied a real Home photo and confirmed: clock text is unreadable/visually merged with the photo and partly covered by the scene foreground; Dock is too wide; persistent app labels duplicate the focused tooltip; Dock sizing controls are not usable from the remote. This is actionable physical feedback, not visual acceptance. Current implementation branch: `fix/tv-visual-feedback-v098`, PR #70 against main.  
+Scope: targeted visual corrections only. No screen hierarchy, navigation, app actions or new user-facing features are intended. Physical acceptance of the corrections remains pending OTA and owner confirmation.
 
 ## 2. Existing design-system coverage
 
@@ -90,6 +90,14 @@ Severity describes visual consistency risk, not a runtime crash.
 - Semantic roles: navigation colors, search field fills, Home photo-edge/date/shadow, backdrop tint, metric progress and fallback colors moved into the design system. Intentional wallpaper and risk/status colors remain separate.
 - Scope guard: no screen tree, navigation order, feature, action, settings persistence or DPAD handler is intentionally changed.
 - Tests added/updated for 720p/1080p/4K scaling, density conversion, semantic navigation colors and backdrop alpha. CI has not yet run; no physical screenshot/acceptance is available. This item remains IN PROGRESS until CI and the next signed Release are checked on the TV.
+
+### UIA-08 — Home clock must be independent of photographic scene — FIX IN PR #70
+
+- Evidence: the Home clock used `RftvGlassClockTextView`, which mapped the scene's glass/texture bitmap into glyphs and switched text luminance according to wallpaper metadata. The transparent foreground scene was inserted above the clock, so mountain silhouettes could mask the digits.
+- Owner feedback/photo from Sber SDX-50U4123B: clock is unreadable and visually blends into the wallpaper.
+- Change in PR #70: render the time as a regular TextView with a medium sans-serif face, clean near-white fill and a restrained dark shadow; remove texture/gradient/outline rendering from the Home clock path; place the clock layer above the scene foreground so the full glyphs remain visible.
+- Keep the existing clock position, time/date update path and Home hierarchy. No new clock settings or features.
+- Validation: source-level and CI checks pending for the final PR head; physical readability remains pending signed Release OTA.
 
 ## 4. Test coverage inventory
 
