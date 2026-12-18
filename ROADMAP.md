@@ -4,11 +4,12 @@
 
 ## Текущее состояние
 
-- Актуальный main: `1a87024841882f404758a53e4f304c065be2455a`; PR #73 (каталог 6×4) merged.
+- Актуальный main: PR #74 (иконки/фокус/Control Center) merged; merge SHA `a9a0ab4b02594e3f77b702af5db9a3ca1ead6add`. Main CI для merge SHA ещё не найден/не подтверждён.
 - Последний стабильный Release: v0.9.9 / versionCode 21. Изменения главного экрана подготовлены в main, следующий Release — v0.9.10 / versionCode 22; подписанный Release и Main CI для merge SHA ещё не подтверждены.
 - Постоянный Release signing certificate не менялся. PR #15 не затрагивался.
 - PR #72: часы Home переведены на системный `sans-serif-light`, 88sp; дата/день недели справа в две строки; 960×540 отступы. PR CI run `50287080328` — SUCCESS; merge SHA `ed178ea273ba831410d4f13fe2480c0ed24b4283`.
-- Текущая feature-ветка: `ui/unified-app-icons-focus-ring`; PR #74 открыт. Первый CI run `50289412845` выявил и подтвердил Kotlin type mismatch в фоне плитки каталога; исправление внесено. Последний head включает общий focus outline и правки Control Center; CI run `50290518867` ожидается. Стабильный Release остаётся v0.9.9/versionCode 21. Физическая проверка новых изменений — только после подписанного Release через OTA.
+- PR #74 объединён после успешных unit tests, Android Lint и Debug verification в CI run `50290518867`. Подписанный Release пока не выпускался; стабильный Release остаётся v0.9.9/versionCode 21. Физическая проверка изменений — только после подписанного Release через OTA.
+- Текущая feature-ветка: `settings/appearance-cleanup`; PR для упрощения настроек ещё не создан.
 
 ## Текущая задача — каталог приложений 6×4
 
@@ -440,3 +441,11 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Implementation: add safe horizontal content insets and clip-safe focus scaling inside Control Center; clamp panel width to available screen width; centralize focus outline color/width in RftvDesignSystem and apply it to app icons, Control Center tiles, Settings navigation and shared interactive surfaces.
 - Preserve current panel opening/closing, actions, settings, DPAD graph, focus return and persistence.
 - Validation: source tests, Android Lint, Debug build and CI for final PR head. No Debug APK on TV; no physical acceptance until signed Release OTA and owner feedback.
+
+
+### 2026-12-18 — Simplify Launcher Settings and Appearance — IN PROGRESS
+- Owner request: remove the Overview and Diagnostics tabs; remove unrelated tvOS scene presets from Appearance; keep only theme mode, day/night wallpaper selection, per-wallpaper carousel inclusion, carousel interval (1/5/10/30/60 minutes), and Dock size controls inside Appearance. Remove the separate Dock menu entry.
+- Implementation: Settings navigation reduced to Appearance, Screensaver, Apps, TV Manager and About. Appearance owns theme selection, day/night wallpaper selection, per-image carousel eligibility, per-theme carousel toggles, the five exact interval choices, and Dock width/height.
+- Carousel: store enabled wallpaper indexes independently for day/night; older installs default to all ten enabled. Rotation skips excluded images and never permits disabling the final available wallpaper.
+- Preserve existing theme persistence, selected wallpapers, photo caching, launcher actions, DPAD navigation, nested settings return targets and screensaver/TV Manager behavior.
+- Validation pending: unit tests, Android Lint, Debug build and CI. Do not install Debug APK on TV; no Release/OTA until full signed-artifact checks.
