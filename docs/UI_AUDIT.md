@@ -136,3 +136,11 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Proposed implementation: system `sans-serif-light` typeface (Android Roboto Light; no proprietary SF Pro asset), 88sp time, 18sp two-line weekday/date, horizontal row anchored at 64/104 units on the 960×540 grid. Keep the existing white/photo-safe treatment with a restrained shadow.
 - Scope: only Home clock/date presentation and its design tokens; preserve the clock update cadence, locale formatting, wallpaper, weather, Dock, focus/navigation and settings.
 - Validation: source tests, lint, Debug build and CI are required; physical visual acceptance remains pending OTA and owner confirmation.
+
+
+### UIA-10 — App catalog density and chrome — IN PROGRESS
+- Owner feedback (2026-12-18): the current catalog feels too sparse (approximately 4 columns × 3 visible rows). Target is 6 columns × 4 visible rows.
+- Remove only catalog-specific chrome: title header, Close button, count/help info card. Keep Back key as the close path and preserve focus return to the Dock catalog action.
+- Compact geometry: 6 columns; 56-unit icons; 100-unit tile height; 12sp labels; taller catalog-only panel with no header. Additional apps remain reachable by vertical scrolling.
+- Preserve sorting, hidden/favorite state, click-to-launch, long-OK actions, DPAD focus graph, app icon loading/cache and refresh after package changes.
+- Validation: source tests, Android Lint, Debug build and CI; physical TV layout/DPAD review pending OTA and owner confirmation.
