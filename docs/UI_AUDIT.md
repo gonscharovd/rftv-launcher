@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-18  
 Current baseline: `main` at `ed178ea273ba831410d4f13fe2480c0ed24b4283`; PR #72 merged with the Home clock typography/placement update. Stable Release remains v0.9.9/versionCode 21; v0.9.10/versionCode 22 is pending signed-release verification and OTA.  
-Current feature branch: `ui/app-catalog-dense-grid`. The current task is a targeted density/layout update to the existing app catalog.  
+Current feature branch: `ui/unified-app-icons-focus-ring`. Current task: unify app icon geometry and add theme-aware focus outline in Dock and app catalog.nt task is a targeted density/layout update to the existing app catalog.  
 Scope: preserve existing app actions, focus and navigation while removing catalog-only chrome and making the grid denser. No new app-management capability is proposed.
 
 ## 2. Existing design-system coverage
@@ -145,3 +145,11 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Compact geometry: 6 columns; 56-unit icons; 100-unit tile height; 12sp labels; taller catalog-only panel with no header. Additional apps remain reachable by vertical scrolling.
 - Preserve sorting, hidden/favorite state, click-to-launch, long-OK actions, DPAD focus graph, app icon loading/cache and refresh after package changes.
 - Validation: source tests, Android Lint, Debug build and CI; physical TV layout/DPAD review pending OTA and owner confirmation.
+
+
+### UIA-11 — App icon geometry and focused-icon outline — IN PROGRESS
+- Owner request (2026-12-18): all app icons in Dock and the app catalog should be equal-sized with consistent iOS-like rounded-square corners. The currently focused app icon should receive a distinct outline: white in dark theme, dark gray in light theme.
+- Evidence: Dock app ImageViews used FIT_CENTER without a shared rounded mask; catalog ImageViews also used FIT_CENTER and focus styling was applied to the entire tile, not specifically to the app icon.
+- Implementation in `ui/unified-app-icons-focus-ring`: shared icon frame/mask, CENTER_CROP into the same rounded-square viewport, shared radius/inset tokens, and a 2-unit contrasting focus stroke on the icon frame. Catalog tile focus fill is removed so the icon outline is the primary focus marker; Dock retains its existing glass tile feedback and tooltip.
+- Scope guard: only app icon rendering/focus appearance in Dock and catalog. Preserve app icon cache/loading, tile sizes, labels, DPAD graph, OK/long-OK, launch, tooltip, scrolling and focus restoration.
+- Tests: design-system token assertions for icon radius, inset, stroke width and light-theme stroke color. CI and physical TV validation pending.
