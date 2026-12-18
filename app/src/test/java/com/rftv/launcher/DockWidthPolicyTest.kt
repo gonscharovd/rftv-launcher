@@ -13,8 +13,8 @@ class DockWidthPolicyTest {
     }
 
     @Test
-    fun hasMinimumThreeTileWidth() {
-        val minimum = 26 * 2 + 3 * (82 + 4)
+    fun hasMinimumTwoTileWidth() {
+        val minimum = 26 * 2 + 2 * (82 + 4)
         assertEquals(minimum, DockWidthPolicy.widthDp(1, 1920, 88))
         assertEquals(minimum, DockWidthPolicy.widthDp(2, 1920, 88))
     }
