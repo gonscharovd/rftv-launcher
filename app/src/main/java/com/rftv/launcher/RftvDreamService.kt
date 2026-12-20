@@ -196,6 +196,7 @@ class RftvDreamService : DreamService() {
         val time = TextView(this).apply {
             text = "00:00"
             textSize = sp(52f)
+            gravity = Gravity.CENTER
             letterSpacing = -0.045f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -203,6 +204,7 @@ class RftvDreamService : DreamService() {
         }
         val day = TextView(this).apply {
             textSize = sp(13f)
+            gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(Color.argb(220, 255, 255, 255))
