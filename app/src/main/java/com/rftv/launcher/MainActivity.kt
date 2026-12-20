@@ -2634,7 +2634,7 @@ class MainActivity : Activity() {
 
     private fun isRftvDreamSelected(): Boolean {
         val configured = try {
-            Settings.Secure.getString(contentResolver, Settings.Secure.SCREENSAVER_COMPONENTS).orEmpty()
+            Settings.Secure.getString(contentResolver, "screensaver_components").orEmpty()
         } catch (_: Exception) {
             ""
         }
@@ -2645,7 +2645,7 @@ class MainActivity : Activity() {
 
     private fun currentScreensaverSummary(): String {
         val enabled = try {
-            Settings.Secure.getInt(contentResolver, Settings.Secure.SCREENSAVER_ENABLED, 0) == 1
+            Settings.Secure.getInt(contentResolver, "screensaver_enabled", 0) == 1
         } catch (_: Exception) {
             null
         }
