@@ -7,7 +7,7 @@
 - Актуальный `main`: `ae41851ab2aa72827e0cf6790b8f04c07000056a`; PR #82 merged.
 - Последний stable Release: `v0.9.13` / versionCode 25. Владелец установил обновление и подтвердил: тёмный Dock теперь выглядит правильно и прозрачно; при переходе в светлую тему проявляется цвет старого изображения. Это подтверждает физическую проверку темы/Dock, но не полную приёмку всех экранов и сценариев.
 - Main CI `50599473468` и Publisher `50599684601` завершились SUCCESS. Подписанный APK и все четыре Release assets сверены. APK: 9,689,575 bytes; SHA-256 `09e5bcc3c090bfa01d85af9c20c6ccc1012a38fd672b52afdad74a35eba7a087`. Постоянный сертификат SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Текущая feature-ветка: `design/unified-glass-scale-v0.9.14`, создана от main. Последний source checkpoint перед синхронизацией документов: `9f4891e7b12d73859a9e6a52ee6078db603151cb`.
+- Текущая feature-ветка: `design/unified-glass-scale-v0.9.14`, создана от main. Последний source checkpoint перед синхронизацией документов: `60892548a0911686e3a952550485dd030f75333c`.
 - Release target: `v0.9.14` / versionCode 26. Использовать только постоянный Release signing key.
 - Текущая задача: унифицировать стеклянные поверхности Home/Dock/Control Center/Settings. Светлая тема — нейтральное светло-серое стекло; тёмная — тот же материал в тёмно-графитовом оттенке. Исправить устаревший bitmap Dock при переключении темы. Выровнять Dock, погоду, кнопку настроек и плитки Control Center по высоте 66 design units. Удалить отдельные Dock width/height controls, сохранив адаптивную ширину; вместо них добавить общий масштаб элементов лаунчера 90–110% с шагом 5%.
 - В v0.9.14 source уже изменены палитры и обводки, идентификация активного wallpaper bitmap и обновление Dock backdrop, размеры 66 units, общий scale в design system/MainActivity/screensaver renderers, а также unit tests. Требуются source review, unit tests, Android Lint, Debug build и CI на финальном SHA.
@@ -127,7 +127,7 @@
 
 ### 2026-12-20 — Unified glass and launcher scale — SOURCE IMPLEMENTATION IN PROGRESS
 - Feature branch `design/unified-glass-scale-v0.9.14` created from main `ae41851ab2aa72827e0cf6790b8f04c07000056a`.
-- Last source checkpoint before docs sync: `9f4891e7b12d73859a9e6a52ee6078db603151cb`; target v0.9.14/versionCode 26.
+- Last source checkpoint before docs sync: `60892548a0911686e3a952550485dd030f75333c`; target v0.9.14/versionCode 26.
 - Unified neutral light-gray glass and graphite dark surfaces; aligned Dock/weather/settings/Control Center tile heights to 66 units; common resting outline alpha; light Dock tint is neutral.
 - Fixed stale Dock image path: track active wallpaper key, clear old blur on theme/scene changes, refresh from exact loaded bitmap and reject stale async generations.
 - Removed Dock-only width/height controls while retaining adaptive Dock width and leaving legacy preferences untouched. Added persisted 90–110% global scale in 5% steps, applied to MainActivity, ScreensaverActivity and DreamService.
