@@ -64,8 +64,8 @@ internal object RftvDesignSystem {
         const val LIGHT_SETTINGS_SIDEBAR_END = 0xC2D9E0E7.toInt()
         const val LIGHT_SETTINGS_HINT_SURFACE = 0xC8E5E9EE.toInt()
         const val LIGHT_SETTINGS_HINT_STROKE = 0x668294A6
-        const val LIGHT_CARD_SURFACE_START = 0xB8E7ECF1.toInt()
-        const val LIGHT_CARD_SURFACE_END = 0xA8DDE4EB.toInt()
+        const val LIGHT_CARD_SURFACE_START = 0xD4E7ECF1.toInt()
+        const val LIGHT_CARD_SURFACE_END = 0xC8DDE4EB.toInt()
         const val LIGHT_CARD_SURFACE_STROKE = 0x668294A6
         const val LIGHT_INTERACTIVE_RESTING_TOP = 0xA8E5E9EE.toInt()
         const val LIGHT_INTERACTIVE_RESTING_BOTTOM = 0x9CD9E0E7.toInt()
