@@ -206,6 +206,8 @@ internal object ScreensaverDashboardRepository {
             val usd = values.getJSONObject("USD").getDouble("Value")
             val eur = values.getJSONObject("EUR").getDouble("Value")
             formatRates(usd, eur)
+        } catch (interrupted: InterruptedException) {
+            throw interrupted
         } catch (jsonError: Exception) {
             try {
                 fetchRatesXml()
@@ -244,7 +246,7 @@ internal object ScreensaverDashboardRepository {
 
     internal fun formatRates(usd: Double, eur: Double): String {
         val formatter = DecimalFormat("0.00", DecimalFormatSymbols(Locale("ru", "RU")))
-        return "USD  ${formatter.format(usd)} ₽\\nEUR  ${formatter.format(eur)} ₽"
+        return "USD  ${formatter.format(usd)} ₽\nEUR  ${formatter.format(eur)} ₽"
     }
 
     internal fun mergeNewsFeeds(feeds: List<List<String>>, limit: Int = 5): List<String> {
