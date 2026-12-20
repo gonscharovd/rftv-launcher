@@ -151,7 +151,8 @@ class MainActivity : Activity() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private var activityDestroyed = false
+    @Volatile private var activityDestroyed = false
+    private val pendingBlurBitmaps = ConcurrentHashMap<Bitmap, Boolean>()
     private val wallpaperExecutor = Executors.newSingleThreadExecutor()
     // Keep one worker, but allow each visual target to replace its own stale queued blur.
     private val glassBlurExecutor = ThreadPoolExecutor(
@@ -525,6 +526,9 @@ class MainActivity : Activity() {
         overlayBlurTasks.cancel()
         dockBlurTasks.cancel()
         homeBlurTasks.cancel()
+        pendingBlurBitmaps.keys.toList().forEach { bitmap ->
+            if (pendingBlurBitmaps.remove(bitmap) != null && !bitmap.isRecycled) bitmap.recycle()
+        }
         glassBlurExecutor.shutdownNow()
         overlayBlurBitmap?.takeIf { !it.isRecycled }?.recycle()
         overlayBlurBitmap = null
@@ -4710,7 +4714,7 @@ class MainActivity : Activity() {
             }
             val blurElapsed = SystemClock.elapsedRealtime() - blurStartedAt
             val blurredBytes = blurred?.allocationByteCount ?: 0
-            handler.post {
+            postBlurResult(blurred) {
                 if (generation != overlayBlurGeneration || activityDestroyed || isFinishing || activeGlassBackdropView !== backdrop) {
                     blurred?.takeIf { !it.isRecycled }?.recycle()
                     return@post
@@ -4857,7 +4861,7 @@ class MainActivity : Activity() {
             } finally {
                 if (!crop.isRecycled) crop.recycle()
             }
-            handler.post {
+            postBlurResult(blurred) {
                 if (generation != dockBackdropGeneration || activityDestroyed || isFinishing || homeDockBackdropView !== target) {
                     blurred?.takeIf { !it.isRecycled }?.recycle()
                     return@post
@@ -4868,6 +4872,25 @@ class MainActivity : Activity() {
                     target.setImageBitmap(blurred)
                 }
             }
+        }
+    }
+
+    private fun postBlurResult(bitmap: Bitmap?, action: () -> Unit) {
+        if (bitmap == null) {
+            handler.post(action)
+            return
+        }
+        if (activityDestroyed) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            return
+        }
+        pendingBlurBitmaps[bitmap] = true
+        val posted = handler.post {
+            if (pendingBlurBitmaps.remove(bitmap) == null) return@post
+            action()
+        }
+        if (!posted && pendingBlurBitmaps.remove(bitmap) != null && !bitmap.isRecycled) {
+            bitmap.recycle()
         }
     }
 
@@ -4926,9 +4949,9 @@ class MainActivity : Activity() {
             } finally {
                 if (!blurInput.isRecycled) blurInput.recycle()
             }
-            handler.post {
+            postBlurResult(blurred) {
                 if (glassBackdropLoadingKey == selectionKey) glassBackdropLoadingKey = null
-                if (blurred == null) return@post
+                if (blurred == null) return@postBlurResult
                 if (selectionKey != lastAppliedWallpaperKey || activityDestroyed || isFinishing) {
                     blurred.recycle()
                     return@post
