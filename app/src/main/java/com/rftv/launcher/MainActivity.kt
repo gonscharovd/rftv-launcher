@@ -2055,10 +2055,17 @@ class MainActivity : Activity() {
             appDetailsReturnFocusPackage = currentFocus?.tag as? String
             appDetailsPendingRefresh = true
             startActivity(intent)
-        } catch (error: Exception) {
-            appDetailsPendingRefresh = false
-            Toast.makeText(this, "Настройки приложения недоступны", Toast.LENGTH_SHORT).show()
-            Log.w("RFTVApps", "Unable to open app details for ${app.packageName}", error)
+        } catch (detailsError: Exception) {
+            try {
+                appDetailsPendingRefresh = true
+                startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
+            } catch (fallbackError: Exception) {
+                appDetailsPendingRefresh = false
+                appDetailsReturnFocusPackage = null
+                Toast.makeText(this, "Настройки приложений недоступны", Toast.LENGTH_SHORT).show()
+                Log.w("RFTVApps", "Unable to open app details for ${app.packageName}", detailsError)
+                Log.w("RFTVApps", "Unable to open application settings fallback", fallbackError)
+            }
         }
     }
 
