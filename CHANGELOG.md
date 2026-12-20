@@ -1,11 +1,27 @@
 # Changelog
 
-## Unreleased — visual cohesion v1 (in progress)
+## 0.9.15 (2026-12-20) — stable Release
 
-- Introduce a 960×540 resolution-independent design grid for Home, Dock, Control Center, Settings and screensaver surfaces; preserve Android user font scaling.
-- Refine translucent glass materials, backdrop tint/saturation, rim highlights, typography, focus scale and key TV-distance dimensions.
-- Keep existing screen structure, navigation, actions, settings and feature behavior unchanged.
-- Automated CI and physical TV validation are pending; these changes are not part of a stable Release yet.
+- [Stable Release v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27; `draft=false`, `prerelease=false`.
+- PR #85 merged; Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded. Docs PR #86 also merged after CI success.
+- APK: `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, 9,695,883 bytes; no native libraries (ABI-independent).
+- APK SHA-256: `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`; permanent signing certificate matched; v2 signature valid.
+- Home weather uses the same light typeface as the clock with a restrained shadow and bounded width. The global scale control is the first Appearance setting. Control Center adds a TV Input Framework source picker that lists only inputs with a resolvable handler.
+- Physical Sber/StarOS acceptance is pending owner OTA installation and feedback.
+
+## 0.9.14 (2026-12-20) — stable Release
+
+- Unified light/dark glass surfaces, aligned common widget geometry, corrected stale Dock wallpaper backdrop, and added persisted global scale 90–110%.
+- Physical acceptance pending.
+
+## 0.9.13 (2026-12-20) — stable Release
+
+- Refined Home/Dock/Control Center/Settings layout, focus treatment and screensaver settings placement.
+
+## Unreleased
+
+- No new application changes are currently queued. The owner has paused physical installation/testing of v0.9.15.
+- Independent source-level audit findings and deferred cleanup recommendations are recorded in `docs/UI_AUDIT.md`. No production code was changed by the audit.
 
 ## 0.9.7 (2026-12-18) — stable Release
 
