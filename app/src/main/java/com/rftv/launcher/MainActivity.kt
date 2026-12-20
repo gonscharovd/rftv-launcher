@@ -700,7 +700,9 @@ class MainActivity : Activity() {
                     TvApp(
                         entry.label,
                         entry.packageName,
-                        entry.icon ?: appPackageManager.defaultActivityIcon,
+                        entry.icon ?: (appPackageManager.defaultActivityIcon.constantState
+                            ?.newDrawable(appContext.resources)?.mutate()
+                            ?: appPackageManager.defaultActivityIcon),
                         entry.launchIntent
                     )
                 }
