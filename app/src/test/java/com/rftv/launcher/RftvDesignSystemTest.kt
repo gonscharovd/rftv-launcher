@@ -199,6 +199,14 @@ class RftvDesignSystemTest {
             RftvDesignSystem.ColorTokens.HOME_WEATHER_LIGHT_RESTING_FILL ushr 24 and 0xFF
         )
         assertEquals(
+            RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START ushr 24 and 0xFF
+        )
+        assertEquals(
+            RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START ushr 24 and 0xFF
+        )
+        assertEquals(
             RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT,
             RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT
         )
