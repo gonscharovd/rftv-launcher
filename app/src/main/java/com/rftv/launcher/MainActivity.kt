@@ -3172,6 +3172,49 @@ class MainActivity : Activity() {
         }
         body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
 
+        body.addView(sectionLabel("МАСШТАБ ЭЛЕМЕНТОВ ЛАУНЧЕРА"))
+        val scaleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+        }
+        listOf(90, 95, 100, 105, 110).forEach { percent ->
+            val selected = launcherScalePercent == percent
+            val chip = TextView(this).apply {
+                text = if (selected) "✓ $percent%" else "$percent%"
+                textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                tag = "launcher-scale-$percent"
+                background = RftvDesignSystem.interactiveSurface(
+                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                )
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused || launcherScalePercent == percent,
+                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                    )
+                }
+                setOnClickListener {
+                    launcherScalePercent = percent
+                    RftvDesignSystem.setLauncherScalePercent(percent)
+                    prefs.edit().putInt("launcher_scale_percent", percent).apply()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "launcher-scale-$percent"
+                    showLauncherSettings()
+                }
+            }
+            scaleRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (percent > 90) leftMargin = dp(6)
+            })
+        }
+        body.addView(scaleRow, LinearLayout.LayoutParams(-1, dp(54)))
+
         body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size} · ${lightCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(false))
         body.addView(glassButton(if (lightCarousel) "Дневная карусель: ВКЛ" else "Дневная карусель: ВЫКЛ") {
@@ -3231,24 +3274,6 @@ class MainActivity : Activity() {
             })
         }
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
-
-        body.addView(sectionLabel("ПАНЕЛЬ DOCK"))
-        val dockWidthLabel = sectionLabel("ШИРИНА DOCK · $dockWidthPercent%")
-        body.addView(dockWidthLabel)
-        body.addView(settingSlider(65, 100, dockWidthPercent) { value ->
-            dockWidthPercent = value
-            dockWidthLabel.text = "ШИРИНА DOCK · $value%"
-            prefs.edit().putInt("dock_width", value).apply()
-            updateDockSize()
-        })
-        val dockHeightLabel = sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp")
-        body.addView(dockHeightLabel)
-        body.addView(settingSlider(70, 110, dockHeightDp) { value ->
-            dockHeightDp = value
-            dockHeightLabel.text = "ВЫСОТА DOCK · $value dp"
-            prefs.edit().putInt("dock_height", value).apply()
-            updateDockSize()
-        })
 
         body.addView(sectionLabel("ЗАСТАВКА"))
         body.addView(sectionLabel("АВТОЗАПУСК ПОСЛЕ БЕЗДЕЙСТВИЯ"))
