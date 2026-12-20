@@ -131,7 +131,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - New `RftvWeatherIconView` draws simple vector glyphs for clear/partly-cloudy/cloud/fog/rain/snow/storm; this avoids OEM emoji-font differences and has no external image/network dependency.
 - `showPanel` supports an opt-in full-screen layout used only by weather; other panels retain their previous dimensions. In v0.9.13 the weather panel hides its generic title/Back header, relies on the remote Back key, and receives more bottom inset/scroll room to prevent the lower edge from being cut off.
 - The owner installed v0.9.12 and reports the weather layout is structurally good but visually weak, with the bottom boundary clipped. The v0.9.13 pass refines forecast card sizing/spacing and keeps the existing asynchronous request/cache behavior.
-- v0.9.12 source and Release gates passed. v0.9.13 validation and physical acceptance are pending.
+- v0.9.12 source and Release gates passed. v0.9.13 Main CI and Publisher passed and the owner installed it. The owner has not yet confirmed the complete weather/DPAD checklist.
 
 ### UIA-18 — Owner feedback after v0.9.12: visual and remote-control polish — IMPLEMENTED / RELEASED v0.9.13
 
