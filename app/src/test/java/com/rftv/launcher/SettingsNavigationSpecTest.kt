@@ -20,7 +20,7 @@ class SettingsNavigationSpecTest {
         assertEquals("theme", SettingsNavigationSpec.iconFor(0))
         assertEquals("apps", SettingsNavigationSpec.iconFor(1))
         assertEquals("tv", SettingsNavigationSpec.iconFor(2))
-        assertEquals("info", SettingsNavigationSpec.glyphFor(3))
+        assertEquals("info", SettingsNavigationSpec.iconFor(3))
     }
 
     @Test
