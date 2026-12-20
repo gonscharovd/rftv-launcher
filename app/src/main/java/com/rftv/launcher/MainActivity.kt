@@ -957,7 +957,11 @@ class MainActivity : Activity() {
                         target.setImageBitmap(bitmap)
                     }
                     target.contentDescription = "${photo.title} — ${photo.author}"
-                    if (target === wallpaperView) refreshGlassBackdrop()
+                    if (target === wallpaperView) {
+                        wallpaperBitmapSelectionKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
+                        if (page == "home") refreshDockGlassBackdrop(bitmap)
+                        refreshGlassBackdrop()
+                    }
                 } else if (failure) {
                     wallpaperFailedKeys.add(tag)
                     target.contentDescription = "Не удалось загрузить обои: ${photo.title}"
@@ -1073,12 +1077,11 @@ class MainActivity : Activity() {
         activeGlassBackdropView = null
         activeGlassBackdropKey = null
         homeHeroBackdropView = null
+        invalidateDockGlassBackdrop()
         homeDockBackdropView = null
         homeSceneBackgroundView = null
         homeSceneForegroundView = null
-        dockBackdropGeneration++
-        dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
-        dockGlassBackdropBitmap = null
+        wallpaperBitmapSelectionKey = null
         dockTooltip = null
         settingsNavigationActive = false
         settingsHubVisible = false
@@ -1180,9 +1183,10 @@ class MainActivity : Activity() {
         top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)).apply {
             rightMargin = dp(12)
         })
-        top.addView(glassButton("⚙") { showControlCenter() }.apply {
+        top.addView(homeGlassActionButton("⚙") { showControlCenter() }.apply {
             tag = "rftv-control-center-trigger"
-        }, LinearLayout.LayoutParams(dp(60), dp(60)))
+        }, LinearLayout.LayoutParams(dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT),
+            dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)))
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         // Compact iOS-inspired clock lockup: light system sans-serif, with weekday/date
@@ -1253,7 +1257,10 @@ class MainActivity : Activity() {
         dock.addView(homeDockBackdropView, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
             // Keep the photographic blur visible; the final glass layer supplies tint and rim.
-            setBackgroundColor(RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT)
+            setBackgroundColor(
+                if (isDarkTheme()) RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT
+                else RftvDesignSystem.ColorTokens.LIGHT_DOCK_BACKDROP_TINT
+            )
             isFocusable = false
         }, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
@@ -1358,8 +1365,8 @@ class MainActivity : Activity() {
         val tileWidth = dp(RftvDesignSystem.Size.DOCK_TILE_WIDTH)
         val tileHeight = dp(dockHeightDp)
         val iconSizeDp = minOf(
-            RftvDesignSystem.Size.DOCK_TILE_SIZE,
-            (dockHeightDp - 28).coerceAtLeast(36)
+            48,
+            (dockHeightDp - 18).coerceAtLeast(36)
         )
         val iconSize = dp(iconSizeDp)
         val tileGap = dp(RftvDesignSystem.Spacing.DOCK_TILE_GAP)
