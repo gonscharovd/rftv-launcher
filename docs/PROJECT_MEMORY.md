@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #93: `cbe3665b3c98f58e35d5e112caea6d229e8520d9`. Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #94: `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`. PR CI `50622906136`, Main CI `50623244247` и Publisher `50623569570` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -49,7 +49,7 @@
 ## Next work
 
 1. PR #93 is merged as main `cbe3665b3c98f58e35d5e112caea6d229e8520d9`; Main CI `50620642208` and Publisher `50620892060` passed. Publisher skipped Release publication because v0.9.15/versionCode27 is already current.
-2. Current feature branch `perf/async-app-catalog-v0.9.15` moves installed-app enumeration/labels/icons/launch intent lookup off the UI thread using the existing two-worker app-icon pool. PR CI is pending.
+2. PR #94 merged as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`; async app inventory, launch intent caching, latest-wins cancellation, icon request deduplication and focus restoration are in main. PR CI `50622906136` and Main CI `50623244247` passed.
 3. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
 4. Owner is taking a pause; do not request OTA installation or physical tests until they return.
 5. Do not infer physical performance, OEM behavior or focus correctness from source code alone.
@@ -93,4 +93,4 @@
 - Preserve existing favorites order and nearest-neighbor focus restoration when an app disappears. Keep old catalog until a successful result arrives.
 - Existing 4 MiB icon cache retained; in-flight icon requests deduplicated and package change invalidates request tokens. Worker and callback use application Context/weak Activity/View references where appropriate.
 - New tests: `AppCatalogLoaderTest`, `LatestRequestTaskTest`, and added `AppCatalogPolicyTest` cases. Existing package broadcast policy tests remain.
-- PR CI pending. No UI/visual changes, Release/OTA, TV Manager/settings changes, physical Sber test or measured performance claim.
+- PR CI `50622906136`, Main CI `50623244247` and Publisher `50623569570` passed. Publisher skipped all publication steps; stable v0.9.15/versionCode27 remains current. No UI/visual changes, Release/OTA, TV Manager/settings changes, physical Sber test or measured performance claim.
