@@ -921,10 +921,10 @@ class MainActivity : Activity() {
         setActiveGlassBackdropKey(selectionKey)
         loadingHomeSceneId = scene.id
         val generation = ++sceneLoadGeneration
+        val targetWidth = resources.displayMetrics.widthPixels.coerceAtLeast(480)
+        val targetHeight = resources.displayMetrics.heightPixels.coerceAtLeast(270)
         sceneLoadTasks.submit(onDiscardBeforeStart = {}) {
             if (Thread.currentThread().isInterrupted) return@submit
-            val targetWidth = resources.displayMetrics.widthPixels.coerceAtLeast(480)
-            val targetHeight = resources.displayMetrics.heightPixels.coerceAtLeast(270)
             val background = decodeSceneBitmap(scene.backgroundAsset, Bitmap.Config.RGB_565, targetWidth, targetHeight)
             if (Thread.currentThread().isInterrupted) {
                 background?.takeIf { !it.isRecycled }?.recycle()
@@ -1040,7 +1040,7 @@ class MainActivity : Activity() {
             thumbnailTasks[target] ?: LatestTaskSlot(wallpaperExecutor).also { thumbnailTasks[target] = it }
         }
 
-        val directory = File(filesDir, "wallpapers").apply { mkdirs() }
+        val directory = File(filesDir, "wallpapers")
         val fullFile = File(directory, WallpaperImageUrls.cacheFileName(dark, safeIndex, false))
         val previewFile = File(directory, WallpaperImageUrls.cacheFileName(dark, safeIndex, true))
         val fullUrl = photo.imageUrl
@@ -1178,6 +1178,7 @@ class MainActivity : Activity() {
         ) {
             var previewShown = false
             try {
+                directory.mkdirs()
                 if (thumbnail) {
                     // Derive picker thumbnails from the bundled full image. No second
                     // network request and no blank thumbnails on an offline TV.
