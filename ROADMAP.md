@@ -7,7 +7,7 @@
 - Актуальный baseline `main`: `b8b368ff6ea34195b2426dd004f16e742915f1dc`; PR #83 и docs-only PR #84 merged. PR #84 CI `50603725215` SUCCESS (source tests, lint, Debug verification); signed Release verification skipped as docs-only.
 - Последний stable Release: `v0.9.14` / versionCode 26. APK и четыре Release assets проверены; постоянный сертификат совпадает. Release: https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.14.
 - Владелец сообщил, что внешний вид стал заметно лучше. Полная физическая приёмка v0.9.14 по всем пунктам пока не заявлена.
-- Текущая feature-ветка: `ui/weather-input-visual-audit-v0.9.15`, создана от merge документационного PR #84 (base `b8b368ff6ea34195b2426dd004f16e742915f1dc`). PR #85 открыт; последний исходный diff включает ограничение ширины погоды до 220 design units. CI для предыдущего head выполняется; итоговый head должен пройти собственный CI после обновления.
+- Текущая feature-ветка: `ui/weather-input-visual-audit-v0.9.15`, создана от merge документационного PR #84 (base `b8b368ff6ea34195b2426dd004f16e742915f1dc`). PR #85 открыт, head `067d7f9ad2442213d1ed4d8ea65c508e436ee919`. CI `50605750781` SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpapers and 9 scene assets passed. Signed Release verification correctly skipped on PR branch.
 - Release target: `v0.9.15` / versionCode 27. Использовать только постоянный Release signing key.
 - Объём: шрифт погоды привести к `sans-serif-light` часов и уменьшить тень; вынести масштаб в начало «Внешнего вида» и сделать текущий процент заметным; добавить в Control Center кнопку выбора источника сигнала на основе реально обнаруженных Android TV inputs; провести source-level визуальный проход по выравниванию, наложениям и повторяющимся действиям.
 - TV input picker использует `TvInputManager`, `TvContract`, корректные channel MIME types и только разрешённые системные обработчики. Если прошивка не предоставляет источник/обработчик, пункт не показывается; фиктивного переключения нет.
@@ -23,8 +23,8 @@
 5. [x] Добавить Control Center tile «Источник сигнала» рядом с «Настройки ТВ», сохранив четырёхстрочную геометрию и DPAD focus graph.
 6. [x] Реализовать динамический список TV inputs: passthrough HDMI/AV через item/channel URI, tuner через directory/channel URI; показывать только entries с разрешённым системным handler; подключённые источники выше, дубли удалять.
 7. [x] Добавить отдельную векторную пиктограмму источника сигнала и unit tests для фильтрации/сортировки источников.
-8. [ ] Завершить source review, unit tests, Android Lint и Debug build; исправить найденное.
-9. [x] Открыть PR #85; дождаться CI на итоговом SHA и исправить все ошибки до merge.
+8. [x] Source review, unit tests, Android Lint, Debug build/metadata и asset checks прошли на head `067d7f9` (CI `50605750781`).
+9. [x] PR #85 открыт; CI на итоговом SHA завершился SUCCESS.
 10. [ ] Signed Release gate v0.9.15: package/versionCode/SDK/ABI/size/SHA-256/постоянный сертификат, Publisher и все четыре assets.
 11. [ ] Физически проверить на целевом Sber: видимость и запуск HDMI/AV/эфира, поведение при отключённом входе, DPAD/Back и масштаб. Не считать поддержку всех типов входов подтверждённой до проверки на устройстве.
 
