@@ -7,7 +7,6 @@ import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import android.view.View
 import android.widget.ImageView
 import java.io.File
 import java.util.concurrent.Executors
@@ -107,10 +106,11 @@ class RftvDreamService : DreamService() {
      * wallpaper snapshot for an unnecessary amount of time.
      */
     private fun releaseScreenResources() {
-        dashboardView?.wallpaper?.setImageDrawable(null)
+        dashboardView?.let { dashboard ->
+            dashboard.wallpaper.setImageDrawable(null)
+            dashboard.root.removeAllViews()
+        }
         dashboardView = null
-        // Detach the previous dashboard tree when DreamService is reused for another session.
-        setContentView(View(this))
     }
 
     private fun applyScreensaverBrightness() {
