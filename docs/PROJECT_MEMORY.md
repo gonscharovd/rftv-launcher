@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #96: `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`. PR CI `50627957246`, Main CI `50628266652` и Publisher `50628613460` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #98: `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`. PR CI `50630129048`, Main CI `50630412057` и Publisher `50630723902` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -107,3 +107,15 @@
 - Publisher `50628613460` succeeded but skipped Release publication because stable v0.9.15/versionCode27 remains current. No Release/OTA created.
 - No UI, navigation, Dock, settings, TV Manager, wallpaper content or signing changes. No extra executor or dependency.
 - JVM tests do not verify actual Android Handler, BitmapFactory, network disconnect behavior or real Activity/View teardown. Physical Sber testing and performance measurements remain pending.
+
+
+## Memory & Lifecycle Audit — merged PR #98 (2026-12-20)
+
+- Main: `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`; PR #98 merged. PR CI `50630129048`, Main CI `50630412057`, Publisher `50630723902` all SUCCESS; Release publication skipped.
+- MainActivity teardown now detaches the active/Home hero/Dock glass ImageViews before recycling their blur Bitmap references. This makes cleanup symmetric with the already-detached scene image views.
+- DreamService pending wallpaper Bitmap deliveries are tracked by `PendingResourceRegistry`; stop/destroy drains only results not yet transferred to the ImageView. Previous displayed Bitmap is no longer manually recycled immediately after drawable replacement, leaving renderer-held frames valid until the renderer/GC releases them.
+- Screensaver dashboard loading passes application Context, and the worker only captures application-scoped objects plus a WeakReference to the Activity for UI delivery. `RequestGeneration` suppresses stale callbacks and prevents a cancelled older request from clearing a newer request's refreshing flag.
+- Added 2 JVM tests for request replacement and lifecycle invalidation. Existing registry tests cover exactly-once transfer, drain and duplicate registration. PR CI and Main CI passed Unit Tests, Android Lint, Debug build/metadata and all 20 wallpaper asset checks.
+- Signed internal CI APK verified: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`, ABI `armeabi-v7a`, v2 signature, permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`, APK SHA-256 `22ac6603eef73d5c803b428c17eb25c3420368c9ffcd5b5d437ff51c5ac90b17`. Internal CI artifact only.
+- Stable v0.9.15/versionCode27 remains current. Publisher skipped all publication steps; no new Release or OTA.
+- No UI, navigation, settings, TV Manager, OTA, dependency, executor-count, SDK or signing-key changes. No FPS/RAM/heap measurement, Android instrumented test or physical Sber test. The shared dashboard request pool remains process-lifetime; thread consolidation is deferred until target-device profiling justifies it.
