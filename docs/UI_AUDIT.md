@@ -1,9 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current baseline: `main` at `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`; PR #83, #84 and #85 are merged. Stable Release `v0.9.15` / versionCode 27 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending.  
-Delivered by PR #85, merged at `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888` and Publisher `50606539666` succeeded.  
-Scope: refine Home weather typography to match the Home clock, make the shared launcher scale easy to discover, add a runtime-discovered TV input picker to Control Center, and perform a source-level pass for alignment/overlap/duplicate actions. Preserve Home hierarchy, app/Dock persistence, weather providers/cache, DPAD behavior outside the changed focus row, and TV Manager.
+Current baseline: `main` at `23a420d757ee7cac822ea2b9ba81918589f775ea`; PR #85 and docs PR #86 are merged. Stable Release `v0.9.15` / versionCode 27 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner testing.  
+PR #85 merge commit: `3e6f5c77e5fc411b5cf5f2231ae0f8fd66929db6`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
+This document separates source-level findings from physical TV acceptance. The independent audit did not change production code.
 
 ## 2. Existing design-system coverage
 
@@ -28,7 +28,7 @@ The system is not yet a claim of pixel-perfect tvOS parity. It is an RFTV design
 
 ## 3. Confirmed visual inconsistencies / audit findings
 
-Resolution status: **UIA-01 fixed** by PR #66 (merge `83afd8f31251eb43abb80c829579f2320e95ed86`); **UIA-02 fixed** by PR #59 (`b04a220cde3671e37914f86506c184bc0b766405`); **UIA-03 fixed** by PR #61 (`a07c6e37671472cbd3d5bc0525ac30001ffb23d2`); **UIA-04 fixed** by PR #67 (merge `c76920687cecc51edfc0b2f2a06e7d8dc41b1fab`). PR CI `50055664454`, push CI `50055653591`, and Main CI `50059508105` passed. Main CI verified the signed Release APK. Physical TV visual/DPAD acceptance remains outstanding. UIA-05 color-role classification and UIA-06 screensaver sizing were included in the visual-cohesion pass and delivered in the stable v0.9.9 baseline. The owner reports that everything works; detailed visual acceptance remains limited to the feedback explicitly provided.
+Resolution status: UIA-01–04 are fixed in merged PRs #59/#61/#66/#67 and shipped by v0.9.7; UIA-05 color-role cleanup and UIA-06 sizing foundation shipped in v0.9.9; UIA-07 global design grid shipped in v0.9.9; UIA-09–13 shipped across v0.9.10–v0.9.13; UIA-14–18 shipped in v0.9.12–v0.9.13; UIA-19 shipped in v0.9.14; UIA-20 shipped in v0.9.15. Physical acceptance of the current UI on Sber remains pending. Earlier CI run IDs in individual findings are historical implementation evidence, not the current main CI.
 
 Severity describes visual consistency risk, not a runtime crash.
 
@@ -183,7 +183,7 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Baseline: `MainActivity.kt` used a centered vertical stack, 132sp `sans-serif-medium` time and a single-line date.
 - Proposed implementation: system `sans-serif-light` typeface (Android Roboto Light; no proprietary SF Pro asset), 88sp time, 18sp two-line weekday/date, horizontal row anchored at 64/104 units on the 960×540 grid. Keep the existing white/photo-safe treatment with a restrained shadow.
 - Scope: only Home clock/date presentation and its design tokens; preserve the clock update cadence, locale formatting, wallpaper, weather, Dock, focus/navigation and settings.
-- Validation: PR CI run `50287080328` passed (unit tests, Android Lint, Debug build and asset checks); Main CI signed artifact/Release verification and physical visual acceptance remain pending.
+- Delivered in PR #72 and stable v0.9.10/versionCode 22. Current physical visual/DPAD acceptance remains pending; no claim is made from the old PR-only validation snapshot.
 
 
 ### UIA-10 — App catalog density and chrome — RELEASED v0.9.12
@@ -191,7 +191,7 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Remove only catalog-specific chrome: title header, Close button, count/help info card. Keep Back key as the close path and preserve focus return to the Dock catalog action.
 - Compact geometry: 6 columns; 56-unit icons; 100-unit tile height; 12sp labels; taller catalog-only panel with no header. Additional apps remain reachable by vertical scrolling.
 - Preserve sorting, hidden/favorite state, click-to-launch, long-OK actions, DPAD focus graph, app icon loading/cache and refresh after package changes.
-- Validation: source tests, Android Lint, Debug build and CI; physical TV layout/DPAD review pending OTA and owner confirmation.
+- Delivered in PR #73 and stable v0.9.12. Physical TV layout/DPAD review remains pending.
 
 
 ### UIA-11 — App icon geometry and focused-icon outline — RELEASED v0.9.12
@@ -199,7 +199,7 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Evidence: Dock app ImageViews used FIT_CENTER without a shared rounded mask; catalog ImageViews also used FIT_CENTER and focus styling was applied to the entire tile, not specifically to the app icon.
 - Implementation in `ui/unified-app-icons-focus-ring`: shared icon frame/mask, CENTER_CROP into the same rounded-square viewport, shared radius/inset tokens, and a 2-unit contrasting focus stroke on the icon frame. Catalog tile focus fill is removed so the icon outline is the primary focus marker; Dock retains its existing glass tile feedback and tooltip.
 - Scope guard: only app icon rendering/focus appearance in Dock and catalog. Preserve app icon cache/loading, tile sizes, labels, DPAD graph, OK/long-OK, launch, tooltip, scrolling and focus restoration.
-- Tests: design-system token assertions for icon radius, inset, stroke width and light-theme stroke color. CI and physical TV validation pending.
+- Delivered in PR #74 and stable v0.9.12; token tests are part of the source test suite. Physical TV focus/visual validation remains pending.
 
 
 ### UIA-12 — Control Center bounds and shared focus outline — RELEASED v0.9.12
@@ -207,7 +207,7 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Baseline evidence: Control Center tiles used a separate focus treatment; the Settings navigation used a weaker light-theme border; panel width was clamped to a minimum but not explicitly to available physical screen width. The content had no horizontal safe inset for focus scaling.
 - Implementation: add horizontal safe insets and non-clipping child containers to Control Center; clamp panel width to available screen area; centralize outline color and width in RftvDesignSystem. Apply the same semantic outline to app icon frames, Control Center tiles, Settings navigation and shared interactive surfaces.
 - Preserve panel placement/open/close behavior, existing tile actions, theme selection, DPAD focus graph, focus return and persisted settings.
-- Validation: source tests, Android Lint, Debug build and CI are pending for the final branch head. No physical TV validation is implied.
+- Delivered through PRs #74/#77 and stable v0.9.12; current Main CI and signed Release checks passed on later baselines. Physical TV focus/visual validation remains pending.
 
 
 ### UIA-13 — Launcher Settings information architecture and Appearance — RELEASED v0.9.13; SCALE REFINEMENT v0.9.14–0.9.15
@@ -217,7 +217,7 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Legacy wallpaper carousel preferences default to all ten day/night photos enabled. At least one photo per theme must remain eligible; rotation skips excluded images.
 - Remove tvOS scene preset picker and the separate Dock navigation page; retain underlying scene/photo engine and wallpaper cache because the photo renderer still depends on them.
 - Preserve DPAD focus graph, nested page return targets, settings persistence and all existing app/TV Manager/screensaver functions.
-- Validation: pure carousel policy tests plus Settings navigation tests, Android Lint, Debug build and CI. Physical TV acceptance pending signed Release OTA.
+- Delivered in PR #75 and stable v0.9.12; Screensaver settings were consolidated into Appearance in v0.9.13. The shared scale was added in v0.9.14 and made more discoverable in v0.9.15. Physical TV acceptance remains pending.
 
 ### UIA-19 — Unified glass material, theme refresh and global element scale — RELEASED v0.9.14; PHYSICAL ACCEPTANCE PENDING
 
