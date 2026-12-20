@@ -740,7 +740,7 @@ class MainActivity : Activity() {
             return
         }
         val next = focused.focusSearch(direction)
-        if (next != null && isDescendantOf(next, container) && next.requestFocus()) return
+        if (next != null && next !== focused && isDescendantOf(next, container) && next.requestFocus()) return
         if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
             scrollFocusedViewport(focused, direction)
         }
