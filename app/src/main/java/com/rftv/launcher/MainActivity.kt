@@ -2207,6 +2207,90 @@ class MainActivity : Activity() {
         overlay.post { wifi.requestFocus() }
     }
 
+    private fun showInputSources() {
+        val manager = getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
+        val candidates = try {
+            manager?.tvInputList.orEmpty().mapNotNull { input ->
+                val uri = if (input.isPassthroughInput) {
+                    TvContract.buildChannelUriForPassthroughInput(input.id)
+                } else {
+                    TvContract.buildChannelsUriForInput(input.id)
+                }
+                val viewIntent = Intent(Intent.ACTION_VIEW, uri)
+                val resolved = packageManager.resolveActivity(
+                    viewIntent, PackageManager.MATCH_DEFAULT_ONLY
+                ) ?: return@mapNotNull null
+                val handlerPackage = resolved.activityInfo?.packageName
+                    ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val title = input.loadLabel(packageManager)?.toString()?.trim()
+                    ?.takeIf { it.isNotBlank() } ?: when (input.type) {
+                        TvInputInfo.TYPE_TUNER -> "Эфир / антенна"
+                        TvInputInfo.TYPE_HDMI -> "HDMI"
+                        else -> "ТВ-вход"
+                    }
+                val typeLabel = when (input.type) {
+                    TvInputInfo.TYPE_TUNER -> "Эфир / антенна"
+                    TvInputInfo.TYPE_HDMI -> "HDMI"
+                    TvInputInfo.TYPE_COMPOSITE,
+                    TvInputInfo.TYPE_COMPONENT,
+                    TvInputInfo.TYPE_SVIDEO,
+                    TvInputInfo.TYPE_SCART -> "AV"
+                    else -> "Вход телевизора"
+                }
+                val state = try {
+                    manager.getInputState(input.id)
+                } catch (_: Exception) {
+                    TvInputManager.INPUT_STATE_DISCONNECTED
+                }
+                val connected = state == TvInputManager.INPUT_STATE_CONNECTED ||
+                    state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
+                TvInputSourceCandidate(
+                    inputId = input.id,
+                    title = title,
+                    subtitle = if (connected) typeLabel else "$typeLabel · не подключён",
+                    uri = uri.toString(),
+                    handlerPackage = handlerPackage,
+                    connected = connected
+                )
+            }
+        } catch (error: Exception) {
+            Log.w("RFTVInputs", "Unable to enumerate TV inputs", error)
+            emptyList()
+        }
+        val sources = TvInputSourcePolicy.selectable(candidates)
+
+        showPanel("Источник сигнала") { body ->
+            body.addView(infoCard(
+                "ИСТОЧНИКИ ТЕЛЕВИЗОРА",
+                if (sources.isEmpty()) "Нет доступных источников" else "Найдено: \${sources.size}",
+                if (sources.isEmpty()) {
+                    "Прошивка не предоставила входы с доступным системным обработчиком. RFTV не будет показывать фиктивные HDMI/антенные переключатели."
+                } else {
+                    "Выбери HDMI, эфирный или AV-вход. Список построен по реальным TV Input службам устройства."
+                }
+            ))
+            sources.forEach { source ->
+                body.addView(controlTile(source.title, source.subtitle) {
+                    try {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(source.uri))
+                                .setPackage(source.handlerPackage)
+                        )
+                    } catch (error: Exception) {
+                        Log.w("RFTVInputs", "Unable to open input \${source.inputId}", error)
+                        Toast.makeText(
+                            this,
+                            "Не удалось открыть источник сигнала",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }, LinearLayout.LayoutParams(-1, dp(68)).apply {
+                    bottomMargin = dp(8)
+                })
+            }
+        }
+    }
+
     private fun readRamUsage(): Pair<Int, String> {
         val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo()
