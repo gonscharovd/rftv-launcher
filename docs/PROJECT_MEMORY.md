@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-17. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main: `23a420d757ee7cac822ea2b9ba81918589f775ea`. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -12,13 +12,13 @@
 
 ## Latest stable Release
 
-- [v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6), published 2026-12-17, versionName `0.9.6`, versionCode `18`.
-- APK size: 9,809,588 bytes; APK SHA-256: `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`.
-- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Main CI #49994780577 and Publisher #49995207573 succeeded. Publisher verified the signed CI artifact and confirmed the published Release asset digest matches the APK.
-- Release is stable: `draft=false`, `prerelease=false`. No native libraries are packaged (ABI-independent).
+- [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionName `0.9.15`, versionCode `27`, stable (not draft/prerelease).
+- APK size: 9,695,883 bytes; APK SHA-256: `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`.
+- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; v2 signature valid; no native libraries (ABI-independent).
+- PR #85 CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50607167693` and docs PR #86 CI `50606696857` succeeded.
+- Physical acceptance on Sber SDX-50U4123B is pending; owner has paused OTA installation/testing.
 
-## Merged design improvements
+## Merged design improvements through v0.9.15
 
 - PR #46: fixed a Home glass-blur Bitmap lifecycle race by isolating worker input from scene bitmap ownership.
 - PR #47: persistent Dock labels, larger aspect-correct app icons, visible focus surface, lighter Dock scrim/glass rim, adaptive Control Center width.
@@ -26,20 +26,30 @@
 - PR #49: improved TV-distance typography, 44dp Settings navigation targets, responsive Settings sidebar width and centralized text sizing.
 - PR #50: restrained 1.12x saturation treatment on blurred backdrop ImageViews, reduced over-dark scrims, more translucent Settings/Control Center/panel materials and a slightly stronger specular highlight. Blur algorithm and worker/cache lifecycle remain unchanged.
 - Five layered Home scenes, 14 offline scene assets, four transparent foreground cut-outs, glass clock, Auto/Photo/manual scene selection and 20-photo wallpaper mode remain intact.
+- PR #83 / v0.9.14: unified light/dark glass surfaces, fixed stale Dock wallpaper backdrop, common 66-unit widget height, persisted global scale 90–110%.
+- PR #85 / v0.9.15: weather font matches clock, global scale surfaced at top of Appearance, TV Input Framework source picker added to Control Center.
 - Existing Dock favorites/catalog, Control Center, Settings sections, TV Manager, screensaver and OTA behavior are retained.
 - Source/PR CI for #46–#50 passed: wallpaper source validation, unit tests, Android lint and Debug build/metadata checks. Physical TV acceptance is not confirmed.
 
-## v0.9.6 stable Release scope
+## Historical v0.9.6 stable Release scope
 
 - Includes only approved visual polish and the Home Bitmap lifecycle fix; no new user-facing sections or feature concepts.
 - Release artifact, package/version, SDK, ABI, APK size, SHA-256, permanent certificate and artifact identity have been verified by main CI and Publisher.
 - Physical acceptance on Sber SDX-50U4123B remains unconfirmed. Use DEVICE_TESTING.md for the OTA acceptance.
 - Final opacity, color and layout balance must be judged from the actual TV output; current review is source-level plus CI.
 
+## Current independent audit
+
+- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`; no production source was changed.
+- Confirmed: lifecycle shutdown paths exist for the inspected executor pools; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
+- Risks: 5,292-line MainActivity, duplicated screensaver view construction, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements.
+- Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift.
+
 ## Next work
 
-1. Have the user update the TV through OTA and complete the physical visual/remote checklist.
-2. Use observed TV screenshots and DPAD behavior for the final design calibration; do not infer physical performance from source code.
+1. Owner is taking a pause; do not request OTA installation or physical tests until they return.
+2. On return, continue physical v0.9.15 acceptance, then full visual/DPAD/screensaver review. TV Manager remains deferred.
+3. Do not infer physical performance, OEM source switching or focus behavior from source code.
 
 ## Boundaries
 
