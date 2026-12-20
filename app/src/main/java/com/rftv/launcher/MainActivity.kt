@@ -2642,41 +2642,129 @@ class MainActivity : Activity() {
     }
 
 
-    private fun showAboutSystem() {
-        showPanel("О системе") { body ->
-            val installedInfo = packageManager.getPackageInfo(packageName, 0)
-            val installedVersion = installedInfo.versionName ?: "неизвестно"
-            val installedCode = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
-            body.addView(infoCard("RFTV LAUNCHER", "Версия $installedVersion · build $installedCode", "Android TV · package $packageName"))
-            val status = TextView(this).apply {
-                text = otaStatus
-                textSize = sp(RftvDesignSystem.Size.OTA_STATUS_SP)
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-            }
-            body.addView(status)
-            val changelog = prefs.getString("ota_changelog", null)
-            if (!changelog.isNullOrBlank()) {
-                body.addView(infoCard("ИЗМЕНЕНИЯ ПОСЛЕДНЕГО РЕЛИЗА",
-                    prefs.getString("ota_tag", "Последний релиз") ?: "Последний релиз", changelog))
-            }
-            val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100
-                this.progress = otaProgress
-            }
-            body.addView(progress, LinearLayout.LayoutParams(-1, dp(12)).apply { bottomMargin = dp(12) })
-            body.addView(glassButton("Скачать и установить обновление") {
-                downloadLatestAndInstall(status, progress)
-            }, LinearLayout.LayoutParams(-1, dp(54)))
-            body.addView(glassButton("Открыть релизы GitHub") {
-                val url = prefs.getString("ota_release_url", "https://github.com/gonscharovd/rftv-launcher/releases")
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
-            body.addView(infoCard("ПРОВЕРКИ ПЕРЕД УСТАНОВКОЙ", "SHA-256 · пакет · версия · подпись",
-                "Одна команда: поиск последнего стабильного релиза, загрузка APK, проверка SHA-256, package name, versionCode, ABI и сертификата. Затем Android покажет штатное подтверждение установки."))
-            body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
-                LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+    private fun addAboutSystemSettings(body: LinearLayout) {
+        val installedInfo = packageManager.getPackageInfo(packageName, 0)
+        val installedVersion = installedInfo.versionName ?: "неизвестно"
+        val installedCode = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
+        body.addView(infoCard(
+            "RFTV LAUNCHER",
+            "Версия $installedVersion · build $installedCode",
+            "Android TV · package $packageName"
+        ))
+        val status = TextView(this).apply {
+            text = otaStatus
+            textSize = sp(RftvDesignSystem.Size.OTA_STATUS_SP)
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            isFocusable = false
         }
+        body.addView(status)
+        val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            this.progress = otaProgress
+        }
+        body.addView(progress, LinearLayout.LayoutParams(-1, dp(12)).apply { bottomMargin = dp(12) })
+        val updateButton = glassButton("Скачать и установить обновление") {
+            downloadLatestAndInstall(status, progress)
+        }.apply {
+            isEnabled = false
+            alpha = 0.55f
+        }
+        body.addView(updateButton, LinearLayout.LayoutParams(-1, dp(54)))
+        body.addView(glassButton("Проверить обновления") {
+            checkForUpdates(status, updateButton)
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        body.addView(glassButton("Открыть релизы GitHub") {
+            val url = prefs.getString("ota_release_url", "https://github.com/gonscharovd/rftv-launcher/releases")
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        checkForUpdates(status, updateButton)
+    }
+
+    private fun checkForUpdates(statusView: TextView, updateButton: TextView) {
+        if (otaCheckInProgress || otaInProgress) return
+        otaCheckInProgress = true
+        otaStatus = "Проверяем последний стабильный релиз GitHub…"
+        statusView.text = otaStatus
+        updateButton.isEnabled = false
+        updateButton.alpha = 0.55f
+        val installedVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+        Thread {
+            var connection: java.net.HttpURLConnection? = null
+            try {
+                connection = (URL("https://api.github.com/repos/gonscharovd/rftv-launcher/releases/latest")
+                    .openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "RFTV-Launcher")
+                }
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
+                }
+                val release = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                if (release.optBoolean("draft", true) || release.optBoolean("prerelease", false)) {
+                    throw IllegalStateException("GitHub не вернул стабильный релиз")
+                }
+                val tag = release.optString("tag_name", "").takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("У релиза отсутствует версия")
+                val releaseUrl = release.optString("html_url",
+                    "https://github.com/gonscharovd/rftv-launcher/releases")
+                val notes = release.optString("body", "").take(3000)
+                val assets = release.optJSONArray("assets")
+                    ?: throw IllegalStateException("В релизе отсутствует список файлов")
+                var apkUrl: String? = null
+                var digest: String? = null
+                for (index in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(index)
+                    if (asset.optString("name").equals("app-release.apk", true)) {
+                        apkUrl = asset.optString("browser_download_url")
+                            .takeIf { it.startsWith("https://") }
+                        digest = asset.optString("digest").removePrefix("sha256:")
+                            .lowercase(Locale.ROOT)
+                            .takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+                        break
+                    }
+                }
+                val verifiedUrl = apkUrl?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("В стабильном релизе нет app-release.apk")
+                val verifiedDigest = digest?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("GitHub не предоставил SHA-256 APK")
+                val comparison = ReleaseVersionPolicy.compare(tag, installedVersion)
+                prefs.edit()
+                    .putString("ota_url", verifiedUrl)
+                    .putString("ota_sha256", verifiedDigest)
+                    .putString("ota_asset_name", "app-release.apk")
+                    .putString("ota_release_url", releaseUrl)
+                    .putString("ota_tag", tag)
+                    .putString("ota_changelog", notes)
+                    .apply()
+                handler.post {
+                    otaCheckInProgress = false
+                    if (isFinishing || isDestroyed) return@post
+                    otaStatus = if (comparison > 0) {
+                        "Доступно обновление $tag"
+                    } else {
+                        "Установлена последняя версия $installedVersion"
+                    }
+                    statusView.text = otaStatus
+                    updateButton.text = if (comparison > 0) "Скачать и установить $tag" else "Обновлений нет"
+                    updateButton.isEnabled = comparison > 0
+                    updateButton.alpha = if (comparison > 0) 1f else 0.55f
+                }
+            } catch (error: Exception) {
+                handler.post {
+                    otaCheckInProgress = false
+                    if (isFinishing || isDestroyed) return@post
+                    otaStatus = "Не удалось проверить обновления: ${error.message ?: "ошибка сети"}"
+                    statusView.text = otaStatus
+                    updateButton.isEnabled = false
+                    updateButton.alpha = 0.55f
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
     }
 
     private fun downloadLatestAndInstall(
@@ -2939,7 +3027,11 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             otaStatus = "Не удалось запустить установку: ${e.message ?: "ошибка"}"
         }
-        handler.post { if (!isFinishing && page == "panel") showAboutSystem() }
+        handler.post {
+            if (!isFinishing && page == "panel" && settingsNavigationActive && settingsHubVisible) {
+                showLauncherSettings()
+            }
+        }
     }
 
     private fun showLauncherSettings() {
