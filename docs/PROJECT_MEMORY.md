@@ -164,10 +164,10 @@
 
 - Baseline: main `be8baa017936e3726b552263df472278c2aff37b`; branch `ui/remote-screensaver-regression-v0.9.18`. Gradle version prepared as versionName `0.9.18`, versionCode `30`; stable v0.9.17 remains current until the release pipeline publishes the signed APK.
 - Dock tiles narrowed from 82 to 68 design units; horizontal padding/gap reduced; DockWidthPolicy synchronized; final Dock tile explicitly traps DPAD_RIGHT. Catalog favorites no longer expose Dock reorder commands.
-- Central glass fill/highlight alpha halved; focus in Settings/Control Center is outline-only with theme-readable text; selected section fill no longer duplicates focus outline.
-- Settings detail focus now scrolls its containing ScrollView to the target; sidebar requests visibility; About removes the generic duplicate section card. Back returns one nested Settings level; Home routes to launcher Home.
-- Both screensaver renderers receive the compact calendar/current-day marker, reduced clock, weather and rates cards, full headline cards without footer. Back/Home only dismiss; DreamService is interactive only for filtered remote key delivery.
+- Central glass fill/highlight alpha halved; focus in Settings/Control Center is outline-only with theme-readable text; selected sidebar/Appearance/wallpaper states use fill without duplicating the focus outline.
+- Settings detail focus now scrolls its containing ScrollView to the target; generic panel DPAD has a vertical ScrollView fallback, sidebar scrolls focused items into view and section changes reset the viewport. About removes the generic duplicate section card. A LIFO panel-back stack returns through nested TV Manager screens; Settings subpages return to Settings; Home routes to launcher Home.
+- Both screensaver renderers receive the compact calendar/current-day marker, 52sp clock, weather and rates cards, compact 66-unit full headline cards without footer. Back/Home only dismiss; DreamService is interactive only for filtered remote key delivery.
 - Rates: JSON plus CBR XML fallback. News: Google News, RIA/TASS and BBC/DW feeds, deduplication and 15-minute refresh on opening/periodic cycle. Existing cache, last-good values, response cap and cancellation are retained.
 - New JVM coverage includes formatting, feed merge/deduplication/source count, compact Dock policy and translucent/focus design tokens. PR CI/release/physical acceptance are not yet complete.
-- TV Manager and user data remain untouched; permanent Release certificate and OTA contract remain unchanged.
+- TV Manager package classification/operations and user data remain untouched; only TV Manager nested panel navigation changed. Permanent Release certificate and OTA contract remain unchanged.
 
