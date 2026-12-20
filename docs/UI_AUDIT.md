@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `244f5361ca51e553fbeac98f599744fcfe2dbe63` after documentation PR #91. PR CI `50616509714` and Main CI `50616776000` completed SUCCESS. Main CI included source tests, Android Lint, Debug build/metadata, 20 wallpaper validation, signed Release APK identity/ABI/signature/SHA-256 verification. The signed APK remained a CI artifact; no GitHub Release or OTA was published. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1` after PR #92. PR CI `50616509714` and Main CI `50616776000` completed SUCCESS. Main CI included source tests, Android Lint, Debug build/metadata, 20 wallpaper validation, signed Release APK identity/ABI/signature/SHA-256 verification. The signed APK remained a CI artifact; no GitHub Release or OTA was published. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -372,6 +372,13 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 
 ### Verification and limitations
 
-- Main CI after PR #91: `50619111104` SUCCESS, including Unit Tests, Android Lint, Debug build/metadata, wallpaper/scene asset validation and signed Release APK verification. Publisher run `50619384388` SUCCESS; publication steps were skipped because v0.9.15/versionCode27 is already the current stable release.
+- PR #92 CI `50619651488` and post-merge Main CI `50619937628` SUCCESS, including Unit Tests, Android Lint, Debug build/metadata, wallpaper/scene asset validation and signed Release APK verification. Publisher run `50620230891` SUCCESS; publication steps were skipped because v0.9.15/versionCode27 is already the current stable release.
 - This audit changes no UI, focus/DPAD, navigation, settings, wallpapers, TV Manager or OTA behavior. No release or OTA was created. No physical Sber test or performance measurement is claimed.
 - Current CI has JVM unit tests but no instrumented Activity lifecycle, screenshot, UI automation or real remote-control navigation tests. A package-inventory async refactor and wallpaper task cancellation both require dedicated regression coverage.
+
+
+### PR #92 merge verification
+
+- PR #92 merged to main as `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`. Its only application-source change is deletion of the unused private `MainActivity.weatherDescription` method; no visual or runtime behavior was changed.
+- PR CI `50619651488`, Main CI `50619937628` and Publisher `50620230891` completed SUCCESS. Publisher skipped all Release publication steps because the stable v0.9.15/versionCode27 is already current. No new Release/OTA was created.
+- No physical Sber acceptance, startup timing, frame pacing, heap or RAM measurements are claimed.
