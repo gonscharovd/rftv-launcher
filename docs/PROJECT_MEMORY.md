@@ -48,7 +48,7 @@
 
 ## Next work
 
-1. Current feature branch `perf/coalesce-glass-blur-v0.9.15` introduces per-target latest-task cancellation for overlay/Dock/Home blur while retaining one worker; it is awaiting PR CI. Review the final diff and CI before merge.
+1. PR #90 feature branch `perf/coalesce-glass-blur-v0.9.15` introduces per-target latest-task cancellation for overlay/Dock/Home blur while retaining one worker. Final PR CI `50616234306` passed on head `ac7d3f8e440afc064f6c305c764c78b3b3d48029`; docs sync and merge remain.
 2. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
 3. Owner is taking a pause; do not request OTA installation or physical tests until they return.
 4. On return, continue physical v0.9.15 acceptance, then full visual/DPAD/screensaver review. TV Manager remains deferred.
