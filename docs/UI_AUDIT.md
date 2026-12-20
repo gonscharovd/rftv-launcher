@@ -149,18 +149,19 @@ Validation: PR #82 was merged to main at `ae41851ab2aa72827e0cf6790b8f04c0700005
 
 ## 4. Test coverage inventory
 
-Existing unit tests include:
-- design system: `RftvDesignSystemTest`;
-- Home scene catalog: `RftvHomeSceneSpecTest`. The former `ClockContrastPolicy` and its test were removed after the Home clock became a fixed white TextView and contrast sampling no longer affected rendering;
-- Dock width: `DockWidthPolicyTest`;
-- backdrop and sizing: `GlassBackdropTest`, `OverlaySnapshotSizingTest`;
-- catalogue return/policy: `AppCatalogPolicyTest`, `CatalogReturnPolicyTest`;
-- Settings navigation: `SettingsNavigationSpecTest`;
-- weather and wallpaper source/repository: `RftvWeatherRepositoryTest`, `WallpaperImageUrlsTest`;
-- screensaver state/data: `ScreensaverSessionTest`, `ScreensaverDashboardRepositoryTest`;
-- TV Manager safety policies/state: `PackageAnalysisPolicyTest`, `PackageChangePolicyTest`, `PackageOperationPolicyTest`, `TvManagerProfilesTest`, `OverlayDiagnosticsStoreTest`.
+Current JVM unit-test classes found under `app/src/test`:
 
-There are no instrumented/UI screenshot tests in the audited source tree. Unit tests cannot establish actual TV visual quality or full OEM DPAD behavior.
+- App/catalog: `AppCatalogPolicyTest`, `CatalogReturnPolicyTest`, `PackageChangePolicyTest`.
+- Design/UI policy: `RftvDesignSystemTest`, `DockTooltipThemeTest`, `DockWidthPolicyTest`, `HomeWeatherPillThemeTest`, `RftvControlIconTintPolicyTest`, `RftvDialogThemePolicyTest`, `SettingsNavigationSpecTest`.
+- Backdrop/diagnostics: `GlassBackdropTest`, `OverlaySnapshotSizingTest`, `OverlayDiagnosticsStoreTest`.
+- Home scenes/wallpaper: `RftvHomeSceneSpecTest`, `WallpaperCarouselPolicyTest`, `WallpaperImageUrlsTest`.
+- Network/cache/screensaver: `RftvWeatherRepositoryTest`, `ScreensaverDashboardRepositoryTest`, `ScreensaverSessionTest`.
+- TV Manager: `PackageAnalysisPolicyTest`, `PackageOperationPolicyTest`, `TvManagerProfilesTest`.
+- TV input picker: `TvInputSourcePolicyTest`.
+
+CI additionally runs Android Lint, Debug build/metadata and wallpaper asset checks; main CI builds and verifies the signed Release APK and Publisher verifies/publishes the Release artifact.
+
+There are no instrumented/UI screenshot tests or automated DPAD traversal tests in the audited source tree. Unit tests cannot establish actual TV visual quality, OEM source switching, or full remote focus behavior.
 
 ## 5. Recommended implementation order
 
@@ -263,7 +264,7 @@ Audit scope: source and repository inspection only. No APK was installed on a TV
 | P1 verification gap | Current CI has JVM unit tests, Android Lint, Debug build/metadata, wallpaper asset validation and signed Release verification. No instrumented UI/screenshot or automated DPAD traversal tests were found. | Add a narrow Android UI test harness when a reliable emulator/TV test target exists; cover initial focus, focus return, Back, nested panels and scroll. Until then, physical remote testing remains mandatory. |
 | P1 performance evidence gap | No reproducible target-device measurements for cold launch, heap/native memory, frame pacing, blur latency or DPAD response are recorded. | Use the existing overlay diagnostics and collect a repeatable before/after profile on the Sber device. Do not optimize blur/threading from intuition alone. |
 | P2 duplicated presentation | `ScreensaverActivity.kt` (404 lines) and `RftvDreamService.kt` (335 lines) separately construct nearly identical dashboard cards/columns, while sharing the repository. | Consider a shared screensaver view factory only after current physical acceptance; keep Activity/Dream lifecycle and key-dismiss semantics separate. |
-| P2 concurrency footprint | MainActivity declares five pools; ScreensaverActivity declares a four-thread pool; DreamService has a single-thread pool. All inspected pools have explicit shutdown paths. | Measure peak concurrent threads and memory on the target TV before consolidating; avoid adding more pools. |
+| P2 concurrency footprint | MainActivity declares five Activity-owned pools and shuts them down; ScreensaverActivity and DreamService also stop their own pools. `ScreensaverDashboardRepository` additionally owns a process-wide fixed four-thread pool with no explicit shutdown (process-lifetime singleton). | This is not a proven leak, but idle core threads can remain alive after screensaver use. Measure peak/idle threads and memory on target TV; consider a bounded shared executor with idle timeout only if measurements justify it. |
 | P2 product gap | Weather city/provider are fixed to Chelyabinsk and feeds are hard-coded; burn-in clock drift is not implemented. README already documents these limitations. | Keep as deferred requirements; do not introduce configuration UI or behavior without owner approval. |
 | P2 OEM limitation | TV Input Framework discovery and ACTION_VIEW handler resolution are valid standard paths but cannot guarantee StarOS publishes HDMI/antenna/AV inputs or a usable handler. | Verify only when the owner resumes TV testing; show unavailable rather than a fake switch. |
 | P3 documentation drift | README, DEVICE_TESTING and PROJECT_MEMORY still described v0.9.6 as current; UI_AUDIT had stale UIA-09–13 statuses and repeated design-system text. | Corrected in this docs-only audit PR; keep the six current project documents synchronized on each release. |
