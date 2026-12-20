@@ -3156,7 +3156,7 @@ class MainActivity : Activity() {
         contentColumn.addView(detailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val sections = listOf(
             Triple("Внешний вид", "Тема, обои, Dock и заставка", { }),
-            Triple("Приложения", "Каталог и скрытые приложения", { }),
+            Triple("Приложения", "Все приложения и скрытые", { }),
             Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager() }),
             Triple("О системе", "Версия и OTA-обновления", { })
         )
@@ -3225,8 +3225,8 @@ class MainActivity : Activity() {
                 1 -> {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_APP_CATALOG,
-                        "Каталог приложений",
-                        "Полный список · запуск и управление"
+                        "Все приложения",
+                        "Полный список установленных приложений"
                     ) { showAppCatalog() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_HIDDEN_APPS,
