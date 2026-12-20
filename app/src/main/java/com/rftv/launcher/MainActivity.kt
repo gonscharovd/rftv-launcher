@@ -1287,6 +1287,7 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         cancelThumbnailTasks()
+        homeWallpaperTasks.cancel()
         activeGlassBackdropView = null
         setActiveGlassBackdropKey(null)
         homeHeroBackdropView = null
