@@ -51,6 +51,9 @@ import java.io.BufferedInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.ConcurrentHashMap
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -149,7 +152,13 @@ class MainActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val wallpaperExecutor = Executors.newSingleThreadExecutor()
-    private val glassBlurExecutor = Executors.newSingleThreadExecutor()
+    // Keep one worker, but allow each visual target to replace its own stale queued blur.
+    private val glassBlurExecutor = ThreadPoolExecutor(
+        1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()
+    )
+    private val overlayBlurTasks = LatestTaskSlot(glassBlurExecutor)
+    private val dockBlurTasks = LatestTaskSlot(glassBlurExecutor)
+    private val homeBlurTasks = LatestTaskSlot(glassBlurExecutor)
     private val glassBackdropColorFilter by lazy(LazyThreadSafetyMode.NONE) {
         android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
             setSaturation(1.18f)
@@ -511,6 +520,9 @@ class MainActivity : Activity() {
         loadedHomeScene = null
         wallpaperExecutor.shutdownNow()
         appIconExecutor.shutdownNow()
+        overlayBlurTasks.cancel()
+        dockBlurTasks.cancel()
+        homeBlurTasks.cancel()
         glassBlurExecutor.shutdownNow()
         overlayBlurBitmap?.takeIf { !it.isRecycled }?.recycle()
         overlayBlurBitmap = null
@@ -732,7 +744,7 @@ class MainActivity : Activity() {
         val selectionKey = WallpaperImageUrls.selectionKey(dark, index)
         if (wallpaperBitmapSelectionKey == selectionKey && wallpaperView.drawable != null) {
             lastAppliedWallpaperKey = selectionKey
-            activeGlassBackdropKey = selectionKey
+            setActiveGlassBackdropKey(selectionKey)
             wallpaperView.visibility = View.VISIBLE
             (wallpaperView.drawable as? BitmapDrawable)?.bitmap?.let(::refreshDockGlassBackdrop)
             refreshGlassBackdrop()
@@ -742,7 +754,7 @@ class MainActivity : Activity() {
         invalidateDockGlassBackdrop()
         wallpaperBitmapSelectionKey = null
         lastAppliedWallpaperKey = selectionKey
-        activeGlassBackdropKey = selectionKey
+        setActiveGlassBackdropKey(selectionKey)
         wallpaperView.visibility = View.VISIBLE
         wallpaperFallbackAttempted.remove(selectionKey)
         // A neutral fallback is intentionally quiet; the packaged photograph is the
@@ -768,7 +780,7 @@ class MainActivity : Activity() {
         if (selectionKey != lastAppliedWallpaperKey) invalidateDockGlassBackdrop()
         if (loadedHomeScene?.id == scene.id) {
             lastAppliedWallpaperKey = selectionKey
-            activeGlassBackdropKey = selectionKey
+            setActiveGlassBackdropKey(selectionKey)
             activateLoadedHomeScene(loadedHomeScene!!)
             refreshGlassBackdrop()
             return
@@ -776,7 +788,7 @@ class MainActivity : Activity() {
         if (loadingHomeSceneId == scene.id) return
 
         lastAppliedWallpaperKey = selectionKey
-        activeGlassBackdropKey = selectionKey
+        setActiveGlassBackdropKey(selectionKey)
         loadingHomeSceneId = scene.id
         val generation = ++sceneLoadGeneration
         wallpaperExecutor.execute {
@@ -833,7 +845,7 @@ class MainActivity : Activity() {
         if (::wallpaperView.isInitialized) wallpaperView.visibility = View.VISIBLE
         loadedHomeScene?.recycle()
         loadedHomeScene = null
-        activeGlassBackdropKey = null
+        setActiveGlassBackdropKey(null)
     }
 
     private fun decodeSceneBitmap(
@@ -962,7 +974,7 @@ class MainActivity : Activity() {
                             if (dark) wallpaperDark = safeIndex else wallpaperLight = safeIndex
                             prefs.edit().putInt(if (dark) "wallpaper_dark" else "wallpaper_light", safeIndex).apply()
                             lastAppliedWallpaperKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
-                            activeGlassBackdropKey = lastAppliedWallpaperKey
+                            setActiveGlassBackdropKey(lastAppliedWallpaperKey)
                             wallpaperFallbackAttempted.remove(selectedKey)
                             android.util.Log.i("RFTVWallpaper", "Fallback wallpaper selected and persisted: ${lastAppliedWallpaperKey}")
                         }
@@ -1082,7 +1094,7 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         activeGlassBackdropView = null
-        activeGlassBackdropKey = null
+        setActiveGlassBackdropKey(null)
         homeHeroBackdropView = null
         invalidateDockGlassBackdrop()
         homeDockBackdropView = null
@@ -4655,7 +4667,7 @@ class MainActivity : Activity() {
             isFocusable = false
         }, 1, FrameLayout.LayoutParams(-1, -1))
         activeGlassBackdropView = backdrop
-        activeGlassBackdropKey = selectionKey
+        setActiveGlassBackdropKey(selectionKey)
         refreshGlassBackdrop()
     }
 
@@ -4679,7 +4691,9 @@ class MainActivity : Activity() {
         }
 
         val generation = ++overlayBlurGeneration
-        glassBlurExecutor.execute {
+        overlayBlurTasks.submit(
+            onDiscardBeforeStart = { if (!snapshot.isRecycled) snapshot.recycle() }
+        ) {
             val downscaledBytes = snapshot.allocationByteCount
             val blurStartedAt = SystemClock.elapsedRealtime()
             val blurred = try {
@@ -4762,6 +4776,7 @@ class MainActivity : Activity() {
     }
 
     private fun releaseOverlayBackdrop() {
+        overlayBlurTasks.cancel()
         overlayBlurGeneration++
         activeGlassBackdropView?.setImageDrawable(null)
         activeGlassBackdropView = null
@@ -4783,6 +4798,7 @@ class MainActivity : Activity() {
     }
 
     private fun invalidateDockGlassBackdrop() {
+        dockBlurTasks.cancel()
         dockBackdropGeneration++
         homeDockBackdropView?.setImageDrawable(null)
         dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
@@ -4829,7 +4845,9 @@ class MainActivity : Activity() {
             return
         }
         val generation = ++dockBackdropGeneration
-        glassBlurExecutor.execute {
+        dockBlurTasks.submit(
+            onDiscardBeforeStart = { if (!crop.isRecycled) crop.recycle() }
+        ) {
             val blurred = try {
                 GlassBackdrop.createBlurredSnapshot(crop, crop.width, crop.height, radius = 7, passes = 3)
             } catch (_: Throwable) {
@@ -4849,6 +4867,14 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun setActiveGlassBackdropKey(selectionKey: String?) {
+        if (activeGlassBackdropKey != selectionKey) {
+            homeBlurTasks.cancel()
+            glassBackdropLoadingKey = null
+        }
+        activeGlassBackdropKey = selectionKey
     }
 
     private fun refreshGlassBackdrop() {
@@ -4886,12 +4912,14 @@ class MainActivity : Activity() {
             return
         }
         glassBackdropLoadingKey = selectionKey
-        glassBlurExecutor.execute {
+        homeBlurTasks.submit(
+            onDiscardBeforeStart = { if (!blurInput.isRecycled) blurInput.recycle() }
+        ) {
             val blurred = try {
                 GlassBackdrop.createBlurredSnapshot(
                     blurInput, blurInput.width, blurInput.height, radius = 7, passes = 3
                 )
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 null
             } finally {
                 if (!blurInput.isRecycled) blurInput.recycle()
