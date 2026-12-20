@@ -4797,13 +4797,30 @@ class MainActivity : Activity() {
      * Crops the exact wallpaper region behind the Dock, downsamples it before blur,
      * and reuses the same GlassBackdrop radius/passes as the other frosted surfaces.
      */
-    private fun refreshDockGlassBackdrop(
-        source: Bitmap? = (wallpaperView.drawable as? BitmapDrawable)?.bitmap
-    ) {
+    private fun currentHomeBackdropBitmap(): Bitmap? {
+        val selectionKey = activeGlassBackdropKey ?: lastAppliedWallpaperKey ?: return null
+        if (selectionKey.startsWith("scene:")) {
+            return loadedHomeScene?.takeIf { selectionKey == "scene:${it.id}" }?.background
+        }
+        if (wallpaperBitmapSelectionKey != selectionKey) return null
+        return (wallpaperView.drawable as? BitmapDrawable)?.bitmap
+    }
+
+    private fun invalidateDockGlassBackdrop() {
+        dockBackdropGeneration++
+        homeDockBackdropView?.setImageDrawable(null)
+        dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
+        dockGlassBackdropBitmap = null
+    }
+
+    private fun refreshDockGlassBackdrop(source: Bitmap? = currentHomeBackdropBitmap()) {
         val target = homeDockBackdropView ?: return
-        if (source == null || source.isRecycled || !::dock.isInitialized) return
+        if (source == null || source.isRecycled || !::dock.isInitialized) {
+            invalidateDockGlassBackdrop()
+            return
+        }
         if (dock.width <= 0 || dock.height <= 0 || root.width <= 0 || root.height <= 0) {
-            dock.post { refreshDockGlassBackdrop() }
+            dock.post { refreshDockGlassBackdrop(source) }
             return
         }
         val dockLocation = IntArray(2)
@@ -5030,6 +5047,36 @@ class MainActivity : Activity() {
             maxLines = 1
         })
         return tile
+    }
+
+    private fun homeGlassActionButton(label: String, action: () -> Unit): TextView {
+        val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
+        return TextView(this).apply {
+            text = label
+            textSize = sp(21f)
+            gravity = Gravity.CENTER
+            setTextColor(colors.restingText)
+            background = RftvDesignSystem.surface(
+                this@MainActivity, colors.restingFill, RftvDesignSystem.Radius.BUTTON,
+                colors.restingStrokeAlpha
+            )
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { action() }
+            setOnFocusChangeListener { view, focused ->
+                val state = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
+                view.background = RftvDesignSystem.surface(
+                    this@MainActivity,
+                    if (focused) state.focusedFill else state.restingFill,
+                    RftvDesignSystem.Radius.BUTTON,
+                    if (focused) state.focusedStrokeAlpha else state.restingStrokeAlpha
+                )
+                (view as TextView).setTextColor(if (focused) state.focusedText else state.restingText)
+                RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+            }
+        }
     }
 
     private fun glassButton(label: String, action: () -> Unit): TextView {
