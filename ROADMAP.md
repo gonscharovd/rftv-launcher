@@ -4,62 +4,62 @@
 
 ## Текущее состояние
 
-- Актуальный `main`: `23a420d757ee7cac822ea2b9ba81918589f775ea`. PR #85 (UIA-20) и docs PR #86 merged.
-- Последний stable Release: [`v0.9.15`](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27; опубликован, не draft/prerelease.
-- PR CI #85 `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50606539666` и `50607167693` — SUCCESS. Docs PR #86 CI `50606696857` — SUCCESS.
-- Проверенный APK: package `com.rftv.launcher`; versionName `0.9.15`; versionCode `27`; compileSdk 35; minSdk 24; targetSdk 28; native libraries отсутствуют (ABI-independent); размер 9,695,883 bytes; SHA-256 `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`; v2 signature valid.
-- Постоянный Release certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` совпадает. Publisher сверил asset с подписанным APK и опубликовал четыре assets.
-- PR #85: погодная плашка использует `sans-serif-light`, общий с часами; масштаб вынесен в начало «Внешнего вида»; в Control Center добавлен динамический TV input picker.
-- Владелец взял паузу на установку/физическое тестирование. v0.9.15 физически не принят; никаких выводов о работе на Sber/StarOS не делаем.
-- Независимый source-level аудит проведён по текущему `main`: архитектура, lifecycle, фоновые executor'ы, сети/кэш, manifest, TV input, TV Manager safety, тесты, CI и документация. Findings и приоритеты — в `docs/UI_AUDIT.md`.
-- Код приложения в этой сессии не менялся. Только документация; новый Release не создавался. Debug APK на ТВ не устанавливался.
+- Подтверждённая база `main` после слияния docs PR #87: `9b8b12e1f2341c919551b8ebf1ea8144f928858d`.
+- PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
+- Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
+- Последний stable Release: [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27. APK/подпись/хэш зафиксированы в release audit; новый APK не создавался.
+- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Физическая приёмка v0.9.15 на Sber SDX-50U4123B приостановлена владельцем. Не запрашивать установку/тестирование до его возвращения.
+- Текущая feature-ветка: `chore/safe-code-cleanup-v0.9.15`, основана на подтверждённой базе `9b8b12e...`. Изменения и CI ещё не прошли PR review.
+- Открытый исторический PR #15 не изменялся и не включается в эту работу.
 
-## Текущая задача — независимый аудит и пауза владельца
+## Текущая задача — безопасная очистка и оптимизация
 
-1. [x] Сверить актуальный main, PR, CI, Release и APK metadata.
-2. [x] Прочитать ROADMAP, UI_AUDIT, PROJECT_MEMORY, README, CHANGELOG и DEVICE_TESTING; обнаружены устаревшие версии и статусы.
-3. [x] Проверить исходники: MainActivity, Home/Control Center, TV input picker, design system, weather/wallpaper pipeline, screensaver Activity/DreamService, TV Manager operation policy/store, manifest и workflows.
-4. [x] Составить source-level findings с разделением подтверждённых проблем, архитектурных рисков и требований, не реализованных пока.
-5. [x] Синхронизировать основные документы в docs-only PR.
-6. [ ] Ожидать возвращения владельца к физической проверке v0.9.15. До этого не менять UI/поведение и не выпускать новый APK без отдельной необходимости.
-7. [ ] После физической приёмки — полный визуальный/DPAD/заставка аудит; TV Manager оставить на следующий этап.
+1. [x] Проверить актуальный main, открытые PR, PR #87 и его CI; слить PR #87 после SUCCESS.
+2. [x] Перечитать ROADMAP, UI_AUDIT и PROJECT_MEMORY; повторно проверить MainActivity, screensaver Activity/Service, repository, session и executor ownership.
+3. [x] Удалить 12 приватных методов MainActivity, у которых в полном файле оставалось только объявление: `currentWallpaper`, `retryCurrentWallpaper`, `nextWallpaper`, `readHttpText`, `weatherEndpoint`, `showDiagnosticsScreen`, `showCleaner`, `compareVersionStrings`, `settingSlider`, `weightedParams`, `readMemory`, `glassPanel`. Удалено 212 строк вместе с устаревшим SeekBar DPAD-роутингом и импортом, оставшимися после удаления `settingSlider`; действующие общие helpers и используемые импорты сохранены.
+4. [x] В DreamService очищать wallpaper drawable, ImageView и дерево представлений при остановке/уничтожении заставки. Bitmap не recycle() вручную: сначала снимаются ссылки UI, дальнейшее освобождение оставлено GC/рендереру.
+5. [x] Усилить `ScreensaverSessionTest`: параллельная попытка восьми потоков должна дать ровно одного владельца сессии.
+6. [ ] Завершить PR CI и исправить возможные ошибки.
+7. [ ] После успешного PR CI слить PR и проверить Main CI. Не публиковать Release: пользовательского поведения/версии APK задача не меняет.
+
+## Подтверждённые риски и отложенные решения
+
+- Пять MainActivity executor'ов выполняют разные типы задач и корректно завершаются в `onDestroy`; слепое объединение не выполняется.
+- ScreensaverActivity использует свой pool для двух параллельных задач (dashboard и wallpaper); repository использует четыре worker'а для четырёх независимых сетевых источников. DreamService имеет отдельный single-thread executor и иной lifecycle.
+- Blur executor MainActivity — однопоточный. Generation checks отбрасывают устаревшие результаты после blur, но устаревшие задачи могут оставаться в очереди и выполнить лишнюю работу. Это подтверждённый source-level риск, но не измеренная проблема на ТВ. Отмена требует аккуратного владения входными Bitmap; не менять без тестируемой реализации и измерений.
+- MainActivity остаётся крупным монолитом (~5,087 строк после удаления dead code). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
+- ScreensaverActivity и DreamService визуально дублируют часть карточек, но отличаются списком/прокруткой новостей, системным lifecycle и обработкой пульта. Общую фабрику Views отложить до физической приёмки, чтобы не менять визуальное/пультовое поведение вслепую.
+- Сборка/CI не доказывают отсутствие утечек и не заменяют измерения heap, thread count, frame pacing и DPAD на целевом ТВ.
 
 ## Ограничения
 
-- Не устанавливать Debug APK на ТВ.
-- Не менять и не заменять постоянный Release signing key.
-- Не удалять данные, настройки, избранное или сохранённые пользовательские параметры.
-- Не добавлять незапрошенные функции; выполнять только явно одобренные пользователем изменения. Сохранять совместимость и существующее поведение вне согласованного объёма.
+- Не устанавливать Debug APK на ТВ; физическое тестирование приостановлено.
+- Не менять пользовательский UI, цвета, размеры, прозрачность, анимации, расположение и поведение экранов.
+- Не расширять TV Manager и не добавлять функции.
+- Не удалять пользовательские данные, настройки, избранное или системные пакеты.
+- Не менять постоянный Release signing key, minSdk, OTA и release pipeline без причины.
 - Не затрагивать PR #15.
 - Не заявлять физическую проверку/приёмку без подтверждения владельца.
 
 ## Минимальный Release gate
 
-- Каждый Release получает строго возрастающий versionCode; следующий versionCode — 28.
+- Следующий versionCode — 28, только если отдельная пользовательская функция/исправление потребует Release.
 - Использовать только постоянный Release signing key; ожидаемый сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Проверить package, versionName/versionCode, min/target/compile SDK, ABI, размер, SHA-256, подпись и соответствие GitHub Release asset проверенному APK.
-- Source tests, Android Lint, Debug build/metadata и все обязательные CI jobs должны пройти на итоговом SHA. Debug APK — только для CI/диагностики, не устанавливать на ТВ.
-- Publisher workflow — часть доставки: проверить фактическую публикацию stable Release и все четыре assets (APK, SHA-256, metadata, signature).
+- Source tests, Android Lint, Debug build/metadata и все обязательные CI jobs должны пройти на итоговом SHA.
+- Publisher workflow — часть доставки: проверить фактическую публикацию stable Release и все четыре assets.
 - Физическая проверка ТВ — отдельная стадия после OTA. Не выдавать CI за приёмку.
-- Не удалять данные и настройки, не заменять постоянный signing key и не публиковать непроверенный Release.
 
 ## Рабочий протокол между сессиями — ОБЯЗАТЕЛЕН
 
 1. Перед работой полностью прочитать актуальный `ROADMAP.md`; для UI также прочитать `docs/UI_AUDIT.md`.
 2. Проверить GitHub: main, ветки, PR, diff, CI, Releases и APK assets. Не считать старые SHA актуальными.
-3. Работать в feature-ветке; не менять main напрямую.
+3. Работать в feature-ветке; не менять main напрямую и не затрагивать PR #15.
 4. Один PR — один логически цельный результат. Для итогового SHA выполнить source tests, lint, build и один CI gate.
 5. Разделять исходники/тесты, CI, подписанный APK/Release и физическую проверку ТВ.
 6. Синхронизировать ROADMAP и UI_AUDIT в содержательном PR.
 7. Каждый ответ по RFTV заканчивать разделом «Промпт для продолжения» с актуальной контрольной точкой. Если CI ожидается — следующий шаг только проверить его и продолжить при успехе.
-
-## Текущий цикл и ограничения приёмки
-
-- Владелец взял паузу. Никаких действий по установке/тестированию на ТВ не требуется до его возвращения.
-- Source-level audit не доказывает физическую производительность, видимые наложения, OEM-переключение HDMI/антенны или поведение DPAD.
-- До физической приёмки не менять структуру экранов и не начинать TV Manager.
-- Без отдельного согласования не расширять функциональность и не менять поведение; безопасные внутренние улучшения сначала документировать и разбивать на узкие PR.
-- Не менять постоянный Release signing key, не удалять данные/настройки, не устанавливать Debug APK и не заявлять физическую проверку без подтверждения владельца.
 
 ## Журнал выполнения
 

@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main: `23a420d757ee7cac822ea2b9ba81918589f775ea`. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Подтверждённая база main после docs PR #87: `9b8b12e1f2341c919551b8ebf1ea8144f928858d`. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -15,7 +15,7 @@
 - [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionName `0.9.15`, versionCode `27`, stable (not draft/prerelease).
 - APK size: 9,695,883 bytes; APK SHA-256: `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; v2 signature valid; no native libraries (ABI-independent).
-- PR #85 CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50607167693` and docs PR #86 CI `50606696857` succeeded.
+- PR #85 CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50607167693`, docs PR #86 CI `50606696857`, docs PR #87 CI `50611486101` and Main CI after PR #87 `50612898179` succeeded.
 - Physical acceptance on Sber SDX-50U4123B is pending; owner has paused OTA installation/testing.
 
 ## Merged design improvements through v0.9.15
@@ -38,12 +38,13 @@
 - Physical acceptance on Sber SDX-50U4123B remains unconfirmed. Use DEVICE_TESTING.md for the OTA acceptance.
 - Final opacity, color and layout balance must be judged from the actual TV output; current review is source-level plus CI.
 
-## Current independent audit
+## Current independent audit and cleanup
 
-- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`; no production source was changed.
-- Confirmed: lifecycle shutdown paths exist for the inspected executor pools; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
-- Risks: 5,292-line MainActivity, duplicated screensaver view construction, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements.
-- Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift.
+- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Follow-up feature branch `chore/safe-code-cleanup-v0.9.15` removes 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing (212 lines), clears DreamService wallpaper/view references on stop/destroy, and adds a concurrent ScreensaverSession test.
+- MainActivity is 5,080 lines after the cleanup; no wholesale extraction or UI changes were made.
+- Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
+- Risks: duplicate screensaver presentation code, stale queued blur jobs, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. No thread/heap reduction is claimed without measurements.
+- Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
 
 ## Next work
 

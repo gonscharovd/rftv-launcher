@@ -90,6 +90,7 @@ class RftvDreamService : DreamService() {
         handler.removeCallbacksAndMessages(null)
         refreshFuture?.cancel(true)
         refreshFuture = null
+        releaseScreenResources()
         if (sessionAcquired) ScreensaverSession.release()
         sessionAcquired = false
         super.onDreamingStopped()
@@ -99,10 +100,34 @@ class RftvDreamService : DreamService() {
         handler.removeCallbacksAndMessages(null)
         refreshFuture?.cancel(true)
         refreshFuture = null
+        releaseScreenResources()
         executor.shutdownNow()
         if (sessionAcquired) ScreensaverSession.release()
         sessionAcquired = false
         super.onDestroy()
+    }
+
+    /**
+     * Drop the stopped dream's view/bitmap references. DreamService instances may be
+     * reused between sessions, so relying on service destruction retains the last
+     * wallpaper snapshot for an unnecessary amount of time.
+     */
+    private fun releaseScreenResources() {
+        val image = wallpaper
+        // Detach the drawable and its view instead of recycling immediately: the
+        // renderer may still hold the previous frame until the next traversal.
+        image?.setImageDrawable(null)
+        if (image != null) root?.removeView(image)
+        wallpaper = null
+
+        root?.removeAllViews()
+        root = null
+        clock = null
+        date = null
+        ratesText = null
+        weatherText = null
+        russiaText = null
+        worldText = null
     }
 
     private fun buildScreen() {

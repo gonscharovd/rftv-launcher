@@ -56,7 +56,6 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -563,12 +562,6 @@ class MainActivity : Activity() {
                 }
             }
 
-            // Sliders own LEFT/RIGHT even inside the Settings hub; check before the
-            // sidebar's LEFT shortcut so both directions adjust the Dock value.
-            if (page == "panel" && currentFocus is SeekBar &&
-                (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
-            ) return super.dispatchKeyEvent(event)
-
             // Weather has no visible controls by design. Its focused ScrollView must
             // receive vertical DPAD so the forecast remains reachable on shorter TVs.
             if (page == "panel" && activePanelTitle == "Погода" && currentFocus is ScrollView &&
@@ -714,12 +707,6 @@ class MainActivity : Activity() {
             tooltip.background = DockTooltipDrawable(this, 0f, tooltipColors)
             tooltip.setTextColor(tooltipColors.text)
         }
-    }
-
-    private fun currentWallpaper(): IntArray {
-        val list = if (isDarkTheme()) darkWallpapers else lightWallpapers
-        val index = if (isDarkTheme()) wallpaperDark else wallpaperLight
-        return list[index % list.size]
     }
 
     private fun applyWallpaper() {
@@ -1091,19 +1078,6 @@ class MainActivity : Activity() {
             android.util.Log.w("RFTVWallpaper", "Bundled wallpaper unavailable: ${WallpaperImageUrls.assetPath(dark, index)}", error)
             false
         }
-    }
-
-    private fun retryCurrentWallpaper() {
-        if (!::wallpaperView.isInitialized || page != "home") return
-        val dark = isDarkTheme()
-        val index = if (dark) wallpaperDark else wallpaperLight
-        val key = "${if (dark) "night" else "day"}-${index.coerceIn(0, 9)}"
-        wallpaperFailedKeys.remove(key)
-        wallpaperView.tag = null
-        // Keep the last good image visible while retrying the selected wallpaper.
-        lastAppliedWallpaperKey = null
-        Toast.makeText(this, "Повторная загрузка обоев…", Toast.LENGTH_SHORT).show()
-        applyWallpaper()
     }
 
     private fun showHome() {
@@ -1622,35 +1596,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun nextWallpaper() {
-        if (isDarkTheme()) {
-            wallpaperDark = (wallpaperDark + 1) % darkWallpapers.size
-            prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
-        } else {
-            wallpaperLight = (wallpaperLight + 1) % lightWallpapers.size
-            prefs.edit().putInt("wallpaper_light", wallpaperLight).apply()
-        }
-        applyWallpaper()
-    }
-
-    private fun readHttpText(address: String): String {
-        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8_000
-            readTimeout = 10_000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "RFTV-Launcher")
-        }
-        return try {
-            if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("HTTP ${connection.responseCode}")
-            }
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
     private fun weatherDescription(code: Int): String = when (code) {
         0 -> "Ясно"
         1 -> "Преимущественно ясно"
@@ -1665,11 +1610,6 @@ class MainActivity : Activity() {
         95, 96, 99 -> "Гроза"
         else -> "Погодные условия"
     }
-
-    private fun weatherEndpoint(): String =
-        "https://api.open-meteo.com/v1/forecast?latitude=55.1599&longitude=61.4026" +
-            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=Asia%2FYekaterinburg"
 
     private fun refreshHomeWeather() {
         if (!::homeWeatherText.isInitialized) return
@@ -2346,71 +2286,6 @@ class MainActivity : Activity() {
     }
 
 
-    private fun showDiagnosticsScreen() {
-        fun render() {
-            showPanel("Диагностика") { body ->
-                val packageInfo = packageManager.getPackageInfo(packageName, 0)
-                val versionCode = if (Build.VERSION.SDK_INT >= 28) {
-                    packageInfo.longVersionCode
-                } else {
-                    packageInfo.versionCode.toLong()
-                }
-                val memoryClass = (getSystemService(ACTIVITY_SERVICE) as ActivityManager).memoryClass
-                val abi = Build.SUPPORTED_ABIS.joinToString(", ").ifBlank { Build.CPU_ABI }
-                body.addView(infoCard(
-                    "УСТРОЙСТВО",
-                    "RFTV ${packageInfo.versionName} · ${versionCode}",
-                    "Модель: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\nABI: $abi\nMemory class: $memoryClass MB"
-                ))
-                body.addView(sectionLabel("ПОСЛЕДНИЕ 10 ОТКРЫТИЙ"))
-                val records = OverlayDiagnosticsStore.latest()
-                if (records.isEmpty()) {
-                    body.addView(infoCard("ПОКА НЕТ ДАННЫХ", "Открой каталог или Control Center", "После открытия здесь появятся замеры времени, bitmap и использования памяти."))
-                } else {
-                    records.forEachIndexed { index, record ->
-                        val title = if (record.overlay == "app_catalog") "Каталог приложений" else "Control Center"
-                        val blur = if (record.blurMs >= 0) "${record.blurMs} мс" else "ожидается"
-                        val card = LinearLayout(this).apply {
-                            orientation = LinearLayout.VERTICAL
-                            background = RftvDesignSystem.settingsNavigationSurface(this@MainActivity, false, false, isDarkTheme())
-                            setPadding(dp(18), dp(14), dp(18), dp(14))
-                            isFocusable = false
-                        }
-                        card.addView(TextView(this).apply {
-                            text = "#${record.openCount} · $title · ${if (record.temperature == "cold") "холодное" else "повторное"}"
-                            textSize = sp(RftvDesignSystem.Size.DIAGNOSTICS_RECORD_TITLE_SP)
-                            typeface = Typeface.DEFAULT_BOLD
-                            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                        })
-                        val details = listOf(
-                            "capture: ${record.captureMs} мс · показ: ${record.openToVisibleMs} мс · blur: $blur",
-                            "Bitmap: исходный ${record.sourceBitmapBytes} Б · размытый ${record.blurredBitmapBytes} Б",
-                            "Java heap: ${record.javaHeapBeforeBytes} → ${record.javaHeapAfterBytes} Б",
-                            "Native heap: ${record.nativeHeapBeforeBytes} → ${record.nativeHeapAfterBytes} Б",
-                            if (record.blurMs >= 0) "Blur: ${if (record.blurSucceeded) "готов" else "fallback"}" else "Blur: обработка ещё не завершена"
-                        )
-                        card.addView(TextView(this).apply {
-                            text = details.joinToString("\n")
-                            textSize = sp(RftvDesignSystem.Size.DIAGNOSTICS_BODY_SP)
-                            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                            setPadding(0, dp(8), 0, 0)
-                        })
-                        body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-                            bottomMargin = dp(10)
-                        })
-                    }
-                }
-                body.addView(glassButton("Очистить историю диагностики") {
-                    OverlayDiagnosticsStore.clear()
-                    render()
-                }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(10) })
-                body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
-                    LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
-            }
-        }
-        render()
-    }
-
     private fun showAboutSystem() {
         showPanel("О системе") { body ->
             val installedInfo = packageManager.getPackageInfo(packageName, 0)
@@ -2537,17 +2412,6 @@ class MainActivity : Activity() {
                 connection?.disconnect()
             }
         }.start()
-    }
-
-    private fun compareVersionStrings(first: String, second: String): Int {
-        val a = Regex("\\d+").findAll(first).map { it.value.toIntOrNull() ?: 0 }.toList()
-        val b = Regex("\\d+").findAll(second).map { it.value.toIntOrNull() ?: 0 }.toList()
-        for (index in 0 until maxOf(a.size, b.size)) {
-            val left = a.getOrElse(index) { 0 }
-            val right = b.getOrElse(index) { 0 }
-            if (left != right) return left.compareTo(right)
-        }
-        return 0
     }
 
     private fun sha256(file: File): String {
@@ -4592,37 +4456,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showCleaner() {
-        showPanel("TV Cleaner") { body ->
-            body.addView(infoCard(
-                "БЕЗОПАСНОЕ УДАЛЕНИЕ",
-                "Системные компоненты скрыты",
-                "Выбери пользовательское приложение. Android откроет штатное подтверждение удаления."
-            ))
-            val scroll = ScrollView(this)
-            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val userApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-                .filter { it.packageName != packageName && (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
-                .sortedBy { packageManager.getApplicationLabel(it).toString().lowercase(Locale.getDefault()) }
-
-            userApps.forEach { info ->
-                val appName = packageManager.getApplicationLabel(info).toString()
-                list.addView(controlTile(appName, info.packageName) {
-                    try {
-                        startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + info.packageName)))
-                    } catch (_: Exception) {
-                        openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
-                    }
-                }, LinearLayout.LayoutParams(-1, dp(66)).apply { bottomMargin = dp(7) })
-            }
-            if (userApps.isEmpty()) {
-                list.addView(infoCard("Ничего не найдено", "Пользовательские приложения отсутствуют", ""))
-            }
-            scroll.addView(list)
-            body.addView(scroll, LinearLayout.LayoutParams(-1, dp(300)))
-        }
-    }
-
     private fun showPanel(
         title: String,
         fullScreen: Boolean = false,
@@ -5123,38 +4956,6 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(14), 0, dp(2))
         }
 
-    private fun settingSlider(minimum: Int, maximum: Int, current: Int, changed: (Int) -> Unit): SeekBar {
-        return SeekBar(this).apply {
-            max = maximum - minimum
-            progress = current - minimum
-            isFocusable = true
-            isFocusableInTouchMode = true
-            // Android TV SeekBar handling varies by OEM. Handle DPAD explicitly so
-            // settings remain adjustable even when the platform does not route keys
-            // to the native SeekBar implementation.
-            setOnKeyListener { _, keyCode, event ->
-                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-                val nextProgress = when (keyCode) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> (progress - 1).coerceAtLeast(0)
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> (progress + 1).coerceAtMost(max)
-                    else -> return@setOnKeyListener false
-                }
-                if (nextProgress != progress) {
-                    progress = nextProgress
-                    changed(minimum + nextProgress)
-                }
-                true
-            }
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser) changed(minimum + progress)
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
-        }
-    }
-
     private fun controlTile(title: String, subtitle: String, action: () -> Unit): View {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -5239,16 +5040,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun weightedParams(): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(0, dp(82), 1f)
-
-    private fun readMemory(): Pair<String, String> {
-        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-        val memory = ActivityManager.MemoryInfo()
-        manager.getMemoryInfo(memory)
-        return Pair(formatBytes(memory.totalMem), formatBytes(memory.availMem))
-    }
-
     private fun formatBytes(bytes: Long): String =
         String.format(Locale.getDefault(), "%.1f ГБ", bytes / (1024.0 * 1024.0 * 1024.0))
 
@@ -5278,9 +5069,6 @@ class MainActivity : Activity() {
             }
         }
     }
-
-    private fun glassPanel(alpha: Int, radius: Int): GradientDrawable =
-        RftvDesignSystem.surface(this, Color.argb(alpha, 255, 255, 255), radius)
 
     private fun roundedGlass(color: Int, radius: Int): GradientDrawable =
         RftvDesignSystem.surface(this, color, radius)
