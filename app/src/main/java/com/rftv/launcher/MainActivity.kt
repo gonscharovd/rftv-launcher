@@ -699,13 +699,11 @@ class MainActivity : Activity() {
         }
         val colors = RftvDesignSystem.homeWeatherPillColors(dark)
         root.findViewWithTag<View>("rftv-home-weather-pill")?.background =
-            RftvDesignSystem.surface(this, colors.restingFill, RftvDesignSystem.Radius.BUTTON, colors.restingStrokeAlpha)
+            RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
         if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(colors.restingText)
         root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(colors.restingText)
         root.findViewWithTag<TextView>("rftv-control-center-trigger")?.let { button ->
-            button.background = RftvDesignSystem.surface(
-                this, colors.restingFill, RftvDesignSystem.Radius.BUTTON, colors.restingStrokeAlpha
-            )
+            button.background = RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
             button.setTextColor(colors.restingText)
         }
         dockTooltip?.let { tooltip ->
@@ -1173,11 +1171,8 @@ class MainActivity : Activity() {
             tag = "rftv-home-weather-pill"
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = RftvDesignSystem.surface(
-                this@MainActivity,
-                weatherPillColors.restingFill,
-                RftvDesignSystem.Radius.BUTTON,
-                weatherPillColors.restingStrokeAlpha
+            background = RftvDesignSystem.homeActionSurface(
+                this@MainActivity, focused = false, dark = isDarkTheme()
             )
             setPadding(dp(18), dp(8), dp(22), dp(8))
             isFocusable = true
@@ -1187,11 +1182,8 @@ class MainActivity : Activity() {
             setOnClickListener { showWeather() }
             setOnFocusChangeListener { view, focused ->
                 val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
-                view.background = RftvDesignSystem.surface(
-                    this@MainActivity,
-                    if (focused) colors.focusedFill else colors.restingFill,
-                    RftvDesignSystem.Radius.BUTTON,
-                    if (focused) colors.focusedStrokeAlpha else colors.restingStrokeAlpha
+                view.background = RftvDesignSystem.homeActionSurface(
+                    this@MainActivity, focused, isDarkTheme()
                 )
                 val textColor = if (focused) colors.focusedText else colors.restingText
                 homeWeatherText.setTextColor(textColor)
@@ -5100,9 +5092,8 @@ class MainActivity : Activity() {
             textSize = sp(21f)
             gravity = Gravity.CENTER
             setTextColor(colors.restingText)
-            background = RftvDesignSystem.surface(
-                this@MainActivity, colors.restingFill, RftvDesignSystem.Radius.BUTTON,
-                colors.restingStrokeAlpha
+            background = RftvDesignSystem.homeActionSurface(
+                this@MainActivity, focused = false, dark = isDarkTheme()
             )
             isFocusable = true
             isFocusableInTouchMode = true
@@ -5111,11 +5102,8 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
             setOnFocusChangeListener { view, focused ->
                 val state = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
-                view.background = RftvDesignSystem.surface(
-                    this@MainActivity,
-                    if (focused) state.focusedFill else state.restingFill,
-                    RftvDesignSystem.Radius.BUTTON,
-                    if (focused) state.focusedStrokeAlpha else state.restingStrokeAlpha
+                view.background = RftvDesignSystem.homeActionSurface(
+                    this@MainActivity, focused, isDarkTheme()
                 )
                 (view as TextView).setTextColor(if (focused) state.focusedText else state.restingText)
                 RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
