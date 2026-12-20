@@ -3915,9 +3915,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "screensaver-timeout-$minutes"
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                )
+                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
                     view.background = optionSurface(focused, screensaverTimeoutMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
                 }
