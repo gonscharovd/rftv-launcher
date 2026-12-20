@@ -5,14 +5,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 
+
 /**
- * Executes one package-state transition at a time.
- *
- * The caller must show the preview and obtain confirmation before calling disable().
- * Every mutation is preceded by a synchronous snapshot commit and followed by a
- * PackageManager read-back. A failed verification triggers an immediate rollback.
- */
-internal /**
  * Handles the ambiguous Binder case where the remote operation may have applied before
  * the caller received an exception. The original state is always re-read before deciding.
  */
@@ -43,7 +37,14 @@ internal object TvManagerBinderFailureRollback {
     }
 }
 
-class TvManagerPackageController(
+/**
+ * Executes one package-state transition at a time.
+ *
+ * The caller must show the preview and obtain confirmation before calling disable().
+ * Every mutation is preceded by a synchronous snapshot commit and followed by a
+ * PackageManager read-back. A failed verification triggers an immediate rollback.
+ */
+internal class TvManagerPackageController(
     context: Context,
     private val serviceProvider: () -> ITvManagerShellService?,
     private val serviceUidProvider: () -> Int

@@ -516,6 +516,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
                 prefs.edit().remove("ota_install_pending_permission").apply()
                 handler.post {
+                    if (activityDestroyed || isFinishing || isDestroyed) return@post
                     if (apk.isFile && apk.length() > 100_000L) {
                         otaStatus = "Разрешение получено · продолжаем установку"
                         installOta(apk)
@@ -2672,6 +2673,7 @@ class MainActivity : Activity() {
         }
         otaStatusView = status
         otaUpdateButtonView = updateButton
+        otaProgressView = progress
         body.addView(updateButton, LinearLayout.LayoutParams(-1, dp(54)))
         body.addView(glassButton("Проверить обновления") {
             checkForUpdates(status, updateButton)
@@ -3090,6 +3092,9 @@ class MainActivity : Activity() {
         settingsHeaderTextView = null
         settingsBrandTextView = null
         settingsCaptionTextView = null
+        otaStatusView = null
+        otaUpdateButtonView = null
+        otaProgressView = null
         panelBackStack.clear()
         // Hide Control Center before capture so the Settings backdrop contains the Home wallpaper,
         // not a screenshot of the panel that is being replaced.
