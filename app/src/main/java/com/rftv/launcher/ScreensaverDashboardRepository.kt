@@ -132,7 +132,6 @@ internal object ScreensaverDashboardRepository {
         worldValue?.takeIf { it.any(String::isNotBlank) }?.let { successful["world"] = it }
 
         val now = System.currentTimeMillis()
-        val cache = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
         val edit = cache.edit()
         successful["weather"]?.let {
             edit.putString("weather", it as String).putLong("weather_at", now)
