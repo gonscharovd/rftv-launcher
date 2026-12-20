@@ -4,19 +4,15 @@
 
 ## Текущее состояние
 
-- Актуальный main после слияния PR #105: `be8baa017936e3726b552263df472278c2aff37b`.
-- PR #104 CI `50639438492` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata и 20 wallpaper checks. Signed Release job штатно skipped на PR.
-- Main CI `50639661204` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Publisher `50639964779` завершился SUCCESS: stable v0.9.17 опубликован; все 4 Release assets проверены на совпадение APK SHA-256 и размера.
-- PR #93 Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS. После PR #94 Main CI `50623244247` и Publisher `50623569570` также SUCCESS; Publisher пропустил публикацию, так как v0.9.15/versionCode27 уже актуален.
-- PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
-- Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
-- Последний stable Release: [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionName `0.9.17`, versionCode `29`. APK: 9,714,659 bytes; SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`; v2 signature; постоянный certificate SHA-256 совпадает.
-- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Физическая приёмка v0.9.17 на Sber SDX-50U4123B ожидает OTA-установки и обратной связи владельца.
-- Текущая feature-ветка `ui/remote-screensaver-regression-v0.9.18` создана от актуального main. В работе комплексная коррекция Dock/фокуса/прокрутки/Back-Home и обеих реализаций заставки; `versionName 0.9.18`, `versionCode 30` подготовлены в ветке. PR/CI/Release ещё не подтверждены. Автоматические CI/Release проверки не считаются физической приёмкой.
-- Техническая очистка PR #88 слита в main. PR CI `50614154687` и Main CI `50614385132` завершились SUCCESS; Main CI проверил подписанный Release APK. Feature branch закрыта.
-- Main CI после PR #90 (`50616776000`) завершился SUCCESS: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper checks и signed Release APK verification. Подписанный APK был собран и проверен как CI-артефакт, но GitHub Release/OTA не запускались.
-- PR #92 с безопасным удалением неиспользуемого helper и source-level runtime audit слит в main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`. PR CI `50619651488`, Main CI `50619937628` — SUCCESS; Publisher `50620230891` SUCCESS, публикация Release штатно skipped, поскольку v0.9.15/versionCode27 уже актуален. Открытый исторический PR #15 не изменялся и не включается в эту работу.
+- Актуальный main после слияния PR #106: `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`.
+- PR #106 слит; feature-ветка `ui/remote-screensaver-regression-v0.9.18` закрыта. PR CI `50648133591` — SUCCESS.
+- Main CI `50648490044` — SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Подписанный Release APK собран постоянным ключом, подпись и метаданные проверены.
+- Publisher `50648796080` — SUCCESS: stable Release опубликован, все четыре assets сверены с проверенным CI APK.
+- Последний stable Release: [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18), versionName `0.9.18`, versionCode `30`, package `com.rftv.launcher`, minSdk `24`, targetSdk `28`, compileSdk `35`.
+- APK: 9,722,591 bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`; APK Signature Scheme v2; native libraries отсутствуют, APK ABI-independent.
+- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; сертификат совпадает с предыдущими stable Release.
+- Физическая приёмка v0.9.18 на Sber SDX-50U4123B ещё не выполнена. Следующий шаг — OTA-установка владельцем и проверка по [DEVICE_TESTING.md](DEVICE_TESTING.md). Автоматические CI/Release проверки не считаются физической приёмкой.
+- Новая feature-разработка до обратной связи по v0.9.18 не начинается.
 
 ## Завершённая задача — безопасная очистка и оптимизация
 
@@ -200,16 +196,18 @@
 - Main CI `50032528197` на merge SHA полностью success: source tests, Android Lint, Debug build, metadata, 20 wallpaper checks, Signed Release APK build and verification (persistent certificate, package/SDK/ABI, signature, checksum, artifact upload). Diagnostics upload skipped штатно.
 - Release v0.9.6/versionCode 18 остаётся последним стабильным; новый Release не публиковался. Физическая приёмка не проводилась.
 
-## Текущая задача — UI navigation and screensaver dashboard v0.9.18 (IN PROGRESS)
+## Завершённая задача — UI navigation and screensaver dashboard v0.9.18 (PR #106)
 
-- Baseline main: `be8baa017936e3726b552263df472278c2aff37b`, stable v0.9.17/versionCode29. Feature branch: `ui/remote-screensaver-regression-v0.9.18`.
-- Dock: compact tile width/gap/padding and matching DockWidthPolicy; explicit right-boundary focus link prevents focus escaping to the Home settings action. Catalog long-press no longer offers Dock-only left/right reorder commands; reorder remains in Dock actions.
-- Glass: shared surface alpha is halved in centralized `surface`/`glassSurface` builders; Settings and Control Center focused states are outline-only and focused text retains theme-appropriate contrast. Selected Settings sections, Appearance options and wallpaper items use a subtle fill without duplicating the focus outline.
-- Navigation: Home key routes to Home; Back keeps the nested Settings return path. Detail-pane DPAD selection now scrolls the nearest ScrollView to reveal the focused target. Sidebar focus requests its own scroll position. About removes the redundant generic section card/header.
-- Screensaver Activity and DreamService: reduced clock, current-month calendar with today marker, compact weather/rates and complete headline cards; no bottom any-key hint. Only Back/Home dismiss the passive screensaver. DreamService is interactive only to receive and filter remote keys.
-- Dashboard data: JSON currency rates with CBR XML fallback; three independent RSS sources per region, headline deduplication, 15-minute refresh on open and periodic refresh, existing cache/last-good fallback/2 MiB response cap retained.
-- Added/updated JVM tests for design alpha/focus, Dock geometry, currency formatting, news aggregation and source count. CI, PR, signed Release and physical TV checks remain pending at this checkpoint.
-- No TV Manager package operations, user-data deletion, new permissions, dependencies, SDK/ABI/native changes or signing-key changes.
+- PR #106 слит в main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`; PR CI `50648133591`, Main CI `50648490044` и Publisher `50648796080` завершились SUCCESS.
+- Dock: плитки 68 design units, gap/margins сведены к нулю, DockWidthPolicy синхронизирован; крайний правый элемент удерживает DPAD-фокус. В All Apps удалены Dock-only команды перестановки избранного.
+- Glass/focus: централизованные fill/highlight alpha уменьшены вдвое. Фокус Settings/Control Center — контуром без заливки; текст остаётся контрастным. Выбранные категории, Appearance options и обои используют отдельную мягкую заливку.
+- Navigation: вертикальный и горизонтальный DPAD имеют fallback-прокрутку ближайшего ScrollView/HorizontalScrollView; Settings detail скроллит к геометрически выбранной цели, sidebar удерживает фокусируемый элемент в видимой области. Back и экранная кнопка Back используют единый обработчик; LIFO-стек возвращает через вложенные экраны TV Manager. Home intent/KEYCODE_HOME возвращает на стартовую страницу лаунчера через singleTask MainActivity.
+- About/System очищен от повторяющихся подписей.
+- Screensaver Activity и DreamService: часы 52sp центрированы в первой половине верхней карточки, календарь текущего месяца с понедельником первым и выделением сегодняшнего дня занимает вторую половину. Погода сокращена и ограничена тремя строками; курсы используют JSON + CBR XML fallback. Новости — только целые компактные заголовки, 66-unit карточки, без нижней подсказки; три независимых источника на регион, дедупликация, чередование лент, обновление при открытии и каждые 15 минут. Только Back/Home завершают заставку.
+- Добавлены/обновлены JVM tests для дизайна, Dock, валют, новостей и числа источников. Main CI также проверил Debug metadata, 20 wallpaper assets и подписанный Release APK.
+- Stable [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18), `draft=false`, `prerelease=false`. APK 9,722,591 bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`; package `com.rftv.launcher`, versionCode `30`, minSdk `24`, targetSdk `28`, compileSdk `35`, v2 signature, no native libraries. Permanent certificate SHA-256 matched. Publisher compared all four Release assets to the signed CI artifact.
+- TV Manager package classification/operation code and user data remain unchanged; only nested-panel Back navigation was aligned. No new permission/dependency/SDK/ABI/native change, OTA contract change or signing-key change.
+- Физическая проверка на Sber/StarOS, скриншоты, фактический DPAD, сетевые fallback и поведение DreamService на ТВ не проверялись. Они остаются пользовательской приёмкой после OTA.
 
 ## Журнал обновлений дорожной карты
 
