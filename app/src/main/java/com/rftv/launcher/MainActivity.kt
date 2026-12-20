@@ -487,6 +487,13 @@ class MainActivity : Activity() {
         loadInstalledApps()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // HOME/launcher relaunch always returns to the RFTV start page.
+        showHome()
+    }
+
     override fun onResume() {
         super.onResume()
         val shouldRestoreCatalogReturn = CatalogReturnPolicy.shouldReturnHomeAfterAppLaunch(
