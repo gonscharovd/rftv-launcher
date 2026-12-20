@@ -147,6 +147,14 @@ class RftvDesignSystemTest {
     }
 
     @Test
+    fun selectedStateUsesSubtleFillInsteadOfFocusOutline() {
+        assertEquals(0x3A, RftvDesignSystem.selectedSurfaceFill(true) ushr 24 and 0xFF)
+        assertEquals(0x28, RftvDesignSystem.selectedSurfaceFill(false) ushr 24 and 0xFF)
+        assertEquals(0x1D, RftvDesignSystem.reduceAlpha(RftvDesignSystem.selectedSurfaceFill(true)) ushr 24 and 0xFF)
+        assertEquals(0x14, RftvDesignSystem.reduceAlpha(RftvDesignSystem.selectedSurfaceFill(false)) ushr 24 and 0xFF)
+    }
+
+    @Test
     fun navigationAndBackdropColorsUseSemanticRoles() {
         assertEquals(RftvDesignSystem.primaryText(true),
             RftvDesignSystem.settingsNavigationTextColor(true, true, false, icon = true))
