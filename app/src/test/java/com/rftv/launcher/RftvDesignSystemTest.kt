@@ -193,12 +193,12 @@ class RftvDesignSystemTest {
     @Test
     fun sharedGlassPaletteAndWidgetGeometryStayConsistentAcrossThemes() {
         assertEquals(
-            RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF,
-            RftvDesignSystem.ColorTokens.HOME_WEATHER_DARK_RESTING_FILL ushr 24 and 0xFF
+            RftvDesignSystem.ColorTokens.DOCK_SURFACE,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_DARK_RESTING_FILL
         )
         assertEquals(
-            RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF,
-            RftvDesignSystem.ColorTokens.HOME_WEATHER_LIGHT_RESTING_FILL ushr 24 and 0xFF
+            RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_LIGHT_RESTING_FILL
         )
         assertEquals(
             RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF,
