@@ -4717,7 +4717,7 @@ class MainActivity : Activity() {
             postBlurResult(blurred) {
                 if (generation != overlayBlurGeneration || activityDestroyed || isFinishing || activeGlassBackdropView !== backdrop) {
                     blurred?.takeIf { !it.isRecycled }?.recycle()
-                    return@post
+                    return@postBlurResult
                 }
                 if (blurred != null) {
                     overlayBlurBitmap?.takeIf { !it.isRecycled }?.recycle()
@@ -4864,7 +4864,7 @@ class MainActivity : Activity() {
             postBlurResult(blurred) {
                 if (generation != dockBackdropGeneration || activityDestroyed || isFinishing || homeDockBackdropView !== target) {
                     blurred?.takeIf { !it.isRecycled }?.recycle()
-                    return@post
+                    return@postBlurResult
                 }
                 if (blurred != null) {
                     dockGlassBackdropBitmap?.takeIf { it !== blurred && !it.isRecycled }?.recycle()
@@ -4951,10 +4951,10 @@ class MainActivity : Activity() {
             }
             postBlurResult(blurred) {
                 if (glassBackdropLoadingKey == selectionKey) glassBackdropLoadingKey = null
-                if (blurred == null) return@postBlurResult
+                if (blurred == null) return@postBlurResultBlurResult
                 if (selectionKey != lastAppliedWallpaperKey || activityDestroyed || isFinishing) {
                     blurred.recycle()
-                    return@post
+                    return@postBlurResult
                 }
                 glassBackdropBitmap?.takeIf { it !== blurred && !it.isRecycled }?.recycle()
                 glassBackdropBitmap = blurred
