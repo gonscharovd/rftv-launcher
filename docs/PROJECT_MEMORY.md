@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #96: `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`. PR CI `50627957246`, Main CI `50628266652` и Publisher `50628613460` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #98: `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`. PR CI `50630129048`, Main CI `50630412057` и Publisher `50630723902` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -41,7 +41,7 @@
 ## Current independent audit and cleanup
 
 - Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Cleanup PR #88 is merged into main `93a9bee844bebc04b994438d174e318587c7a091`: 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing removed (212 lines), DreamService wallpaper/view references cleared on stop/destroy, and concurrent ScreensaverSession test added.
-- MainActivity was 5,133 lines before the runtime audit. PR #92 removed one unused 15-line helper; PR #94 added a focused async catalog loader/coordinator and lifecycle handling. Current main MainActivity is 5,282 lines. No wholesale extraction or UI changes were made. PR #92 CI `50619651488`/Main CI `50619937628` and PR #94 CI `50622906136`/Main CI `50623244247` passed.
+- MainActivity was 5,133 lines before the runtime audit. PR #92 removed one unused 15-line helper; PR #94 added a focused async catalog loader/coordinator and lifecycle handling. Current main MainActivity is 5,379 lines. No wholesale extraction or UI changes were made. PR #92 CI `50619651488`/Main CI `50619937628` and PR #94 CI `50622906136`/Main CI `50623244247` passed.
 - Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
 - Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. PR #90 is merged at main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; PR CI `50616509714` and Main CI `50616776000` passed. Per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup are included. No thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
@@ -79,7 +79,7 @@
 ## Current runtime optimization audit — 2026-12-20
 
 - PR #92 merged to main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`; PR CI `50619651488` and Main CI `50619937628` passed. Publisher `50620230891` succeeded and skipped Release publication because stable v0.9.15/versionCode27 remains current.
-- PR #92 removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. PR #94 then added the focused async catalog integration; MainActivity is 5,282 lines on current main.
+- PR #92 removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. PR #94 then added the focused async catalog integration; MainActivity is 5,379 lines on current main after PR #98.
 - Resolved by PR #94: `loadInstalledApps()` PackageManager enumeration, launch-intent lookup, label and icon reads now run on a worker; latest-wins cancellation, main-thread generation checks, icon request deduplication and focus restoration are implemented. Resolved by PR #96: photo, per-target thumbnail and scene tasks now use cancellable latest-task slots on the same single worker; pending Bitmap delivery is tracked through Handler/lifecycle teardown.
 - Five MainActivity executors remain separate and are shut down in `onDestroy`; no pool merge/resize and no dependency removal were justified. Shizuku API/provider and JUnit are used.
 - No UI, navigation, TV Manager, settings, OTA, release version, signing configuration or user data changes. No physical Sber testing or performance measurements are claimed.
@@ -107,3 +107,15 @@
 - Publisher `50628613460` succeeded but skipped Release publication because stable v0.9.15/versionCode27 remains current. No Release/OTA created.
 - No UI, navigation, Dock, settings, TV Manager, wallpaper content or signing changes. No extra executor or dependency.
 - JVM tests do not verify actual Android Handler, BitmapFactory, network disconnect behavior or real Activity/View teardown. Physical Sber testing and performance measurements remain pending.
+
+
+## Memory & Lifecycle Audit — merged PR #98 (2026-12-20)
+
+- Main: `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`; PR #98 merged. PR CI `50630129048`, Main CI `50630412057`, Publisher `50630723902` all SUCCESS; Release publication skipped.
+- MainActivity teardown now detaches the active/Home hero/Dock glass ImageViews before recycling their blur Bitmap references. This makes cleanup symmetric with the already-detached scene image views.
+- DreamService pending wallpaper Bitmap deliveries are tracked by `PendingResourceRegistry`; stop/destroy drains only results not yet transferred to the ImageView. Previous displayed Bitmap is no longer manually recycled immediately after drawable replacement, leaving renderer-held frames valid until the renderer/GC releases them.
+- Screensaver dashboard loading passes application Context, and the worker only captures application-scoped objects plus a WeakReference to the Activity for UI delivery. `RequestGeneration` suppresses stale callbacks and prevents a cancelled older request from clearing a newer request's refreshing flag.
+- Added 2 JVM tests for request replacement and lifecycle invalidation. Existing registry tests cover exactly-once transfer, drain and duplicate registration. PR CI and Main CI passed Unit Tests, Android Lint, Debug build/metadata and all 20 wallpaper asset checks.
+- Signed internal CI APK verified: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`, ABI `armeabi-v7a`, v2 signature, permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`, APK SHA-256 `22ac6603eef73d5c803b428c17eb25c3420368c9ffcd5b5d437ff51c5ac90b17`. Internal CI artifact only.
+- Stable v0.9.15/versionCode27 remains current. Publisher skipped all publication steps; no new Release or OTA.
+- No UI, navigation, settings, TV Manager, OTA, dependency, executor-count, SDK or signing-key changes. No FPS/RAM/heap measurement, Android instrumented test or physical Sber test. The shared dashboard request pool remains process-lifetime; thread consolidation is deferred until target-device profiling justifies it.

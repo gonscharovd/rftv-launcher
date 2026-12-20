@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `bf30ac8afcedbb6e564a95df9049a8628fbc0c15` after PR #96. PR CI `50627957246`, Main CI `50628266652` and Publisher `50628613460` completed SUCCESS; signed Release APK verification passed, publication was skipped because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `9839d8ec8c15b41e2e878180113bdf1ec355f4cd` after PR #98. PR CI `50630129048`, Main CI `50630412057` and Publisher `50630723902` completed SUCCESS; signed Release APK verification passed, publication was skipped because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -447,3 +447,38 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 - JVM tests validate the task/ownership abstractions, not Android's actual Handler, BitmapFactory, HTTP implementation or Activity/View lifecycle.
 - No instrumented tests, physical Sber test, RAM/frame pacing/latency measurement or FPS claim.
 - No UI, DPAD, Dock, settings, TV Manager, OTA configuration, dependency or Release signing-key changes.
+
+
+## 13. Memory & Lifecycle Audit — merged PR #98
+
+Audit scope: source inspection and CI only. No heap dump, Android instrumented test, physical TV session or performance profile was available. Findings below distinguish source-level lifecycle risks from proven runtime leaks.
+
+### Confirmed findings and changes
+
+- **MainActivity blur Bitmap teardown:** `onDestroy` recycled Home/overlay/Dock blur bitmaps without first clearing every tracked ImageView drawable. Scene views already had explicit detach-before-recycle handling. PR #98 now clears `activeGlassBackdropView`, `homeHeroBackdropView` and `homeDockBackdropView` and drops their Activity references before releasing owned blur bitmaps. This is a resource ownership safety fix; it is not evidence that a leak or crash had been observed on device.
+- **DreamService pending Bitmap delivery:** decoded blur results were posted to the main Handler without being registered as pending resources. If the dream stopped and removed callbacks before delivery, the Bitmap was no longer explicitly accounted for. PR #98 reuses `PendingResourceRegistry`, drains only undelivered resources during stop/destroy, and handles failed posting. Delivered Bitmap ownership transfers to the ImageView.
+- **DreamService replaced frame:** the previous `BitmapDrawable.bitmap` was immediately recycled after `setImageBitmap`. The renderer may still hold the previous frame. Immediate recycle was removed; replacing the drawable drops View ownership and the previous bitmap is left for renderer/GC release. No claim is made about native-memory release timing.
+- **Screensaver dashboard Context retention:** asynchronous dashboard loading passed the Activity as Context. The repository and callers now use `applicationContext`; the worker captures only application-scoped references and a `WeakReference` for UI delivery.
+- **Screensaver refresh race:** after pause/resume, an older cancelled worker could execute `finally { refreshing.set(false) }` after a newer refresh had started. A monotonic `RequestGeneration` gate now suppresses stale callbacks and only lets the current generation clear the refreshing state.
+
+### Automated verification
+
+- Added 2 JVM tests in `RequestGenerationTest`: newer request invalidates the previous completion; lifecycle invalidation rejects a pending completion.
+- Existing `PendingResourceRegistryTest` covers one-time ownership transfer, teardown drain and duplicate registration (3 tests).
+- PR CI `50630129048`: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets — SUCCESS.
+- Main CI `50630412057`: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets and signed Release APK verification — SUCCESS.
+- Signed CI artifact verified: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`, ABI `armeabi-v7a`, v2 signature; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK SHA-256 `22ac6603eef73d5c803b428c17eb25c3420368c9ffcd5b5d437ff51c5ac90b17`.
+- Publisher `50630723902` SUCCESS; all Release publication steps skipped because v0.9.15/versionCode27 is already current. No Release/OTA was created.
+
+### Reviewed but deliberately not changed
+
+- MainActivity's existing executor pools are shut down in `onDestroy`; ScreensaverActivity cancels work and shuts its Activity-owned pool in `onDestroy`; DreamService cancels work on stop and shuts down its pool on destroy. No executor consolidation was justified by source inspection alone.
+- `ScreensaverDashboardRepository` keeps a process-lifetime four-thread request pool without idle timeout. This is an intentional singleton lifetime, not a confirmed leak. Reducing threads or introducing a shared pool requires thread/heap measurements on the target TV.
+- ScreensaverActivity and DreamService have separate presentation trees. No UI extraction was attempted because it is not required for this lifecycle fix.
+
+### Remaining verification gaps
+
+- No Android instrumented tests exercise actual Handler/BitmapFactory/renderer behavior or Activity/View teardown.
+- No heap/native-memory, idle-thread, frame-pacing, blur-latency or DPAD-response measurements are recorded.
+- No physical Sber SDX-50U4123B validation was performed; owner acceptance remains paused.
+- Stable Release remains v0.9.15/versionCode27. CI APK is an internal artifact only; no new OTA.
