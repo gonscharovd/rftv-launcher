@@ -3055,7 +3055,7 @@ class MainActivity : Activity() {
         }
         handler.post {
             if (!isFinishing && page == "panel" && settingsNavigationActive && settingsHubVisible) {
-                showLauncherSettings()
+                refreshSettingsDetail()
             }
         }
     }
