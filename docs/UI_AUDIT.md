@@ -306,7 +306,7 @@ Base: main `9b8b12e1f2341c919551b8ebf1ea8144f928858d`; PR #88 CI `50613573646` p
 
 - Rechecked the complete 5,292-line file and counted identifier references for all 12 prior candidates. Each private method had only its declaration in the class; no same-class call, callback reference or Kotlin method reference remained.
 - Removed `currentWallpaper()`, `retryCurrentWallpaper()`, `nextWallpaper()`, `readHttpText()`, `weatherEndpoint()`, `showDiagnosticsScreen()`, `showCleaner()`, `compareVersionStrings()`, `settingSlider()`, `weightedParams()`, `readMemory()` and `glassPanel()`.
-- MainActivity is now 5,081 lines (211 lines removed). Kept `formatBytes()` because TV Manager still uses it and retained ActivityManager because active diagnostics/TV Manager code still uses it. Removed the obsolete SeekBar import and DPAD special-case left behind after the old Dock slider helper was removed.
+- MainActivity is now 5,080 lines (212 lines removed). Kept `formatBytes()` because TV Manager still uses it and retained ActivityManager because active diagnostics/TV Manager code still uses it. Removed the obsolete SeekBar import and DPAD special-case left behind after the old Dock slider helper was removed.
 - No screen tree, action, settings, preference, TV Manager operation, wallpaper provider/cache or OTA path was changed. The removed diagnostics panel was not the in-memory overlay diagnostics store; the latter remains intact.
 
 ### DreamService resource lifecycle
