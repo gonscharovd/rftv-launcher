@@ -542,6 +542,9 @@ internal object RftvDesignSystem {
     ): LayerDrawable {
         val translucentColors = IntArray(colors.size) { index -> reduceAlpha(colors[index]) }
         val base = gradientSurface(context, translucentColors, radiusDp, strokeColor, strokeWidthDp)
+        if (colors.none { (it ushr 24 and 0xFF) > 0 }) {
+            return LayerDrawable(arrayOf(base))
+        }
         val highlight = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
@@ -627,9 +630,9 @@ internal object RftvDesignSystem {
 
     fun settingsNavIconSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable = GradientDrawable().apply {
         cornerRadius = dp(context, Radius.SETTINGS_NAV_ICON).toFloat()
-        setColor(if (dark) {
-            if (focused) ColorTokens.SETTINGS_ICON_FOCUSED else ColorTokens.SETTINGS_ICON_RESTING
-        } else if (focused) 0x18334B63 else 0x14334B63)
+        setColor(if (focused) Color.TRANSPARENT else if (dark) {
+            ColorTokens.SETTINGS_ICON_RESTING
+        } else 0x14334B63)
     }
 
     fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =
