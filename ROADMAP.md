@@ -4,7 +4,8 @@
 
 ## Текущее состояние
 
-- Актуальный main после слияния PR #106: `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`.
+- Актуальный main после слияния PR #107: `b5fcc600ee923e23bdbd9e05d3bc37ab4c67d048`.
+- PR #107 — документационное обновление, слит в main; Main CI `50656170011` и Publisher `50656421552` завершились SUCCESS. Publisher штатно пропустил публикацию: stable v0.9.18/versionCode30 уже актуален.
 - PR #106 слит; feature-ветка `ui/remote-screensaver-regression-v0.9.18` закрыта. PR CI `50648133591` — SUCCESS.
 - Main CI `50648490044` — SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Подписанный Release APK собран постоянным ключом, подпись и метаданные проверены.
 - Publisher `50648796080` — SUCCESS: stable Release опубликован, все четыре assets сверены с проверенным CI APK.
@@ -64,7 +65,7 @@
 - Пять MainActivity executor'ов выполняют разные типы задач и корректно завершаются в `onDestroy`; слепое объединение не выполняется.
 - ScreensaverActivity использует свой pool для двух параллельных задач (dashboard и wallpaper); repository использует четыре worker'а для четырёх независимых сетевых источников. DreamService имеет отдельный single-thread executor и иной lifecycle.
 - Glass Blur остаётся на одном worker thread. На feature branch введены три независимых latest-task slots (overlay/Dock/Home), отмена queued FutureTask с удалением из очереди, безопасный ownership input Bitmap и cooperative interruption между строками box blur. Сохранены алгоритм/параметры blur. PR CI `50616509714` и Main CI `50616776000` подтвердили source/tests/lint/debug/assets и signed Release APK verification. Физические показатели не измерены.
-- MainActivity остаётся крупным монолитом (5,379 строк на main после PR #98). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
+- MainActivity остаётся крупным монолитом (5,821 строка на текущем main после PR #106; 5,379 строк было в более раннем аудите после PR #98). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
 - ScreensaverActivity и DreamService визуально дублируют часть карточек, но отличаются списком/прокруткой новостей, системным lifecycle и обработкой пульта. Общую фабрику Views отложить до физической приёмки, чтобы не менять визуальное/пультовое поведение вслепую.
 - Сборка/CI не доказывают отсутствие утечек и не заменяют измерения heap, thread count, frame pacing и DPAD на целевом ТВ.
 
@@ -80,7 +81,7 @@
 
 ## Минимальный Release gate
 
-- Следующий versionCode — 28, только если отдельная пользовательская функция/исправление потребует Release.
+- Следующий versionCode должен быть не ниже 31 и увеличиваться только при публикации нового проверенного Release; новый Release не нужен ради номера версии.
 - Использовать только постоянный Release signing key; ожидаемый сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Проверить package, versionName/versionCode, min/target/compile SDK, ABI, размер, SHA-256, подпись и соответствие GitHub Release asset проверенному APK.
 - Source tests, Android Lint, Debug build/metadata и все обязательные CI jobs должны пройти на итоговом SHA.
