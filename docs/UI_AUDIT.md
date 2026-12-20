@@ -593,4 +593,4 @@ Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18. PR #1
 - Appearance chip updates now rerender only the detail column and retain the existing glass shell/backdrop; settings view callbacks are released when navigating away.
 - OTA work is submitted to the existing network executor via cancellable Futures; active HTTP connection is disconnected on Activity teardown.
 - TV Manager inventory and package detail PackageManager queries are dispatched to `tvManagerExecutor`; package analysis and safety policies are unchanged.
-- `ScreensaverDashboardView` is the shared UI implementation. MainActivity is 5,758 lines on the candidate branch versus 5,821 on its v0.9.18 base. CI and physical validation remain pending.
+- `ScreensaverDashboardView` is the shared UI implementation. MainActivity is 5,767 lines on the candidate branch versus 5,821 on its v0.9.18 base. CI and physical validation remain pending.
