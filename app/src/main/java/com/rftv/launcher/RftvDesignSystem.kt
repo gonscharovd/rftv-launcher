@@ -207,8 +207,15 @@ internal object RftvDesignSystem {
     fun homeActionSurface(context: Context, focused: Boolean, dark: Boolean): LayerDrawable {
         val colors = homeWeatherPillColors(dark)
         val fill = if (focused) colors.focusedFill else colors.restingFill
-        val stroke = if (focused) focusOutlineColor(dark)
-            else if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_DOCK_STROKE
+        val strokeBase = if (focused) focusOutlineColor(dark)
+            else if (dark) Color.WHITE else 0xFF94A5B6.toInt()
+        val strokeAlpha = if (focused) colors.focusedStrokeAlpha else colors.restingStrokeAlpha
+        val stroke = Color.argb(
+            strokeAlpha,
+            Color.red(strokeBase),
+            Color.green(strokeBase),
+            Color.blue(strokeBase)
+        )
         return glassSurface(
             context,
             intArrayOf(fill, fill),
