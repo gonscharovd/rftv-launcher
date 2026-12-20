@@ -62,6 +62,28 @@ class TvManagerBinderFailureRollbackTest {
     }
 
     @Test
+    fun failedImmediateRollbackIsRecordedWithoutClosingSnapshot() {
+        var rollbackRecorded: Boolean? = null
+        var restoredRecorded = false
+        val outcome = TvManagerBinderFailureRollback.execute(
+            originalEnabledSetting = PackageState.DEFAULT,
+            readCurrentState = { PackageState.DISABLED_USER },
+            restore = { false },
+            recordFailure = {},
+            recordRollback = { observed, restored ->
+                assertEquals(PackageState.DISABLED_USER, observed)
+                rollbackRecorded = restored
+            },
+            recordRestored = { restoredRecorded = true }
+        )
+
+        assertTrue(outcome.rollbackAttempted)
+        assertFalse(outcome.restored)
+        assertEquals(false, rollbackRecorded)
+        assertFalse(restoredRecorded)
+    }
+
+    @Test
     fun unreadableStateStillAttemptsConservativeRollback() {
         var restoreCalls = 0
         val outcome = TvManagerBinderFailureRollback.execute(

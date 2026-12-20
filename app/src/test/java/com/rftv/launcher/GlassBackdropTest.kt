@@ -2,6 +2,8 @@ package com.rftv.launcher
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -38,6 +40,21 @@ class GlassBackdropTest {
         assertSame(pixels, result)
         assertNotEquals(originalCenter, pixels[3 * width + 3])
         assertTrue(pixels.all { (it ushr 24) == 0xFF })
+    }
+
+    @Test
+    fun copyBasedBlurDoesNotMutateTheCallerBuffer() {
+        val width = 8
+        val height = 8
+        val source = IntArray(width * height) { index ->
+            if ((index % width) < width / 2) 0xFFFF0000.toInt() else 0xFF0000FF.toInt()
+        }
+        val original = source.copyOf()
+
+        val result = GlassBackdrop.blurPixels(source, width, height, radius = 1, passes = 2)
+
+        assertArrayEquals(original, source)
+        assertNotSame(source, result)
     }
 
     @Test
