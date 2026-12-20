@@ -854,7 +854,7 @@ class MainActivity : Activity() {
         val dark = isDarkTheme()
         if (::dock.isInitialized) {
             val dockMaterial = RftvDesignSystem.dockSurface(this, dark)
-            dock.background = dockMaterial
+            dock.background = RftvDesignSystem.dockOutlineSurface(this, dark)
             if (dock.childCount > 1) dock.getChildAt(1).background = dockMaterial
         }
         val colors = RftvDesignSystem.homeWeatherPillColors(dark)
@@ -1488,7 +1488,7 @@ class MainActivity : Activity() {
         applyWallpaper()
 
         dock = FrameLayout(this).apply {
-            background = RftvDesignSystem.dockSurface(this@MainActivity, isDarkTheme())
+            background = RftvDesignSystem.dockOutlineSurface(this@MainActivity, isDarkTheme())
             clipChildren = false
             clipToPadding = false
             // Clip the full-size translucent backdrop layers to the shared rounded outline.
