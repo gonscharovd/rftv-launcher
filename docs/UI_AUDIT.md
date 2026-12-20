@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `38db7a301a0f8edcec0818df4cd0810bcc49b4d9` after PR #94. PR CI `50622906136`, Main CI `50623244247` and Publisher `50623569570` completed SUCCESS; signed Release APK verification passed, publication was skipped because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `bf30ac8afcedbb6e564a95df9049a8628fbc0c15` after PR #96. PR CI `50627957246`, Main CI `50628266652` and Publisher `50628613460` completed SUCCESS; signed Release APK verification passed, publication was skipped because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -415,3 +415,35 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 - PR CI `50622906136` and Main CI `50623244247` passed Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper checks and all 9 scene asset checks. Main CI also built and verified the signed Release APK: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, v2 signature and permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. The APK was an internal CI artifact only.
 - Publisher `50623569570` completed SUCCESS but skipped draft refresh and all Release publication steps because stable v0.9.15/versionCode27 is already current. No Release or OTA was created.
 - No physical TV test, DPAD acceptance, startup timing, frame pacing, heap or RAM measurements are claimed.
+
+
+## 12. Wallpaper Pipeline cancellation and Bitmap delivery — MERGED PR #96
+
+### Confirmed baseline issue
+
+- On main `8c01719c9325c6935463ce95c4d143e0c02e3de1`, one serial `wallpaperExecutor` handled Home photo loading, picker thumbnails and layered scene decoding. Tag/generation checks prevented stale results from replacing current UI state, but did not remove queued stale work.
+- Photo downloads could remain blocked in HTTP I/O after a new selection. Bitmap results were posted through Handler without a registry to account for resources if Activity teardown removed pending callbacks.
+
+### Implementation
+
+- Preserved one worker and serial execution. Replaced `Executors.newSingleThreadExecutor()` with equivalent `ThreadPoolExecutor(1,1)` to support queue removal of cancelled FutureTasks.
+- Added cancellation callback support to `LatestTaskSlot`. Home photo requests use one slot; each thumbnail ImageView uses its own slot; scene decoding has a separate slot on the same executor.
+- Replacing/cancelling a photo request removes the queued task, clears its in-flight key and disconnects the active `HttpURLConnection`. Read loops and scene decode check interruption; cancelled Bitmap results are recycled.
+- Thumbnail tasks are cancelled when the picker is rebuilt or Home is recreated. Home callbacks reject a result if the target ImageView has been replaced or the active home mode is no longer photos.
+- Added `PendingResourceRegistry` for Bitmap objects awaiting Handler delivery. Successful delivery transfers ownership; failed posting or Activity teardown recycles resources still pending.
+- No wallpaper list, asset, cache naming, offline fallback, photo selection, visual layout or day/night behavior was changed.
+
+### Automated verification
+
+- Added 1 JVM test for cancellation callback of a running task.
+- Added 3 JVM tests for one-time resource ownership transfer, teardown drain and duplicate registration.
+- PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper assets and 9 scene assets — SUCCESS.
+- Main CI `50628266652`: Unit Tests, Android Lint, Debug build/metadata and signed Release APK verification — SUCCESS.
+- Signed internal CI APK: `com.rftv.launcher`, `0.9.15` / versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`; v2 signature; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`; size 9,704,111 bytes. APK contains no native shared libraries.
+- Publisher `50628613460` SUCCESS, all publication steps skipped because v0.9.15/versionCode27 is already current. No GitHub Release or OTA created.
+
+### Limits
+
+- JVM tests validate the task/ownership abstractions, not Android's actual Handler, BitmapFactory, HTTP implementation or Activity/View lifecycle.
+- No instrumented tests, physical Sber test, RAM/frame pacing/latency measurement or FPS claim.
+- No UI, DPAD, Dock, settings, TV Manager, OTA configuration, dependency or Release signing-key changes.

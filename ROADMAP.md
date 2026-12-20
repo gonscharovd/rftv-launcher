@@ -4,7 +4,8 @@
 
 ## Текущее состояние
 
-- Актуальный `main` после слияния PR #94: `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`.
+- Актуальный `main` после слияния PR #96: `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`.
+- PR #96 CI `50627957246` и Main CI `50628266652` завершились SUCCESS. Publisher `50628613460` завершился SUCCESS, все Release publication steps skipped: v0.9.15/versionCode27 уже актуален.
 - PR #93 Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS. После PR #94 Main CI `50623244247` и Publisher `50623569570` также SUCCESS; Publisher пропустил публикацию, так как v0.9.15/versionCode27 уже актуален.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
@@ -503,3 +504,16 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - PR CI `50619651488` and Main CI `50619937628` SUCCESS: Unit Tests, Android Lint, Debug build/metadata, wallpaper/scene assets, signed Release APK identity/ABI/signature/SHA-256 verification.
 - Publisher `50620230891` SUCCESS; Release publication steps skipped because stable v0.9.15/versionCode27 already exists. No new Release or OTA.
 - Source-level findings and deferred risks are recorded in section 10 of `docs/UI_AUDIT.md`. Physical TV and performance metrics remain unverified.
+
+
+### 2026-12-20 — Wallpaper Pipeline — MERGED PR #96
+
+- PR #96 merged в main `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`. Подтверждённый baseline: один последовательный wallpaper executor обслуживал Home-фото, миниатюры и layered scenes; старые queued задачи могли продолжать работу после смены выбранного изображения.
+- Сохранён один worker и serial execution; executor стал явным `ThreadPoolExecutor(1, 1)`, чтобы удалять отменённые FutureTask из очереди.
+- Home photo, per-ImageView thumbnails и layered scenes используют отдельные `LatestTaskSlot` на том же executor. Новая задача отменяет старую; HTTP cancellation disconnect'ит активное соединение; workers проверяют interruption и освобождают отменённые Bitmap.
+- Добавлен `PendingResourceRegistry`: Bitmap, ожидающие Handler callback, остаются под учётом до передачи UI либо lifecycle drain при `onDestroy`.
+- Добавлены 4 JVM-теста: 1 тест cancellation hook в `LatestTaskSlotTest` и 3 теста ownership/drain в `PendingResourceRegistryTest`. PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, 20 wallpapers и 9 scenes — SUCCESS.
+- Main CI `50628266652` — SUCCESS. Signed Release artifact проверен: `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`, v2 signature, постоянный certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`, APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`, размер 9,704,111 bytes. В APK нет native `.so` payload.
+- Publisher `50628613460` SUCCESS; публикация Release/OTA пропущена, так как стабильный v0.9.15/versionCode27 уже существует. Внутренний CI APK не является опубликованным Release.
+- UI/визуал, состав обоев, offline fallback, Dock, DPAD, настройки, TV Manager, OTA-конфигурация, signing key и зависимости не менялись. Новый executor не добавлялся.
+- Не добавлялись Android instrumented tests для реального Handler/BitmapFactory/Activity; нет физического Sber теста и измерений RAM/FPS/latency. Эти проверки остаются отдельным этапом.
