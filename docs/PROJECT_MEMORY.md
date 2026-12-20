@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #107: `b5fcc600ee923e23bdbd9e05d3bc37ab4c67d048`. PR #107 изменял только документацию; Main CI `50656170011` и Publisher `50656421552` завершились SUCCESS. Publisher штатно пропустил публикацию, поскольку stable v0.9.18/versionCode30 уже актуален. Stable v0.9.18/versionCode30 опубликован и проверен; OTA готова к пользовательской установке. Физическая приёмка на Sber ещё не выполнена. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Базовый main для PR #109: `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` после PR #108. PR #109 открыт; feature-ветка `maintenance/remove-legacy-scenes-and-cleanup-v0.9.19`, CI ожидает завершения. Кандидат `0.9.19`/versionCode `31` не опубликован. Stable v0.9.18/versionCode30 остаётся последним Release; физическая приёмка на Sber ожидает OTA-установки владельцем. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -21,9 +21,9 @@
 
 ## Merged design improvements through v0.9.15
 
-- PR #46: fixed a Home glass-blur Bitmap lifecycle race by isolating worker input from  bitmap ownership.
+- PR #46: fixed a Home glass-blur Bitmap lifecycle race by isolating worker input from UI-owned bitmap state.
 - PR #47: persistent Dock labels, larger aspect-correct app icons, visible focus surface, lighter Dock scrim/glass rim, adaptive Control Center width.
-- PR #48: photo-aware clock contrast; a small central wallpaper sample is processed on the wallpaper worker, not during clock ticks. the Home clock keeps its regular TextView styling.
+- PR #48: photo-aware clock contrast; a small central wallpaper sample is processed on the wallpaper worker, not during clock ticks. The Home clock keeps its regular TextView styling.
 - PR #49: improved TV-distance typography, 44dp Settings navigation targets, responsive Settings sidebar width and centralized text sizing.
 - PR #50: restrained 1.12x saturation treatment on blurred backdrop ImageViews, reduced over-dark scrims, more translucent Settings/Control Center/panel materials and a slightly stronger specular highlight. Blur algorithm and worker/cache lifecycle remain unchanged.
 - The 20-photo day/night wallpaper catalogue remains bundled and available offline.
@@ -100,9 +100,9 @@
 - Merged to `main` as `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`; feature branch `perf/wallpaper-pipeline-v0.9.15`.
 - Confirmed baseline issue: stale photo/thumbnail work remained queued on one serial executor. Generation/tag checks guarded UI delivery but did not cancel the underlying work.
 - Reused the same single worker. Replaced the delegated single-thread executor with equivalent `ThreadPoolExecutor(1,1)` so cancelled queued FutureTasks can be removed.
-- `LatestTaskSlot` now supports an `onCancel` hook. Home wallpaper, each thumbnail ImageView and photo decoding use separate slots; HTTP cancellation disconnects the active connection. The Home callback rejects results from replaced views or when the active home mode is no longer photos.
+- `LatestTaskSlot` now supports an `onCancel` hook. Home wallpaper, each thumbnail ImageView and photo decoding use separate slots; HTTP cancellation disconnects the active connection. The Home callback rejects results from replaced views or and stale request generations.
 - `PendingResourceRegistry` tracks Bitmap objects posted to Handler. Delivery takes ownership; Activity teardown drains and recycles results whose callbacks were removed.
-- 4 new JVM tests: cancellation hook for a running task; registry single transfer, teardown drain and duplicate registration. PR CI `50627957246` and Main CI `50628266652` passed Unit Tests, Android Lint, Debug build, wallpaper/ asset checks and signed Release APK verification.
+- 4 new JVM tests: cancellation hook for a running task; registry single transfer, teardown drain and duplicate registration. PR CI `50627957246` and Main CI `50628266652` passed Unit Tests, Android Lint, Debug build, all 20 wallpaper checks and signed Release APK verification.
 - Signed internal CI artifact: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`; v2 signature; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`; size 9,704,111 bytes. No native `.so` files are packaged.
 - Publisher `50628613460` succeeded but skipped Release publication because stable v0.9.15/versionCode27 remains current. No Release/OTA created.
 - No UI, navigation, Dock, settings, TV Manager, wallpaper content or signing changes. No extra executor or dependency.
@@ -172,3 +172,12 @@
 - TV Manager package classification/operations and user data remain untouched; only nested-panel Back navigation changed. No new permission/dependency/SDK/ABI/native change or OTA contract/signing-key change.
 - Physical Sber acceptance, screenshots, DPAD, network fallback and actual DreamService behavior remain unverified until owner installs v0.9.18 via OTA.
 
+
+
+## PR #109 — maintenance candidate
+
+- Feature branch starts from main `5ca123e0548dbf5232daaccd9d86ba7aa12c5184`; PR #109 is open. Do not treat this candidate as stable until CI, merge, signed Release verification and Publisher checks complete.
+- MainActivity on the candidate branch is 5,720 lines versus 5,821 on its v0.9.18 base. This is a net source-line count, not a performance measurement.
+- `ScreensaverDashboardView` owns the common cards, clock/date, calendar and news rendering. ScreensaverActivity and RftvDreamService remain separate entry points and retain their own lifecycle/brightness/key handling.
+- All 20 Unsplash photo wallpapers, local cache, preference keys, favorites/hidden app keys, OTA signature/SHA-256 implementation and TV Manager safety policies are unchanged.
+- No physical TV test or RAM/FPS/latency measurement is claimed.

@@ -4,8 +4,9 @@
 
 ## Текущее состояние
 
-- Актуальный main после слияния PR #107: `b5fcc600ee923e23bdbd9e05d3bc37ab4c67d048`.
-- PR #107 — документационное обновление, слит в main; Main CI `50656170011` и Publisher `50656421552` завершились SUCCESS. Publisher штатно пропустил публикацию: stable v0.9.18/versionCode30 уже актуален.
+- Базовый main для PR #109: `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` (после документационного PR #108).
+- PR #107 и последующий документационный PR #108 слиты; стабильный Release остаётся v0.9.18/versionCode30.
+- PR #109 открыт из `maintenance/remove-legacy-scenes-and-cleanup-v0.9.19`; CI выполняется. Кандидат `0.9.19` / versionCode `31` не опубликован.
 - PR #106 слит; feature-ветка `ui/remote-screensaver-regression-v0.9.18` закрыта. PR CI `50648133591` — SUCCESS.
 - Main CI `50648490044` — SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Подписанный Release APK собран постоянным ключом, подпись и метаданные проверены.
 - Publisher `50648796080` — SUCCESS: stable Release опубликован, все четыре assets сверены с проверенным CI APK.
@@ -13,7 +14,7 @@
 - APK: 9,722,591 bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`; APK Signature Scheme v2; native libraries отсутствуют, APK ABI-independent.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; сертификат совпадает с предыдущими stable Release.
 - Физическая приёмка v0.9.18 на Sber SDX-50U4123B ещё не выполнена. Следующий шаг — OTA-установка владельцем и проверка по [DEVICE_TESTING.md](DEVICE_TESTING.md). Автоматические CI/Release проверки не считаются физической приёмкой.
-- Новая feature-разработка до обратной связи по v0.9.18 не начинается.
+- Новые пользовательские функции не добавляются без согласования. PR #109 ограничен технической очисткой и внутренней оптимизацией; физическая приёмка v0.9.18 всё ещё ожидает OTA-установки владельцем.
 
 ## Завершённая задача — безопасная очистка и оптимизация
 
@@ -121,9 +122,9 @@
 
 ### 2026-12-18 — Safe dead-code cleanup — CHECKS PASSED / AWAITING MERGE
 - Baseline: main `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`, stable v0.9.9/versionCode 21; Main CI `50273329733` and Publisher `50273770647` passed.
-- Read-only scan covered all 85 tracked files. Confirmed unused unused contrast-sampling bitmap (loaded/recycled but never rendered), clock contrast sampling whose result no longer affects the white Home clock, obsolete `RftvGlassClockTextView`, unused Dock-label/legacy clock tokens, and test-only `SOURCE_BASE_URL`.
+- Read-only scan covered all 85 tracked files. Confirmed unused contrast-sampling bitmap (loaded/recycled but never rendered), clock contrast sampling whose result no longer affects the white Home clock, obsolete `RftvGlassClockTextView`, unused Dock-label/legacy clock tokens, and test-only `SOURCE_BASE_URL`.
 - Active wallpaper photographs, photo wallpaper assets, current clock/date tokens, Dock geometry/focus tokens, user preferences and OTA are out of scope.
-- Feature branch: `chore/safe-dead-code-cleanup`; PR #71. CI `50277398869` SUCCESS: wallpaper packaging, unit tests, Android Lint, Debug build, Debug package metadata, all 20 wallpaper assets and all  (including transparent alpha) verified. CI Debug artifact uploaded for diagnostics only; not installed on TV.
+- Feature branch: `chore/safe-dead-code-cleanup`; PR #71. CI `50277398869` SUCCESS: wallpaper packaging, unit tests, Android Lint, Debug build, Debug package metadata, all 20 wallpaper assets and Apache legal notices verified. CI Debug artifact uploaded for diagnostics only; not installed on TV.
 - Release signing job was skipped on the PR branch as designed. No Release was published; versionCode remains 21 because this is an internal cleanup, and stable v0.9.9 already uses 21. Main CI/Publisher after merge must still be checked. No physical-device changes or OTA.
 
 ### 2026-12-18 — Visual cohesion v1 — IN PROGRESS
@@ -234,7 +235,7 @@ The primary product is a lightweight, premium-feeling Android TV launcher for a 
 
 ### Product requirements
 
-- Home: large iOS-style clock embedded between a full-screen photo background and a separate transparent foreground cut-out that overlaps the clock. Start with 3–5 , not a 20-photo flat library.
+- Home: large clock/date directly over one full-screen photograph from the 20-image day/night wallpaper catalogue.
 - Weather beside the clock. City and provider sources must be configurable.
 - Dock: favourites plus All Apps. All Apps opens a grid over a full-screen blurred background.
 - Gear opens Control Center over a full-screen blurred background.
@@ -246,7 +247,7 @@ The primary product is a lightweight, premium-feeling Android TV launcher for a 
 
 1. Measure current behavior on the target TV: memory, frame pacing, cold launch, overlay open time and blur cost. Distinguish measured values from estimates. No physical measurements are currently recorded.
 2. Full-screen blur for All Apps and Control Center.
-3. Layered photographic  and clock-between-layers composition.
+3. Full-screen photo wallpaper, clock/date contrast and photo carousel.
 4. Settings focus restoration.
 5. Screensaver polish, including burn-in drift and DreamService remote behavior.
 
@@ -524,7 +525,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Сохранён один worker и serial execution; executor стал явным `ThreadPoolExecutor(1, 1)`, чтобы удалять отменённые FutureTask из очереди.
 - Home photo, per-ImageView thumbnails и  используют отдельные `LatestTaskSlot` на том же executor. Новая задача отменяет старую; HTTP cancellation disconnect'ит активное соединение; workers проверяют interruption и освобождают отменённые Bitmap.
 - Добавлен `PendingResourceRegistry`: Bitmap, ожидающие Handler callback, остаются под учётом до передачи UI либо lifecycle drain при `onDestroy`.
-- Добавлены 4 JVM-теста: 1 тест cancellation hook в `LatestTaskSlotTest` и 3 теста ownership/drain в `PendingResourceRegistryTest`. PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, 20 wallpapers и 9  — SUCCESS.
+- Добавлены 4 JVM-теста: 1 тест cancellation hook в `LatestTaskSlotTest` и 3 теста ownership/drain в `PendingResourceRegistryTest`. PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper assets — SUCCESS.
 - Main CI `50628266652` — SUCCESS. Signed Release artifact проверен: `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`, v2 signature, постоянный certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`, APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`, размер 9,704,111 bytes. В APK нет native `.so` payload.
 - Publisher `50628613460` SUCCESS; публикация Release/OTA пропущена, так как стабильный v0.9.15/versionCode27 уже существует. Внутренний CI APK не является опубликованным Release.
 - UI/визуал, состав обоев, offline fallback, Dock, DPAD, настройки, TV Manager, OTA-конфигурация, signing key и зависимости не менялись. Новый executor не добавлялся.
@@ -565,7 +566,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - PR #102 merged into main as `aa8bbef389f5c749818068c0e8156397b75d230f`.
 - Confirmed lifecycle race in `ScreensaverActivity`: a decoded wallpaper Bitmap could be posted between lifecycle cancellation and Handler callback removal, leaving no explicit owner while the Activity remained paused. Replaced the single pending Bitmap field with `PendingResourceRegistry`, guarded registration/drain/transfer with a shared lock, invalidated stale wallpaper requests on pause/destroy with `RequestGeneration`, and made `alive` volatile for worker visibility. The View receives ownership only after the delivery callback claims the resource.
 - Added one concurrent JVM regression test proving delivery and teardown cannot both claim the same pending resource. Existing `RequestGenerationTest` covers invalidation; `PendingResourceRegistryTest` now covers four ownership scenarios.
-- PR CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata and all 20 wallpaper/9  checks. Main CI `50633588403` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata/assets and Signed Release APK verification.
+- PR CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata and all 20 wallpaper checks. Main CI `50633588403` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata/assets and Signed Release APK verification.
 - Signed APK: `com.rftv.launcher`, versionName `0.9.16`, versionCode `28`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2. APK size `9,707,027` bytes; SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`. Permanent signing certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Publisher `50633893637` SUCCESS. Stable [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16) published (`draft=false`, `prerelease=false`). Release `app-release.apk` digest and size match the signed CI artifact; all four assets (`app-release.apk`, `.sha256`, `apk-metadata.txt`, `signature.txt`) are present and verified.
 - Source review also covered Home lifecycle/weather, wallpaper/cache use, Dock/catalog focus restoration, Control Center's 4×2 explicit focus graph, Settings section navigation, screensaver Activity and DreamService, OTA verification/install flow, and TV Manager protected-package/rollback policies. No other source-level defect was selected for change.
@@ -588,3 +589,11 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - PR CI `50639438492`, Main CI `50639661204`, Publisher `50639964779` all SUCCESS. Main CI verified Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets and signed Release APK.
 - Stable [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), `draft=false`, `prerelease=false`. APK `com.rftv.launcher`, versionName `0.9.17`, versionCode `29`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2; size `9,714,659` bytes; SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher compared asset digest and size to the signed CI APK; all four assets are present.
 - No physical Sber test, screenshot review, remote-control test, Android instrumented screensaver test, offline OEM Dream settings test or RAM/FPS measurement has been performed. These remain user acceptance tasks.
+
+
+## PR #109 — cleanup candidate
+
+- MainActivity сокращена с 5,821 строк на базовом main до 5,720 строк в feature-ветке после удаления неиспользуемого wallpaper path и связанных внутренних переработок.
+- ScreensaverActivity и RftvDreamService используют общий `ScreensaverDashboardView`; обе точки входа и собственные lifecycle/brightness/key handling сохранены.
+- Все 20 фотообоев, локальный кэш, ключи настроек, OTA signature/SHA-256 verification и TV Manager safety policies остаются вне изменений.
+- Кандидат versionName `0.9.19`, versionCode `31`; CI, signed Release artifact и физическая проверка ТВ ещё не завершены.

@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `b5fcc600ee923e23bdbd9e05d3bc37ab4c67d048` after documentation-only PR #107. Main CI `50656170011` and Publisher `50656421552` completed SUCCESS; Publisher skipped publication because stable v0.9.18/versionCode30 remains current. Source baseline and implementation findings below remain based on PR #106. Stable v0.9.18/versionCode30 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
+Current confirmed base: `main` at `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` after PR #108. PR #109 is open from `maintenance/remove-legacy-scenes-and-cleanup-v0.9.19`; CI is pending. Candidate versionName `0.9.19`, versionCode `31` is not released. Stable v0.9.18/versionCode30 remains published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -260,7 +260,7 @@ Audit scope: source and repository inspection only. No APK was installed on a TV
 
 - `MainActivity` keeps the app-icon `LruCache` bounded to 4 MiB. Photo wallpaper decoding is downsampled and uses `RGB_565`.
 - Home blur work uses copied, downsampled snapshots (maximum 480 px wide) rather than retaining a live  bitmap in the worker. Snapshot/crop inputs are recycled in `finally`; stale blur outputs are recycled when generation checks reject them. Replaced overlay, Home glass and Dock blur bitmaps are recycled. No obvious unbounded in-memory bitmap cache was found.
-- One possible retention point remains: `RftvDreamService.onDreamingStopped()` cancels work and timers but does not explicitly clear the current wallpaper `ImageView` drawable. The service instance may retain the last blurred bitmap between dream sessions until its view is rebuilt or the service is destroyed. Consider clearing that drawable on stop, with lifecycle verification.
+- PR #109 now clears the shared dashboard wallpaper drawable and detaches the previous dashboard root when DreamService stops. This is a source-level lifecycle correction; repeated DreamService session behavior still needs physical/device validation.
 - MainActivity owns five executor services (six maximum worker threads because the icon pool has two). ScreensaverActivity creates a four-thread pool (normally two submitted tasks), while the shared process-wide dashboard repository creates four request workers. The alternative DreamService path owns one worker. Activity/Service-owned pools are shut down on destruction; the repository pool has process lifetime and no idle timeout.
 - The combined Activity + manual screensaver + repository path can retain/allocate up to roughly 14 worker threads after all relevant pools have been used. This is a concurrency footprint, not proof of a leak. Measure live/idle thread counts and heap on the target device before consolidating pools.
 - Glass blur tasks share a single-thread executor. Generation checks prevent stale results from being displayed, but queued stale work is not cancelled when wallpaper selection changes. Coalescing/cancellation is a possible optimization only if rapid selection produces measurable backlog.
@@ -272,7 +272,7 @@ Audit scope: source and repository inspection only. No APK was installed on a TV
 | P1 maintainability | `MainActivity.kt` is 5,292 lines and combines Home, focus routing, overlays, app catalog, wallpaper pipeline, Settings, TV Manager and OTA. | Do not rewrite it wholesale. After physical acceptance, extract one stable domain at a time (starting with Home wallpaper loading or overlay/focus coordination), preserving public behavior and adding regression tests. |
 | P1 verification gap | Current CI has JVM unit tests, Android Lint, Debug build/metadata, wallpaper asset validation and signed Release verification. No instrumented UI/screenshot or automated DPAD traversal tests were found. | Add a narrow Android UI test harness when a reliable emulator/TV test target exists; cover initial focus, focus return, Back, nested panels and scroll. Until then, physical remote testing remains mandatory. |
 | P1 performance evidence gap | No reproducible target-device measurements for cold launch, heap/native memory, frame pacing, blur latency or DPAD response are recorded. | Use the existing overlay diagnostics and collect a repeatable before/after profile on the Sber device. Do not optimize blur/threading from intuition alone. |
-| P2 duplicated presentation | `ScreensaverActivity.kt` (404 lines) and `RftvDreamService.kt` (335 lines) separately construct nearly identical dashboard cards/columns, while sharing the repository. | Consider a shared screensaver view factory only after current physical acceptance; keep Activity/Dream lifecycle and key-dismiss semantics separate. |
+| P2 duplicated presentation | Both wrappers previously built duplicate dashboard cards, calendar and news UI. | PR #109 extracts `ScreensaverDashboardView`; Activity/Dream lifecycle, brightness and key-dismiss handling remain in their wrappers. Validate visual parity on the target TV. |
 | P2 concurrency footprint | MainActivity declares five Activity-owned pools and shuts them down; ScreensaverActivity and DreamService also stop their own pools. `ScreensaverDashboardRepository` additionally owns a process-wide fixed four-thread pool with no explicit shutdown (process-lifetime singleton). | This is not a proven leak, but idle core threads can remain alive after screensaver use. Measure peak/idle threads and memory on target TV; consider a bounded shared executor with idle timeout only if measurements justify it. |
 | P2 product gap | Weather city/provider are fixed to Chelyabinsk and feeds are hard-coded; burn-in clock drift is not implemented. README already documents these limitations. | Keep as deferred requirements; do not introduce configuration UI or behavior without owner approval. |
 | P2 OEM limitation | TV Input Framework discovery and ACTION_VIEW handler resolution are valid standard paths but cannot guarantee StarOS publishes HDMI/antenna/AV inputs or a usable handler. | Verify only when the owner resumes TV testing; show unavailable rather than a fake switch. |
@@ -365,7 +365,7 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 ### Findings requiring a dedicated follow-up
 
 - **Potential UI-thread latency — installed app inventory.** `loadInstalledApps()` performs `getInstalledApplications`, per-package launch-intent lookup, label lookup and application-icon lookup synchronously. It is called during `onCreate`, after package-change broadcasts and from manual refresh controls. This is a credible startup/broadcast jank source on devices with many packages; no timing has been measured. Do not move it asynchronously as a drive-by change: Dock population timing, focus restoration, catalog refresh and package-broadcast coalescing need explicit tests first.
-- **Stale wallpaper work — shared serial executor.** `wallpaperExecutor` handles wallpaper photo loads, carousel thumbnails and . `loadPhoto` validates the target tag before applying results, so stale results are discarded, but older queued requests are not cancelled and can still perform cache reads, decode or network transfer. The risk is wasted background work and delayed latest requests, not a measured frame-rate defect. A future fix should use per-target cancellation, cooperative interruption and explicit output-Bitmap delivery ownership, with JVM race tests before touching this path.
+- **Stale wallpaper work — shared serial executor.** `wallpaperExecutor` handles wallpaper photo loads, carousel thumbnails `loadPhoto` validates the target tag before applying results, so stale results are discarded, but older queued requests are not cancelled and can still perform cache reads, decode or network transfer. The risk is wasted background work and delayed latest requests, not a measured frame-rate defect. A future fix should use per-target cancellation, cooperative interruption and explicit output-Bitmap delivery ownership, with JVM race tests before touching this path.
 - **Executor ownership.** MainActivity retains five separate pools for wallpaper, blur, app icons, network and TV Manager. Each has a distinct workload and all are shut down in `onDestroy`; no evidence supports merging or resizing them. ScreensaverDashboardRepository uses four workers because its four data sources are fetched concurrently. No pool changes were made.
 - **Package/dependency review.** Runtime dependencies are Shizuku API/provider for TV Manager; JUnit is test-only. No unused dependency was confirmed. App icon rasterization for catalog rows already runs on the two-thread app-icon executor and uses a 4 MiB LruCache.
 - **Network/UI separation.** Weather requests and screensaver dashboard refreshes are executed by background workers with explicit timeouts, response-size limits and cached fallback. No synchronous HTTP request was found in the reviewed Home/weather paths.
@@ -412,7 +412,7 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 ### Merge and CI verification
 
 - PR #94 merged to main as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`.
-- PR CI `50622906136` and Main CI `50623244247` passed Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper checks and all 9  asset checks. Main CI also built and verified the signed Release APK: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, v2 signature and permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. The APK was an internal CI artifact only.
+- PR CI `50622906136` and Main CI `50623244247` passed Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper asset checks. Main CI also built and verified the signed Release APK: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, v2 signature and permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. The APK was an internal CI artifact only.
 - Publisher `50623569570` completed SUCCESS but skipped draft refresh and all Release publication steps because stable v0.9.15/versionCode27 is already current. No Release or OTA was created.
 - No physical TV test, DPAD acceptance, startup timing, frame pacing, heap or RAM measurements are claimed.
 
@@ -421,7 +421,7 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 
 ### Confirmed baseline issue
 
-- On main `8c01719c9325c6935463ce95c4d143e0c02e3de1`, one serial `wallpaperExecutor` handled Home photo loading, picker thumbnails and . Tag/generation checks prevented stale results from replacing current UI state, but did not remove queued stale work.
+- On main `8c01719c9325c6935463ce95c4d143e0c02e3de1`, one serial `wallpaperExecutor` handled Home photo loading, picker thumbnails Tag/generation checks prevented stale results from replacing current UI state, but did not remove queued stale work.
 - Photo downloads could remain blocked in HTTP I/O after a new selection. Bitmap results were posted through Handler without a registry to account for resources if Activity teardown removed pending callbacks.
 
 ### Implementation
@@ -437,7 +437,7 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 
 - Added 1 JVM test for cancellation callback of a running task.
 - Added 3 JVM tests for one-time resource ownership transfer, teardown drain and duplicate registration.
-- PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper assets and 9  assets — SUCCESS.
+- PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper assets — SUCCESS.
 - Main CI `50628266652`: Unit Tests, Android Lint, Debug build/metadata and signed Release APK verification — SUCCESS.
 - Signed internal CI APK: `com.rftv.launcher`, `0.9.15` / versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`; v2 signature; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`; size 9,704,111 bytes. APK contains no native shared libraries.
 - Publisher `50628613460` SUCCESS, all publication steps skipped because v0.9.15/versionCode27 is already current. No GitHub Release or OTA created.
@@ -584,3 +584,13 @@ Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18. PR #1
 
 - TV Manager package classification/operation code is unchanged; only nested panel Back navigation is aligned. No package disable/uninstall/data clear, user data reset, new permission/dependency, SDK/ABI/native change, OTA verification-contract change or signing-key change.
 - Stable [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18) is `draft=false`, `prerelease=false`. APK `com.rftv.launcher`, versionName `0.9.18`, versionCode `30`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2; size `9,722,591` bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Physical Sber acceptance remains pending; no claim is made that sources are reachable from StarOS or that DPAD/screensaver behavior has been physically verified.
+
+
+## PR #109 — source audit update
+
+- Removed the unused legacy wallpaper selection/decoding path and the build-time asset fetch/verification path associated with it. The 20 photo wallpapers and legal notices remain required by Gradle/CI.
+- Removed four unused design tokens and their stale assertions; duplicate screensaver weather mapping now delegates to `RftvWeatherRepository`.
+- Appearance chip updates now rerender only the detail column and retain the existing glass shell/backdrop; settings view callbacks are released when navigating away.
+- OTA work is submitted to the existing network executor via cancellable Futures; active HTTP connection is disconnected on Activity teardown.
+- TV Manager inventory and package detail PackageManager queries are dispatched to `tvManagerExecutor`; package analysis and safety policies are unchanged.
+- `ScreensaverDashboardView` is the shared UI implementation. CI and physical validation remain pending.
