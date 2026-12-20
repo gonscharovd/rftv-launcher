@@ -95,7 +95,7 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_HEIGHT in 64..88)
         assertEquals(293, RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH)
         assertEquals(11, RftvDesignSystem.Spacing.CONTROL_CENTER_COLUMN_GAP)
-        assertEquals(64, RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)
+        assertEquals(66, RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)
         assertEquals(28, RftvDesignSystem.Size.CONTROL_CENTER_TILE_ICON_SIZE)
         assertEquals(8, RftvDesignSystem.Size.CONTROL_CENTER_TILE_BOTTOM_GAP)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_FOCUS_SCALE > 1f)
