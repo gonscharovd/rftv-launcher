@@ -237,11 +237,11 @@ internal object RftvDesignSystem {
         const val HOME_WALLPAPER_RIGHT_INSET = 56
         const val HOME_WALLPAPER_DOCK_GAP = 38
         const val DOCK_CONTENT_PADDING = 10
-        const val DOCK_TILE_GAP = 2
+        const val DOCK_TILE_GAP = 0
         const val DOCK_EDGE_INSET = 13
         const val DOCK_CONTENT_HORIZONTAL_PADDING = 13
         const val DOCK_BOTTOM_INSET = 14
-        const val DOCK_TILE_HORIZONTAL_MARGIN = 4
+        const val DOCK_TILE_HORIZONTAL_MARGIN = 0
         const val CONTROL_PANEL_TOP = 16
         const val CONTROL_PANEL_BOTTOM = 18
         const val CARD_PADDING_HORIZONTAL = 18
@@ -337,12 +337,12 @@ internal object RftvDesignSystem {
         const val APP_ICON_FOCUS_STROKE = 2
         const val FOCUS_OUTLINE_STROKE = 2
         const val DOCK_TILE_SIZE = 56
-        const val DOCK_TILE_WIDTH = 82
+        const val DOCK_TILE_WIDTH = 68
         const val DOCK_TILE_HEIGHT = 66
         const val DOCK_FOCUS_SCALE = 1.16f
         const val DATE_SHADOW_RADIUS = 10f
         const val DATE_SHADOW_DY = 2f
-        const val DOCK_TILE_PADDING_HORIZONTAL = 7
+        const val DOCK_TILE_PADDING_HORIZONTAL = 2
         const val DOCK_TILE_PADDING_TOP = 5
         const val DOCK_TILE_PADDING_BOTTOM = 4
         const val EMPTY_DOCK_TEXT_SP = 14f
@@ -475,7 +475,7 @@ internal object RftvDesignSystem {
     fun px(context: Context, value: Int): Int = dp(context, value)
 
     fun settingsNavigationTextColor(dark: Boolean, focused: Boolean, selected: Boolean, icon: Boolean): Int = when {
-        focused -> ColorTokens.SETTINGS_NAV_FOCUSED_TEXT
+        focused -> primaryText(dark)
         !dark -> secondaryText(false)
         selected -> ColorTokens.SETTINGS_NAV_SELECTED_TEXT
         icon -> ColorTokens.SETTINGS_NAV_ICON_RESTING_TEXT
@@ -491,8 +491,8 @@ internal object RftvDesignSystem {
     fun secondaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_SECONDARY else ColorTokens.LIGHT_TEXT_SECONDARY
     fun mutedText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_MUTED else ColorTokens.LIGHT_TEXT_MUTED
     fun labelOnGlass(dark: Boolean): Int = if (dark) ColorTokens.LABEL_ON_GLASS else ColorTokens.LIGHT_LABEL_ON_GLASS
-    fun focusedText(dark: Boolean): Int = if (dark) ColorTokens.INTERACTIVE_FOCUSED_TEXT else ColorTokens.LIGHT_FOCUSED_TEXT
-    fun controlCenterFocusedText(dark: Boolean): Int = if (dark) ColorTokens.CONTROL_CENTER_FOCUSED_TEXT else ColorTokens.LIGHT_CONTROL_CENTER_FOCUSED_TEXT
+    fun focusedText(dark: Boolean): Int = primaryText(dark)
+    fun controlCenterFocusedText(dark: Boolean): Int = primaryText(dark)
 
     fun controlCenterWidthDp(screenWidthDp: Int): Int {
         val desiredWidth = (screenWidthDp.coerceAtLeast(1) * Size.CONTROL_CENTER_WIDTH_FRACTION).toInt()
@@ -510,7 +510,7 @@ internal object RftvDesignSystem {
         radiusDp: Int,
         strokeAlpha: Int = GlassAlpha.SURFACE_STROKE
     ): GradientDrawable = GradientDrawable().apply {
-        setColor(fillColor)
+        setColor(reduceAlpha(fillColor))
         cornerRadius = dp(context, radiusDp).toFloat()
         setStroke(dp(context, 1), Color.argb(strokeAlpha, 255, 255, 255))
     }
@@ -540,12 +540,16 @@ internal object RftvDesignSystem {
         strokeColor: Int,
         strokeWidthDp: Int = 1
     ): LayerDrawable {
-        val base = gradientSurface(context, colors, radiusDp, strokeColor, strokeWidthDp)
+        val translucentColors = IntArray(colors.size) { index -> reduceAlpha(colors[index]) }
+        val base = gradientSurface(context, translucentColors, radiusDp, strokeColor, strokeWidthDp)
+        if (colors.none { (it ushr 24 and 0xFF) > 0 }) {
+            return LayerDrawable(arrayOf(base))
+        }
         val highlight = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                ColorTokens.GLASS_HIGHLIGHT_TOP,
-                ColorTokens.GLASS_HIGHLIGHT_MIDDLE,
+                reduceAlpha(ColorTokens.GLASS_HIGHLIGHT_TOP),
+                reduceAlpha(ColorTokens.GLASS_HIGHLIGHT_MIDDLE),
                 ColorTokens.GLASS_HIGHLIGHT_BOTTOM
             )
         ).apply {
@@ -557,12 +561,18 @@ internal object RftvDesignSystem {
         }
     }
 
+    fun selectedSurfaceFill(dark: Boolean): Int =
+        if (dark) 0x3AFFFFFF else 0x28334B63
+
+    fun selectedSurface(context: Context, radiusDp: Int, dark: Boolean): GradientDrawable =
+        surface(context, selectedSurfaceFill(dark), radiusDp, strokeAlpha = 0)
+
     fun interactiveSurface(context: Context, focused: Boolean, radiusDp: Int, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
         when {
-            dark && focused -> intArrayOf(ColorTokens.INTERACTIVE_FOCUSED_TOP, ColorTokens.INTERACTIVE_FOCUSED_BOTTOM)
+            dark && focused -> intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
             dark -> intArrayOf(ColorTokens.INTERACTIVE_RESTING_TOP, ColorTokens.INTERACTIVE_RESTING_BOTTOM)
-            focused -> intArrayOf(ColorTokens.LIGHT_INTERACTIVE_FOCUSED_TOP, ColorTokens.LIGHT_INTERACTIVE_FOCUSED_BOTTOM)
+            focused -> intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
             else -> intArrayOf(ColorTokens.LIGHT_INTERACTIVE_RESTING_TOP, ColorTokens.LIGHT_INTERACTIVE_RESTING_BOTTOM)
         },
         radiusDp,
@@ -610,7 +620,7 @@ internal object RftvDesignSystem {
 
     fun settingsNavigationSurface(context: Context, focused: Boolean, selected: Boolean, dark: Boolean = true): LayerDrawable {
         val colors = when {
-            focused -> if (dark) intArrayOf(ColorTokens.SETTINGS_NAV_FOCUSED_FILL, ColorTokens.SETTINGS_NAV_FOCUSED_FILL) else intArrayOf(ColorTokens.LIGHT_INTERACTIVE_FOCUSED_TOP, ColorTokens.LIGHT_INTERACTIVE_FOCUSED_BOTTOM)
+            focused -> intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
             selected -> if (dark) intArrayOf(ColorTokens.SETTINGS_NAV_SELECTED_TOP, ColorTokens.SETTINGS_NAV_SELECTED_BOTTOM) else intArrayOf(0x26334B63, 0x1C334B63)
             else -> intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
         }
@@ -618,17 +628,17 @@ internal object RftvDesignSystem {
             context,
             colors,
             Radius.SETTINGS_NAV,
-            if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.INTERACTIVE_RESTING_STROKE_DARK else ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT,
-            if (focused) Size.FOCUS_OUTLINE_STROKE else 1
+            if (focused) focusOutlineColor(dark) else Color.TRANSPARENT,
+            if (focused) Size.FOCUS_OUTLINE_STROKE else 0
         )
     }
 
 
     fun settingsNavIconSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable = GradientDrawable().apply {
         cornerRadius = dp(context, Radius.SETTINGS_NAV_ICON).toFloat()
-        setColor(if (dark) {
-            if (focused) ColorTokens.SETTINGS_ICON_FOCUSED else ColorTokens.SETTINGS_ICON_RESTING
-        } else if (focused) 0x18334B63 else 0x14334B63)
+        setColor(if (focused) Color.TRANSPARENT else if (dark) {
+            ColorTokens.SETTINGS_ICON_RESTING
+        } else 0x14334B63)
     }
 
     fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =
@@ -658,6 +668,11 @@ internal object RftvDesignSystem {
             .scaleY(if (focused) scale else 1f)
             .setDuration(Motion.FOCUS_DURATION_MS)
             .start()
+    }
+
+    internal fun reduceAlpha(color: Int, divisor: Int = 2): Int {
+        val alpha = (color ushr 24 and 0xFF) / divisor.coerceAtLeast(1)
+        return (color and 0x00FFFFFF) or (alpha shl 24)
     }
 
     private fun dp(context: Context, value: Int): Int =

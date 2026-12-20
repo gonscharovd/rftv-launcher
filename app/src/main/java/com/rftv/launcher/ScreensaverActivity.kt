@@ -1,5 +1,6 @@
 package com.rftv.launcher
 
+import android.content.Intent
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -40,6 +41,9 @@ class ScreensaverActivity : Activity() {
     private val wallpaperRequestGeneration = RequestGeneration()
     private lateinit var clock: TextView
     private lateinit var date: TextView
+    private lateinit var calendar: LinearLayout
+    private var calendarKey = ""
+    private var newsVisibleLimit = 3
     private lateinit var rates: TextView
     private lateinit var weather: TextView
     private lateinit var russiaList: LinearLayout
@@ -53,8 +57,9 @@ class ScreensaverActivity : Activity() {
             if (!alive) return
             val now = Date()
             clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-            date.text = SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(now)
+            date.text = SimpleDateFormat("EEE, d MMM", Locale("ru")).format(now)
                 .replaceFirstChar { it.uppercase() }
+            updateCalendar()
             handler.postDelayed(this, 15_000L)
         }
     }
@@ -92,7 +97,7 @@ class ScreensaverActivity : Activity() {
         alive = true
         tick.run()
         if (!::wallpaper.isInitialized || (wallpaper.drawable == null && wallpaperFuture?.isDone != false && pendingWallpaperBitmaps.size() == 0)) loadCurrentWallpaper()
-        loadDashboard()
+        loadDashboard(force = true)
         handler.removeCallbacks(refreshDashboard)
         handler.postDelayed(refreshDashboard, 15 * 60_000L)
     }
@@ -127,16 +132,25 @@ class ScreensaverActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
-            finish()
-            return true
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BACK -> finish()
+                KeyEvent.KEYCODE_HOME -> {
+                    startActivity(Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    })
+                    finish()
+                }
+            }
         }
+        // Screensaver is passive: only Back/Home dismiss it; OK/DPAD/volume do not.
         return true
     }
 
     private fun buildScreen() {
         val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(this)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
-        val newsCardHeightDp = (screenHeightDp - 116 - topCardHeightDp).coerceIn(220, 620)
+        val newsCardHeightDp = (screenHeightDp - 80 - topCardHeightDp).coerceIn(220, 620)
+        newsVisibleLimit = ((newsCardHeightDp - 72) / 72).coerceIn(2, 4)
         val root = FrameLayout(this).apply {
             setBackground(
                 GradientDrawable(
@@ -172,29 +186,50 @@ class ScreensaverActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val clockCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
+        val clockCard = glassCard().apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(14), dp(22), dp(14))
+        }
         clock = TextView(this).apply {
             text = "00:00"
-            textSize = sp(RftvDesignSystem.Size.SCREENSAVER_CLOCK_TEXT_SP)
+            textSize = sp(52f)
+            gravity = Gravity.CENTER
             letterSpacing = -0.045f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             setShadowLayer(12f, 0f, 2f, Color.argb(150, 0, 0, 0))
         }
         date = TextView(this).apply {
-            textSize = sp(18f)
+            textSize = sp(13f)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(Color.argb(220, 255, 255, 255))
             setPadding(0, dp(2), 0, 0)
         }
-        clockCard.addView(clock, LinearLayout.LayoutParams(-1, -2))
-        clockCard.addView(date, LinearLayout.LayoutParams(-1, -2))
-        topRow.addView(clockCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1.1f).apply {
+        val clockColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(2), 0)
+        }
+        clockColumn.addView(clock, LinearLayout.LayoutParams(-1, -2))
+        clockColumn.addView(date, LinearLayout.LayoutParams(-1, -2))
+        calendar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), 0, 0, 0)
+        }
+        clockCard.addView(clockColumn, LinearLayout.LayoutParams(0, -1, 1f))
+        clockCard.addView(calendar, LinearLayout.LayoutParams(0, -1, 1f))
+        topRow.addView(clockCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1.45f).apply {
             rightMargin = dp(12)
         })
+        updateCalendar()
 
         val ratesCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
         ratesCard.addView(cardCaption("КУРСЫ ЦБ РФ"))
-        rates = cardValue("USD  — ₽\nEUR  — ₽")
+        rates = cardValue("USD  — ₽\nEUR  — ₽").apply { textSize = sp(19f) }
         ratesCard.addView(rates, LinearLayout.LayoutParams(-1, 0, 1f))
         topRow.addView(ratesCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1f).apply {
             rightMargin = dp(12)
@@ -202,7 +237,16 @@ class ScreensaverActivity : Activity() {
 
         val weatherCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
         weatherCard.addView(cardCaption("ПОГОДА · ЧЕЛЯБИНСК"))
-        weather = cardValue("Загрузка текущих условий…")
+        weather = TextView(this).apply {
+            text = "Загрузка текущих условий…"
+            textSize = sp(15f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(6), 0, 0)
+        }
         weatherCard.addView(weather, LinearLayout.LayoutParams(-1, 0, 1f))
         topRow.addView(weatherCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1f))
         content.addView(topRow, LinearLayout.LayoutParams(-1, dp(topCardHeightDp)))
@@ -241,13 +285,6 @@ class ScreensaverActivity : Activity() {
             topMargin = dp(18)
         })
         content.addView(newsRow, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp + 18)))
-        content.addView(TextView(this).apply {
-            text = "RFTV  ·  Нажмите любую кнопку, чтобы продолжить"
-            textSize = sp(13f)
-            setTextColor(Color.argb(175, 255, 255, 255))
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, 0)
-        }, LinearLayout.LayoutParams(-1, dp(34)))
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
@@ -290,7 +327,7 @@ class ScreensaverActivity : Activity() {
 
     private fun addNewsItems(target: LinearLayout, items: List<String>, unavailable: String) {
         target.removeAllViews()
-        val visible = items.filter { it.isNotBlank() }.take(5)
+        val visible = items.filter { it.isNotBlank() }.take(newsVisibleLimit)
         if (visible.isEmpty()) {
             target.addView(newsItem(unavailable))
             return
@@ -300,19 +337,86 @@ class ScreensaverActivity : Activity() {
 
     private fun newsItem(value: String): TextView = TextView(this).apply {
         text = value
-        textSize = sp(16f)
+        textSize = sp(14f)
         setTextColor(Color.WHITE)
-        maxLines = 4
-        setLineSpacing(dp(3).toFloat(), 1f)
-        setPadding(dp(16), dp(14), dp(16), dp(14))
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        includeFontPadding = false
+        setLineSpacing(dp(2).toFloat(), 1f)
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(12), dp(8), dp(12), dp(8))
         background = RftvDesignSystem.surface(
             this@ScreensaverActivity,
             Color.argb(48, 240, 247, 255),
             18
         )
-        val params = LinearLayout.LayoutParams(-1, -2)
-        params.bottomMargin = dp(10)
+        val params = LinearLayout.LayoutParams(-1, dp(66))
+        params.bottomMargin = dp(6)
         layoutParams = params
+    }
+
+
+    private fun updateCalendar() {
+        if (!::calendar.isInitialized) return
+        val now = Calendar.getInstance()
+        val key = "${now.get(Calendar.YEAR)}-${now.get(Calendar.MONTH)}-${now.get(Calendar.DAY_OF_MONTH)}"
+        if (key == calendarKey) return
+        calendarKey = key
+        calendar.removeAllViews()
+
+        val month = SimpleDateFormat("LLLL yyyy", Locale("ru")).format(now.time)
+            .replaceFirstChar { it.uppercase() }.uppercase(Locale("ru"))
+        calendar.addView(TextView(this).apply {
+            text = month
+            textSize = sp(10f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.argb(225, 255, 255, 255))
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }, LinearLayout.LayoutParams(-1, dp(14)))
+
+        fun addWeek(values: List<String>, header: Boolean, today: Int = -1) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            values.forEach { value ->
+                val dayNumber = value.toIntOrNull() ?: -1
+                row.addView(TextView(this).apply {
+                    text = value
+                    textSize = sp(if (header) 8f else 9f)
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                    setTextColor(when {
+                        header -> Color.argb(145, 255, 255, 255)
+                        dayNumber == today -> Color.WHITE
+                        value.isBlank() -> Color.TRANSPARENT
+                        else -> Color.argb(205, 255, 255, 255)
+                    })
+                    if (!header && dayNumber == today) {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.argb(105, 255, 255, 255))
+                        }
+                        typeface = Typeface.DEFAULT_BOLD
+                    }
+                }, LinearLayout.LayoutParams(0, -1, 1f))
+            }
+            calendar.addView(row, LinearLayout.LayoutParams(-1, dp(if (header) 11 else 10)))
+        }
+
+        addWeek(listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"), header = true)
+        val first = (now.clone() as Calendar).apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            firstDayOfWeek = Calendar.MONDAY
+        }
+        val offset = (first.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        val count = first.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val rows = (offset + count + 6) / 7
+        for (week in 0 until rows) {
+            val values = (0 until 7).map { column ->
+                val day = week * 7 + column - offset + 1
+                if (day in 1..count) day.toString() else ""
+            }
+            addWeek(values, header = false, today = now.get(Calendar.DAY_OF_MONTH))
+        }
     }
 
     private fun loadCurrentWallpaper() {

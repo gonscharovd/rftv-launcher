@@ -1,5 +1,6 @@
 package com.rftv.launcher
 
+import android.content.Intent
 import android.service.dreams.DreamService
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -9,10 +10,12 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.text.SimpleDateFormat
@@ -37,10 +40,13 @@ class RftvDreamService : DreamService() {
     private var wallpaper: ImageView? = null
     private var clock: TextView? = null
     private var date: TextView? = null
+    private var calendar: LinearLayout? = null
+    private var calendarKey = ""
+    private var newsVisibleLimit = 3
     private var ratesText: TextView? = null
     private var weatherText: TextView? = null
-    private var russiaText: TextView? = null
-    private var worldText: TextView? = null
+    private var russiaText: LinearLayout? = null
+    private var worldText: LinearLayout? = null
     private var lastHourKey = -1L
     private var lastDashboardRefreshAt = 0L
     @Volatile private var dreaming = false
@@ -51,11 +57,13 @@ class RftvDreamService : DreamService() {
             val hourKey = System.currentTimeMillis() / 3_600_000L
             updateClock()
             val wallpaperChanged = hourKey != lastHourKey
-            val dashboardStale = System.currentTimeMillis() - lastDashboardRefreshAt >= 15 * 60_000L
+            val dashboardStale = lastDashboardRefreshAt == 0L ||
+                System.currentTimeMillis() - lastDashboardRefreshAt >= 15 * 60_000L
             if (wallpaperChanged || dashboardStale) {
+                val forceDashboard = lastDashboardRefreshAt == 0L || dashboardStale
                 lastHourKey = hourKey
                 lastDashboardRefreshAt = System.currentTimeMillis()
-                refreshOnlineContent(refreshWallpaper = wallpaperChanged)
+                refreshOnlineContent(refreshWallpaper = wallpaperChanged, forceDashboard = forceDashboard)
             }
             handler.postDelayed(this, 60_000L)
         }
@@ -76,7 +84,8 @@ class RftvDreamService : DreamService() {
         // Force a refresh so a newly created view is never left blank.
         lastHourKey = -1L
         isFullscreen = true
-        isInteractive = false
+        isInteractive = true
+        lastDashboardRefreshAt = 0L
         applyScreensaverBrightness()
         window?.decorView?.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or
@@ -130,6 +139,8 @@ class RftvDreamService : DreamService() {
         root = null
         clock = null
         date = null
+        calendar = null
+        calendarKey = ""
         ratesText = null
         weatherText = null
         russiaText = null
@@ -145,10 +156,26 @@ class RftvDreamService : DreamService() {
         dreamWindow.attributes = params
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BACK -> finish()
+                KeyEvent.KEYCODE_HOME -> {
+                    startActivity(Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    })
+                    finish()
+                }
+            }
+        }
+        return true
+    }
+
     private fun buildScreen() {
         val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(this)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
-        val newsCardHeightDp = (screenHeightDp - 116 - topCardHeightDp).coerceIn(220, 620)
+        val newsCardHeightDp = (screenHeightDp - 80 - topCardHeightDp).coerceIn(220, 620)
+        newsVisibleLimit = ((newsCardHeightDp - 72) / 72).coerceIn(2, 4)
         val frame = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(12, 20, 32))
         }
@@ -174,32 +201,62 @@ class RftvDreamService : DreamService() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val clockCard = glassCard()
+        val clockCard = glassCard().apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(14), dp(22), dp(14))
+        }
         val time = TextView(this).apply {
             text = "00:00"
-            textSize = sp(RftvDesignSystem.Size.SCREENSAVER_CLOCK_TEXT_SP)
+            textSize = sp(52f)
+            gravity = Gravity.CENTER
             letterSpacing = -0.045f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setShadowLayer(12f, 0f, 2f, Color.argb(150, 0, 0, 0))
         }
         val day = TextView(this).apply {
-            textSize = sp(18f)
+            textSize = sp(13f)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(Color.argb(220, 255, 255, 255))
         }
-        clockCard.addView(time, LinearLayout.LayoutParams(-1, -2))
-        clockCard.addView(day, LinearLayout.LayoutParams(-1, -2))
-        top.addView(clockCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1.1f).apply { rightMargin = dp(12) })
+        val clockColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(2), 0)
+        }
+        clockColumn.addView(time, LinearLayout.LayoutParams(-1, -2))
+        clockColumn.addView(day, LinearLayout.LayoutParams(-1, -2))
+        val monthCalendar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), 0, 0, 0)
+        }
+        calendar = monthCalendar
+        clockCard.addView(clockColumn, LinearLayout.LayoutParams(0, -1, 1f))
+        clockCard.addView(monthCalendar, LinearLayout.LayoutParams(0, -1, 1f))
+        top.addView(clockCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1.45f).apply { rightMargin = dp(12) })
 
         val ratesCard = glassCard()
         ratesCard.addView(cardCaption("КУРСЫ ЦБ РФ"))
-        val rates = cardValue("USD — ₽\nEUR — ₽")
+        val rates = cardValue("USD — ₽\nEUR — ₽").apply { textSize = sp(19f) }
         ratesCard.addView(rates, LinearLayout.LayoutParams(-1, 0, 1f))
         top.addView(ratesCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1f).apply { rightMargin = dp(12) })
 
         val weatherCard = glassCard()
         weatherCard.addView(cardCaption("ПОГОДА · ЧЕЛЯБИНСК"))
-        val weather = cardValue("Загружаем текущие условия…")
+        val weather = TextView(this).apply {
+            text = "Загружаем текущие условия…"
+            textSize = sp(15f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(6), 0, 0)
+        }
         weatherCard.addView(weather, LinearLayout.LayoutParams(-1, 0, 1f))
         top.addView(weatherCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1f))
         content.addView(top, LinearLayout.LayoutParams(-1, dp(topCardHeightDp)))
@@ -210,27 +267,24 @@ class RftvDreamService : DreamService() {
         }
         val ruCard = glassCard()
         ruCard.addView(newsHeading("РОССИЯ"))
-        val ru = newsValue("Российская лента загружается…")
-        ruCard.addView(ru, LinearLayout.LayoutParams(-1, 0, 1f))
+        val ruScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
+        val ru = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ruScroll.addView(ru)
+        ruCard.addView(ruScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         news.addView(ruCard, LinearLayout.LayoutParams(0, dp(newsCardHeightDp), 1f).apply {
             rightMargin = dp(12); topMargin = dp(18)
         })
 
         val worldCard = glassCard()
         worldCard.addView(newsHeading("МИР"))
-        val world = newsValue("Мировая лента загружается…")
-        worldCard.addView(world, LinearLayout.LayoutParams(-1, 0, 1f))
+        val worldScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
+        val world = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        worldScroll.addView(world)
+        worldCard.addView(worldScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         news.addView(worldCard, LinearLayout.LayoutParams(0, dp(newsCardHeightDp), 1f).apply {
             leftMargin = dp(12); topMargin = dp(18)
         })
         content.addView(news, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp + 18)))
-        content.addView(TextView(this).apply {
-            text = "RFTV  ·  Экран ожидания"
-            textSize = sp(13f)
-            gravity = Gravity.CENTER
-            setTextColor(Color.argb(175, 255, 255, 255))
-            setPadding(0, dp(12), 0, 0)
-        }, LinearLayout.LayoutParams(-1, dp(34)))
 
         frame.addView(content, FrameLayout.LayoutParams(-1, -1))
         root = frame
@@ -242,6 +296,7 @@ class RftvDreamService : DreamService() {
         russiaText = ru
         worldText = world
         setContentView(frame)
+        updateCalendar()
     }
 
     private fun glassCard() = LinearLayout(this).apply {
@@ -260,7 +315,7 @@ class RftvDreamService : DreamService() {
 
     private fun cardValue(value: String) = TextView(this).apply {
         text = value
-        textSize = sp(22f)
+        textSize = sp(19f)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER_VERTICAL
@@ -276,13 +331,24 @@ class RftvDreamService : DreamService() {
         setPadding(dp(4), dp(2), dp(4), dp(12))
     }
 
-    private fun newsValue(value: String) = TextView(this).apply {
-        text = value
-        textSize = sp(17f)
-        setTextColor(Color.WHITE)
-        maxLines = 8
-        setLineSpacing(dp(4).toFloat(), 1f)
-        setPadding(dp(6), dp(6), dp(6), dp(6))
+    private fun addNewsItems(target: LinearLayout?, items: List<String>, unavailable: String) {
+        target ?: return
+        target.removeAllViews()
+        val visible = items.filter { it.isNotBlank() }.take(newsVisibleLimit)
+        (if (visible.isEmpty()) listOf(unavailable) else visible).forEach { headline ->
+            target.addView(TextView(this).apply {
+                text = headline
+                textSize = sp(14f)
+                setTextColor(Color.WHITE)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                includeFontPadding = false
+                gravity = Gravity.CENTER_VERTICAL
+                setLineSpacing(dp(2).toFloat(), 1f)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = RftvDesignSystem.surface(this@RftvDreamService, Color.argb(48, 240, 247, 255), 18)
+            }, LinearLayout.LayoutParams(-1, dp(66)).apply { bottomMargin = dp(6) })
+        }
     }
 
     private fun dp(value: Int): Int = RftvDesignSystem.px(this, value)
@@ -292,27 +358,86 @@ class RftvDreamService : DreamService() {
     private fun updateClock() {
         val now = Date()
         clock?.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-        date?.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault())
+        date?.text = SimpleDateFormat("EEE, d MMM", Locale("ru"))
             .format(now).replaceFirstChar { it.uppercase() }
+        updateCalendar()
     }
 
     private fun renderDashboard(data: ScreensaverDashboardRepository.Snapshot) {
         ratesText?.text = data.rates.ifBlank { "Курсы ЦБ РФ пока недоступны" }
         weatherText?.text = data.weather.ifBlank { "Погодные данные пока недоступны" }
-        russiaText?.text = data.russia.takeIf { it.isNotEmpty() }
-            ?.joinToString("\n", prefix = "• ") { it }
-            ?: "Российская лента пока недоступна"
-        worldText?.text = data.world.takeIf { it.isNotEmpty() }
-            ?.joinToString("\n", prefix = "• ") { it }
-            ?: "Мировая лента пока недоступна"
+        addNewsItems(russiaText, data.russia, "Российская лента пока недоступна")
+        addNewsItems(worldText, data.world, "Мировая лента пока недоступна")
     }
 
-    private fun refreshOnlineContent(refreshWallpaper: Boolean) {
+
+    private fun updateCalendar() {
+        val target = calendar ?: return
+        val now = java.util.Calendar.getInstance()
+        val key = "${now.get(java.util.Calendar.YEAR)}-${now.get(java.util.Calendar.MONTH)}-${now.get(java.util.Calendar.DAY_OF_MONTH)}"
+        if (key == calendarKey) return
+        calendarKey = key
+        target.removeAllViews()
+        val month = SimpleDateFormat("LLLL yyyy", Locale("ru")).format(now.time)
+            .replaceFirstChar { it.uppercase() }.uppercase(Locale("ru"))
+        target.addView(TextView(this).apply {
+            text = month
+            textSize = sp(10f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.argb(225, 255, 255, 255))
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+        }, LinearLayout.LayoutParams(-1, dp(14)))
+
+        fun addWeek(values: List<String>, header: Boolean, today: Int = -1) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            values.forEach { value ->
+                val dayNumber = value.toIntOrNull() ?: -1
+                row.addView(TextView(this).apply {
+                    text = value
+                    textSize = sp(if (header) 8f else 9f)
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                    setTextColor(when {
+                        header -> Color.argb(145, 255, 255, 255)
+                        dayNumber == today -> Color.WHITE
+                        value.isBlank() -> Color.TRANSPARENT
+                        else -> Color.argb(205, 255, 255, 255)
+                    })
+                    if (!header && dayNumber == today) {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.argb(105, 255, 255, 255))
+                        }
+                        typeface = Typeface.DEFAULT_BOLD
+                    }
+                }, LinearLayout.LayoutParams(0, -1, 1f))
+            }
+            target.addView(row, LinearLayout.LayoutParams(-1, dp(if (header) 11 else 10)))
+        }
+        addWeek(listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"), header = true)
+        val first = (now.clone() as java.util.Calendar).apply {
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            firstDayOfWeek = java.util.Calendar.MONDAY
+        }
+        val offset = (first.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+        val count = first.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+        val rows = (offset + count + 6) / 7
+        for (week in 0 until rows) {
+            val values = (0 until 7).map { column ->
+                val day = week * 7 + column - offset + 1
+                if (day in 1..count) day.toString() else ""
+            }
+            addWeek(values, header = false, today = now.get(java.util.Calendar.DAY_OF_MONTH))
+        }
+    }
+
+    private fun refreshOnlineContent(refreshWallpaper: Boolean, forceDashboard: Boolean = false) {
         // Show the last successful values immediately, then refresh stale sources.
         renderDashboard(ScreensaverDashboardRepository.readCached(this))
         refreshFuture?.cancel(true)
         refreshFuture = executor.submit {
-            val dashboard = ScreensaverDashboardRepository.load(applicationContext)
+            val dashboard = ScreensaverDashboardRepository.load(applicationContext, force = forceDashboard)
             if (!dreaming || Thread.currentThread().isInterrupted) return@submit
             val imageFile = if (refreshWallpaper) activeHomeWallpaperFile() else null
             val blurred = imageFile?.let { file ->

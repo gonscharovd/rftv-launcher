@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #104: `b64074ba325d7f6dffd3ebcdbcb97aac6e3750bb`. PR CI `50639438492`, Main CI `50639661204` и Publisher `50639964779` завершились SUCCESS. Stable v0.9.17/versionCode29 опубликован и проверен; OTA готова к пользовательской установке. Физическая приёмка на Sber ещё не выполнена. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #105: `be8baa017936e3726b552263df472278c2aff37b`. PR CI `50639438492`, Main CI `50639661204` и Publisher `50639964779` завершились SUCCESS. Stable v0.9.17/versionCode29 опубликован и проверен; OTA готова к пользовательской установке. Физическая приёмка на Sber ещё не выполнена. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -48,9 +48,9 @@
 
 ## Next work
 
-1. Owner installs stable v0.9.17 through the in-app OTA flow; do not install Debug APK.
-2. First acceptance pass: Home/Dock spacing and opacity, half-screen All Apps, icon-only Hidden Apps restore, long-press Android app details, Control Center tile order, Settings layout and DPAD traversal.
-3. Screensaver acceptance: choose TV/System or RFTV source in Appearance; confirm the corresponding Android/StarOS system setting manually, then test RFTV brightness (TV default/10/50/100%) and duplicate-session prevention. Protected Secure Dream/OEM settings cannot be silently changed by a normal launcher.
+1. Complete PR/CI and publish verified stable v0.9.18/versionCode30 for the current UI/navigation/screensaver regression pass; stable remains v0.9.17 until publisher confirms.
+2. Owner installs the verified v0.9.18 through the in-app OTA flow; do not install Debug APK. First acceptance: Dock density/right-boundary focus, All Apps long-press, light/dark Settings focus and scroll, Back/Home, screensaver calendar/weather/rates/news and key dismissal.
+3. Confirm news source availability/quality and 15-minute refresh on the target network; test DreamService key delivery and system/OEM screensaver configuration. Protected Secure Dream/OEM settings cannot be silently changed by a normal launcher.
 4. About/OTA acceptance: verify v0.9.17 version display, automatic stable-release check, no-update state, and preserved settings after upgrade.
 5. TV Manager remains read-only during this first pass. Do not disable/restore packages until a separate reviewed test plan is agreed.
 6. Record only observed TV behavior. Source review/CI do not prove physical visual quality, OEM behavior, DPAD focus or performance.
@@ -158,3 +158,16 @@
 - New JVM coverage: 3 Settings focus policy cases, 4 screensaver display policy cases, 2 release version comparison cases. CI ran all Unit Tests and Lint successfully. No instrumented Activity/DreamService or physical DPAD test.
 - Stable [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionCode29. APK 9,714,659 bytes, SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`; permanent signing certificate `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`, v2 signature. Publisher verified the GitHub APK asset size and digest against the signed CI artifact.
 - No new permissions, dependencies, SDK/ABI/native changes or signing changes. TV Manager package-analysis/operation code untouched. No user data or packages modified.
+
+
+## Current feature branch — UI navigation and screensaver regression v0.9.18 (IN PROGRESS)
+
+- Baseline: main `be8baa017936e3726b552263df472278c2aff37b`; branch `ui/remote-screensaver-regression-v0.9.18`. Gradle version prepared as versionName `0.9.18`, versionCode `30`; stable v0.9.17 remains current until the release pipeline publishes the signed APK.
+- Dock tiles narrowed from 82 to 68 design units; horizontal padding/gap reduced; DockWidthPolicy synchronized; final Dock tile explicitly traps DPAD_RIGHT. Catalog favorites no longer expose Dock reorder commands.
+- Central glass fill/highlight alpha halved; focus in Settings/Control Center is outline-only with theme-readable text; selected sidebar/Appearance/wallpaper states use fill without duplicating the focus outline.
+- Settings detail focus now scrolls its containing ScrollView to the target; generic panel DPAD has a vertical ScrollView fallback, sidebar scrolls focused items into view and section changes reset the viewport. About removes the generic duplicate section card. A LIFO panel-back stack returns through nested TV Manager screens; Settings subpages return to Settings; Home routes to launcher Home.
+- Both screensaver renderers receive the compact calendar/current-day marker, 52sp clock, weather and rates cards, compact 66-unit full headline cards without footer. Back/Home only dismiss; DreamService is interactive only for filtered remote key delivery.
+- Rates: JSON plus CBR XML fallback. News: Google News, RIA/TASS and BBC/DW feeds, deduplication and 15-minute refresh on opening/periodic cycle. Existing cache, last-good values, response cap and cancellation are retained.
+- New JVM coverage includes formatting, feed merge/deduplication/source count, compact Dock policy and translucent/focus design tokens. PR CI/release/physical acceptance are not yet complete.
+- TV Manager package classification/operations and user data remain untouched; only TV Manager nested panel navigation changed. Permanent Release certificate and OTA contract remain unchanged.
+

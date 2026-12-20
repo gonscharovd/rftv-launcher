@@ -254,6 +254,7 @@ class MainActivity : Activity() {
     private var controlCenterDockPreviousVisibility: Int? = null
     private var page = "home"
     private var activePanelTitle = ""
+    private val panelBackStack = java.util.ArrayDeque<() -> Unit>()
     private var settingsNavigationActive = false
     private var settingsHubVisible = false
     private var settingsSelectedIndex = 0
@@ -486,6 +487,13 @@ class MainActivity : Activity() {
         loadInstalledApps()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // HOME/launcher relaunch always returns to the RFTV start page.
+        showHome()
+    }
+
     override fun onResume() {
         super.onResume()
         val shouldRestoreCatalogReturn = CatalogReturnPolicy.shouldReturnHomeAfterAppLaunch(
@@ -616,8 +624,45 @@ class MainActivity : Activity() {
         ) handler.postDelayed(idleScreensaverTask, screensaverTimeoutMinutes * 60_000L)
     }
 
+    private fun navigateToNestedPanel(parent: () -> Unit, open: () -> Unit) {
+        panelBackStack.addLast(parent)
+        open()
+    }
+
+    private fun navigateBack() {
+        if (dockReorderPackage != null) {
+            finishDockReorder(save = false)
+            return
+        }
+        if (page == "home") {
+            if (root.findViewWithTag<View>("rftv-control-center") != null) closeControlCenter()
+            return
+        }
+        if (page == "panel" && !panelBackStack.isEmpty()) {
+            panelBackStack.removeLast().invoke()
+            return
+        }
+        if (page == "panel" && settingsNavigationActive && !settingsHubVisible) {
+            showLauncherSettings()
+            return
+        }
+        if (page == "panel" && activePanelTitle == "Каталог приложений") {
+            returnFocusToCatalogButton = true
+        }
+        showHome()
+    }
+
+    override fun onBackPressed() {
+        navigateBack()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.keyCode == KeyEvent.KEYCODE_HOME) {
+                if (dockReorderPackage != null) finishDockReorder(save = false)
+                showHome()
+                return true
+            }
             if (dockReorderPackage != null) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_BACK -> { finishDockReorder(save = false); return true }
@@ -628,20 +673,8 @@ class MainActivity : Activity() {
                 }
             }
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (page == "home") {
-                    val controlCenter = root.findViewWithTag<View>("rftv-control-center")
-                    if (controlCenter != null) closeControlCenter()
-                    // A launcher should remain on its home screen instead of finishing.
-                    return true
-                }
-                if (page == "panel") {
-                    if (settingsNavigationActive && !settingsHubVisible) showLauncherSettings()
-                    else {
-                        if (activePanelTitle == "Каталог приложений") returnFocusToCatalogButton = true
-                        showHome()
-                    }
-                    return true
-                }
+                navigateBack()
+                return true
             }
 
             // Weather has no visible controls by design. Its focused ScrollView must
@@ -673,7 +706,15 @@ class MainActivity : Activity() {
                     if (focusDirection != null) {
                         val moved = moveSettingsFocusWithinDetail(focused, focusDirection)
                         if (!moved && focusDirection == SettingsFocusDirection.LEFT) {
-                            settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
+                            if (!scrollFocusedViewport(focused, View.FOCUS_LEFT)) {
+                                settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
+                            }
+                        } else if (!moved && focusDirection == SettingsFocusDirection.UP) {
+                            scrollFocusedViewport(focused, View.FOCUS_UP)
+                        } else if (!moved && focusDirection == SettingsFocusDirection.DOWN) {
+                            scrollFocusedViewport(focused, View.FOCUS_DOWN)
+                        } else if (!moved && focusDirection == SettingsFocusDirection.RIGHT) {
+                            scrollFocusedViewport(focused, View.FOCUS_RIGHT)
                         }
                         return true
                     }
@@ -714,8 +755,49 @@ class MainActivity : Activity() {
             return
         }
         val next = focused.focusSearch(direction)
-        if (next != null && isDescendantOf(next, container)) next.requestFocus()
+        if (next != null && next !== focused && isDescendantOf(next, container) && next.requestFocus()) return
+        scrollFocusedViewport(focused, direction)
         // Consume boundary movement so focus cannot escape the active surface.
+    }
+
+    private fun scrollFocusedViewport(focused: View, direction: Int): Boolean {
+        if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
+            var viewport: ScrollView? = focused as? ScrollView
+            var ancestor: View? = focused
+            while (viewport == null && ancestor != null) {
+                ancestor = ancestor.parent as? View
+                if (ancestor is ScrollView) viewport = ancestor
+            }
+            val scroll = viewport ?: return false
+            val content = scroll.getChildAt(0) ?: return false
+            val maximum = (content.height - scroll.height).coerceAtLeast(0)
+            if (maximum == 0) return false
+            val step = (scroll.height * 0.68f).toInt().coerceAtLeast(dp(48))
+            val delta = if (direction == View.FOCUS_DOWN) step else -step
+            val nextY = (scroll.scrollY + delta).coerceIn(0, maximum)
+            if (nextY == scroll.scrollY) return false
+            scroll.scrollTo(0, nextY)
+            return true
+        }
+        if (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT) {
+            var viewport: HorizontalScrollView? = focused as? HorizontalScrollView
+            var ancestor: View? = focused
+            while (viewport == null && ancestor != null) {
+                ancestor = ancestor.parent as? View
+                if (ancestor is HorizontalScrollView) viewport = ancestor
+            }
+            val scroll = viewport ?: return false
+            val content = scroll.getChildAt(0) ?: return false
+            val maximum = (content.width - scroll.width).coerceAtLeast(0)
+            if (maximum == 0) return false
+            val step = (scroll.width * 0.68f).toInt().coerceAtLeast(dp(48))
+            val delta = if (direction == View.FOCUS_RIGHT) step else -step
+            val nextX = (scroll.scrollX + delta).coerceIn(0, maximum)
+            if (nextX == scroll.scrollX) return false
+            scroll.scrollTo(nextX, 0)
+            return true
+        }
+        return false
     }
 
     private fun moveSettingsFocusWithinDetail(
@@ -749,7 +831,24 @@ class MainActivity : Activity() {
             ?: return false
         val target = targets.getOrNull(nextIndex) ?: return false
         if (!target.requestFocus()) return false
-        target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), false)
+        var scroll: ScrollView? = null
+        var ancestor: View? = target
+        while (ancestor != null) {
+            if (ancestor is ScrollView) { scroll = ancestor; break }
+            ancestor = ancestor.parent as? View
+        }
+        if (scroll != null) {
+            val rect = Rect(0, 0, target.width, target.height)
+            scroll.offsetDescendantRectToMyCoords(target, rect)
+            val visibleTop = scroll.scrollY
+            val visibleBottom = visibleTop + scroll.height
+            when {
+                rect.top < visibleTop -> scroll.scrollTo(0, rect.top.coerceAtLeast(0))
+                rect.bottom > visibleBottom -> scroll.scrollTo(0, (rect.bottom - scroll.height).coerceAtLeast(0))
+            }
+        } else {
+            target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
+        }
         return true
     }
 
@@ -1375,6 +1474,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        panelBackStack.clear()
         cancelThumbnailTasks()
         homeWallpaperTasks.cancel()
         activeGlassBackdropView = null
@@ -1673,6 +1773,7 @@ class MainActivity : Activity() {
         val iconSize = dp(iconSizeDp)
         val tileGap = dp(RftvDesignSystem.Spacing.DOCK_TILE_GAP)
         val edgeInset = dp(RftvDesignSystem.Spacing.DOCK_EDGE_INSET)
+        val dockTiles = mutableListOf<View>()
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -1753,6 +1854,8 @@ class MainActivity : Activity() {
                 }
             }
             tile.addView(tileContent, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+            tile.id = View.generateViewId()
+            dockTiles += tile
             row.addView(tile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
                 leftMargin = tileGap / 2
                 rightMargin = tileGap / 2
@@ -1761,6 +1864,10 @@ class MainActivity : Activity() {
 
         items.forEach { app -> addTile(app.label, app.packageName, app.icon) }
         addTile("Все приложения", null, null, "apps")
+        dockTiles.forEachIndexed { index, tile ->
+            tile.nextFocusLeftId = dockTiles.getOrNull(index - 1)?.id ?: tile.id
+            tile.nextFocusRightId = dockTiles.getOrNull(index + 1)?.id ?: tile.id
+        }
         scroll.addView(row, ViewGroup.LayoutParams(-2, tileHeight))
         return scroll
     }
@@ -2121,7 +2228,7 @@ class MainActivity : Activity() {
         val previouslyFocusedPackage = currentFocus?.tag as? String
         val isFavorite = app.packageName in favoritePackages
         val actions = if (isFavorite) {
-            arrayOf("Настройки приложения", "Переместить левее", "Переместить правее", "Убрать из избранного", "Скрыть приложение")
+            arrayOf("Настройки приложения", "Убрать из избранного", "Скрыть приложение")
         } else {
             arrayOf("Настройки приложения", "Добавить в избранное", "Скрыть приложение")
         }
@@ -2133,18 +2240,9 @@ class MainActivity : Activity() {
                 } else {
                     val actionIndex = which - 1
                     if (isFavorite) {
-                        val position = favoritePackages.indexOf(app.packageName)
                         when (actionIndex) {
-                            0 -> if (position > 0) {
-                                favoritePackages.removeAt(position)
-                                favoritePackages.add(position - 1, app.packageName)
-                            }
-                            1 -> if (position >= 0 && position < favoritePackages.lastIndex) {
-                                favoritePackages.removeAt(position)
-                                favoritePackages.add(position + 1, app.packageName)
-                            }
-                            2 -> favoritePackages.remove(app.packageName)
-                            3 -> {
+                            0 -> favoritePackages.remove(app.packageName)
+                            1 -> {
                                 favoritePackages.remove(app.packageName)
                                 hiddenPackages.add(app.packageName)
                             }
@@ -2353,11 +2451,10 @@ class MainActivity : Activity() {
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.glassSurface(
                         this@MainActivity,
-                        if (focused) if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_FOCUSED_START,
-                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_FOCUSED_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED,
-                            RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED)
+                        if (focused) intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
                         else if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
-                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
+                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END)
+                        else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                         RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
                         if (focused) RftvDesignSystem.focusOutlineColor(darkTheme)
@@ -3130,6 +3227,7 @@ class MainActivity : Activity() {
     }
 
     private fun showLauncherSettings() {
+        panelBackStack.clear()
         // Hide Control Center before capture so the Settings backdrop contains the Home scene,
         // not a screenshot of the panel that is being replaced.
         root.findViewWithTag<View>("rftv-control-center")?.visibility = View.GONE
@@ -3270,6 +3368,7 @@ class MainActivity : Activity() {
             if (selectedIndex != index) {
                 settingsReturnFocusTag = null
                 settingsDetailScrollY = 0
+                detailScroll.scrollTo(0, 0)
             }
             selectedIndex = index.coerceIn(0, sections.lastIndex)
             settingsSelectedIndex = selectedIndex
@@ -3282,7 +3381,8 @@ class MainActivity : Activity() {
                 2 -> "TV MANAGER"
                 else -> "СИСТЕМА И ОБНОВЛЕНИЯ"
             }
-            if (selectedIndex != 0) detail.addView(infoCard(label, section.first, section.second))
+            header.visibility = if (selectedIndex == 3) View.GONE else View.VISIBLE
+            if (selectedIndex != 0 && selectedIndex != 3) detail.addView(infoCard(label, section.first, section.second))
             when (selectedIndex) {
                 0 -> addWallpaperSettings(detail)
                 1 -> {
@@ -3364,6 +3464,19 @@ class MainActivity : Activity() {
                 setOnFocusChangeListener { view, focused ->
                     if (focused && selectedIndex != index) renderSection(index)
                     else refreshNavigation()
+                    if (focused) {
+                        navigationScroll.post {
+                            val focusRect = Rect(0, 0, view.width, view.height)
+                            navigationScroll.offsetDescendantRectToMyCoords(view, focusRect)
+                            val visibleTop = navigationScroll.scrollY
+                            val visibleBottom = visibleTop + navigationScroll.height
+                            when {
+                                focusRect.top < visibleTop -> navigationScroll.scrollTo(0, focusRect.top.coerceAtLeast(0))
+                                focusRect.bottom > visibleBottom ->
+                                    navigationScroll.scrollTo(0, (focusRect.bottom - navigationScroll.height).coerceAtLeast(0))
+                            }
+                        }
+                    }
                     RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
                 }
                 setOnClickListener { renderSection(index) }
@@ -3690,14 +3803,9 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "launcher-scale-$percent"
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                )
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || launcherScalePercent == percent,
-                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, launcherScalePercent == percent, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     launcherScalePercent = percent
@@ -3732,11 +3840,9 @@ class MainActivity : Activity() {
                 setPadding(dp(12), 0, dp(12), 0)
                 isFocusable = true
                 isClickable = true
-                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || themeMode == mode, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, themeMode == mode, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     themeMode = mode
@@ -3791,12 +3897,9 @@ class MainActivity : Activity() {
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 isFocusable = true
                 isClickable = true
-                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || carouselIntervalMinutes == minutes,
-                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, carouselIntervalMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     carouselIntervalMinutes = minutes
@@ -3863,14 +3966,9 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "screensaver-brightness-$tagValue"
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                )
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || screensaverBrightnessPercent == percent,
-                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, screensaverBrightnessPercent == percent, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     screensaverBrightnessPercent = percent
@@ -3906,14 +4004,9 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "screensaver-timeout-$minutes"
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                )
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || screensaverTimeoutMinutes == minutes,
-                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, screensaverTimeoutMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     screensaverTimeoutMinutes = minutes
@@ -3982,13 +4075,9 @@ class MainActivity : Activity() {
                 tag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
                 contentDescription = "Обои ${index + 1}. OK — включить или исключить из карусели"
                 setPadding(dp(5), dp(5), dp(5), dp(5))
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, index == selected, RftvDesignSystem.Radius.CARD, isDarkTheme()
-                )
+                background = optionSurface(false, index == selected, RftvDesignSystem.Radius.CARD)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || index == selected, RftvDesignSystem.Radius.CARD, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, index == selected, RftvDesignSystem.Radius.CARD)
                 }
                 setOnClickListener { toggleWallpaperCarouselItem(dark, index) }
             }
@@ -4087,16 +4176,16 @@ class MainActivity : Activity() {
                 "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\nУстановлено пакетов: ${apps.size} · отключено: $disabled"
             ))
             body.addView(controlTile("Данные по ТВ", "Характеристики устройства и установленные пакеты") {
-                showTvDeviceInfo()
+                navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() }
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Очистка ТВ", "Подбор профиля и безопасный предварительный анализ") {
-                showTvCleanup()
+                navigateToNestedPanel({ showTvManager() }) { showTvCleanup() }
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Отключённые пакеты", "Состояние и доступность восстановления") {
-                showTvDisabledPackages()
+                navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() }
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Журнал операций", "История действий TV Manager") {
-                showTvOperationLog()
+                navigateToNestedPanel({ showTvManager() }) { showTvOperationLog() }
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(infoCard(
                 "РЕЖИМ БЕЗОПАСНОСТИ",
@@ -4105,7 +4194,7 @@ class MainActivity : Activity() {
                 else "Диагностика доступна · изменение пакетов заблокировано",
                 "Автоматический режим включается только при точном профиле и явно проверенных пакетах. Ручной режим требует отдельного подтверждения каждого изменения. Защищённые компоненты недоступны для переключения."
             ))
-            body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
@@ -4180,12 +4269,12 @@ class MainActivity : Activity() {
                 "${systemApps.size} системных · ${userApps.size} пользовательских",
                 "Полный перечень пакетов доступен в следующем подразделе."))
             body.addView(controlTile("Установленные пакеты", "Поиск, фильтр и цветовая классификация") {
-                showTvPackages()
+                navigateToNestedPanel({ showTvDeviceInfo() }) { showTvPackages() }
             }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("ADB и разрешения", "Состояние отладки, IP, порт и реальные возможности") {
-                showTvAdb()
+                navigateToNestedPanel({ showTvDeviceInfo() }) { showTvAdb() }
             }, LinearLayout.LayoutParams(-1, dp(68)))
-            body.addView(glassButton("Назад в TV Manager") { showTvManager() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(12) })
         }
     }
@@ -4253,7 +4342,7 @@ class MainActivity : Activity() {
                         item.label,
                         "${item.app.packageName} · ${if (item.isSystem) "Системное" else "Пользовательское"} · ${if (item.disabled) "Отключено" else "Включено"} · ${item.riskLabel} · ${if (item.isProtected) "Изменение заблокировано" else "Требуется оценка"} · ОК — подробности"
                     ) {
-                        showTvPackageDetails(item.app)
+                        navigateToNestedPanel({ showTvPackages() }) { showTvPackageDetails(item.app) }
                     }
                     card.background = roundedGlass(
                         Color.argb(
@@ -4289,7 +4378,7 @@ class MainActivity : Activity() {
                     startActivity(Intent.createChooser(send, "Экспорт пакетов"))
                 }
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
-            body.addView(glassButton("Назад к данным ТВ") { showTvDeviceInfo() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
 
             tvManagerExecutor.execute {
@@ -4342,7 +4431,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showTvPackageDetails(app: ApplicationInfo, returnToManual: Boolean = false) {
+    private fun showTvPackageDetails(app: ApplicationInfo) {
         val packageInfo = try {
             packageManager.getPackageInfo(
                 app.packageName,
@@ -4350,7 +4439,7 @@ class MainActivity : Activity() {
                     PackageManager.GET_RECEIVERS or PackageManager.GET_ACTIVITIES
             )
         } catch (_: Exception) {
-            if (returnToManual) showTvManualCleanup() else showTvPackages()
+            navigateBack()
             return
         }
         val requested = packageInfo.requestedPermissions ?: emptyArray()
@@ -4460,13 +4549,8 @@ class MainActivity : Activity() {
                     })
                 }
             }
-            body.addView(glassButton(if (returnToManual) "Назад к ручной очистке" else "Назад к списку пакетов") {
-                if (returnToManual) {
-                    tvManagerFocusPackage = app.packageName
-                    showTvManualCleanup()
-                } else {
-                    showTvPackages()
-                }
+            body.addView(glassButton("Назад") {
+                navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
         }
     }
@@ -4588,7 +4672,7 @@ class MainActivity : Activity() {
                 "Root не требуется для обычной диагностики и не предполагается автоматически."))
             body.addView(glassButton("Повторить проверку") { showTvAdb() },
                 LinearLayout.LayoutParams(-2, dp(48)))
-            body.addView(glassButton("Назад к данным ТВ") { showTvDeviceInfo() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
@@ -4613,12 +4697,12 @@ class MainActivity : Activity() {
                     !channelReady -> "Профиль найден, но Shizuku privileged channel не подключён."
                     else -> "Кандидатов: ${autoCandidates.size}. Будет показан полный список, затем каждое изменение пройдёт с snapshot, проверкой и общим откатом при первой ошибке."
                 }))
-            body.addView(glassButton("Открыть автоматическую очистку") { showTvAutomaticCleanup() },
+            body.addView(glassButton("Открыть автоматическую очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvAutomaticCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             body.addView(infoCard("РУЧНАЯ ОЧИСТКА",
                 if (channelReady) "Привилегированный канал подключён" else "Требуется Shizuku",
                 "Полный список приложений и системных пакетов. Защищённые компоненты заблокированы. Для неизвестных пакетов — отдельное предупреждение и подтверждение."))
-            body.addView(glassButton("Открыть ручную очистку") { showTvManualCleanup() },
+            body.addView(glassButton("Открыть ручную очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvManualCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             if (!channelReady) {
                 body.addView(glassButton("Подключить Shizuku") { connectTvManagerShizuku() },
@@ -4627,12 +4711,12 @@ class MainActivity : Activity() {
             body.addView(sectionLabel("КАТАЛОГ ПРОФИЛЕЙ"))
             TvManagerProfiles.all.forEach { item ->
                 body.addView(controlTile(item.title, "${item.androidLabel} · ${item.packages.size} справочных записей") {
-                    showTvManagerProfile(item.id)
+                    navigateToNestedPanel({ showTvCleanup() }) { showTvManagerProfile(item.id) }
                 }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
             }
-            body.addView(glassButton("Сканировать пакеты") { showTvPackages() },
+            body.addView(glassButton("Сканировать пакеты") { navigateToNestedPanel({ showTvCleanup() }) { showTvPackages() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
-            body.addView(glassButton("Назад в TV Manager") { showTvManager() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
@@ -4680,7 +4764,7 @@ class MainActivity : Activity() {
                     "Профиль не подтверждает безопасные кандидаты",
                     "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
             }
-            body.addView(glassButton("Назад к очистке ТВ") { showTvCleanup() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
@@ -4767,7 +4851,7 @@ class MainActivity : Activity() {
                         contentDescription = "Подробности пакета $label"
                         setOnClickListener {
                             tvManagerFocusPackage = app.packageName
-                            showTvPackageDetails(app, returnToManual = true)
+                            navigateToNestedPanel({ showTvManualCleanup() }) { showTvPackageDetails(app) }
                         }
                     }
                     val detailView = TextView(this).apply {
@@ -4871,7 +4955,7 @@ class MainActivity : Activity() {
             })
             render("")
             body.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
-            body.addView(glassButton("Назад к очистке ТВ") { showTvCleanup() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
 
             tvManagerExecutor.execute {
@@ -4949,7 +5033,7 @@ class MainActivity : Activity() {
             val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
             list.addView(infoCard("СКАНИРОВАНИЕ", "Проверяем состояние пакетов", "Чтение PackageManager выполняется в фоне."))
             body.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
-            body.addView(glassButton("Назад в TV Manager") { showTvManager() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
 
             tvManagerExecutor.execute {
@@ -5016,14 +5100,14 @@ class MainActivity : Activity() {
                     "${entry.result}\nПровайдер: ${entry.provider}\nСостояние: ${entry.beforeState} → ${entry.afterState}"
                 ))
             }
-            body.addView(glassButton("Назад в TV Manager") { showTvManager() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
 
     private fun showTvManagerProfile(profileId: String) {
         val profile = TvManagerProfiles.all.firstOrNull { it.id == profileId } ?: run {
-            showTvManager()
+            navigateBack()
             return
         }
         val isMatch = profile in TvManagerProfiles.matchingProfiles()
@@ -5062,7 +5146,7 @@ class MainActivity : Activity() {
                 "CleanYourTV · MIT",
                 "Списки адаптированы как справочные данные. Оригинальные файлы, история изменений и инструкции доступны по ссылке выше."
             ))
-            body.addView(glassButton("Назад к каталогу") { showTvManager() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
@@ -5121,7 +5205,7 @@ class MainActivity : Activity() {
             }
             header.addView(heading, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.PANEL_HEADER_HEIGHT), 1f))
             header.addView(glassButton(if (fullScreen) "Назад  ←" else "Закрыть  ✕") {
-                showHome()
+                navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.PANEL_CLOSE_HEIGHT)))
             shell.addView(header)
         }
@@ -5665,6 +5749,16 @@ class MainActivity : Activity() {
                 RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
             }
         }
+    }
+
+    private fun optionSurface(
+        focused: Boolean,
+        selected: Boolean,
+        radiusDp: Int
+    ): android.graphics.drawable.Drawable = when {
+        focused -> RftvDesignSystem.interactiveSurface(this, true, radiusDp, isDarkTheme())
+        selected -> RftvDesignSystem.selectedSurface(this, radiusDp, isDarkTheme())
+        else -> RftvDesignSystem.interactiveSurface(this, false, radiusDp, isDarkTheme())
     }
 
     private fun glassButton(label: String, action: () -> Unit): TextView {

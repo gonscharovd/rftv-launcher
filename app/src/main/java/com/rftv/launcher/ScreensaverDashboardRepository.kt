@@ -13,6 +13,9 @@ import java.nio.charset.Charset
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 /**
  * Shared, cached data source for both the manual and Android DreamService screensavers.
@@ -25,7 +28,17 @@ internal object ScreensaverDashboardRepository {
     private const val FRESH_FOR_MS = 15 * 60_000L
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     private const val REQUEST_TIMEOUT_MS = 8_000
-    private const val TASK_TIMEOUT_SECONDS = 22L
+    private const val TASK_TIMEOUT_SECONDS = 28L
+    internal val RUSSIA_NEWS_FEEDS = listOf(
+        "https://news.google.com/rss/headlines/section/topic/NATION?hl=ru&gl=RU&ceid=RU:ru",
+        "https://ria.ru/export/rss2/archive/index.xml",
+        "https://tass.ru/rss/v2.xml"
+    )
+    internal val WORLD_NEWS_FEEDS = listOf(
+        "https://news.google.com/rss/headlines/section/topic/WORLD?hl=ru&gl=RU&ceid=RU:ru",
+        "https://feeds.bbci.co.uk/russian/rss.xml",
+        "https://rss.dw.com/rdf/rss-ru-all"
+    )
 
     private val requests = Executors.newFixedThreadPool(4)
     private val refreshGate = RequestExecutionGate()
@@ -106,9 +119,9 @@ internal object ScreensaverDashboardRepository {
         val ratesFuture: java.util.concurrent.Future<String>? =
             if (plan.rates) requests.submit(Callable<String> { fetchRates() }) else null
         val russiaFuture: java.util.concurrent.Future<List<String>>? =
-            if (plan.russia) requests.submit(Callable<List<String>> { fetchNews("https://ria.ru/export/rss2/archive/index.xml") }) else null
+            if (plan.russia) requests.submit(Callable<List<String>> { fetchNewsFromSources(RUSSIA_NEWS_FEEDS) }) else null
         val worldFuture: java.util.concurrent.Future<List<String>>? =
-            if (plan.world) requests.submit(Callable<List<String>> { fetchNews("https://news.google.com/rss/headlines/section/topic/WORLD?hl=ru&gl=RU&ceid=RU:ru") }) else null
+            if (plan.world) requests.submit(Callable<List<String>> { fetchNewsFromSources(WORLD_NEWS_FEEDS) }) else null
 
         val weatherValue: String?
         val ratesValue: String?
@@ -182,33 +195,99 @@ internal object ScreensaverDashboardRepository {
 
     private fun fetchWeather(context: Context): String {
         val weather = RftvWeatherRepository.load(context, force = false)
-        return "${weather.temperature}°C · ${RftvWeatherRepository.weatherDescription(weather.code)}" +
-            "\nОщущается ${weather.feelsLike}°C · ветер ${weather.wind} ${weather.windUnit}"
+        return "${weather.temperature}° · ${RftvWeatherRepository.weatherDescription(weather.code)}" +
+            "\nОщущ. ${weather.feelsLike}° · ветер ${weather.wind} ${weather.windUnit}"
     }
 
     private fun fetchRates(): String {
+        return try {
+            val payload = JSONObject(read("https://www.cbr-xml-daily.ru/daily_json.js"))
+            val values = payload.getJSONObject("Valute")
+            val usd = values.getJSONObject("USD").getDouble("Value")
+            val eur = values.getJSONObject("EUR").getDouble("Value")
+            formatRates(usd, eur)
+        } catch (interrupted: InterruptedException) {
+            throw interrupted
+        } catch (jsonError: Exception) {
+            try {
+                fetchRatesXml()
+            } catch (interrupted: InterruptedException) {
+                throw interrupted
+            } catch (xmlError: Exception) {
+                throw IllegalStateException("Не удалось получить курсы ЦБ РФ из JSON и XML", xmlError)
+            }
+        }
+    }
+
+    private fun fetchRatesXml(): String {
         val xml = read("https://www.cbr.ru/scripts/XML_daily.asp", "windows-1251")
         val parser = XmlPullParserFactory.newInstance().newPullParser()
         parser.setInput(StringReader(xml))
         var currency = ""
         var value = ""
-        var usd = ""
-        var eur = ""
+        var usd = 0.0
+        var eur = 0.0
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Rates request cancelled")
             if (event == XmlPullParser.START_TAG) {
                 when (parser.name) {
                     "CharCode" -> currency = parser.nextText()
                     "Value" -> value = parser.nextText()
                 }
             } else if (event == XmlPullParser.END_TAG && parser.name == "Valute") {
-                if (currency == "USD") usd = value
-                if (currency == "EUR") eur = value
+                val parsed = value.replace(',', '.').toDoubleOrNull()
+                if (currency == "USD" && parsed != null) usd = parsed
+                if (currency == "EUR" && parsed != null) eur = parsed
             }
             event = parser.next()
         }
-        check(usd.isNotBlank() && eur.isNotBlank()) { "CBR response has no USD/EUR values" }
-        return "USD  " + usd + " ₽\nEUR  " + eur + " ₽"
+        check(usd > 0.0 && eur > 0.0) { "CBR XML response has no USD/EUR values" }
+        return formatRates(usd, eur)
+    }
+
+    internal fun formatRates(usd: Double, eur: Double): String {
+        val formatter = DecimalFormat("0.00", DecimalFormatSymbols(Locale("ru", "RU")))
+        return "USD  ${formatter.format(usd)} ₽\nEUR  ${formatter.format(eur)} ₽"
+    }
+
+    internal fun mergeNewsFeeds(feeds: List<List<String>>, limit: Int = 5): List<String> {
+        val maximum = limit.coerceAtLeast(0)
+        if (maximum == 0) return emptyList()
+        val iterators = feeds.map { it.iterator() }
+        val seen = HashSet<String>()
+        val headlines = mutableListOf<String>()
+        while (headlines.size < maximum) {
+            var progressed = false
+            iterators.forEach { iterator ->
+                if (headlines.size < maximum && iterator.hasNext()) {
+                    progressed = true
+                    val headline = iterator.next().trim().substringBeforeLast(" - ").trim()
+                    if (headline.isNotBlank() && !headline.equals("Новости", ignoreCase = true) &&
+                        seen.add(headline.lowercase(Locale.ROOT))
+                    ) headlines += headline
+                }
+            }
+            if (!progressed) break
+        }
+        return headlines
+    }
+
+    private fun fetchNewsFromSources(feedUrls: List<String>): List<String> {
+        val results = mutableListOf<List<String>>()
+        feedUrls.forEach { address ->
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("News refresh cancelled")
+            try {
+                results += fetchNews(address)
+            } catch (interrupted: InterruptedException) {
+                throw interrupted
+            } catch (error: Exception) {
+                Log.w(TAG, "News source failed: $address", error)
+            }
+        }
+        val merged = mergeNewsFeeds(results, limit = 5)
+        check(merged.isNotEmpty()) { "All news sources failed: ${feedUrls.joinToString()}" }
+        return merged
     }
 
     private fun fetchNews(feedUrl: String): List<String> {
