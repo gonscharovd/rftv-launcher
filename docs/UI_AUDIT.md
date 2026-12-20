@@ -1,9 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current baseline: `main` at `2023be149089ddd00194ebc6df708930bfac2e61`; PR #78 merged. Stable Release `v0.9.12` / versionCode 24 is published and installed by the owner. Main CI `50301676774` and Publisher `50302193681` succeeded; signed APK, persistent certificate and four Release assets were verified.  
-Current feature branch: `ui/tv-ui-polish-v0.9.13`. Last source checkpoint before this documentation sync: `693e0f41d579789e17120bce62241b3021fc859f`. Home clock/date use separate 42/16sp tokens; the screensaver retains its original 88/18sp typography. Wallpaper carousel/selection and screensaver interval actions restore focus to the same control and preserve the detail scroll position after rebuilding Settings. PR number/state and CI must be checked in GitHub for this branch rather than hardcoded here. Earlier CI runs do not cover the latest focus-restoration change; a fresh gate is required. Release target: `v0.9.13` / versionCode 25.  
-Scope: only the owner's post-v0.9.12 visual/remote-control feedback. Preserve the existing screen architecture, wallpaper cache/providers, Home weather pill action, app/Dock persistence, DPAD/Back behavior outside the named fixes, and all TV Manager behavior. No TV Manager feature work.
+Current baseline: `main` at `ae41851ab2aa72827e0cf6790b8f04c07000056a`; PR #82 merged. Stable Release `v0.9.13` / versionCode 25 is published, verified and installed by the owner. Main CI `50599473468` and Publisher `50599684601` succeeded; signed APK, persistent certificate and four Release assets were verified. The owner confirmed dark Dock appearance is correct and reported stale image colors after switching to light theme; full physical acceptance remains outstanding.  
+Current feature branch: `design/unified-glass-scale-v0.9.14`. Last source checkpoint before this documentation sync: `828b5cb2005db7a5b1b767b2feeb2118b12cd370`. Target Release: `v0.9.14` / versionCode 26. Source changes unify light/dark glass surfaces and outlines, refresh Dock blur only from the active wallpaper/scene bitmap, align Dock/weather/settings/Control Center tile height at 66 design units, replace Dock-only controls with a persisted global 90–110% launcher scale, and apply that scale to both screensaver renderers. Tests are updated; final source review and CI are pending.  
+Scope: only the owner's request for a unified glass style, consistent element sizing and a shared launcher scale. Preserve screen architecture, wallpaper cache/providers, Home weather action, app/Dock persistence, DPAD/Back behavior, and all TV Manager behavior. No TV Manager feature work.
 
 ## 2. Existing design-system coverage
 
@@ -133,7 +133,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - The owner installed v0.9.12 and reports the weather layout is structurally good but visually weak, with the bottom boundary clipped. The v0.9.13 pass refines forecast card sizing/spacing and keeps the existing asynchronous request/cache behavior.
 - v0.9.12 source and Release gates passed. v0.9.13 validation and physical acceptance are pending.
 
-### UIA-18 — Owner feedback after v0.9.12: visual and remote-control polish — IN PROGRESS
+### UIA-18 — Owner feedback after v0.9.12: visual and remote-control polish — IMPLEMENTED / RELEASED v0.9.13
 
 Baseline: owner installed stable v0.9.12 and reported the overall appearance is substantially closer to usable, then identified the following specific issues. The v0.9.13 branch addresses only these items:
 
@@ -147,7 +147,7 @@ Baseline: owner installed stable v0.9.12 and reported the overall appearance is 
 - Screensaver settings: remove the separate sidebar entry and place timeout choices plus system Dream Service access under Appearance. Update the shared section glyph list and tests to four visible sections. After changing an interval, restore focus to that interval chip and retain the detail scroll position.
 - TV Manager is intentionally unchanged. No package analysis, permissions, profiles, or system actions are modified.
 
-Validation status at this checkpoint: source changes and unit-test updates are on `ui/tv-ui-polish-v0.9.13`. Earlier Android CI runs do not cover the final Home/screensaver token split and require a fresh gate. Signed Release and physical TV validation are not yet complete. Do not treat source implementation as physical acceptance.
+Validation: PR #82 was merged to main at `ae41851ab2aa72827e0cf6790b8f04c07000056a`; Main CI `50599473468` and Publisher `50599684601` passed. Stable v0.9.13 / versionCode 25 was published and installed. The owner has physically confirmed the dark Dock appearance and provided a light-theme regression report; the remaining full screen/DPAD checklist is not yet accepted.
 
 ## 4. Test coverage inventory
 
@@ -215,8 +215,18 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 ### UIA-13 — Launcher Settings information architecture and Appearance — IMPLEMENTED IN v0.9.12; REFINEMENT IN v0.9.13
 - Owner request (2026-12-18): remove Overview and Diagnostics navigation tabs; remove unrelated tvOS scene presets from Appearance; make Appearance the single place for theme, wallpaper, carousel and Dock settings.
 - The v0.9.12 navigation has Appearance, Screensaver, Apps, TV Manager and About. The v0.9.13 refinement removes the separate Screensaver entry and places its timeout/Dream Service settings inside Appearance, leaving four navigation entries: Appearance, Apps, TV Manager and About. Diagnostics implementation remains untouched.
-- Appearance contains Light/Dark/Automatic theme; separate day/night wallpaper selectors; per-wallpaper carousel inclusion; per-theme carousel on/off; interval choices exactly 1, 5, 10, 30, 60 minutes; Dock width/height controls; and now screensaver timeout/Dream Service settings.
+- Appearance contains Light/Dark/Automatic theme; separate day/night wallpaper selectors; per-wallpaper carousel inclusion; per-theme carousel on/off; interval choices exactly 1, 5, 10, 30, 60 minutes; and screensaver timeout/Dream Service settings. In v0.9.14 the old Dock width/height controls are removed; Dock width remains adaptive and the shared launcher scale is exposed instead.
 - Legacy wallpaper carousel preferences default to all ten day/night photos enabled. At least one photo per theme must remain eligible; rotation skips excluded images.
 - Remove tvOS scene preset picker and the separate Dock navigation page; retain underlying scene/photo engine and wallpaper cache because the photo renderer still depends on them.
 - Preserve DPAD focus graph, nested page return targets, settings persistence and all existing app/TV Manager/screensaver functions.
 - Validation: pure carousel policy tests plus Settings navigation tests, Android Lint, Debug build and CI. Physical TV acceptance pending signed Release OTA.
+
+### UIA-19 — Unified glass material, theme refresh and global element scale — IMPLEMENTED IN v0.9.14 SOURCE; CI PENDING
+
+- Owner feedback after installing v0.9.13: dark Dock now looks properly translucent, but switching to the light theme exposes colors from an old wallpaper image. Owner requested a neutral light-gray glass palette, a darker counterpart for dark mode, consistent transparency across Dock/weather/settings/Control Center, common 66-unit heights, and one shared launcher-scale setting instead of separate Dock dimensions.
+- Root cause: Home has no persistent hero backdrop view, so `refreshGlassBackdrop()` can return before refreshing Dock. Theme changes reused the old `homeDockBackdropView` bitmap. The old implementation also sourced the current ImageView drawable without proving it belonged to the selected wallpaper.
+- Fix: track `wallpaperBitmapSelectionKey`; invalidate and clear Dock backdrop on scene/wallpaper selection changes; render the Dock crop from the exact selected bitmap only after it loads; refresh on loaded scene activation; reject stale async blur generations. The photo cache and wallpaper loading strategy remain unchanged.
+- Material: neutral porcelain-gray light surfaces and graphite dark surfaces now share fill/stroke roles across Dock, Home weather pill, Home settings action, Control Center tiles, weather cards and Settings shell. Resting outline alpha is aligned by theme. Light Dock receives a neutral gray tint instead of blue-black photo tint.
+- Geometry: Dock, Home weather action, Home settings action and compact Control Center tiles use 66 design units. Dock retains adaptive width based on app count/screen bounds; its old per-width/per-height settings are no longer shown or read. Legacy preference keys are left untouched.
+- Global scale: Appearance exposes 90/95/100/105/110%; the setting is persisted as `launcher_scale_percent` and multiplies design-grid dp/sp conversions. MainActivity, ScreensaverActivity and DreamService load the saved value. Focus/scroll are restored after choosing a scale.
+- Tests cover shared glass opacity/outline tokens, 66-unit geometry and bounded scale factors. CI and physical v0.9.14 validation remain pending.
