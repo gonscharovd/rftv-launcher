@@ -535,6 +535,14 @@ class MainActivity : Activity() {
         homeSceneForegroundView = null
         loadedHomeScene?.recycle()
         loadedHomeScene = null
+        // Drop every ImageView's drawable reference before releasing its backing Bitmap.
+        // The views may still be attached to the outgoing Activity window during onDestroy.
+        activeGlassBackdropView?.setImageDrawable(null)
+        homeHeroBackdropView?.setImageDrawable(null)
+        homeDockBackdropView?.setImageDrawable(null)
+        activeGlassBackdropView = null
+        homeHeroBackdropView = null
+        homeDockBackdropView = null
         wallpaperExecutor.shutdownNow()
         synchronized(pendingWallpaperDeliveryLock) {
             pendingWallpaperBitmaps.drain().forEach { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() }
@@ -555,7 +563,7 @@ class MainActivity : Activity() {
         glassBlurExecutor.shutdownNow()
         overlayBlurBitmap?.takeIf { !it.isRecycled }?.recycle()
         overlayBlurBitmap = null
-        glassBackdropBitmap?.recycle()
+        glassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
         glassBackdropBitmap = null
         dockBackdropGeneration++
         dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
