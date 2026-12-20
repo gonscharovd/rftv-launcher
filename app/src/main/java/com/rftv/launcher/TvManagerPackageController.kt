@@ -209,7 +209,7 @@ internal class TvManagerPackageController(
             isSystemApp = app.flags and ApplicationInfo.FLAG_SYSTEM != 0,
             isSuspended = suspended,
             isProtected = protected,
-            profileMatched = exactProfile && profileEntry != null,
+            profileMatched = exactProfile,
             verifiedOptional = profileEntry?.verifiedOptional == true,
             profileNote = profileEntry?.note,
             profileRisk = profileEntry?.risk,
