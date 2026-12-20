@@ -33,7 +33,7 @@ class RftvDesignSystemTest {
         assertEquals(12f, RftvDesignSystem.Size.CATALOG_APP_LABEL_SP, 0f)
         assertTrue(RftvDesignSystem.Size.CATALOG_PANEL_HEIGHT_FRACTION in 0.92f..0.96f)
         assertTrue(RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION in 0.48f..0.56f)
-        assertEquals(2, RftvDesignSystem.Spacing.DOCK_TILE_GAP)
+        assertEquals(0, RftvDesignSystem.Spacing.DOCK_TILE_GAP)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_LEFT_INSET in 48..80)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_TOP_INSET in 88..120)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_DATE_GAP in 12..24)
@@ -82,7 +82,7 @@ class RftvDesignSystemTest {
     fun controlCenterAndScreensaverTokensStayWithinTvFriendlyRanges() {
         assertTrue(RftvDesignSystem.Radius.CONTROL_CENTER_PANEL >= 24)
         assertEquals(56, RftvDesignSystem.Size.DOCK_TILE_SIZE)
-        assertEquals(82, RftvDesignSystem.Size.DOCK_TILE_WIDTH)
+        assertEquals(68, RftvDesignSystem.Size.DOCK_TILE_WIDTH)
         assertEquals(26, RftvDesignSystem.Size.DOCK_ICON)
         assertEquals(293, RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_TITLE_SP >= 14f)
@@ -126,10 +126,12 @@ class RftvDesignSystemTest {
         assertEquals(0x86, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK ushr 24 and 0xFF)
         assertEquals(0x80, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
         assertEquals(0x48, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP ushr 24 and 0xFF)
+        assertEquals(0x24, RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP) ushr 24 and 0xFF)
+        assertEquals(0x10, RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE) ushr 24 and 0xFF)
         assertEquals(0x20, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE ushr 24 and 0xFF)
-        assertTrue((RftvDesignSystem.ColorTokens.PANEL_SURFACE ushr 24 and 0xFF) in 150..184)
-        assertTrue((RftvDesignSystem.ColorTokens.SETTINGS_SHELL_START ushr 24 and 0xFF) in 160..196)
-        assertTrue((RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_START ushr 24 and 0xFF) in 150..184)
+        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.PANEL_SURFACE) ushr 24 and 0xFF) in 75..92)
+        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.SETTINGS_SHELL_START) ushr 24 and 0xFF) in 80..98)
+        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_START) ushr 24 and 0xFF) in 75..92)
         assertEquals(0x00, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_BOTTOM ushr 24 and 0xFF)
     }
 
@@ -146,7 +148,7 @@ class RftvDesignSystemTest {
 
     @Test
     fun navigationAndBackdropColorsUseSemanticRoles() {
-        assertEquals(RftvDesignSystem.ColorTokens.SETTINGS_NAV_FOCUSED_TEXT,
+        assertEquals(RftvDesignSystem.primaryText(true),
             RftvDesignSystem.settingsNavigationTextColor(true, true, false, icon = true))
         assertEquals(RftvDesignSystem.ColorTokens.SETTINGS_NAV_SELECTED_TEXT,
             RftvDesignSystem.settingsNavigationTextColor(true, false, true, icon = false))
@@ -243,14 +245,14 @@ class RftvDesignSystemTest {
         assertEquals(0xFF526171.toInt(), RftvDesignSystem.secondaryText(false))
         assertEquals(0xFF526171.toInt(), RftvDesignSystem.labelOnGlass(false))
         assertNotEquals(RftvDesignSystem.ColorTokens.LIGHT_TEXT_PRIMARY, RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE)
-        assertTrue((RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE ushr 24 and 0xFF) >= 210)
+        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE) ushr 24 and 0xFF) >= 100)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF) >= 150)
         assertTrue(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED != RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_GLASS_STROKE ushr 24 and 0xFF) >= 80)
         assertNotEquals(RftvDesignSystem.primaryText(true), RftvDesignSystem.primaryText(false))
-        assertEquals(RftvDesignSystem.ColorTokens.LIGHT_FOCUSED_TEXT, RftvDesignSystem.focusedText(false))
-        assertEquals(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_FOCUSED_TEXT, RftvDesignSystem.controlCenterFocusedText(false))
-        assertEquals(RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TEXT, RftvDesignSystem.focusedText(true))
+        assertEquals(RftvDesignSystem.primaryText(false), RftvDesignSystem.focusedText(false))
+        assertEquals(RftvDesignSystem.primaryText(false), RftvDesignSystem.controlCenterFocusedText(false))
+        assertEquals(RftvDesignSystem.primaryText(true), RftvDesignSystem.focusedText(true))
     }
 
 }
