@@ -113,7 +113,7 @@ class RftvDesignSystemTest {
         val restingInteractive = RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_TOP
         val focusedInteractive = RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TOP
 
-        assertEquals(0x3A, restingDock ushr 24 and 0xFF)
+        assertEquals(0xA5, restingDock ushr 24 and 0xFF)
         assertTrue((focusedDock ushr 24 and 0xFF) > (restingDock ushr 24 and 0xFF))
         assertTrue((restingInteractive ushr 24 and 0xFF) < (focusedInteractive ushr 24 and 0xFF))
         assertEquals(23, RftvDesignSystem.Radius.DOCK_SURFACE)
@@ -186,6 +186,36 @@ class RftvDesignSystemTest {
         assertTrue(sizes.all { it in 10f..26f })
         assertEquals(12.5f, RftvDesignSystem.Size.TOOLTIP_TEXT_SP, 0f)
         assertEquals(25f, RftvDesignSystem.Size.WEATHER_DETAIL_TITLE_SP, 0f)
+    }
+
+    @Test
+    fun sharedGlassPaletteAndWidgetGeometryStayConsistentAcrossThemes() {
+        assertEquals(
+            RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_DARK_RESTING_FILL ushr 24 and 0xFF
+        )
+        assertEquals(
+            RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_LIGHT_RESTING_FILL ushr 24 and 0xFF
+        )
+        assertEquals(
+            RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT,
+            RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT
+        )
+        assertEquals(66, RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)
+        assertEquals(0xC8, RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF)
+        assertTrue(
+            (RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF) in 150..190
+        )
+    }
+
+    @Test
+    fun launcherScaleIsBoundedAndUsesPercentageSteps() {
+        assertEquals(0.9f, RftvDesignSystem.launcherScaleFactor(90), 0.001f)
+        assertEquals(1f, RftvDesignSystem.launcherScaleFactor(100), 0.001f)
+        assertEquals(1.1f, RftvDesignSystem.launcherScaleFactor(110), 0.001f)
+        assertEquals(0.9f, RftvDesignSystem.launcherScaleFactor(0), 0.001f)
+        assertEquals(1.1f, RftvDesignSystem.launcherScaleFactor(200), 0.001f)
     }
 
     @Test
