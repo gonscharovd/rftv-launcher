@@ -5,8 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class ScreensaverSessionTest {
     @Test
@@ -45,4 +45,5 @@ class ScreensaverSessionTest {
             workers.awaitTermination(2, TimeUnit.SECONDS)
             ScreensaverSession.release()
         }
-    }}
+    }
+}
