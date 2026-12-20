@@ -561,6 +561,12 @@ internal object RftvDesignSystem {
         }
     }
 
+    fun selectedSurfaceFill(dark: Boolean): Int =
+        if (dark) 0x3AFFFFFF else 0x28334B63
+
+    fun selectedSurface(context: Context, radiusDp: Int, dark: Boolean): GradientDrawable =
+        surface(context, selectedSurfaceFill(dark), radiusDp, strokeAlpha = 0)
+
     fun interactiveSurface(context: Context, focused: Boolean, radiusDp: Int, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
         when {
