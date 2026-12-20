@@ -2225,8 +2225,12 @@ class MainActivity : Activity() {
                 val resolved = packageManager.resolveActivity(
                     viewIntent, PackageManager.MATCH_DEFAULT_ONLY
                 ) ?: return@mapNotNull null
-                val handlerPackage = resolved.activityInfo?.packageName
-                    ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val handlerPackage = resolved.activityInfo
+                    ?.takeIf {
+                        it.packageName.isNotBlank() &&
+                            it.packageName != "android" &&
+                            !it.name.endsWith("ResolverActivity")
+                    }?.packageName ?: return@mapNotNull null
                 val title = input.loadLabel(packageManager)?.toString()?.trim()
                     ?.takeIf { it.isNotBlank() } ?: when (input.type) {
                         TvInputInfo.TYPE_TUNER -> "Эфир / антенна"
