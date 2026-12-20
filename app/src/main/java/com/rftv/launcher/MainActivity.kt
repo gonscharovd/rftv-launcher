@@ -282,14 +282,22 @@ class MainActivity : Activity() {
     private var dockReorderOriginalOrder: List<String> = emptyList()
     private var dockReorderHint: TextView? = null
     private var screensaverTimeoutMinutes = 15
+    private var screensaverMode = ScreensaverDisplayPolicy.DEFAULT_MODE
+    private var screensaverBrightnessPercent = ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV
+    private var screensaverModeStatusView: TextView? = null
+    private var appDetailsPendingRefresh = false
     private val idleScreensaverTask = object : Runnable {
         override fun run() {
-            if (page == "home" && screensaverTimeoutMinutes > 0 && root.findViewWithTag<View>("rftv-control-center") == null) showScreensaver()
+            if (page == "home" && screensaverTimeoutMinutes > 0 &&
+                ScreensaverDisplayPolicy.shouldLaunchManualActivity(screensaverMode, isRftvDreamSelected()) &&
+                root.findViewWithTag<View>("rftv-control-center") == null
+            ) showScreensaver()
         }
     }
     private var otaStatus = "Обновления ещё не проверялись"
     private var otaProgress = 0
     private var otaInProgress = false
+    private var otaCheckInProgress = false
     private val favoritePackages = mutableListOf<String>()
     private val hiddenPackages = mutableSetOf<String>()
 
@@ -435,6 +443,12 @@ class MainActivity : Activity() {
         launcherScalePercent = prefs.getInt("launcher_scale_percent", 100).coerceIn(90, 110)
         RftvDesignSystem.setLauncherScalePercent(launcherScalePercent)
         screensaverTimeoutMinutes = prefs.getInt("screensaver_timeout_minutes", 15).coerceIn(0, 60)
+        screensaverMode = ScreensaverDisplayPolicy.normalizeMode(
+            prefs.getString("screensaver_mode", ScreensaverDisplayPolicy.DEFAULT_MODE)
+        )
+        screensaverBrightnessPercent = prefs.getInt(
+            "screensaver_brightness_percent", ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV
+        ).let { saved -> ScreensaverDisplayPolicy.BRIGHTNESS_OPTIONS.minByOrNull { kotlin.math.abs(it - saved) } ?: -1 }
         favoritePackages.addAll(prefs.getString("favorite_packages_order", "")!!.split("|").filter { it.isNotBlank() })
         hiddenPackages.addAll(prefs.getStringSet("hidden_packages", emptySet()) ?: emptySet())
 
@@ -482,6 +496,11 @@ class MainActivity : Activity() {
             showHome()
             return
         }
+        if (appDetailsPendingRefresh) {
+            appDetailsPendingRefresh = false
+            loadInstalledApps()
+        }
+        screensaverModeStatusView?.text = currentScreensaverSummary()
         if (page == "home") {
             startClock()
             resetIdleScreensaverTimer()
@@ -580,7 +599,9 @@ class MainActivity : Activity() {
 
     private fun resetIdleScreensaverTimer() {
         handler.removeCallbacks(idleScreensaverTask)
-        if (screensaverTimeoutMinutes > 0 && page == "home" && !isFinishing) handler.postDelayed(idleScreensaverTask, screensaverTimeoutMinutes * 60_000L)
+        if (screensaverTimeoutMinutes > 0 && page == "home" && !isFinishing &&
+            ScreensaverDisplayPolicy.shouldLaunchManualActivity(screensaverMode, isRftvDreamSelected())
+        ) handler.postDelayed(idleScreensaverTask, screensaverTimeoutMinutes * 60_000L)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -834,13 +855,7 @@ class MainActivity : Activity() {
         if (::dock.isInitialized) {
             val dockMaterial = RftvDesignSystem.dockSurface(this, dark)
             dock.background = dockMaterial
-            if (dock.childCount > 1) {
-                dock.getChildAt(1).setBackgroundColor(
-                    if (dark) RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT
-                    else RftvDesignSystem.ColorTokens.LIGHT_DOCK_BACKDROP_TINT
-                )
-            }
-            if (dock.childCount > 2) dock.getChildAt(2).background = dockMaterial
+            if (dock.childCount > 1) dock.getChildAt(1).background = dockMaterial
         }
         val colors = RftvDesignSystem.homeWeatherPillColors(dark)
         root.findViewWithTag<View>("rftv-home-weather-pill")?.background =
@@ -1486,14 +1501,8 @@ class MainActivity : Activity() {
             contentDescription = "Размытое стекло Dock"
         }
         dock.addView(homeDockBackdropView, FrameLayout.LayoutParams(-1, -1))
-        dock.addView(View(this).apply {
-            // Keep the photographic blur visible; the final glass layer supplies tint and rim.
-            setBackgroundColor(
-                if (isDarkTheme()) RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT
-                else RftvDesignSystem.ColorTokens.LIGHT_DOCK_BACKDROP_TINT
-            )
-            isFocusable = false
-        }, FrameLayout.LayoutParams(-1, -1))
+        // One translucent surface sits over the blurred photo. A second tint layer made
+        // the Dock visually denser than the Home weather/settings pills despite matching alpha.
         dock.addView(View(this).apply {
             background = RftvDesignSystem.dockSurface(this@MainActivity, isDarkTheme())
             isFocusable = false
@@ -2305,11 +2314,11 @@ class MainActivity : Activity() {
         }
         addPair(wifi, bluetooth)
         addPair(theme, ram)
-        addPair(saver, launcherSettings)
-        addPair(tvSettings, inputSources)
+        addPair(saver, inputSources)
+        addPair(tvSettings, launcherSettings)
 
         val focusRows = listOf(listOf(wifi, bluetooth), listOf(theme, ram),
-            listOf(saver, launcherSettings), listOf(tvSettings, inputSources))
+            listOf(saver, inputSources), listOf(tvSettings, launcherSettings))
         focusRows.flatten().forEach { it.id = View.generateViewId() }
         focusRows.forEachIndexed { rowIndex, row ->
             row.forEachIndexed { columnIndex, view ->
