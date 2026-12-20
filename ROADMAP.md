@@ -4,7 +4,7 @@
 
 ## Текущее состояние
 
-- Актуальный `main` после слияния PR #91: `244f5361ca51e553fbeac98f599744fcfe2dbe63`.
+- Актуальный `main` после слияния PR #92: `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
 - Последний stable Release: [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27. APK/подпись/хэш зафиксированы в release audit; новый APK не создавался.
@@ -12,7 +12,7 @@
 - Физическая приёмка v0.9.15 на Sber SDX-50U4123B приостановлена владельцем. Не запрашивать установку/тестирование до его возвращения.
 - Техническая очистка PR #88 слита в main. PR CI `50614154687` и Main CI `50614385132` завершились SUCCESS; Main CI проверил подписанный Release APK. Feature branch закрыта.
 - Main CI после PR #90 (`50616776000`) завершился SUCCESS: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper checks и signed Release APK verification. Подписанный APK был собран и проверен как CI-артефакт, но GitHub Release/OTA не запускались.
-- Открытый исторический PR #15 не изменялся и не включается в эту работу.
+- PR #92 с безопасным удалением неиспользуемого helper и source-level runtime audit слит в main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`. PR CI `50619651488`, Main CI `50619937628` — SUCCESS; Publisher `50620230891` SUCCESS, публикация Release штатно skipped, поскольку v0.9.15/versionCode27 уже актуален. Открытый исторический PR #15 не изменялся и не включается в эту работу.
 
 ## Завершённая задача — безопасная очистка и оптимизация
 
@@ -476,3 +476,11 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - В Gradle обнаружены только необходимые runtime-зависимости Shizuku API/provider (TV Manager) и JUnit для тестов; доказательств безопасного удаления зависимостей нет.
 - Изменение кода ограничено удалением неиспользуемого helper. UI, фокус/DPAD, навигация, wallpapers, TV Manager, настройки, OTA, версия приложения и signing configuration не менялись. Новых тестов для чистого удаления метода не требовалось; обязательные CI проверки выполняются на PR.
 - Ограничения: CI не измеряет startup latency, frame pacing, heap или количество пакетов на реальном ТВ. Нет instrumented/UI/DPAD tests. Физическое тестирование Sber не проводилось.
+
+
+### 2026-12-20 — MainActivity runtime audit cleanup — MERGED PR #92
+
+- PR #92 merged as `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`; removed one unused private `MainActivity.weatherDescription` helper (15 lines). No UI or runtime behavior changed.
+- PR CI `50619651488` and Main CI `50619937628` SUCCESS: Unit Tests, Android Lint, Debug build/metadata, wallpaper/scene assets, signed Release APK identity/ABI/signature/SHA-256 verification.
+- Publisher `50620230891` SUCCESS; Release publication steps skipped because stable v0.9.15/versionCode27 already exists. No new Release or OTA.
+- Source-level findings and deferred risks are recorded in section 10 of `docs/UI_AUDIT.md`. Physical TV and performance metrics remain unverified.
