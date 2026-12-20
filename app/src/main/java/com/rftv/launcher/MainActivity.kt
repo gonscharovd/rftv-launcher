@@ -1290,6 +1290,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        clearSettingsViewReferences()
         panelBackStack.clear()
         cancelThumbnailTasks()
         homeWallpaperTasks.cancel()
@@ -3353,6 +3354,15 @@ class MainActivity : Activity() {
             if (returnTarget?.requestFocus() == true) settingsReturnFocusTag = null
         }
     }
+    private fun clearSettingsViewReferences() {
+        settingsDetailRefresh = null
+        settingsShellView = null
+        settingsHeaderTextView = null
+        settingsSidebarView = null
+        settingsContentColumnView = null
+        settingsEntryFocusView = null
+        settingsNavViews.clear()
+    }
     private fun showWallpaperQuickSettings() {
         showPanel("Обои") { body ->
             body.addView(infoCard(
@@ -5065,6 +5075,7 @@ class MainActivity : Activity() {
         showHeader: Boolean = true,
         content: (LinearLayout) -> Unit
     ) {
+        clearSettingsViewReferences()
         val isCatalog = title == "Каталог приложений"
         val perf = if (isCatalog) beginOverlayPerf("app_catalog") else null
         val backdropSnapshot = perf?.let { captureBackdropSnapshot(it) }
