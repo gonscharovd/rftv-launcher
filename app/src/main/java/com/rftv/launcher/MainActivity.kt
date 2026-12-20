@@ -3410,7 +3410,7 @@ class MainActivity : Activity() {
             }
 
             val screenWidth = resources.displayMetrics.widthPixels
-            val panelWidth = (screenWidth * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
+            val panelWidth = (screenWidth * RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION).toInt()
             val contentWidth = (panelWidth - dp(72)).coerceAtLeast(dp(420))
             val columns = AppCatalogPolicy.columnsFor(visibleApps.size, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
             val rows = AppCatalogPolicy.rowsFor(visibleApps.size, columns)
