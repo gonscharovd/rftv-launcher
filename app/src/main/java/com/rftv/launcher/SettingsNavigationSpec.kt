@@ -2,7 +2,7 @@ package com.rftv.launcher
 
 /** Shared settings navigation model; prevents section/icon index drift. */
 internal object SettingsNavigationSpec {
-    val SECTION_GLYPHS = listOf("◉", "▦", "▤", "ⓘ")
+    val SECTION_ICONS = listOf("theme", "apps", "tv", "info")
 
     const val RETURN_APP_CATALOG = "settings:return:app-catalog"
     const val RETURN_HIDDEN_APPS = "settings:return:hidden-apps"
@@ -22,5 +22,5 @@ internal object SettingsNavigationSpec {
         RETURN_ABOUT
     )
 
-    fun glyphFor(sectionIndex: Int): String = SECTION_GLYPHS.getOrElse(sectionIndex) { "•" }
+    fun iconFor(sectionIndex: Int): String = SECTION_ICONS.getOrElse(sectionIndex) { "info" }
 }
