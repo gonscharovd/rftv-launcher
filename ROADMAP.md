@@ -4,16 +4,17 @@
 
 ## Текущее состояние
 
-- Актуальный `main` после слияния PR #88: `93a9bee844bebc04b994438d174e318587c7a091`.
+- Актуальный `main` после слияния PR #89: `49d8793b0c6b41f229eef1083c922f14899bf77f`.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
 - Последний stable Release: [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27. APK/подпись/хэш зафиксированы в release audit; новый APK не создавался.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Физическая приёмка v0.9.15 на Sber SDX-50U4123B приостановлена владельцем. Не запрашивать установку/тестирование до его возвращения.
 - Техническая очистка PR #88 слита в main. PR CI `50614154687` и Main CI `50614385132` завершились SUCCESS; Main CI проверил подписанный Release APK. Feature branch закрыта.
+- Main CI после PR #89 (`50614914928`) завершился SUCCESS, включая source tests, Android Lint, Debug build/metadata, wallpaper validation и signed Release APK verification. Это CI-артефакт; GitHub Release/OTA не запускались.
 - Открытый исторический PR #15 не изменялся и не включается в эту работу.
 
-## Текущая задача — безопасная очистка и оптимизация
+## Завершённая задача — безопасная очистка и оптимизация
 
 1. [x] Проверить актуальный main, открытые PR, PR #87 и PR #88; оба PR слиты после успешных проверок.
 2. [x] Перечитать ROADMAP, UI_AUDIT и PROJECT_MEMORY; повторно проверить MainActivity, screensaver Activity/Service, repository, session и executor ownership.
@@ -23,11 +24,27 @@
 6. [x] PR #88 CI `50614154687`: Unit tests, Android Lint, Debug build/metadata и 20 wallpaper checks — SUCCESS.
 7. [x] PR #88 merged в `main`; Main CI `50614385132`: Source/Debug и Signed Release APK verification — SUCCESS. Release не публиковался: пользовательского поведения/версии APK задача не меняет.
 
+## Текущая задача — Glass Blur: отмена устаревших задач
+
+База: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. Feature branch: `perf/coalesce-glass-blur-v0.9.15`.
+
+- [x] Повторно проверить MainActivity, GlassBackdrop и текущие тесты. Один однопоточный executor обслуживает три независимые цели: overlay, Dock и Home hero.
+- [x] Подтвердить проблему очереди: generation checks отбрасывают результат после вычисления, но не удаляют устаревшие queued jobs. shutdownNow() также мог снять ещё не запущенные Runnable, не выполнив их finally, из-за чего созданный input Bitmap оставался без явного release.
+- [x] Добавить отдельные LatestTaskSlot для overlay/Dock/Home поверх того же single-thread executor. На каждую цель остаётся не более одной актуальной queued задачи; замена удаляет FutureTask из очереди.
+- [x] Разделить владение input Bitmap: если FutureTask отменён до старта, slot освобождает input; после старта input принадлежит worker и освобождается только в finally. Используется атомарный claim, закрывающий race между стартом и отменой.
+- [x] Отмена запущенной устаревшей задачи посылает interrupt; GlassBackdrop проверяет interrupt между строками blur и прекращает лишнее вычисление. Выходной Bitmap освобождается внутри createBlurredSnapshot, если blur прерван/падает.
+- [x] Сохранить исходные размеры snapshot, radius 7, passes 3, конфигурацию Bitmap, алгоритм box blur и single-thread concurrency. UI capture/отрисовка остаются на прежних местах; blur не выполняется и не ожидается на UI thread.
+- [x] Добавить JVM tests для замены queued задачи, освобождения невостребованного input ровно один раз, прерывания работающей задачи и cooperative blur cancellation.
+- [ ] Проверить итоговый PR CI: unit tests, Android Lint, Debug build/metadata, wallpaper assets.
+- [ ] После успешного PR CI слить PR и проверить Main CI. Не публиковать Release/OTA: пользовательский интерфейс и версия APK не меняются.
+
+Ограничение проверки: JVM tests и CI подтверждают протокол задач/исходники, но не измеряют frame pacing, UI latency, native heap или реальное поведение GPU на Sber. Физическая приёмка остаётся приостановленной.
+
 ## Подтверждённые риски и отложенные решения
 
 - Пять MainActivity executor'ов выполняют разные типы задач и корректно завершаются в `onDestroy`; слепое объединение не выполняется.
 - ScreensaverActivity использует свой pool для двух параллельных задач (dashboard и wallpaper); repository использует четыре worker'а для четырёх независимых сетевых источников. DreamService имеет отдельный single-thread executor и иной lifecycle.
-- Blur executor MainActivity — однопоточный. Generation checks отбрасывают устаревшие результаты после blur, но устаревшие задачи могут оставаться в очереди и выполнить лишнюю работу. Это подтверждённый source-level риск, но не измеренная проблема на ТВ. Отмена требует аккуратного владения входными Bitmap; не менять без тестируемой реализации и измерений.
+- Glass Blur остаётся на одном worker thread. На feature branch введены три независимых latest-task slots (overlay/Dock/Home), отмена queued FutureTask с удалением из очереди, безопасный ownership input Bitmap и cooperative interruption между строками box blur. Сохранены алгоритм/параметры blur. CI ещё должен подтвердить реализацию; физические показатели не измерены.
 - MainActivity остаётся крупным монолитом (5,080 строк после удаления dead code). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
 - ScreensaverActivity и DreamService визуально дублируют часть карточек, но отличаются списком/прокруткой новостей, системным lifecycle и обработкой пульта. Общую фабрику Views отложить до физической приёмки, чтобы не менять визуальное/пультовое поведение вслепую.
 - Сборка/CI не доказывают отсутствие утечек и не заменяют измерения heap, thread count, frame pacing и DPAD на целевом ТВ.
