@@ -596,6 +596,9 @@ class MainActivity : Activity() {
         otaReleaseFuture = null
         otaDownloadFuture = null
         otaConnection.getAndSet(null)?.disconnect()
+        otaStatusView = null
+        otaUpdateButtonView = null
+        otaProgressView = null
         networkExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
         super.onDestroy()
