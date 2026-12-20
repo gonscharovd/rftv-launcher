@@ -2638,7 +2638,7 @@ class MainActivity : Activity() {
         val enabled = try {
             Settings.Secure.getInt(contentResolver, Settings.Secure.SCREENSAVER_ENABLED, 0) == 1
         } catch (_: Exception) {
-            false
+            null
         }
         val configured = try {
             Settings.Secure.getString(contentResolver, Settings.Secure.SCREENSAVER_COMPONENTS).orEmpty()
@@ -2646,10 +2646,10 @@ class MainActivity : Activity() {
             ""
         }
         val systemState = when {
-            !enabled -> "Системная заставка Android выключена"
-            isRftvDreamSelected() -> "В Android выбрана заставка RFTV"
-            configured.isNotBlank() -> "В Android выбрана системная заставка"
-            else -> "Выбор заставки контролируется прошивкой телевизора"
+            enabled == false -> "Android DreamService выключен; заставка ТВ может управляться прошивкой отдельно"
+            enabled == true && isRftvDreamSelected() -> "В Android выбрана заставка RFTV"
+            enabled == true && configured.isNotBlank() -> "В Android выбрана системная заставка"
+            else -> "Состояние Android DreamService не сообщает прошивка телевизора"
         }
         val modeLabel = if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) {
             "Режим: заставка телевизора"
