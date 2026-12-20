@@ -62,8 +62,6 @@ internal object RftvDesignSystem {
         const val LIGHT_SETTINGS_SHELL_END = 0xDCE2E7ED.toInt()
         const val LIGHT_SETTINGS_SIDEBAR_START = 0xD0E3E8ED.toInt()
         const val LIGHT_SETTINGS_SIDEBAR_END = 0xC2D9E0E7.toInt()
-        const val LIGHT_SETTINGS_HINT_SURFACE = 0xC8E5E9EE.toInt()
-        const val LIGHT_SETTINGS_HINT_STROKE = 0x668294A6
         const val LIGHT_CARD_SURFACE_START = 0xD4E7ECF1.toInt()
         const val LIGHT_CARD_SURFACE_END = 0xC8DDE4EB.toInt()
         const val LIGHT_CARD_SURFACE_STROKE = 0x668294A6
@@ -104,8 +102,6 @@ internal object RftvDesignSystem {
         const val SETTINGS_SHELL_END = 0xA5161924.toInt()
         const val SETTINGS_SIDEBAR_START = 0x8012141E.toInt()
         const val SETTINGS_SIDEBAR_END = 0x6C0E1018.toInt()
-        const val SETTINGS_HINT_SURFACE = 0xA816161F.toInt()
-        const val SETTINGS_HINT_STROKE = 0x42FFFFFF
         const val SETTINGS_ICON_FOCUSED = 0x14000000
         const val SETTINGS_ICON_RESTING = 0x1AFFFFFF
         const val CARD_SURFACE_START = 0x9C2B3038.toInt()
@@ -154,8 +150,6 @@ internal object RftvDesignSystem {
         const val HOME_WEATHER_SHADOW = 0x66000000
         const val HOME_DATE_TEXT = 0xE8FFFFFF.toInt()
         const val HOME_DATE_SHADOW = 0x99000000.toInt()
-        const val DOCK_BACKDROP_TINT = 0x16070B10
-        const val LIGHT_DOCK_BACKDROP_TINT = 0x60D5DCE4
         const val PANEL_BACKDROP_TINT = 0x38050B16
         const val OVERLAY_BACKDROP_TINT = 0x48050B16
         const val PANEL_BACKDROP_GRADIENT_START = 0x2008101E
@@ -323,7 +317,6 @@ internal object RftvDesignSystem {
         const val SETTINGS_SHELL = 26
         const val SETTINGS_SIDEBAR = 18
         const val SETTINGS_NAV = 12
-        const val SETTINGS_HINT = 12
         const val SETTINGS_NAV_ICON = 7
     }
 
@@ -635,17 +628,6 @@ internal object RftvDesignSystem {
         )
     }
 
-    fun settingsHintSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
-        context,
-        if (dark) intArrayOf(ColorTokens.SETTINGS_HINT_SURFACE, ColorTokens.SETTINGS_HINT_SURFACE) else intArrayOf(ColorTokens.LIGHT_SETTINGS_HINT_SURFACE, ColorTokens.LIGHT_SETTINGS_HINT_SURFACE),
-        Radius.SETTINGS_HINT,
-        if (dark) ColorTokens.SETTINGS_HINT_STROKE else ColorTokens.LIGHT_SETTINGS_HINT_STROKE
-    )
-
-    fun settingsNavIconSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(context, Radius.SETTINGS_NAV_ICON).toFloat()
-        setColor(if (dark) { if (focused) ColorTokens.SETTINGS_ICON_FOCUSED else ColorTokens.SETTINGS_ICON_RESTING } else if (focused) 0x18334B63 else 0x14334B63)
-    }
 
     fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =
         glassSurface(context, if (dark) intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE) else intArrayOf(ColorTokens.LIGHT_PANEL_SURFACE, ColorTokens.LIGHT_PANEL_SURFACE), Radius.DOCK, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE)
