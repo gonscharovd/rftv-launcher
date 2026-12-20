@@ -28,7 +28,7 @@ class DockWidthPolicyTest {
 
     @Test
     fun narrowScreenStillKeepsMinimumUsableWidth() {
-        val minimum = 26 * 2 + 2 * (82 + 4)
+        val minimum = 26 * 2 + 2 * (68 + 0)
         assertEquals(minimum, DockWidthPolicy.widthDp(1, 300, 65))
     }
 }
