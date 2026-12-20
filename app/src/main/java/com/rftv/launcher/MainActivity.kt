@@ -56,7 +56,6 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -562,12 +561,6 @@ class MainActivity : Activity() {
                     return true
                 }
             }
-
-            // Sliders own LEFT/RIGHT even inside the Settings hub; check before the
-            // sidebar's LEFT shortcut so both directions adjust the Dock value.
-            if (page == "panel" && currentFocus is SeekBar &&
-                (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
-            ) return super.dispatchKeyEvent(event)
 
             // Weather has no visible controls by design. Its focused ScrollView must
             // receive vertical DPAD so the forecast remains reachable on shorter TVs.
