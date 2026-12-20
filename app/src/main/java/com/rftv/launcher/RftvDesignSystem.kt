@@ -354,7 +354,6 @@ internal object RftvDesignSystem {
         const val DIAGNOSTICS_RECORD_TITLE_SP = 22f
         const val DIAGNOSTICS_BODY_SP = 18f
         const val OTA_STATUS_SP = 14f
-        const val SETTINGS_NAV_GLYPH_SP = 19f
         const val SETTINGS_NAV_LABEL_SP = 19f
         const val CATALOG_APP_LABEL_SP = 12f
         const val CATALOG_APP_ICON = 56
