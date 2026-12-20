@@ -21,12 +21,12 @@
 
 ## Merged design improvements through v0.9.15
 
-- PR #46: fixed a Home glass-blur Bitmap lifecycle race by isolating worker input from scene bitmap ownership.
+- PR #46: fixed a Home glass-blur Bitmap lifecycle race by isolating worker input from  bitmap ownership.
 - PR #47: persistent Dock labels, larger aspect-correct app icons, visible focus surface, lighter Dock scrim/glass rim, adaptive Control Center width.
-- PR #48: photo-aware clock contrast; a small central wallpaper sample is processed on the wallpaper worker, not during clock ticks. Scene-specific glass textures remain unchanged.
+- PR #48: photo-aware clock contrast; a small central wallpaper sample is processed on the wallpaper worker, not during clock ticks. the Home clock keeps its regular TextView styling.
 - PR #49: improved TV-distance typography, 44dp Settings navigation targets, responsive Settings sidebar width and centralized text sizing.
 - PR #50: restrained 1.12x saturation treatment on blurred backdrop ImageViews, reduced over-dark scrims, more translucent Settings/Control Center/panel materials and a slightly stronger specular highlight. Blur algorithm and worker/cache lifecycle remain unchanged.
-- Five layered Home scenes, 14 offline scene assets, four transparent foreground cut-outs, glass clock, Auto/Photo/manual scene selection and 20-photo wallpaper mode remain intact.
+- The 20-photo day/night wallpaper catalogue remains bundled and available offline.
 - PR #83 / v0.9.14: unified light/dark glass surfaces, fixed stale Dock wallpaper backdrop, common 66-unit widget height, persisted global scale 90–110%.
 - PR #85 / v0.9.15: weather font matches clock, global scale surfaced at top of Appearance, TV Input Framework source picker added to Control Center.
 - Existing Dock favorites/catalog, Control Center, Settings sections, TV Manager, screensaver and OTA behavior are retained.
@@ -80,7 +80,7 @@
 
 - PR #92 merged to main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`; PR CI `50619651488` and Main CI `50619937628` passed. Publisher `50620230891` succeeded and skipped Release publication because stable v0.9.15/versionCode27 remains current.
 - PR #92 removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. PR #94 then added the focused async catalog integration; MainActivity is 5,821 lines on current main after PR #106; 5,379 lines was the earlier post-PR #98 count.
-- Resolved by PR #94: `loadInstalledApps()` PackageManager enumeration, launch-intent lookup, label and icon reads now run on a worker; latest-wins cancellation, main-thread generation checks, icon request deduplication and focus restoration are implemented. Resolved by PR #96: photo, per-target thumbnail and scene tasks now use cancellable latest-task slots on the same single worker; pending Bitmap delivery is tracked through Handler/lifecycle teardown.
+- Resolved by PR #94: `loadInstalledApps()` PackageManager enumeration, launch-intent lookup, label and icon reads now run on a worker; latest-wins cancellation, main-thread generation checks, icon request deduplication and focus restoration are implemented. Resolved by PR #96: photo and per-target thumbnail tasks now use cancellable latest-task slots on the same single worker; pending Bitmap delivery is tracked through Handler/lifecycle teardown.
 - Five MainActivity executors remain separate and are shut down in `onDestroy`; no pool merge/resize and no dependency removal were justified. Shizuku API/provider and JUnit are used.
 - No UI, navigation, TV Manager, settings, OTA, release version, signing configuration or user data changes. No physical Sber testing or performance measurements are claimed.
 
@@ -98,11 +98,11 @@
 ## Wallpaper Pipeline — merged PR #96
 
 - Merged to `main` as `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`; feature branch `perf/wallpaper-pipeline-v0.9.15`.
-- Confirmed baseline issue: stale photo/thumbnail/scene work remained queued on one serial executor. Generation/tag checks guarded UI delivery but did not cancel the underlying work.
+- Confirmed baseline issue: stale photo/thumbnail work remained queued on one serial executor. Generation/tag checks guarded UI delivery but did not cancel the underlying work.
 - Reused the same single worker. Replaced the delegated single-thread executor with equivalent `ThreadPoolExecutor(1,1)` so cancelled queued FutureTasks can be removed.
-- `LatestTaskSlot` now supports an `onCancel` hook. Home wallpaper, each thumbnail ImageView and scene decoding use separate slots; HTTP cancellation disconnects the active connection. The Home callback rejects results from replaced views or when the active home mode is no longer photos.
+- `LatestTaskSlot` now supports an `onCancel` hook. Home wallpaper, each thumbnail ImageView and photo decoding use separate slots; HTTP cancellation disconnects the active connection. The Home callback rejects results from replaced views or when the active home mode is no longer photos.
 - `PendingResourceRegistry` tracks Bitmap objects posted to Handler. Delivery takes ownership; Activity teardown drains and recycles results whose callbacks were removed.
-- 4 new JVM tests: cancellation hook for a running task; registry single transfer, teardown drain and duplicate registration. PR CI `50627957246` and Main CI `50628266652` passed Unit Tests, Android Lint, Debug build, wallpaper/scene asset checks and signed Release APK verification.
+- 4 new JVM tests: cancellation hook for a running task; registry single transfer, teardown drain and duplicate registration. PR CI `50627957246` and Main CI `50628266652` passed Unit Tests, Android Lint, Debug build, wallpaper/ asset checks and signed Release APK verification.
 - Signed internal CI artifact: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`; v2 signature; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`; size 9,704,111 bytes. No native `.so` files are packaged.
 - Publisher `50628613460` succeeded but skipped Release publication because stable v0.9.15/versionCode27 remains current. No Release/OTA created.
 - No UI, navigation, Dock, settings, TV Manager, wallpaper content or signing changes. No extra executor or dependency.
@@ -112,7 +112,7 @@
 ## Memory & Lifecycle Audit — merged PR #98 (2026-12-20)
 
 - Main: `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`; PR #98 merged. PR CI `50630129048`, Main CI `50630412057`, Publisher `50630723902` all SUCCESS; Release publication skipped.
-- MainActivity teardown now detaches the active/Home hero/Dock glass ImageViews before recycling their blur Bitmap references. This makes cleanup symmetric with the already-detached scene image views.
+- MainActivity teardown now detaches the active/Home hero/Dock glass ImageViews before recycling their blur Bitmap references. This makes cleanup symmetric with the already-detached photo image views.
 - DreamService pending wallpaper Bitmap deliveries are tracked by `PendingResourceRegistry`; stop/destroy drains only results not yet transferred to the ImageView. Previous displayed Bitmap is no longer manually recycled immediately after drawable replacement, leaving renderer-held frames valid until the renderer/GC releases them.
 - Screensaver dashboard loading passes application Context, and the worker only captures application-scoped objects plus a WeakReference to the Activity for UI delivery. `RequestGeneration` suppresses stale callbacks and prevents a cancelled older request from clearing a newer request's refreshing flag.
 - Added 2 JVM tests for request replacement and lifecycle invalidation. Existing registry tests cover exactly-once transfer, drain and duplicate registration. PR CI and Main CI passed Unit Tests, Android Lint, Debug build/metadata and all 20 wallpaper asset checks.

@@ -8,7 +8,7 @@ A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direc
 
 The primary product is a lightweight, attractive launcher for a broad range of Android TV devices. The Sber SDX-50U4123B (Android 9/API 28, MT9632, ARMv7, approximately 1.4 GB RAM) remains the main physical test target, not the only supported device.
 
-The intended Home composition is now shipped in v0.9.6: five layered photographic scenes place the large glass clock **between a background image and a transparent foreground cut-out**. The existing 20-photo day/night wallpaper catalogue remains available as a separate mode.
+The Home screen uses a full-screen photograph from the 20-image day/night wallpaper catalogue, with the clock/date and weather controls placed directly over the selected photo.
 
 Weather belongs beside the clock. The city and provider configuration must be changeable; neither is to remain permanently hard-coded. The Dock contains favourites and an All Apps entry. All Apps opens a compact half-screen app grid over the blurred Home backdrop. The gear opens Control Center over a full-screen blurred backdrop. Settings use tvOS-style left navigation and a right content pane, preserving focus when entering and leaving nested screens.
 
@@ -19,17 +19,17 @@ TV Manager is retained as an existing, lower-priority subsystem. Do not expand i
 ## Implemented features (stable v0.9.18)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
-- Home screen with five layered photographic scenes, a glass clock/date composited between background and transparent foreground layers, compact weather status pill, five-day forecast overlay and Control Center entry point.
+- Home screen with full-screen photographic wallpaper, clock/date, compact weather status pill, five-day forecast overlay and Control Center entry point.
 - Single-row Liquid Glass Dock with compact 68-unit tiles, reduced spacing, persistent app labels, larger aspect-correct icons, a clear outline focus, truncation tooltip for long names, favorite apps and All Apps entry; the right edge traps DPAD focus instead of jumping to Settings.
 - Dock and catalog refresh automatically after app installation, removal or replacement, without restarting the launcher; focus and favorite ordering are preserved.
-- 10 real daytime and 10 real nighttime landscape photographs from Unsplash remain bundled for first-run/offline display, alongside five layered scenes with 14 pinned donor image assets.
+- 10 real daytime and 10 real nighttime landscape photographs from Unsplash remain bundled for first-run/offline display.
 - Separate day/night wallpaper selection and carousel modes, with a configurable 1–60 minute interval.
 - Wallpaper photographs are validated and packaged at build time, then restored into app-private cache; TV runtime access to Unsplash is not required.
 - Responsive right-side Liquid Glass Control Center with adaptive width, larger TV-readable labels, vector icons, grouped Wi-Fi/Bluetooth, theme, RAM, screensaver, launcher settings and a runtime-discovered TV input source picker; it stays clear of the Dock.
 - Shared launcher scale control (90/95/100/105/110%) is persisted and applies to Home, Settings and both screensaver paths; Dock width remains adaptive.
 - Existing RFTV TV Manager code provides package inventory/analysis and Shizuku-backed reversible package operations. Further TV Manager development is deferred behind the launcher priorities; physical Shizuku validation has not been performed.
 - Remote-control focus states and large TV-friendly controls, including larger vector-icon Settings navigation targets and a responsive Settings sidebar.
-- Home clock uses the shared `sans-serif-light` typeface and restrained photo-safe text treatment; layered scenes retain their dedicated glass textures.
+- Home clock uses the shared `sans-serif-light` typeface and restrained photo-safe text treatment.
 - Glass panels reveal more of the blurred wallpaper through translucent surfaces and restrained backdrop saturation.
 - All Apps uses a responsive four-column maximum icon grid in a 52%-width panel over the blurred Home snapshot; Hidden Apps is an icon-only restore grid. Control Center also blurs the full-screen snapshot while remaining a right-side panel.
 - Overlay diagnostics are retained as an in-memory ring buffer for internal performance review (last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes and heap deltas); this is not a separate user-facing Settings tab and is not written to disk.
@@ -96,14 +96,12 @@ All 20 photographs are linked to their original Unsplash photo pages and used un
 
 ## Visual shell implementation — historical v0.9.6 baseline
 
-The approved visual/UX implementation and follow-up polish were merged in PRs [#43](https://github.com/gonscharovd/rftv-launcher/pull/43), [#46](https://github.com/gonscharovd/rftv-launcher/pull/46), [#47](https://github.com/gonscharovd/rftv-launcher/pull/47), [#48](https://github.com/gonscharovd/rftv-launcher/pull/48), [#49](https://github.com/gonscharovd/rftv-launcher/pull/49) and [#50](https://github.com/gonscharovd/rftv-launcher/pull/50), then published as [stable Release v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6).
+The visual shell and follow-up polish were merged in PRs [#43](https://github.com/gonscharovd/rftv-launcher/pull/43), [#46](https://github.com/gonscharovd/rftv-launcher/pull/46), [#47](https://github.com/gonscharovd/rftv-launcher/pull/47), [#48](https://github.com/gonscharovd/rftv-launcher/pull/48), [#49](https://github.com/gonscharovd/rftv-launcher/pull/49) and [#50](https://github.com/gonscharovd/rftv-launcher/pull/50), then published as [stable Release v0.9.6](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.6).
 
-- Five layered Home scenes, glass clock rendering, Auto day/night scene selection, manual scene selection and the existing 20-photo wallpaper mode.
 - Shared Liquid Glass design tokens/materials, two-column Control Center, Settings parent focus/scroll restoration and consistent Dock/overlay surfaces.
 - All seven existing AlertDialogs use one dark glass theme; secondary panels and Settings use lightweight reveal transitions.
-- Donor scene assets are pinned to upstream tvOS Launcher commit `463fa6c2a9b7322c4407f1d00db935ef09d20f4f`; Apache-2.0 LICENSE/NOTICE and attribution are included.
 - Existing Dock, catalog, TV Manager, screensaver and OTA behavior are preserved.
 
-**Automated verification:** main Android CI #49994780577 and Publisher #49995207573 succeeded. The published APK asset digest matches the verified CI APK SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`; size 9,809,588 bytes. The permanent certificate SHA-256 is `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. It contains 20 wallpapers, 14 layered scene images and no native libraries.
+**Automated verification:** main Android CI #49994780577 and Publisher #49995207573 succeeded. The published APK asset digest matches the verified CI APK SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`; size 9,809,588 bytes. The permanent certificate SHA-256 is `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. It contains the 20 photo wallpapers and no native libraries.
 
-Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.
+Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.

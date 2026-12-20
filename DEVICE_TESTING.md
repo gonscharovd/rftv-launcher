@@ -63,16 +63,14 @@
 - [ ] Повторный тик часов не вызывает повторную загрузку или перерисовку фонового изображения.
 - [ ] Нет заметного мерцания при смене темы/обоев/возврате с панели.
 
-### 1.1 Layered Home scenes and glass dialogs — v0.9.6
+### 1.1 Home photo wallpaper and glass dialogs
 
-- [ ] Auto mode selects the daytime/nighttime scene according to the configured automatic theme/time mode.
-- [ ] Manually select each of the five scenes; the selected scene survives launcher restart.
-- [ ] The four transparent foreground cut-outs overlap the clock as intended and do not cover Dock controls.
-- [ ] The water scene without a foreground cut-out still renders its background and glass clock correctly.
-- [ ] The glass clock remains readable on bright, dark and mixed photographic regions.
-- [ ] Photo wallpaper clock contrast adapts after the new image loads without visible flicker.
-- [ ] Switching to Photo wallpapers returns to the existing 10 daytime / 10 nighttime wallpaper sets and carousel.
-- [ ] Open existing confirmation dialogs, Dock context actions and catalog/Settings dialogs: glass surfaces render, text is readable from TV distance, and DPAD/OK/Back work.
+- [ ] Auto mode selects the daytime/nighttime wallpaper set according to the configured theme/time mode.
+- [ ] Manually select day and night photographs; selections survive launcher restart.
+- [ ] The Home clock remains readable on bright, dark and mixed photographic regions.
+- [ ] Photo wallpaper clock contrast remains stable after the selected image loads.
+- [ ] Switching between the 10 daytime / 10 nighttime photographs and carousel works without visible flicker.
+- [ ] Open confirmation dialogs, Dock context actions and catalog/Settings dialogs: glass surfaces render, text is readable from TV distance, and DPAD/OK/Back work.
 - [ ] Secondary panels and Settings reveal without a black flash, focus loss or visible backdrop recapture.
 
 ## 2. Dock и каталог приложений
