@@ -1977,7 +1977,8 @@ class MainActivity : Activity() {
                     else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                         RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                     RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
-                    if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE
+                    if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK
+                    else RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT
                 )
                 isFocusable = true
                 isFocusableInTouchMode = true
@@ -1993,7 +1994,9 @@ class MainActivity : Activity() {
                             RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                         RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
-                        RftvDesignSystem.focusOutlineColor(darkTheme),
+                        if (focused) RftvDesignSystem.focusOutlineColor(darkTheme)
+                        else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK
+                        else RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT,
                         if (focused) RftvDesignSystem.Size.FOCUS_OUTLINE_STROKE else 1
                     )
                     iconView.setTint(if (focused) RftvDesignSystem.controlCenterFocusedText(darkTheme)
