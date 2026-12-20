@@ -189,6 +189,7 @@ class MainActivity : Activity() {
     private val appIconCache = object : LruCache<String, Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
+    private val appIconRequests = ConcurrentHashMap<String, Any>()
     private var glassBackdropBitmap: Bitmap? = null
     private var overlayBlurBitmap: Bitmap? = null
     private var overlayBlurGeneration = 0
@@ -216,7 +217,10 @@ class MainActivity : Activity() {
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val changedPackage = intent?.data?.schemeSpecificPart
-            changedPackage?.let { appIconCache.remove(it) }
+            changedPackage?.let {
+                appIconCache.remove(it)
+                appIconRequests.remove(it)
+            }
             if (!PackageChangePolicy.shouldRefresh(
                     intent?.action,
                     changedPackage,
@@ -519,6 +523,8 @@ class MainActivity : Activity() {
         wallpaperExecutor.shutdownNow()
         appCatalogLoadTasks.close()
         pendingAppCatalogCompletion = null
+        appIconRequests.clear()
+        appIconCache.evictAll()
         appIconExecutor.shutdownNow()
         overlayBlurTasks.cancel()
         dockBlurTasks.cancel()
@@ -3211,24 +3217,58 @@ class MainActivity : Activity() {
             target.setImageBitmap(cached)
             return
         }
-        appIconExecutor.execute {
-            val bitmap = try {
-                val drawable = packageManager.getApplicationIcon(packageId)
-                val size = dp(96)
-                Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { output ->
-                    val canvas = Canvas(output)
-                    drawable.setBounds(0, 0, size, size)
-                    drawable.draw(canvas)
+
+        // A catalog can be opened repeatedly while icons are still decoding. Keep one
+        // in-flight decode per package and route its result to the currently attached tile.
+        val requestToken = Any()
+        if (appIconRequests.putIfAbsent(packageId, requestToken) != null) return
+        val appContext = applicationContext
+        val appPackageManager = appContext.packageManager
+        val iconSize = dp(96)
+        val activityReference = WeakReference(this)
+        val targetReference = WeakReference(target)
+        val imageTag = "rftv-app-icon:$packageId"
+        try {
+            appIconExecutor.execute {
+                val bitmap = try {
+                    val drawable = appPackageManager.getApplicationIcon(packageId)
+                    Bitmap.createBitmap(iconSize, iconSize, Bitmap.Config.ARGB_8888).also { output ->
+                        val canvas = Canvas(output)
+                        drawable.setBounds(0, 0, iconSize, iconSize)
+                        drawable.draw(canvas)
+                    }
+                } catch (_: Exception) {
+                    null
                 }
-            } catch (_: Exception) {
-                null
-            }
-            if (bitmap != null) {
-                appIconCache.put(packageId, bitmap)
-                handler.post {
-                    if (!bitmap.isRecycled && target.parent != null) target.setImageBitmap(bitmap)
+
+                val activity = activityReference.get()
+                if (bitmap == null) {
+                    activity?.appIconRequests?.remove(packageId, requestToken)
+                    return@execute
+                }
+                if (activity == null || activity.activityDestroyed ||
+                    activity.appIconRequests[packageId] !== requestToken
+                ) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                    activity?.appIconRequests?.remove(packageId, requestToken)
+                    return@execute
+                }
+
+                activity.appIconCache.put(packageId, bitmap)
+                activity.appIconRequests.remove(packageId, requestToken)
+                activity.handler.post {
+                    val currentActivity = activityReference.get() ?: return@post
+                    if (currentActivity.activityDestroyed || bitmap.isRecycled) return@post
+                    val attachedTarget = targetReference.get()
+                        ?.takeIf { it.parent != null && it.tag == imageTag }
+                        ?: if (currentActivity::root.isInitialized) {
+                            currentActivity.root.findViewWithTag<ImageView>(imageTag)
+                        } else null
+                    attachedTarget?.setImageBitmap(bitmap)
                 }
             }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            appIconRequests.remove(packageId, requestToken)
         }
     }
 
