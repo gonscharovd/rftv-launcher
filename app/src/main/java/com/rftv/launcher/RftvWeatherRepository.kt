@@ -38,6 +38,7 @@ internal object RftvWeatherRepository {
     private const val PLACE = "Челябинск"
     private const val TIME_ZONE = "Asia/Yekaterinburg"
     private const val MAX_BYTES = 2 * 1024 * 1024
+    private val refreshGate = RequestExecutionGate()
 
     data class Day(
         val date: String,
@@ -69,8 +70,10 @@ internal object RftvWeatherRepository {
         return decode(raw)
     }
 
-    @Synchronized
-    fun load(context: Context, force: Boolean = false): Snapshot {
+    fun load(context: Context, force: Boolean = false): Snapshot =
+        refreshGate.run { loadLocked(context, force) }
+
+    private fun loadLocked(context: Context, force: Boolean): Snapshot {
         // Home, forecast and screensaver may request weather concurrently. Serialize
         // refreshes so a caller rechecks the cache after the active request completes.
         val appContext = context.applicationContext
