@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.View
 import android.widget.ImageView
 import java.io.File
 import java.util.concurrent.Executors
