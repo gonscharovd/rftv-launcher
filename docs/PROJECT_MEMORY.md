@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #100: `a78b9e050ad301d24adf3e78d4f10993ed36aae8`. PR CI `50631825331` SUCCESS; Main CI `50632137012` и Publisher после PR #100 необходимо перепроверить. Стабильный Release остаётся v0.9.15/versionCode27; новый Release/OTA не создавался. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #100: `a78b9e050ad301d24adf3e78d4f10993ed36aae8`. PR CI `50631825331`, Main CI `50632137012` и Publisher `50632370893` завершились SUCCESS. Main CI проверил Unit Tests, Lint, Debug build/metadata/assets и signed Release APK; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Новый Release/OTA не создавался. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -123,7 +123,7 @@
 
 ## Network & Data Pipeline Audit — merged PR #100 (2026-12-20)
 
-- Main: `a78b9e050ad301d24adf3e78d4f10993ed36aae8`. PR #100 merged. PR CI `50631825331` passed Unit Tests, Android Lint, Debug Build/metadata and all 20 wallpaper checks; signed Release job skipped as expected for PR. Main CI `50632137012` / Publisher status pending final verification at documentation time.
+- Main: `a78b9e050ad301d24adf3e78d4f10993ed36aae8`. PR #100 merged. PR CI `50631825331` passed Unit Tests, Android Lint, Debug Build/metadata and all 20 wallpaper checks; signed Release job skipped as expected for PR. Main CI `50632137012` passed source tests, Android Lint, Debug Build/metadata, all 20 wallpaper assets and signed Release APK verification. Publisher `50632370893` succeeded; all publication steps were skipped because stable v0.9.15/versionCode27 is already current.
 - RftvWeatherRepository: Home, forecast and screensaver share a 15-minute SharedPreferences cache. Sources remain Open-Meteo, MET Norway and wttr.in, tried sequentially with existing 3s connect / 4s read timeouts and 2 MiB response cap. Concurrent refreshes previously could pass the stale-cache check simultaneously. A shared interruptible RequestExecutionGate now serializes refreshes; a waiter rechecks cache after the active refresh. Interrupted reads stop after the current blocking operation returns, and existing fallback/cache behavior is retained.
 - ScreensaverDashboardRepository: sources remain weather, CBR rates, Russia RSS and World RSS; per-source freshness remains 15 minutes. Previously, any stale source caused all four sources to be scheduled. DashboardRefreshPolicy now schedules only missing/stale sources; explicit force=true still schedules all four. A separate interruptible gate prevents overlapping dashboard refresh batches. Existing four-worker pool, 8s HTTP timeouts, 22s per-future wait, 2 MiB cap and last-good-value fallback remain.
 - RequestExecutionGate uses ReentrantLock.lockInterruptibly(); no executor/thread is created by the gate. A cancelled caller waiting for the gate exits without starting more network work.
