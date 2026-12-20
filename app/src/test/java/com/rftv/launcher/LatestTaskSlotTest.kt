@@ -95,13 +95,18 @@ class LatestTaskSlotTest {
         val slot = LatestTaskSlot(executor)
         val blockerStarted = CountDownLatch(1)
         val releaseBlocker = CountDownLatch(1)
+        val blockerFinished = CountDownLatch(1)
         val taskRan = AtomicInteger()
         val inputReleased = AtomicInteger()
 
         try {
             executor.execute {
                 blockerStarted.countDown()
-                releaseBlocker.await(2, TimeUnit.SECONDS)
+                try {
+                    releaseBlocker.await(2, TimeUnit.SECONDS)
+                } finally {
+                    blockerFinished.countDown()
+                }
             }
             assertTrue(blockerStarted.await(2, TimeUnit.SECONDS))
 
@@ -114,7 +119,8 @@ class LatestTaskSlotTest {
             assertEquals(1, inputReleased.get())
 
             releaseBlocker.countDown()
-            assertFalse(executor.awaitTermination(50, TimeUnit.MILLISECONDS))
+            assertTrue(blockerFinished.await(2, TimeUnit.SECONDS))
+            Thread.sleep(50)
             assertEquals(0, taskRan.get())
             assertEquals(1, inputReleased.get())
         } finally {
