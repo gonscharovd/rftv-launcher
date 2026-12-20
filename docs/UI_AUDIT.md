@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-20  
 Current baseline: `main` at `2023be149089ddd00194ebc6df708930bfac2e61`; PR #78 merged. Stable Release `v0.9.12` / versionCode 24 is published and installed by the owner. Main CI `50301676774` and Publisher `50302193681` succeeded; signed APK, persistent certificate and four Release assets were verified.  
-Current feature branch: `ui/tv-ui-polish-v0.9.13`; implementation is in progress, no PR opened yet. Latest implementation checkpoint before documentation sync: `32b5031edbfc273ed1f58bd7e4a86a859ccf62d7`. Release target: `v0.9.13` / versionCode 25.  
+Current feature branch: `ui/tv-ui-polish-v0.9.13`; PR #79 is open. PR head at opening: `2cda1dcb68b379b1393ca86f60d7a1f1e48a4705`; Android CI `50598476406` was queued at the initial PR checkpoint. This documentation update changes the head, so verify the latest PR SHA and CI before merge. Release target: `v0.9.13` / versionCode 25.  
 Scope: only the owner's post-v0.9.12 visual/remote-control feedback. Preserve the existing screen architecture, wallpaper cache/providers, Home weather pill action, app/Dock persistence, DPAD/Back behavior outside the named fixes, and all TV Manager behavior. No TV Manager feature work.
 
 ## 2. Existing design-system coverage
@@ -147,7 +147,7 @@ Baseline: owner installed stable v0.9.12 and reported the overall appearance is 
 - Screensaver settings: remove the separate sidebar entry and place timeout choices plus system Dream Service access under Appearance. Update the shared section glyph list and tests to four visible sections.
 - TV Manager is intentionally unchanged. No package analysis, permissions, profiles, or system actions are modified.
 
-Validation status at this checkpoint: source changes and unit-test updates are on `ui/tv-ui-polish-v0.9.13`; tests, Android Lint, Debug build, CI, signed Release and physical TV validation are not yet complete. Do not treat source implementation as physical acceptance.
+Validation status at this checkpoint: source changes and unit-test updates are on `ui/tv-ui-polish-v0.9.13`; PR #79 is open. Android CI `50598476406` was queued for the initial PR head; this documentation commit changes the branch head and requires a fresh status check. Tests, Android Lint, Debug build, signed Release and physical TV validation are not yet complete. Do not treat source implementation as physical acceptance.
 
 ## 4. Test coverage inventory
 
