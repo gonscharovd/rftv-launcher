@@ -562,6 +562,12 @@ class MainActivity : Activity() {
                 (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
             ) return super.dispatchKeyEvent(event)
 
+            // Weather has no visible controls by design. Its focused ScrollView must
+            // receive vertical DPAD so the forecast remains reachable on shorter TVs.
+            if (page == "panel" && activePanelTitle == "Погода" && currentFocus is ScrollView &&
+                (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
+            ) return super.dispatchKeyEvent(event)
+
             if (page == "panel" && settingsNavigationActive && settingsHubVisible) {
                 val focused = currentFocus
                 if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT &&
@@ -4506,6 +4512,8 @@ class MainActivity : Activity() {
             clipToPadding = false
             clipChildren = false
             isVerticalScrollBarEnabled = !fullScreen
+            isFocusable = fullScreen && !showHeader
+            isFocusableInTouchMode = fullScreen && !showHeader
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -4558,7 +4566,11 @@ class MainActivity : Activity() {
         // only for informational panels without focusable controls.
         body.post {
             if (isCatalog) return@post
-            if (!requestFirstFocusable(body)) header?.getChildAt(1)?.requestFocus()
+            if (!requestFirstFocusable(body)) {
+                if (header?.getChildAt(1)?.requestFocus() != true && fullScreen && !showHeader) {
+                    scroll.requestFocus()
+                }
+            }
         }
     }
 
