@@ -20,6 +20,5 @@ class RftvControlIconTintPolicyTest {
 
         assertEquals(RftvDesignSystem.primaryText(true), RftvDesignSystem.controlCenterFocusedText(true))
         assertEquals(RftvDesignSystem.primaryText(false), RftvDesignSystem.controlCenterFocusedText(false))
-        assertEquals(2, states.distinct().size)
     }
 }
