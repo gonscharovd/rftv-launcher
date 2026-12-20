@@ -119,7 +119,7 @@ class RftvDesignSystemTest {
         assertEquals(23, RftvDesignSystem.Radius.DOCK_SURFACE)
         assertEquals(12, RftvDesignSystem.Radius.SETTINGS_HINT)
         assertEquals(7, RftvDesignSystem.Radius.SETTINGS_NAV_ICON)
-        assertEquals(0x66, RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF)
+        assertEquals(0x86, RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF)
         assertEquals(0x8A, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_DARK ushr 24 and 0xFF)
         assertEquals(0x9A, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
         assertEquals(0x86, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK ushr 24 and 0xFF)
