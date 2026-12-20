@@ -34,10 +34,10 @@ internal object RftvDesignSystem {
         const val APP_ICON_LIGHT_FOCUS_STROKE = 0xFF303B48.toInt()
         const val FOCUS_OUTLINE_DARK = 0xFFE5EAF0.toInt()
         const val FOCUS_OUTLINE_LIGHT = 0xFF303B48.toInt()
-        const val INTERACTIVE_RESTING_STROKE_DARK = 0x8AFFFFFF.toInt()
-        const val INTERACTIVE_RESTING_STROKE_LIGHT = 0x9A8294A6.toInt()
+        const val INTERACTIVE_RESTING_STROKE_DARK = 0x86FFFFFF.toInt()
+        const val INTERACTIVE_RESTING_STROKE_LIGHT = 0x8094A5B6.toInt()
         const val CONTROL_CENTER_TILE_RESTING_STROKE_DARK = 0x86FFFFFF.toInt()
-        const val CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT = 0x8894A5B6.toInt()
+        const val CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT = 0x8094A5B6.toInt()
         const val DOCK_TOOLTIP_DARK_FILL = 0xEB1C1E24.toInt()
         const val DOCK_TOOLTIP_DARK_STROKE = 0x2EFFFFFF
         const val DOCK_TOOLTIP_DARK_TEXT = 0xFFFFFFFF.toInt()
@@ -367,8 +367,8 @@ internal object RftvDesignSystem {
         const val CONTROL_SUBTITLE_SP = 15f
         const val BUTTON_TEXT_SP = 17f
         const val FOCUS_SCALE = 1.06f
-        const val TOP_ACTION_HEIGHT = 54
-        const val TOP_SETTINGS_WIDTH = 58
+        const val TOP_ACTION_HEIGHT = HOME_TOP_WIDGET_HEIGHT
+        const val TOP_SETTINGS_WIDTH = HOME_TOP_WIDGET_HEIGHT
         const val HOME_WALLPAPER_BUTTON_HEIGHT = 42
         const val PANEL_HEADER_HEIGHT = 56
         const val PANEL_CLOSE_HEIGHT = 48
