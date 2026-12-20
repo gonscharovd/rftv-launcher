@@ -100,6 +100,7 @@ class RftvDreamService : DreamService() {
     }
 
     override fun onDestroy() {
+        dreaming = false
         handler.removeCallbacksAndMessages(null)
         refreshFuture?.cancel(true)
         refreshFuture = null
@@ -351,7 +352,11 @@ class RftvDreamService : DreamService() {
                     resources.forEach { if (!it.isRecycled) it.recycle() }
                     return@post
                 }
-                if (bitmap != null) wallpaper?.setImageBitmap(bitmap)
+                if (bitmap != null) {
+                    // Replacing the drawable drops View ownership of the old bitmap.
+                    // Do not recycle it here: the renderer may still be using its last frame.
+                    wallpaper?.setImageBitmap(bitmap)
+                }
                 renderDashboard(dashboard)
             }
             if (!posted && resources.isNotEmpty() &&
