@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-20  
 Current baseline: `main` at `23a420d757ee7cac822ea2b9ba81918589f775ea`; PR #85 and docs PR #86 are merged. Stable Release `v0.9.15` / versionCode 27 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner testing.  
-PR #85 merge commit: `3e6f5c77e5fc411b5cf5f2231ae0f8fd66929db6`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
+PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The independent audit did not change production code.
 
 ## 2. Existing design-system coverage
@@ -56,7 +56,7 @@ Severity describes visual consistency risk, not a runtime crash.
 - Priority: P1.
 - Fixed by PR #61 (merge `a07c6e37671472cbd3d5bc0525ac30001ffb23d2`; CI run `50028855355`): `showAppActions()` selects `RftvDialogTheme` or `RftvDialogThemeLight` through `RftvDialogThemePolicy` using the launcher's manual/automatic `isDarkTheme()` decision. The light variant retains the Material AlertDialog interaction and rounded layered porcelain-glass treatment. Unit tests cover both style mappings; unit tests, Android Lint, Debug build, Debug metadata, 20 wallpaper checks and diagnostics upload passed. Existing DPAD/OK, Back/dismiss and focus-return code paths were preserved rather than rewritten. Physical DPAD/TV visual validation remains outstanding. Do not globally restyle Android system dialogs.
 
-### UIA-04 — Home weather pill uses hard-coded dark glass colors — FIXED / RELEASED v0.9.7
+### UIA-04 — Home weather pill semantic theme tokens — FIXED / RELEASED v0.9.7
 
 - File: `app/src/main/java/com/rftv/launcher/MainActivity.kt`, Home weather creation/focus listener near lines 1114–1129 on audited base.
 - Evidence on main baseline `83afd8f31251eb43abb80c829579f2320e95ed86`: resting surface `0x7A171B22`, focused surface `0xC8FFFFFF`, white resting text/icon and fixed near-black focused text/icon are inline in the Home focus listener.
