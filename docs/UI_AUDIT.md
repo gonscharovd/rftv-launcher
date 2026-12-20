@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-20  
 Current baseline: `main` at `b8b368ff6ea34195b2426dd004f16e742915f1dc`; PR #83 and docs-only PR #84 are merged. Stable Release `v0.9.14` / versionCode 26 is published and verified. Owner feedback: appearance is noticeably better; complete physical acceptance is still pending.  
-Current feature branch: `ui/weather-input-visual-audit-v0.9.15`, PR #85 open. Target Release: `v0.9.15` / versionCode 27; CI is running and must validate the final PR head.  
+Current feature branch: `ui/weather-input-visual-audit-v0.9.15`, PR #85 open at `067d7f9ad2442213d1ed4d8ea65c508e436ee919`. Target Release: `v0.9.15` / versionCode 27. PR CI `50605750781` succeeded (tests, lint, Debug build/metadata and wallpaper/scene asset checks).  
 Scope: refine Home weather typography to match the Home clock, make the shared launcher scale easy to discover, add a runtime-discovered TV input picker to Control Center, and perform a source-level pass for alignment/overlap/duplicate actions. Preserve Home hierarchy, app/Dock persistence, weather providers/cache, DPAD behavior outside the changed focus row, and TV Manager.
 
 ## 2. Existing design-system coverage
@@ -240,4 +240,4 @@ Owner feedback after v0.9.14: the launcher looks noticeably better, but the Home
 - Source discovery uses Android `TvInputManager`. Passthrough sources use `TvContract.buildChannelUriForPassthroughInput` and the item/channel MIME type; tuner sources use `buildChannelsUriForInput` and directory/channel MIME type. An entry is shown only when PackageManager resolves an exported system handler for that exact intent. The handler package is pinned at launch to avoid a generic chooser. Connected entries sort first; duplicate IDs and malformed/unresolvable candidates are excluded.
 - This is not a universal OEM source-switch API. A source absent from TV Input services or without a resolvable handler is omitted; the empty state explicitly explains that no fake source buttons are provided. Exact HDMI/antenna behavior on Sber SDX-50U4123B remains a physical test.
 - Source-level visual review: Home clock/date and weather/actions remain in separate weighted regions of the same top row; weather text is bounded to 220 design units and two lines; Control Center retains four rows of two tiles, so the new tile does not extend the panel or introduce a new vertical overlap. The existing Control Center actions are distinct; no duplicate action was found or removed.
-- Tests cover filtering blank/unresolvable input candidates, de-duplication, and connected-first sorting. PR #85 is open; unit tests, Android Lint, Debug build and CI are pending for the final head. Signed Release and physical TV validation remain pending.
+- Tests cover filtering blank/unresolvable input candidates, de-duplication, and connected-first sorting. PR CI `50605750781` passed on the final source head. Signed Release verification/Publisher and physical TV validation remain pending.
