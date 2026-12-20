@@ -286,6 +286,9 @@ class MainActivity : Activity() {
     private var screensaverBrightnessPercent = ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV
     private var screensaverModeStatusView: TextView? = null
     private var appDetailsPendingRefresh = false
+    private var appDetailsReturnFocusPackage: String? = null
+    private var otaStatusView: TextView? = null
+    private var otaUpdateButtonView: TextView? = null
     private val idleScreensaverTask = object : Runnable {
         override fun run() {
             if (page == "home" && screensaverTimeoutMinutes > 0 &&
@@ -498,7 +501,16 @@ class MainActivity : Activity() {
         }
         if (appDetailsPendingRefresh) {
             appDetailsPendingRefresh = false
-            loadInstalledApps()
+            loadInstalledApps {
+                val returnPackage = appDetailsReturnFocusPackage
+                appDetailsReturnFocusPackage = null
+                if (page == "home" && ::dockContent.isInitialized) {
+                    dockContent.post {
+                        val target = returnPackage?.let { dockContent.findViewWithTag<View>(it) }
+                        if (target?.requestFocus() != true) focusFirstApp()
+                    }
+                }
+            }
         }
         screensaverModeStatusView?.text = currentScreensaverSummary()
         if (page == "home") {
@@ -1328,6 +1340,8 @@ class MainActivity : Activity() {
         wallpaperBitmapSelectionKey = null
         dockTooltip = null
         screensaverModeStatusView = null
+        otaStatusView = null
+        otaUpdateButtonView = null
         settingsNavigationActive = false
         settingsHubVisible = false
         settingsSelectedIndex = 0
@@ -2038,6 +2052,7 @@ class MainActivity : Activity() {
             data = Uri.fromParts("package", app.packageName, null)
         }
         try {
+            appDetailsReturnFocusPackage = currentFocus?.tag as? String
             appDetailsPendingRefresh = true
             startActivity(intent)
         } catch (error: Exception) {
@@ -2670,6 +2685,8 @@ class MainActivity : Activity() {
             isEnabled = false
             alpha = 0.55f
         }
+        otaStatusView = status
+        otaUpdateButtonView = updateButton
         body.addView(updateButton, LinearLayout.LayoutParams(-1, dp(54)))
         body.addView(glassButton("Проверить обновления") {
             checkForUpdates(status, updateButton)
@@ -2682,7 +2699,14 @@ class MainActivity : Activity() {
     }
 
     private fun checkForUpdates(statusView: TextView, updateButton: TextView) {
-        if (otaCheckInProgress || otaInProgress) return
+        if (otaCheckInProgress || otaInProgress) {
+            statusView.text = otaStatus
+            updateButton.isEnabled = false
+            updateButton.alpha = 0.55f
+            return
+        }
+        otaStatusView = statusView
+        otaUpdateButtonView = updateButton
         otaCheckInProgress = true
         otaStatus = "Проверяем последний стабильный релиз GitHub…"
         statusView.text = otaStatus
@@ -2747,19 +2771,27 @@ class MainActivity : Activity() {
                     } else {
                         "Установлена последняя версия $installedVersion"
                     }
-                    statusView.text = otaStatus
-                    updateButton.text = if (comparison > 0) "Скачать и установить $tag" else "Обновлений нет"
-                    updateButton.isEnabled = comparison > 0
-                    updateButton.alpha = if (comparison > 0) 1f else 0.55f
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                        val activeStatus = otaStatusView ?: statusView
+                        val activeButton = otaUpdateButtonView ?: updateButton
+                        activeStatus.text = otaStatus
+                        activeButton.text = if (comparison > 0) "Скачать и установить $tag" else "Обновлений нет"
+                        activeButton.isEnabled = comparison > 0
+                        activeButton.alpha = if (comparison > 0) 1f else 0.55f
+                    }
                 }
             } catch (error: Exception) {
                 handler.post {
                     otaCheckInProgress = false
                     if (isFinishing || isDestroyed) return@post
                     otaStatus = "Не удалось проверить обновления: ${error.message ?: "ошибка сети"}"
-                    statusView.text = otaStatus
-                    updateButton.isEnabled = false
-                    updateButton.alpha = 0.55f
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                        val activeStatus = otaStatusView ?: statusView
+                        val activeButton = otaUpdateButtonView ?: updateButton
+                        activeStatus.text = otaStatus
+                        activeButton.isEnabled = false
+                        activeButton.alpha = 0.55f
+                    }
                 }
             } finally {
                 connection?.disconnect()
