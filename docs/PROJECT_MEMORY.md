@@ -48,11 +48,12 @@
 
 ## Next work
 
-1. PR #93 is merged as main `cbe3665b3c98f58e35d5e112caea6d229e8520d9`; Main CI `50620642208` and Publisher `50620892060` passed. Publisher skipped Release publication because v0.9.15/versionCode27 is already current.
-2. PR #94 merged as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`; async app inventory, launch intent caching, latest-wins cancellation, icon request deduplication and focus restoration are in main. PR CI `50622906136` and Main CI `50623244247` passed.
-3. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
-4. Owner plans to install and test v0.9.17; do not claim physical acceptance until feedback is received.
-5. Do not infer physical performance, OEM behavior or focus correctness from source code alone.
+1. Owner installs stable v0.9.17 through the in-app OTA flow; do not install Debug APK.
+2. First acceptance pass: Home/Dock spacing and opacity, half-screen All Apps, icon-only Hidden Apps restore, long-press Android app details, Control Center tile order, Settings layout and DPAD traversal.
+3. Screensaver acceptance: choose TV/System or RFTV source in Appearance; confirm the corresponding Android/StarOS system setting manually, then test RFTV brightness (TV default/10/50/100%) and duplicate-session prevention. Protected Secure Dream/OEM settings cannot be silently changed by a normal launcher.
+4. About/OTA acceptance: verify v0.9.17 version display, automatic stable-release check, no-update state, and preserved settings after upgrade.
+5. TV Manager remains read-only during this first pass. Do not disable/restore packages until a separate reviewed test plan is agreed.
+6. Record only observed TV behavior. Source review/CI do not prove physical visual quality, OEM behavior, DPAD focus or performance.
 
 ## Boundaries
 
