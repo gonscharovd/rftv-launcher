@@ -4686,9 +4686,11 @@ class MainActivity : Activity() {
     private fun showTvAutomaticCleanup() {
         val generation = ++tvManagerInventoryGeneration
         val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
+        val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        resultContainer.addView(infoCard("СТРОГАЯ ПРОВЕРКА", "Проверяем кандидатов…",
+            "Сканирование профиля и текущего состояния пакетов выполняется в фоне."))
         showPanel("Автоматическая очистка") { body ->
-            body.addView(infoCard("СТРОГАЯ ПРОВЕРКА", "Проверяем кандидатов…",
-                "Сканирование профиля и текущего состояния пакетов выполняется в фоне."))
+            body.addView(resultContainer)
             body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
@@ -4697,49 +4699,46 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
-                showPanel("Автоматическая очистка") { body ->
-                    body.addView(infoCard("СТРОГАЯ ПРОВЕРКА",
-                        if (candidates.isEmpty()) "Нет разрешённых кандидатов" else "Подтверждено кандидатов: ${candidates.size}",
-                        "Нужны точное совпадение профиля, явная отметка optional, высокая уверенность и проверенные зависимости. Списки CleanYourTV не считаются автоматически безопасными для другой модели или прошивки."))
-                    if (candidates.isNotEmpty()) {
-                        candidates.forEach { candidate ->
-                            body.addView(infoCard(
-                                candidate.label,
-                                candidate.packageName,
-                                "${candidate.profileNote ?: "Нет подтверждённого описания"}\nРиск профиля: ${candidate.profileRisk ?: "Не оценён"} · Уверенность: ${candidate.confidence}\nЗависимости проверены: ${candidate.dependenciesVerified} · Необязательный пакет: ${candidate.verifiedOptional}\nСистемное приложение: ${candidate.isSystemApp}\n${candidate.decision.reason}"
-                            ))
-                        }
+                resultContainer.removeAllViews()
+                resultContainer.addView(infoCard("СТРОГАЯ ПРОВЕРКА",
+                    if (candidates.isEmpty()) "Нет разрешённых кандидатов" else "Подтверждено кандидатов: ${candidates.size}",
+                    "Нужны точное совпадение профиля, явная отметка optional, высокая уверенность и проверенные зависимости. Списки CleanYourTV не считаются автоматически безопасными для другой модели или прошивки."))
+                if (candidates.isNotEmpty()) {
+                    candidates.forEach { candidate ->
+                        resultContainer.addView(infoCard(
+                            candidate.label,
+                            candidate.packageName,
+                            "${candidate.profileNote ?: "Нет подтверждённого описания"}\nРиск профиля: ${candidate.profileRisk ?: "Не оценён"} · Уверенность: ${candidate.confidence}\nЗависимости проверены: ${candidate.dependenciesVerified} · Необязательный пакет: ${candidate.verifiedOptional}\nСистемное приложение: ${candidate.isSystemApp}\n${candidate.decision.reason}"
+                        ))
                     }
-                    if (candidates.isNotEmpty() && channelReady) {
-                        body.addView(glassButton("Подтвердить и запустить очистку") {
-                            val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
-                            AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-                                .setTitle("Запустить автоматическую очистку?")
-                                .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
-                                .setNegativeButton("Отмена", null)
-                                .setPositiveButton("Запустить") { _, _ ->
-                                    tvManagerExecutor.execute {
-                                        val result = tvManagerController.disableAutomaticBatch(true)
-                                        runOnUiThread {
-                                            if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
-                                                page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
-                                            val details = if (result.rollbackMessages.isEmpty()) "" else "\n" + result.rollbackMessages.joinToString("\n")
-                                            Toast.makeText(this, result.message + details, Toast.LENGTH_LONG).show()
-                                            showTvAutomaticCleanup()
-                                        }
+                }
+                if (candidates.isNotEmpty() && channelReady) {
+                    resultContainer.addView(glassButton("Подтвердить и запустить очистку") {
+                        val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
+                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                            .setTitle("Запустить автоматическую очистку?")
+                            .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
+                            .setNegativeButton("Отмена", null)
+                            .setPositiveButton("Запустить") { _, _ ->
+                                tvManagerExecutor.execute {
+                                    val result = tvManagerController.disableAutomaticBatch(true)
+                                    runOnUiThread {
+                                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                            page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
+                                        val details = if (result.rollbackMessages.isEmpty()) "" else "\n" + result.rollbackMessages.joinToString("\n")
+                                        Toast.makeText(this, result.message + details, Toast.LENGTH_LONG).show()
+                                        showTvAutomaticCleanup()
                                     }
-                                }.show()
-                        }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
-                    } else if (candidates.isNotEmpty()) {
-                        body.addView(infoCard("НЕТ ДОСТУПА", "Подключи Shizuku",
-                            "Привилегированный канал не подключён; операции заблокированы."))
-                    } else {
-                        body.addView(infoCard("АВТОМАТИЧЕСКИЙ РЕЖИМ НЕДОСТУПЕН",
-                            "Профиль не подтверждает безопасные кандидаты",
-                            "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
-                    }
-                    body.addView(glassButton("Назад") { navigateBack() },
-                        LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
+                                }
+                            }.show()
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
+                } else if (candidates.isNotEmpty()) {
+                    resultContainer.addView(infoCard("НЕТ ДОСТУПА", "Подключи Shizuku",
+                        "Привилегированный канал не подключён; операции заблокированы."))
+                } else {
+                    resultContainer.addView(infoCard("АВТОМАТИЧЕСКИЙ РЕЖИМ НЕДОСТУПЕН",
+                        "Профиль не подтверждает безопасные кандидаты",
+                        "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
                 }
             }
         }
@@ -4990,9 +4989,11 @@ class MainActivity : Activity() {
 
     private fun showTvDisabledPackages() {
         val generation = ++tvManagerInventoryGeneration
+        val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        resultContainer.addView(infoCard("СКАНИРОВАНИЕ", "Проверяем состояние пакетов",
+            "Чтение PackageManager и журнала RFTV выполняется в фоне."))
         showPanel("Отключённые пакеты") { body ->
-            body.addView(infoCard("СКАНИРОВАНИЕ", "Проверяем состояние пакетов",
-                "Чтение PackageManager и журнала RFTV выполняется в фоне."))
+            body.addView(resultContainer)
             body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
@@ -5009,68 +5010,65 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
-                showPanel("Отключённые пакеты") { body ->
-                    body.addView(infoCard("ИЗМЕНЕНИЯ RFTV",
-                        "${owned.size} сохранённых исходных состояний",
-                        "Можно восстановить только пакеты, которые RFTV изменил и для которых сохранил snapshot. Восстановление выполняется в обратном порядке; ранее отключённые пользователем пакеты не затрагиваются."))
-                    if (owned.isNotEmpty()) {
-                        body.addView(glassButton("Восстановить все изменения RFTV") {
+                resultContainer.removeAllViews()
+                resultContainer.addView(infoCard("ИЗМЕНЕНИЯ RFTV",
+                    "${owned.size} сохранённых исходных состояний",
+                    "Можно восстановить только пакеты, которые RFTV изменил и для которых сохранил snapshot. Восстановление выполняется в обратном порядке; ранее отключённые пользователем пакеты не затрагиваются."))
+                if (owned.isNotEmpty()) {
+                    resultContainer.addView(glassButton("Восстановить все изменения RFTV") {
+                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                            .setTitle("Восстановить все пакеты RFTV?")
+                            .setMessage("Будет восстановлено ${owned.size} сохранённых состояний. Пакеты, отключённые до RFTV, не затрагиваются.")
+                            .setNegativeButton("Отмена", null)
+                            .setPositiveButton("Восстановить все") { _, _ ->
+                                tvManagerExecutor.execute {
+                                    val results = tvManagerController.restoreAll()
+                                    val success = results.count { it.success }
+                                    val failed = results.size - success
+                                    runOnUiThread {
+                                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                            page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
+                                        Toast.makeText(this, "Восстановлено: $success · ошибок: $failed", Toast.LENGTH_LONG).show()
+                                        showTvDisabledPackages()
+                                    }
+                                }
+                            }.show()
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(10) })
+                }
+                val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
+                list.addView(infoCard("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ",
+                    disabled.size.toString(),
+                    "Состояние отражает PackageManager. Только пакеты с подтверждённым snapshot RFTV можно восстановить отсюда."))
+                if (disabled.isEmpty()) {
+                    list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
+                }
+                disabled.forEach { (app, label) ->
+                    val snapshot = owned[app.packageName]
+                    list.addView(infoCard(label, app.packageName,
+                        if (snapshot != null) "Отключено RFTV · исходное состояние: ${snapshot.originalEnabledSetting}"
+                        else "Отключено до RFTV или другим способом · восстановление заблокировано."))
+                    if (snapshot != null) {
+                        list.addView(glassButton("Восстановить исходное состояние") {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-                                .setTitle("Восстановить все пакеты RFTV?")
-                                .setMessage("Будет восстановлено ${owned.size} сохранённых состояний. Пакеты, отключённые до RFTV, не затрагиваются.")
+                                .setTitle("Восстановить пакет?")
+                                .setMessage("$label\n${app.packageName}\nRFTV вернёт сохранённое состояние ${snapshot.originalEnabledSetting}.")
                                 .setNegativeButton("Отмена", null)
-                                .setPositiveButton("Восстановить все") { _, _ ->
+                                .setPositiveButton("Восстановить") { _, _ ->
                                     tvManagerExecutor.execute {
-                                        val results = tvManagerController.restoreAll()
-                                        val success = results.count { it.success }
-                                        val failed = results.size - success
+                                        val result = tvManagerController.restore(app.packageName)
                                         runOnUiThread {
                                             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                                                 page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
-                                            Toast.makeText(this, "Восстановлено: $success · ошибок: $failed", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
                                             showTvDisabledPackages()
                                         }
                                     }
                                 }.show()
-                        }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(10) })
+                        }, LinearLayout.LayoutParams(-2, dp(44)).apply { bottomMargin = dp(8) })
                     }
-                    val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                    val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
-                    list.addView(infoCard("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ",
-                        disabled.size.toString(),
-                        "Состояние отражает PackageManager. Только пакеты с подтверждённым snapshot RFTV можно восстановить отсюда."))
-                    if (disabled.isEmpty()) {
-                        list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
-                    }
-                    disabled.forEach { (app, label) ->
-                        val snapshot = owned[app.packageName]
-                        list.addView(infoCard(label, app.packageName,
-                            if (snapshot != null) "Отключено RFTV · исходное состояние: ${snapshot.originalEnabledSetting}"
-                            else "Отключено до RFTV или другим способом · восстановление заблокировано."))
-                        if (snapshot != null) {
-                            list.addView(glassButton("Восстановить исходное состояние") {
-                                AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-                                    .setTitle("Восстановить пакет?")
-                                    .setMessage("$label\n${app.packageName}\nRFTV вернёт сохранённое состояние ${snapshot.originalEnabledSetting}.")
-                                    .setNegativeButton("Отмена", null)
-                                    .setPositiveButton("Восстановить") { _, _ ->
-                                        tvManagerExecutor.execute {
-                                            val result = tvManagerController.restore(app.packageName)
-                                            runOnUiThread {
-                                                if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
-                                                    page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
-                                                Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
-                                                showTvDisabledPackages()
-                                            }
-                                        }
-                                    }.show()
-                            }, LinearLayout.LayoutParams(-2, dp(44)).apply { bottomMargin = dp(8) })
-                        }
-                    }
-                    body.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
-                    body.addView(glassButton("Назад") { navigateBack() },
-                        LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
                 }
+                resultContainer.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
             }
         }
     }
