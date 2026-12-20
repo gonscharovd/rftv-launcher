@@ -2876,7 +2876,9 @@ class MainActivity : Activity() {
                 postOtaCallback {
                     otaInProgress = false
                     otaStatus = "Не удалось начать обновление: ${error.message ?: "ошибка сети"}"
-                    (otaStatusView ?: statusView).text = otaStatus
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                        (otaStatusView ?: statusView).text = otaStatus
+                    }
                 }
             } finally {
                 otaConnection.compareAndSet(connection, null)
