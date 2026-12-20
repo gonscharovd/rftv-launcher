@@ -195,14 +195,16 @@ class RftvDreamService : DreamService() {
         val clockCard = glassCard().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val time = TextView(this).apply {
             text = "00:00"
-            textSize = sp(58f)
+            textSize = sp(52f)
             letterSpacing = -0.045f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setShadowLayer(12f, 0f, 2f, Color.argb(150, 0, 0, 0))
         }
         val day = TextView(this).apply {
-            textSize = sp(15f)
+            textSize = sp(13f)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(Color.argb(220, 255, 255, 255))
         }
         val clockColumn = LinearLayout(this).apply {
@@ -218,8 +220,8 @@ class RftvDreamService : DreamService() {
             setPadding(dp(4), 0, 0, 0)
         }
         calendar = monthCalendar
-        clockCard.addView(clockColumn, LinearLayout.LayoutParams(0, -1, 0.92f))
-        clockCard.addView(monthCalendar, LinearLayout.LayoutParams(0, -1, 1.08f))
+        clockCard.addView(clockColumn, LinearLayout.LayoutParams(0, -1, 1f))
+        clockCard.addView(monthCalendar, LinearLayout.LayoutParams(0, -1, 1f))
         top.addView(clockCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1.45f).apply { rightMargin = dp(12) })
 
         val ratesCard = glassCard()
@@ -341,7 +343,7 @@ class RftvDreamService : DreamService() {
     private fun updateClock() {
         val now = Date()
         clock?.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-        date?.text = SimpleDateFormat("EEEE, d MMMM", Locale("ru"))
+        date?.text = SimpleDateFormat("EEE, d MMM", Locale("ru"))
             .format(now).replaceFirstChar { it.uppercase() }
         updateCalendar()
     }
