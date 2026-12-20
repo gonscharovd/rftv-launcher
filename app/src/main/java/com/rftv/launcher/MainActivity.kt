@@ -190,6 +190,7 @@ class MainActivity : Activity() {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
     private val appIconRequests = ConcurrentHashMap<String, Any>()
+    private val appIconRequestLock = Any()
     private var glassBackdropBitmap: Bitmap? = null
     private var overlayBlurBitmap: Bitmap? = null
     private var overlayBlurGeneration = 0
@@ -218,8 +219,10 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val changedPackage = intent?.data?.schemeSpecificPart
             changedPackage?.let {
-                appIconCache.remove(it)
-                appIconRequests.remove(it)
+                synchronized(appIconRequestLock) {
+                    appIconCache.remove(it)
+                    appIconRequests.remove(it)
+                }
             }
             if (!PackageChangePolicy.shouldRefresh(
                     intent?.action,
@@ -523,8 +526,10 @@ class MainActivity : Activity() {
         wallpaperExecutor.shutdownNow()
         appCatalogLoadTasks.close()
         pendingAppCatalogCompletion = null
-        appIconRequests.clear()
-        appIconCache.evictAll()
+        synchronized(appIconRequestLock) {
+            appIconRequests.clear()
+            appIconCache.evictAll()
+        }
         appIconExecutor.shutdownNow()
         overlayBlurTasks.cancel()
         dockBlurTasks.cancel()
@@ -3248,16 +3253,23 @@ class MainActivity : Activity() {
                     activity?.appIconRequests?.remove(packageId, requestToken)
                     return@execute
                 }
-                if (activity == null || activity.activityDestroyed ||
-                    activity.appIconRequests[packageId] !== requestToken
-                ) {
+                val accepted = activity != null && synchronized(activity.appIconRequestLock) {
+                    if (activity.activityDestroyed ||
+                        activity.appIconRequests[packageId] !== requestToken
+                    ) {
+                        false
+                    } else {
+                        activity.appIconCache.put(packageId, bitmap)
+                        true
+                    }
+                }
+                if (!accepted) {
                     if (!bitmap.isRecycled) bitmap.recycle()
                     activity?.appIconRequests?.remove(packageId, requestToken)
                     return@execute
                 }
 
-                activity.appIconCache.put(packageId, bitmap)
-                val posted = activity.handler.post {
+                val posted = activity!!.handler.post {
                     val currentActivity = activityReference.get() ?: return@post
                     if (currentActivity.activityDestroyed || bitmap.isRecycled ||
                         currentActivity.appIconRequests[packageId] !== requestToken
