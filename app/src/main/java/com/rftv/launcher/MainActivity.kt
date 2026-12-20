@@ -4512,7 +4512,8 @@ class MainActivity : Activity() {
         }
     }
 
-    
+        }
+
     private fun refreshTvManagerScreen() {
         if (page != "panel") return
         when {
