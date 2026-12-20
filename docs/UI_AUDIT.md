@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `93a9bee844bebc04b994438d174e318587c7a091` after cleanup PR #88. PR #88 CI `50614154687` and Main CI `50614385132` both succeeded; Main CI included signed Release APK build, 20 wallpaper validation, package/SDK/ABI/signature/SHA-256 checks. No GitHub Release was published. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `49d8793b0c6b41f229eef1083c922f14899bf77f` after documentation PR #89. Main CI `50614914928` completed SUCCESS, including source tests, Android Lint, Debug build/metadata, wallpaper validation and signed Release APK verification. No GitHub Release was published. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -327,3 +327,31 @@ Merged into main as `93a9bee844bebc04b994438d174e318587c7a091`. PR CI `506141546
 - Added a concurrent acquisition test: eight threads race for `ScreensaverSession`; exactly one must acquire it. Existing sequential manual/system exclusion test remains.
 - Existing `ScreensaverDashboardRepositoryTest` covers source freshness and weather mapping. Existing JVM tests do not exercise Android Service/Activity lifecycle or real DPAD.
 - PR CI `50614154687`: unit tests, Android Lint, Debug build/metadata and wallpaper checks — SUCCESS. Main CI `50614385132`: source/Debug and signed Release APK verification — SUCCESS. No APK was published to GitHub Releases and no OTA was triggered. Physical TV acceptance remains paused.
+## 9. Glass Blur queue cancellation — feature branch perf/coalesce-glass-blur-v0.9.15
+
+Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-level concurrency/resource review; physical TV profiling remains paused.
+
+### Confirmed baseline behavior
+
+- MainActivity used one Executors.newSingleThreadExecutor() for three blur producers: overlay snapshot, Dock crop, and Home hero snapshot.
+- Each producer created an independent input Bitmap on the UI thread, submitted a plain Runnable, and recycled input in worker finally.
+- Generation checks prevented stale results from being applied, but did not cancel stale queued work. Rapid requests across one target could leave older work ahead of the latest result.
+- During Activity teardown, shutdownNow() could remove queued Runnables before their body/finally ran. Since the inputs were already allocated, a removed-but-never-started task had no deterministic cleanup path. This is a source-level resource ownership defect/risk, not a measured heap leak.
+- A running blur had no cooperative interruption check inside the pixel loops. Cancelling/interruption could not stop the CPU work promptly.
+
+### Feature-branch implementation
+
+- Keep the same single-thread executor; do not merge or add pools.
+- Add a LatestTaskSlot per target (overlay, Dock, Home). Replacing a task cancels the previous FutureTask and removes it from the ThreadPoolExecutor queue. Each target has at most one queued latest task; the executor still serializes all blur work on one worker.
+- An atomic resource claim resolves the start/cancel race: cancellation before callable start releases the input through onDiscardBeforeStart; after start, only the worker owns/releases the input in finally.
+- Cancelling a running task interrupts its worker. GlassBackdrop checks the interrupt between scan lines, and the worker's existing catch/finally path discards stale output and releases input.
+- createBlurredSnapshot now recycles its partially-built output Bitmap before rethrowing any failure/cancellation.
+- Blur parameters remain radius 7 / 3 passes; snapshot sizing, pixel algorithm, color filter, view composition and all user-visible geometry are unchanged. Blur remains asynchronous; no wait/join/get was added to UI code.
+- Track generated output Bitmaps until main-thread delivery. Activity teardown drains undelivered outputs; a worker that finishes after teardown detects the destroyed state and releases its output. This also covers the race where removeCallbacksAndMessages() removes an already-posted delivery Runnable.
+- The blur-result callback does not synchronously wait for worker completion. A test verifies cancel returns while worker-owned cleanup is deliberately held, and the worker releases its own resource only after it is allowed to finish.
+- Tests added: queued replacement executes only the latest task; queued input is released exactly once; running task is interrupted without premature caller-side resource release or blocking cancel; pixel blur observes interruption.
+
+### Verification status
+
+- PR #90 CI `50616234306` on final head `ac7d3f8e440afc064f6c305c764c78b3b3d48029` completed SUCCESS: wallpaper validation, Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper assets and diagnostics upload. Signed Release job was skipped as expected for a PR.
+- Merge and post-merge Main CI are still pending. No claim is made about measured frame pacing, UI latency, heap/native memory reduction, or physical Sber behavior. CI cannot prove absence of all leaks.
