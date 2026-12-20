@@ -28,7 +28,7 @@ internal object ScreensaverDashboardRepository {
     private const val FRESH_FOR_MS = 15 * 60_000L
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     private const val REQUEST_TIMEOUT_MS = 8_000
-    private const val TASK_TIMEOUT_SECONDS = 22L
+    private const val TASK_TIMEOUT_SECONDS = 28L
     internal val RUSSIA_NEWS_FEEDS = listOf(
         "https://news.google.com/rss/headlines/section/topic/NATION?hl=ru&gl=RU&ceid=RU:ru",
         "https://ria.ru/export/rss2/archive/index.xml",
