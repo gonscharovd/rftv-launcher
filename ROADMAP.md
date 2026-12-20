@@ -4,7 +4,7 @@
 
 ## Текущее состояние
 
-- Актуальный baseline `main`: `877998c5e5fc411b5cf5f2231ae0f8fd66929db6`; PR #83 merged. Документационный PR #84 также merged в `b8b368ff6ea34195b2426dd004f16e742915f1dc`? Нет: проверить актуальный HEAD в GitHub; эта ветка создана от merge PR #84.
+- Актуальный baseline `main`: `b8b368ff6ea34195b2426dd004f16e742915f1dc`; PR #83 и docs-only PR #84 merged. PR #84 CI `50603725215` SUCCESS (source tests, lint, Debug verification); signed Release verification skipped as docs-only.
 - Последний stable Release: `v0.9.14` / versionCode 26. APK и четыре Release assets проверены; постоянный сертификат совпадает. Release: https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.14.
 - Владелец сообщил, что внешний вид стал заметно лучше. Полная физическая приёмка v0.9.14 по всем пунктам пока не заявлена.
 - Текущая feature-ветка: `ui/weather-input-visual-audit-v0.9.15`, создана от merge документационного PR #84 (base `b8b368ff6ea34195b2426dd004f16e742915f1dc`). Исходные изменения реализованы, PR/CI ещё не созданы.
