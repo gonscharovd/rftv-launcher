@@ -69,9 +69,16 @@ internal object RftvWeatherRepository {
         return decode(raw)
     }
 
+    @Synchronized
     fun load(context: Context, force: Boolean = false): Snapshot {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val cached = cached(context)
+        // Home, forecast and screensaver may request weather concurrently. Serialize
+        // refreshes so a caller rechecks the cache after the active request completes.
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cached = cached(appContext)
+        if (Thread.currentThread().isInterrupted) {
+            return cached ?: throw InterruptedException("Weather refresh cancelled")
+        }
         val now = System.currentTimeMillis()
         if (!force && cached != null && now >= cached.fetchedAt && now - cached.fetchedAt < FRESH_MS) {
             return cached
@@ -89,6 +96,11 @@ internal object RftvWeatherRepository {
                 prefs.edit().putString(CACHE_KEY, encode(result)).apply()
                 return result
             } catch (error: Exception) {
+                if (error is InterruptedException || Thread.currentThread().isInterrupted) {
+                    Thread.currentThread().interrupt()
+                    if (cached != null) return cached
+                    throw error
+                }
                 errors += "$name: ${error.message ?: error.javaClass.simpleName}"
             }
         }
@@ -337,7 +349,9 @@ internal object RftvWeatherRepository {
                 val buffer = ByteArray(8 * 1024)
                 var total = 0
                 while (true) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException("Weather request cancelled")
                     val count = input.read(buffer)
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException("Weather request cancelled")
                     if (count < 0) break
                     total += count
                     check(total <= MAX_BYTES) { "Weather response exceeds 2 MB" }
