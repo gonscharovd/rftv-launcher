@@ -2552,6 +2552,76 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isRftvDreamSelected(): Boolean {
+        val configured = try {
+            Settings.Secure.getString(contentResolver, Settings.Secure.SCREENSAVER_COMPONENTS).orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        val expected = ComponentName(this, RftvDreamService::class.java)
+        return configured.split(':').any { component ->
+            ComponentName.unflattenFromString(component.trim()) == expected
+        }
+    }
+
+    private fun currentScreensaverSummary(): String {
+        val enabled = try {
+            Settings.Secure.getInt(contentResolver, Settings.Secure.SCREENSAVER_ENABLED, 0) == 1
+        } catch (_: Exception) {
+            false
+        }
+        val configured = try {
+            Settings.Secure.getString(contentResolver, Settings.Secure.SCREENSAVER_COMPONENTS).orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        val systemState = when {
+            !enabled -> "Системная заставка Android выключена"
+            isRftvDreamSelected() -> "В Android выбрана заставка RFTV"
+            configured.isNotBlank() -> "В Android выбрана системная заставка"
+            else -> "Выбор заставки контролируется прошивкой телевизора"
+        }
+        val modeLabel = if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) {
+            "Режим: заставка телевизора"
+        } else {
+            "Режим: заставка RFTV"
+        }
+        return "$modeLabel\n$systemState"
+    }
+
+    private fun selectScreensaverMode(mode: String) {
+        screensaverMode = ScreensaverDisplayPolicy.normalizeMode(mode)
+        prefs.edit().putString("screensaver_mode", screensaverMode).apply()
+        settingsDetailScrollY = settingsContentColumnView
+            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+        settingsReturnFocusTag = "screensaver-mode-$screensaverMode"
+        showLauncherSettings()
+        val instruction = if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) {
+            "В системных настройках выбери «RFTV Экран ожидания». Если прошивка не позволяет выбрать его, отключи системную заставку, чтобы не было двух экранов ожидания."
+        } else {
+            "В системных настройках выбери заставку телевизора. Автозапуск заставки RFTV будет остановлен."
+        }
+        Toast.makeText(this, instruction, Toast.LENGTH_LONG).show()
+        openScreensaverSystemSettings()
+    }
+
+    private fun openScreensaverSystemSettings() {
+        val intents = listOf(
+            Intent("android.settings.DREAM_SETTINGS"),
+            Intent(Settings.ACTION_DISPLAY_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in intents) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+                // Some OEM firmware does not expose Android Dream settings.
+            }
+        }
+        Toast.makeText(this, "Настройки заставки недоступны в прошивке телевизора", Toast.LENGTH_LONG).show()
+    }
+
     private fun showScreensaver() {
         ScreensaverActivity.launch(this)
     }
