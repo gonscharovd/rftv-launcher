@@ -9,8 +9,8 @@ class TvInputSourcePolicyTest {
         val sources = TvInputSourcePolicy.selectable(
             listOf(
                 TvInputSourceCandidate("hdmi1", "HDMI 1", "HDMI", "content://tv/1", "vnd.android.cursor.item/channel", "tv.inputs", true),
-                TvInputSourceCandidate("broken", "HDMI 2", "HDMI", "", "tv.inputs", true),
-                TvInputSourceCandidate("no-handler", "AV", "AV", "content://tv/av", "", true),
+                TvInputSourceCandidate("broken", "HDMI 2", "HDMI", "", "vnd.android.cursor.item/channel", "tv.inputs", true),
+                TvInputSourceCandidate("no-handler", "AV", "AV", "content://tv/av", "vnd.android.cursor.item/channel", "", true),
                 TvInputSourceCandidate("", "TV", "Эфир", "content://tv/live", "vnd.android.cursor.dir/channel", "tv.inputs", true)
             )
         )
