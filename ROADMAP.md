@@ -4,9 +4,9 @@
 
 ## Текущее состояние
 
-- Актуальный `main` после слияния PR #98: `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`.
-- PR #98 CI `50630129048` и Main CI `50630412057` завершились SUCCESS: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification.
-- Publisher `50630723902` завершился SUCCESS, все Release publication steps skipped: стабильный v0.9.15/versionCode27 уже актуален. Новый Release/OTA не создавался.
+- Актуальный main после слияния PR #100: `a78b9e050ad301d24adf3e78d4f10993ed36aae8`.
+- PR #100 CI `50631825331` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks. Signed Release job штатно skipped на PR.
+- Main CI `50632137012` и Publisher после PR #100 были запущены; их итоговые статусы необходимо сверить перед следующей работой. Release/OTA в рамках PR #100 не создавались.
 - PR #93 Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS. После PR #94 Main CI `50623244247` и Publisher `50623569570` также SUCCESS; Publisher пропустил публикацию, так как v0.9.15/versionCode27 уже актуален.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
@@ -532,3 +532,17 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Publisher `50630723902` SUCCESS, публикация Release/OTA штатно skipped, поскольку v0.9.15/versionCode27 уже актуален. Новый Release не создан.
 - Не менялись executor count, зависимости, SDK, UI, DPAD, настройки, TV Manager, OTA-конфигурация и постоянный signing key. Нет измерений FPS/RAM/heap/frame pacing и нет Android instrumented/физических тестов.
 - Остаточные риски: process-lifetime 4-thread pool dashboard repository и суммарный thread footprint не оптимизировались без профиля на целевом ТВ; реальный Android Handler/BitmapFactory/renderer lifecycle остаётся не подтверждён инструментальными тестами. Физическая приёмка Sber приостановлена владельцем.
+
+
+## Завершённая задача — Network & Data Pipeline Audit (2026-12-20)
+
+- PR #100 merged в main коммитом `a78b9e050ad301d24adf3e78d4f10993ed36aae8`; feature branch `perf/network-data-pipeline-audit-v0.9.15`.
+- Аудит подтвердил две проблемы: параллельные потребители могли одновременно начать погодный refresh до обновления общего 15-минутного SharedPreferences cache; dashboard repository имел отдельные freshness timestamps, но при устаревании одного источника ставил в очередь все четыре (weather, CBR rates, Russia RSS, World RSS).
+- Добавлен RequestExecutionGate на ReentrantLock.lockInterruptibly(). Погодный и dashboard repositories сериализуют refresh; ожидающий caller после завершения активного запроса заново читает cache, а отменённый waiter выходит до начала сетевой работы. Executor pools не добавлялись и не объединялись.
+- Добавлен DashboardRefreshPolicy: при обычном refresh запрашиваются только отсутствующие/устаревшие источники; принудительный refresh сохраняет прежнее поведение и запрашивает все четыре.
+- В weather/dashboard HTTP read добавлены проверки interruption до/после получения response и в цикле чтения. Существующие таймауты, лимит ответа 2 MiB, fallback-провайдеры, 15-минутные TTL и сохранение последнего успешного кэша сохранены. Блокирующий socket read может завершиться по существующему read timeout; немедленный disconnect для этих двух репозиториев не внедрялся.
+- Добавлено 6 JVM-тестов: четыре сценария DashboardRefreshPolicy и два сценария RequestExecutionGate (повторная проверка cache после конкурентного refresh; отменённый waiter не входит в блок обновления).
+- PR CI `50631825331` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata и все 20 wallpaper assets. Main CI `50632137012` и Publisher требуют итоговой проверки статуса.
+- Проверенные источники: Open-Meteo → MET Norway → wttr.in для погоды; CBR XML и два RSS feed для заставки; локальные SharedPreferences caches. OTA проверка/скачивание остаётся отдельным user-triggered flow с timeout, size cap, SHA-256 и certificate verification; OTA код не менялся. Wallpaper network cancellation из PR #96 не менялся.
+- Не менялись UI, дизайн, частота пользовательского обновления, содержимое данных, настройки, TV Manager, OTA contract, SDK, ABI, dependencies, executor count и release signing. Стабильный Release остаётся v0.9.15/versionCode27; новый Release/OTA не создавался.
+- Нет реальных сетевых интеграционных тестов, Android instrumented tests, DNS/offline simulation на устройстве или физической проверки Sber. JVM tests подтверждают policy/gate, но не поведение реальных HttpURLConnection при сетевых сбоях. RAM/latency/network traffic не измерялись.
