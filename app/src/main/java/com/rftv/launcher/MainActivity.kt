@@ -1023,6 +1023,7 @@ class MainActivity : Activity() {
         val photos = if (dark) darkPhotos else lightPhotos
         val safeIndex = index.coerceIn(0, photos.lastIndex)
         val photo = photos[safeIndex]
+        val isHomeTarget = target === wallpaperView
         val tag = WallpaperImageUrls.cacheKey(dark, safeIndex, thumbnail)
         if (target.tag == tag && target.drawable != null &&
             (target !== wallpaperView || wallpaperBitmapSelectionKey == WallpaperImageUrls.selectionKey(dark, safeIndex))
@@ -1117,7 +1118,7 @@ class MainActivity : Activity() {
             }
             postWallpaperBitmaps(listOfNotNull(bitmap)) {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
-                if (target.tag != tag || (target === wallpaperView && target !== this@MainActivity.wallpaperView)) {
+                if (target.tag != tag || (isHomeTarget && target !== wallpaperView)) {
                     bitmap?.recycle()
                     return@postWallpaperBitmaps
                 }
