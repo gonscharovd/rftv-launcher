@@ -353,5 +353,5 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 
 ### Verification status
 
-- Feature branch implementation and tests are committed; PR CI is pending.
-- No claim is made about measured frame pacing, UI latency, heap/native memory reduction, or physical Sber behavior. CI cannot prove absence of all leaks.
+- PR #90 CI `50616234306` on final head `ac7d3f8e440afc064f6c305c764c78b3b3d48029` completed SUCCESS: wallpaper validation, Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper assets and diagnostics upload. Signed Release job was skipped as expected for a PR.
+- Merge and post-merge Main CI are still pending. No claim is made about measured frame pacing, UI latency, heap/native memory reduction, or physical Sber behavior. CI cannot prove absence of all leaks.
