@@ -6,7 +6,7 @@ import org.junit.Test
 class RftvControlIconTintPolicyTest {
 
     @Test
-    fun themeFillUsesCurrentTintAcrossLightAndDarkFocusStates() {
+    fun focusKeepsThemeReadableIconTintWithoutRecoloringTheGlyph() {
         val states = listOf(
             RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON, // dark, unfocused
             RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_ICON, // light, unfocused
@@ -18,6 +18,8 @@ class RftvControlIconTintPolicyTest {
             assertEquals(tint, RftvControlIconTintPolicy.themeFillColor(tint))
         }
 
-        assertEquals(4, states.distinct().size)
+        assertEquals(RftvDesignSystem.primaryText(true), RftvDesignSystem.controlCenterFocusedText(true))
+        assertEquals(RftvDesignSystem.primaryText(false), RftvDesignSystem.controlCenterFocusedText(false))
+        assertEquals(2, states.distinct().size)
     }
 }
