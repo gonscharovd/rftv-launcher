@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `cbe3665b3c98f58e35d5e112caea6d229e8520d9` after PR #93. Main CI `50620642208` and Publisher `50620892060` completed SUCCESS; signed Release APK verification passed, publication was skipped because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `38db7a301a0f8edcec0818df4cd0810bcc49b4d9` after PR #94. PR CI `50622906136`, Main CI `50623244247` and Publisher `50623569570` completed SUCCESS; signed Release APK verification passed, publication was skipped because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -384,7 +384,7 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 - No physical Sber acceptance, startup timing, frame pacing, heap or RAM measurements are claimed.
 
 
-## 11. Asynchronous installed-app inventory and Dock/catalog refresh — feature branch `perf/async-app-catalog-v0.9.15`
+## 11. Asynchronous installed-app inventory and Dock/catalog refresh — MERGED PR #94
 
 ### Confirmed baseline defect
 
@@ -407,4 +407,11 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 - `LatestRequestTaskTest`: background execution, queued replacement, stale callback rejection, failure delivery, close/interrupt and non-blocking submission.
 - `AppCatalogPolicyTest`: favorite order preservation and focus restoration/nearest-neighbor fallback.
 - Existing `PackageChangePolicyTest` covers add/remove/change/replace broadcast filtering.
-- These are JVM tests; they do not prove physical DPAD behavior or Android PackageManager timing on StarOS. PR CI is the next verification gate.
+- These are JVM tests; they do not prove physical DPAD behavior or Android PackageManager timing on StarOS.
+
+### Merge and CI verification
+
+- PR #94 merged to main as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`.
+- PR CI `50622906136` and Main CI `50623244247` passed Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper checks and all 9 scene asset checks. Main CI also built and verified the signed Release APK: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, v2 signature and permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. The APK was an internal CI artifact only.
+- Publisher `50623569570` completed SUCCESS but skipped draft refresh and all Release publication steps because stable v0.9.15/versionCode27 is already current. No Release or OTA was created.
+- No physical TV test, DPAD acceptance, startup timing, frame pacing, heap or RAM measurements are claimed.
