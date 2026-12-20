@@ -4,26 +4,25 @@
 
 ## Текущее состояние
 
-- Актуальный `main`: `81528f0edc3d16a05a09614802b4ba455a61f30d`; PR #77 merged.
-- Последний stable Release: `v0.9.11` / versionCode 23. Пользователь установил его на ТВ. Он предшествует merge PR #77, поэтому текущие Dock/catalog/Control Center изменения ещё не доставлены через OTA.
-- Main CI `50297985545` для `81528f0edc3d16a05a09614802b4ba455a61f30d` завершился SUCCESS, включая Signed Release APK verification. Publisher `50298387733` завершился SUCCESS, но публикацию пропустил: versionCode 23 уже опубликован.
-- Постоянный сертификат Release SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Текущая feature-ветка: `ui/fullscreen-weather-forecast`; PR #78 открыт, текущий head будет обновлён после синхронизации этого статуса.
-- На main находятся изменения PR #77: компактный Dock, долгий OK для перемещения/удаления из Dock, адаптивный каталог и исправление иконок Control Center. PR CI `50297557659` и Main CI `50297985545` — SUCCESS. Физическая проверка этих изменений ожидает OTA.
-- Текущая задача: полноэкранное окно погоды по нажатию на существующую Home-плашку. Сама плашка и её отображение остаются прежними. Окно использует существующий погодный repository/cache/fallback и показывает текущие условия + прогноз на 5 дней.
-- Release target: `v0.9.12` / versionCode 24; версия подготовлена в текущей feature-ветке. Только один логический PR; полный CI и проверка постоянной подписи перед публикацией.
-- Не устанавливать Debug APK на ТВ. Физическую приёмку фиксировать только после OTA и подтверждения владельца.
+- Актуальный `main`: `2023be149089ddd00194ebc6df708930bfac2e61`; PR #78 merged.
+- Последний stable Release: `v0.9.12` / versionCode 24. Владелец установил обновление 2026-12-20 и подтвердил, что интерфейс стал заметно ближе к ожидаемому. Это подтверждает установку/запуск, но не является полной физической приёмкой всех экранов и сценариев.
+- Main CI `50301676774` и Publisher `50302193681` завершились SUCCESS. Подписанный APK и все четыре Release assets сверены. APK: 9,689,327 bytes; SHA-256 `4658f6f122a64a5835cb24d4ffab4f8ba4f39e3297ae69ec439e93b2ce3e408f`. Постоянный сертификат SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Текущая feature-ветка: `ui/tv-ui-polish-v0.9.13`, создана от main. PR ещё не открыт. Исходный checkpoint кода до документационной синхронизации: `32b5031edbfc273ed1f58bd7e4a86a859ccf62d7`; актуальный head нужно сверять по GitHub.
+- Release target: `v0.9.13` / versionCode 25. Использовать только постоянный Release signing key.
+- Текущая задача: точечная полировка после установки v0.9.12. Владелец указал: убрать квадратные полупрозрачные углы Dock; выровнять часы/дату по верхней линии погоды и привести блок к высоте виджета; убрать заголовок и экранную кнопку Back у погоды, улучшить карточки и нижнюю границу; упростить подписи Control Center и заменить sun-like glyph на шестерёнку; исправить начальную/сброшенную обводку; восстановить управление ползунками Dock с пульта и не обрезать масштабируемые пункты настроек; заменить текстовый переключатель карусели кружком поверх обоев; перенести настройки заставки в «Внешний вид».
+- TV Manager не расширять и не менять. Существующую архитектуру, пользовательские настройки, Dock/app lists, погодные источники/кэш и OTA не переписывать.
+- Не устанавливать Debug APK на ТВ. Физическую приёмку v0.9.13 фиксировать только после OTA и подтверждения владельца.
 
-## Текущая задача — полноэкранное окно погоды
+## Текущая задача — UI polish v0.9.13
 
-1. [x] Уточнить дизайн: Home weather pill остаётся как есть; по нажатию открывается полноэкранный прогноз, визуально в стиле RFTV.
-2. [x] Прочитать актуальные ROADMAP/UI_AUDIT; сверить main, PR #77, Main CI, Publisher и stable Release.
-3. [x] Создать feature-ветку от актуального main и подготовить versionName `0.9.12` / versionCode 24.
-4. [x] Реализовать полноэкранную стеклянную панель с крупной текущей температурой, погодной пиктограммой, ощущаемой температурой, влажностью, ветром и 5 дневными карточками.
-5. [x] Сохранить существующий Home pill, погодные источники, общий cache и fallback; сетевые запросы остаются на background executor.
-6. [x] Выполнить source review и открыть PR #78; [ ] завершить unit tests, Android Lint, Debug build и CI на финальном SHA.
-7. [ ] После merge проверить Main CI и signed Release APK: package/versionCode/SDK/ABI/size/SHA-256/постоянный сертификат; проверить Publisher и stable Release assets.
-8. [ ] После OTA пользователь проверяет Home pill (без изменений), открытие fullscreen, данные/иконки/5-дневный прогноз, Back/DPAD, offline cache и сохранность настроек.
+1. [x] Прочитать ROADMAP.md и docs/UI_AUDIT.md полностью; сверить main, Release v0.9.12, CI и Publisher.
+2. [x] Создать feature-ветку от актуального main; подготовить versionName `0.9.13` / versionCode 25.
+3. [x] Исправить Dock clipping, верхнюю строку Home clock/weather, заголовок fullscreen weather, Control Center captions/gear, resting outlines, DPAD Dock sliders, wallpaper carousel marker и размещение настроек заставки.
+4. [x] Добавить/обновить unit tests для новых focus-outline tokens, Home clock geometry и четырёх Settings navigation glyphs.
+5. [ ] Завершить source review, исправить замечания, выполнить unit tests, Android Lint и Debug build.
+6. [ ] Открыть один PR и пройти CI на итоговом SHA; merge только при полном успехе.
+7. [ ] Проверить Main CI signed Release APK: package/versionCode/SDK/ABI/size/SHA-256/постоянный сертификат; проверить Publisher и все Release assets.
+8. [ ] После публикации владелец устанавливает v0.9.13 через OTA; затем провести физическую приёмку только перечисленных исправлений.
 
 ## Ограничения
 
@@ -46,54 +45,41 @@
 
 ## Цель текущего цикла
 
-После установки v0.9.11 владелец дал точечные замечания и запросил конкретные улучшения. Текущий цикл ограничен ими:
-
-- Dock: сократить расстояние между иконками, оставить только фокусную рамку приложения, добавить иконку «Все приложения», long-OK меню удаления из Dock и плавающий DPAD reorder с сохранением/отменой.
-- Каталог: адаптивная сетка, максимум 6 колонок × 4 видимых ряда; при большем количестве — вертикальная прокрутка, при меньшем — расширенные ячейки и иконки.
-- Control Center: исправить начальную видимость иконок и восстановление их/подписей после снятия фокуса.
-- Погода: уточнить желаемую Home-карточку перед реализацией; текущие Home weather pill и 5-дневный прогноз уже существуют.
-
-Не менять остальную архитектуру, не удалять приложения или пользовательские данные, не устанавливать Debug APK на ТВ. Вне этого списка не добавлять функции и не менять продуктовую концепцию.
+После установки v0.9.12 владелец подтвердил улучшение общего вида и передал конкретные замечания. Текущий цикл ограничен исправлением этих пунктов в v0.9.13. Не начинать следующие продуктовые этапы до проверки этого блока на ТВ.
 
 ## План работ — актуальная очередь
 
 Статусы: `TODO` — не начато; `IN PROGRESS` — выполняется; `BLOCKED` — нужен внешний ввод/физический тест; `DONE` — завершено с доказательством.
 
-### 1. Visual cohesion v1 — IN PROGRESS
+### 1. UI polish v0.9.13 — IN PROGRESS
 
-1. [x] Изучены актуальные ROADMAP/UI_AUDIT, исходники RFTV и визуальные материалы tvOS Launcher.
-2. [x] Найдена системная причина непостоянной геометрии: размеры MainActivity зависели от Android density, а текст — от SP без единой физической сетки.
-3. [x] В feature-ветке внедрена сетка 960×540 для размеров и текста; обновлены Home, Dock, Control Center, панели, Settings и обе реализации заставки без изменения структуры/поведения.
-4. [x] Перенастроены прозрачность тёмных стеклянных поверхностей, свечение кромки, насыщенность/яркость backdrop, типографика, геометрия ключевых элементов и focus scale; повторяющиеся цвета переведены в semantic tokens.
-5. [x] Добавлены unit tests для разрешений 720p/1080p/4K, density scaling, палитры и семантических цветов.
-6. [ ] Завершить source review, исправить найденные ошибки, выполнить unit tests, Android Lint и Debug build.
-7. [ ] Открыть PR, пройти один CI gate для итогового SHA и merge только при полном успехе.
-8. [x] Подготовить versionName `0.9.8` / versionCode `20` внутри PR #69. [ ] После merge проверить Main CI signed artifact, постоянную подпись, checksum и все assets; опубликовать stable Release только после полного gate.
+1. [x] Убрать прямоугольные translucent углы Dock через clipping к округлому outline.
+2. [x] Перенести часы/дату в верхний ряд с погодой; согласовать высоту 66 units и типографику 42/16sp.
+3. [x] Убрать header и экранный Back у fullscreen weather; оставить пультовый Back, улучшить высоту карточек и нижний inset.
+4. [x] Упростить Control Center: Screensaver без subtitle, Settings с шестерёнкой и двухстрочным названием; выровнять resting/focused stroke.
+5. [x] Исправить DPAD_LEFT/RIGHT у SeekBar Dock, показывать текущее значение при изменении.
+6. [x] Убрать обрезание focus scale в Settings scroll containers.
+7. [x] Заменить текстовый carousel toggle на круглый индикатор на фото; сохранить отдельное действие выбора активных обоев.
+8. [x] Перенести timeout/Dream Service настройки заставки в Appearance; оставить четыре раздела настроек и обновить glyph mapping.
+9. [ ] Завершить source tests, lint, Debug build, source review и CI; затем merge и Release gate v0.9.13.
 
-### 2. OTA и визуальная проверка на ТВ — BLOCKED до v0.9.8
+### 2. Физическая приёмка v0.9.13 — BLOCKED до OTA
 
-1. [ ] Пользователь устанавливает v0.9.8 через штатный OTA; Debug APK не устанавливать.
-2. [ ] Проверить на реальном экране Home/часы/дату/погоду/обои, Dock, фокус, Control Center, Settings, каталог и заставку.
-3. [ ] Сопоставить результат с референсами и исправлять только конкретные визуальные замечания, не менять структуру.
-4. [ ] Визуальную приёмку фиксировать только после прямого подтверждения пользователя.
+После стабильного Release проверить на ТВ: Dock углы; положение/высоту часов и погоды; fullscreen weather без header/Back button и с полной нижней границей; Control Center glyphs/подписи/обводки; ползунки Dock влево/вправо с пульта; focus scale в настройках; кружок карусели и выбор обоев; настройки заставки внутри Appearance; DPAD/OK/Back и сохранность настроек.
 
-### 3. Дальнейшее развитие
+### 3. Дальнейшие этапы — TODO, строго после приёмки
 
-1. [ ] Сначала добиться цельного визуального качества существующих экранов.
-2. [ ] Затем продолжать точечное развитие и исправление воспроизводимых проблем по обратной связи с ТВ.
-3. [ ] Новые разделы, функции и изменения концепции по-прежнему предварительно согласовывать.
-4. [ ] TV Manager не расширять в рамках визуального прохода; менять только оформление существующих элементов.
-5. [ ] UIA-05 и UIA-06 включены в текущий широкий визуальный аудит в пределах цветов/геометрии заставки; отдельные новые функции не добавлять.
+После подтверждения предыдущего этапа отдельно провести полный визуальный аудит всех экранов, затем аудит DPAD/OK/Back с картой переходов, отдельную приёмку заставки и проверку меню/функций. TV Manager не расширять до завершения этих этапов. Не переходить дальше до завершения текущего.
 
 ### 4. Минимальный Release gate
 
-- Следующий versionCode — строго выше 19; для следующего релиза ожидается 20.
+- Следующий versionCode — строго выше 24; целевой versionCode v0.9.13 — 25.
 - Использовать только постоянный Release signing key; ожидаемый сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Проверить package, versionName/versionCode, min/target SDK, ABI, размер, SHA-256, подпись и соответствие GitHub Release asset проверенному APK.
 - Один раз выполнить обязательные CI jobs для конкретного SHA; при успехе не повторять их без изменения исходников или конкретной причины.
 - Publisher workflow — часть доставки: проверять фактическую публикацию stable Release и все четыре assets.
 - Физическая проверка ТВ — отдельная стадия после OTA. Не выдавать CI за приёмку.
-- Не менять структуру, навигацию и обработчики; не удалять данные; не трогать PR #15; не заменять постоянный signing key.
+- Не удалять данные, не заменять постоянный signing key, не ставить Debug APK на ТВ.
 
 ## Рабочий протокол между сессиями — ОБЯЗАТЕЛЕН
 
@@ -124,6 +110,15 @@
 
 
 ## Журнал выполнения
+
+### 2026-12-20 — Post-v0.9.12 UI polish — IMPLEMENTATION IN PROGRESS
+- Owner installed stable v0.9.12 and reported the overall appearance is substantially closer to usable. This is installation/initial feedback, not full physical acceptance of every feature.
+- Baseline main `2023be149089ddd00194ebc6df708930bfac2e61`; stable v0.9.12/versionCode 24. Main CI `50301676774` SUCCESS; Publisher `50302193681` SUCCESS; APK/4 assets/persistent signing certificate verified.
+- Created feature branch `ui/tv-ui-polish-v0.9.13` from main; target versionName 0.9.13/versionCode 25. No PR opened at this journal checkpoint.
+- Implemented: rounded Dock outline clipping; Home clock/date in shared 66-unit top row with weather (42sp/16sp); weather header hidden and bottom scroll inset improved; Control Center Screensaver subtitle removed, Settings title split over two lines and gear glyph redrawn; resting outlines made consistent before/after focus; SeekBar LEFT/RIGHT routed before Settings navigation shortcuts with live value labels; settings scroll containers made focus-scale tolerant; carousel membership represented by a circle on the wallpaper image; Screensaver timeout/Dream Service settings moved into Appearance; Settings nav reduced to four entries with updated glyph mapping.
+- Unit tests updated for outline alpha/clock geometry and four navigation glyphs. Source tests, lint, build and CI are not yet reported as passed. Physical v0.9.13 acceptance is pending a future stable OTA and owner feedback.
+- TV Manager and user data/settings outside the named UI controls were not changed.
+
 
 ### 2026-12-18 — Safe dead-code cleanup — CHECKS PASSED / AWAITING MERGE
 - Baseline: main `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`, stable v0.9.9/versionCode 21; Main CI `50273329733` and Publisher `50273770647` passed.
