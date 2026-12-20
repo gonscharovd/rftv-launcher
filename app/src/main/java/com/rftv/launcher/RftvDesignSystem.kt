@@ -570,14 +570,10 @@ internal object RftvDesignSystem {
         if (focused) Size.FOCUS_OUTLINE_STROKE else 1
     )
 
-    /** Transparent outline keeps clipping geometry without painting a second Dock fill. */
+    /** Transparent shape supplies clipping geometry; the single glass child draws the rim. */
     fun dockOutlineSurface(context: Context, dark: Boolean = true): GradientDrawable = GradientDrawable().apply {
         setColor(Color.TRANSPARENT)
         cornerRadius = dp(context, Radius.DOCK_SURFACE).toFloat()
-        setStroke(
-            dp(context, 1),
-            if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_DOCK_STROKE
-        )
     }
 
     fun dockSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
