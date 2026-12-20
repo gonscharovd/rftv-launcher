@@ -1,9 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current baseline: `main` at `23a420d757ee7cac822ea2b9ba81918589f775ea`; PR #85 and docs PR #86 are merged. Stable Release `v0.9.15` / versionCode 27 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner testing.  
+Current confirmed base: `main` at `9b8b12e1f2341c919551b8ebf1ea8144f928858d` after docs PR #87. PR #87 CI `50611486101` succeeded; no Main CI run/status was returned for the merge SHA. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
-This document separates source-level findings from physical TV acceptance. The independent audit did not change production code.
+This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
 ## 2. Existing design-system coverage
 
@@ -297,3 +297,33 @@ The scan is deliberately conservative: no source code was removed in this audit.
 - No executor consolidation, UI refactor or visual redesign before target-device evidence.
 - No new feature proposal is being treated as approved.
 
+
+## 8. Follow-up technical cleanup — feature branch `chore/safe-code-cleanup-v0.9.15`
+
+Base: main `9b8b12e1f2341c919551b8ebf1ea8144f928858d`; PR/CI pending. Stable v0.9.15 remains the latest Release.
+
+### MainActivity dead code
+
+- Rechecked the complete 5,292-line file and counted identifier references for all 12 prior candidates. Each private method had only its declaration in the class; no same-class call, callback reference or Kotlin method reference remained.
+- Removed `currentWallpaper()`, `retryCurrentWallpaper()`, `nextWallpaper()`, `readHttpText()`, `weatherEndpoint()`, `showDiagnosticsScreen()`, `showCleaner()`, `compareVersionStrings()`, `settingSlider()`, `weightedParams()`, `readMemory()` and `glassPanel()`.
+- MainActivity is now 5,087 lines (205 lines removed). Kept `formatBytes()` because TV Manager still uses it; kept SeekBar and ActivityManager imports because active code still uses those types.
+- No screen tree, action, settings, preference, TV Manager operation, wallpaper provider/cache or OTA path was changed. The removed diagnostics panel was not the in-memory overlay diagnostics store; the latter remains intact.
+
+### DreamService resource lifecycle
+
+- On `onDreamingStopped()` and `onDestroy()`, clear the wallpaper ImageView drawable, detach it from the root, remove remaining root children, and null view references.
+- Do not call `Bitmap.recycle()` on the former drawable: clearing UI ownership allows GC/render-thread references to drain safely without invalidating a frame that may still be in flight.
+- Activity and DreamService remain separate; no shared view factory was introduced because their content/scroll/key/lifecycle behavior differs and the TV is not currently available for regression testing.
+
+### Executor and cancellation review
+
+- No pool was merged or resized. MainActivity's wallpaper, blur, app-icon, network and TV Manager executors have distinct workloads and all five are shut down in `onDestroy`.
+- ScreensaverActivity submits dashboard and wallpaper work independently; the shared repository needs four concurrent source requests; DreamService uses its own single worker.
+- MainActivity blur jobs use a single-thread executor. Results are generation-checked and stale outputs are recycled, but stale queued work can still run before being discarded. This is a source-level inefficiency risk, not a measured device defect. Avoid queue cancellation until input Bitmap ownership and cancellation are covered by tests.
+- No claim of measured thread count, memory reduction or absence of leaks is made.
+
+### Tests and verification
+
+- Added a concurrent acquisition test: eight threads race for `ScreensaverSession`; exactly one must acquire it. Existing sequential manual/system exclusion test remains.
+- Existing `ScreensaverDashboardRepositoryTest` covers source freshness and weather mapping. Existing JVM tests do not exercise Android Service/Activity lifecycle or real DPAD.
+- PR CI and Main CI are pending. Physical TV acceptance remains paused.
