@@ -8,7 +8,7 @@ import android.graphics.RectF
 import android.view.View
 import kotlin.math.min
 
-/** Small dependency-free vector glyphs for the TV Control Center. */
+/** Small dependency-free vector glyphs shared by Control Center and Settings navigation. */
 internal class RftvControlIconView(context: Context, private val kind: String) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON
