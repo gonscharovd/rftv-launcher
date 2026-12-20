@@ -51,10 +51,12 @@ import java.io.BufferedInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.ConcurrentHashMap
+import java.lang.ref.WeakReference
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -79,7 +81,8 @@ class MainActivity : Activity() {
     private data class TvApp(
         val label: String,
         val packageName: String,
-        val icon: android.graphics.drawable.Drawable
+        val icon: android.graphics.drawable.Drawable,
+        val launchIntent: Intent
     )
 
     private data class OverlayPerfMetrics(
@@ -172,7 +175,17 @@ class MainActivity : Activity() {
             )))
         })
     }
-    private val appIconExecutor = Executors.newFixedThreadPool(2)
+    // Reuse the existing two-worker icon pool for package inventory; no extra pool is created.
+    private val appIconExecutor = ThreadPoolExecutor(
+        2, 2, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()
+    )
+    private val appCatalogLoadTasks by lazy(LazyThreadSafetyMode.NONE) {
+        LatestRequestTask(appIconExecutor, Executor { command ->
+            handler.post(command)
+            Unit
+        })
+    }
+    private var pendingAppCatalogCompletion: (() -> Unit)? = null
     private val appIconCache = object : LruCache<String, Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
@@ -437,25 +450,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshInstalledAppsAfterPackageChange() {
-        val focusedView = currentFocus
-        val previouslyFocusedPackage = focusedView?.tag as? String
-        val wasHome = page == "home"
-        val focusWasInDock = wasHome && focusedView != null &&
-            ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
         loadInstalledApps()
-        if (wasHome && ::dockContent.isInitialized) {
-            buildDockContent()
-            if (focusWasInDock) {
-                dockContent.post {
-                    val target = previouslyFocusedPackage?.let { dockContent.findViewWithTag<View>(it) }
-                    if (target?.requestFocus() != true) focusFirstApp()
-                }
-            }
-        } else if (page == "panel" && activePanelTitle == "Каталог приложений") {
-            showAppCatalog()
-        } else if (page == "panel" && activePanelTitle == "Скрытые приложения") {
-            showHiddenAppsPage()
-        }
     }
 
     override fun onResume() {
@@ -522,6 +517,8 @@ class MainActivity : Activity() {
         loadedHomeScene?.recycle()
         loadedHomeScene = null
         wallpaperExecutor.shutdownNow()
+        appCatalogLoadTasks.close()
+        pendingAppCatalogCompletion = null
         appIconExecutor.shutdownNow()
         overlayBlurTasks.cancel()
         dockBlurTasks.cancel()
@@ -662,24 +659,83 @@ class MainActivity : Activity() {
         return false
     }
 
-    private fun loadInstalledApps() {
-        installedApps.clear()
-        packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { it.packageName != packageName }
-            .mapNotNull { info ->
-                val launchIntent = packageManager.getLeanbackLaunchIntentForPackage(info.packageName)
-                    ?: packageManager.getLaunchIntentForPackage(info.packageName)
-                    ?: return@mapNotNull null
-                TvApp(
-                    packageManager.getApplicationLabel(info).toString(),
-                    info.packageName,
-                    packageManager.getApplicationIcon(info)
-                )
+    private fun loadInstalledApps(onLoaded: (() -> Unit)? = null) {
+        if (activityDestroyed) return
+        if (onLoaded != null) pendingAppCatalogCompletion = onLoaded
+
+        // PackageManager and app resource reads use only the application context on a worker.
+        val appContext = applicationContext
+        val appPackageManager = appContext.packageManager
+        val ownPackageName = appContext.packageName
+        val loader = AppCatalogLoader(object : AppCatalogLoader.Source<
+            ApplicationInfo, android.graphics.drawable.Drawable, Intent
+        > {
+            override fun installedApplications(): List<ApplicationInfo> =
+                appPackageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .filter { it.packageName != ownPackageName }
+
+            override fun packageName(application: ApplicationInfo): String = application.packageName
+
+            override fun launchIntent(application: ApplicationInfo): Intent? =
+                appPackageManager.getLeanbackLaunchIntentForPackage(application.packageName)
+                    ?: appPackageManager.getLaunchIntentForPackage(application.packageName)
+
+            override fun label(application: ApplicationInfo): String =
+                appPackageManager.getApplicationLabel(application).toString()
+
+            override fun icon(application: ApplicationInfo): android.graphics.drawable.Drawable =
+                appPackageManager.getApplicationIcon(application)
+        })
+
+        val activityReference = WeakReference(this)
+        appCatalogLoadTasks.submit(
+            load = {
+                loader.load().map { entry ->
+                    TvApp(
+                        entry.label,
+                        entry.packageName,
+                        entry.icon ?: appPackageManager.defaultActivityIcon,
+                        entry.launchIntent
+                    )
+                }
+            },
+            onResult = { loadedApps ->
+                activityReference.get()?.applyInstalledAppsResult(loadedApps)
+            },
+            onFailure = { error ->
+                activityReference.get()?.onInstalledAppsLoadFailure(error)
             }
-            .sortedBy { it.label.lowercase(Locale.getDefault()) }
-            .forEach { installedApps.add(it) }
+        )
+    }
+
+    private fun applyInstalledAppsResult(loadedApps: List<TvApp>) {
+        if (activityDestroyed) return
+
+        // Capture the current focus at delivery time, not request time: the user may
+        // navigate while PackageManager is reading the inventory.
+        val previousApps = installedApps.toList()
+        val previousAvailable = previousApps.map { it.packageName }.toSet()
+        val previousDockOrder = favoritePackages.filter {
+            it !in hiddenPackages && it in previousAvailable
+        }
+        val previousCatalogOrder = previousApps.filter { it.packageName !in hiddenPackages }
+            .map { it.packageName }
+        val focusedView = currentFocus
+        val focusedPackage = focusedView?.tag as? String
+        val wasHome = page == "home"
+        val focusWasInDock = wasHome && focusedView != null &&
+            ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
+        val catalogWasVisible = page == "panel" && activePanelTitle == "Каталог приложений"
+        val hiddenAppsWereVisible = page == "panel" && activePanelTitle == "Скрытые приложения"
+        val previousCatalogFocus = catalogFocusedPackage ?: focusedPackage
+
+        installedApps.clear()
+        installedApps.addAll(loadedApps)
         val available = installedApps.map { it.packageName }.toSet()
-        favoritePackages.removeAll { it !in available || it in hiddenPackages }
+        favoritePackages.clear()
+        favoritePackages.addAll(
+            AppCatalogPolicy.retainedFavorites(favoritePackagesSnapshot(previousDockOrder), hiddenPackages, available)
+        )
         hiddenPackages.retainAll(available)
         if (AppCatalogPolicy.shouldSeedDefaultFavorites(
                 favoritesEmpty = favoritePackages.isEmpty(),
@@ -689,6 +745,47 @@ class MainActivity : Activity() {
                 .forEach { favoritePackages.add(it.packageName) }
         }
         persistAppLists()
+
+        if (wasHome && ::dockContent.isInitialized) {
+            buildDockContent()
+            if (focusWasInDock) {
+                dockContent.post {
+                    val availableDockOrder = favoritePackages.filter { it !in hiddenPackages }
+                    val targetTag = if (focusedPackage == CatalogReturnPolicy.ALL_APPS_DOCK_TAG) {
+                        CatalogReturnPolicy.ALL_APPS_DOCK_TAG
+                    } else {
+                        AppCatalogPolicy.resolveFocusPackage(
+                            focusedPackage, previousDockOrder, availableDockOrder
+                        )
+                    }
+                    val target = targetTag?.let { dockContent.findViewWithTag<View>(it) }
+                    if (target?.requestFocus() != true) focusFirstApp()
+                }
+            }
+        } else if (catalogWasVisible) {
+            val availableCatalogOrder = installedApps.filter { it.packageName !in hiddenPackages }
+                .map { it.packageName }
+            catalogFocusedPackage = AppCatalogPolicy.resolveFocusPackage(
+                previousCatalogFocus, previousCatalogOrder, availableCatalogOrder
+            )
+            showAppCatalog()
+        } else if (hiddenAppsWereVisible) {
+            showHiddenAppsPage()
+        }
+
+        val completion = pendingAppCatalogCompletion
+        pendingAppCatalogCompletion = null
+        completion?.invoke()
+    }
+
+    private fun favoritePackagesSnapshot(previousDockOrder: List<String>): List<String> =
+        previousDockOrder + favoritePackages.filter { it !in previousDockOrder }
+
+    private fun onInstalledAppsLoadFailure(error: Exception) {
+        pendingAppCatalogCompletion = null
+        if (!activityDestroyed) {
+            Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
+        }
     }
 
     private fun isDarkTheme(): Boolean {
@@ -2778,9 +2875,16 @@ class MainActivity : Activity() {
                         "Восстановить приложения, скрытые из Dock и каталога"
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(controlTile("Обновить список приложений", "Повторно прочитать установленные приложения Android") {
-                        loadInstalledApps()
-                        renderSection(1)
-                        detail.post { requestFirstFocusable(detail) }
+                        loadInstalledApps {
+                            if (settingsNavigationActive && settingsSelectedIndex == 1) {
+                                val focusedTag = currentFocus?.tag as? String
+                                renderSection(1)
+                                detail.post {
+                                    val target = focusedTag?.let { detail.findViewWithTag<View>(it) }
+                                    if (target?.requestFocus() != true) requestFirstFocusable(detail)
+                                }
+                            }
+                        }
                     }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
                 2 -> {
@@ -2910,7 +3014,9 @@ class MainActivity : Activity() {
                 showHiddenAppsPage()
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Обновить список приложений", "Повторно прочитать установленные приложения Android") {
-                loadInstalledApps()
+                loadInstalledApps {
+                    if (page == "panel" && activePanelTitle == "Приложения") showAppSettings()
+                }
                 showAppSettings()
             }, LinearLayout.LayoutParams(-1, dp(72)))
             body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
@@ -3050,6 +3156,7 @@ class MainActivity : Activity() {
                     height = dp(tileHeight)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
+                icon.tag = "rftv-app-icon:${app.packageName}"
                 loadCatalogIcon(app.packageName, icon)
             }
             tiles.forEachIndexed { index, tile ->
@@ -5094,17 +5201,16 @@ class MainActivity : Activity() {
     }
 
     private fun launchApp(packageName: String) {
-        val intent = packageManager.getLeanbackLaunchIntentForPackage(packageName)
-            ?: packageManager.getLaunchIntentForPackage(packageName)
-        if (intent != null) {
-            val launchedFromCatalog = page == "panel" && activePanelTitle == "Каталог приложений"
-            if (launchedFromCatalog) catalogLaunchPending = true
-            try {
-                startActivity(intent)
-            } catch (_: Exception) {
-                if (launchedFromCatalog) catalogLaunchPending = false
-                // App may be disabled by the vendor firmware.
-            }
+        // Launch intents are resolved during the background inventory pass; never
+        // perform another PackageManager lookup on the DPAD/OK click path.
+        val intent = installedApps.firstOrNull { it.packageName == packageName }?.launchIntent ?: return
+        val launchedFromCatalog = page == "panel" && activePanelTitle == "Каталог приложений"
+        if (launchedFromCatalog) catalogLaunchPending = true
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            if (launchedFromCatalog) catalogLaunchPending = false
+            // The package may have been removed or disabled since the last inventory refresh.
         }
     }
 
