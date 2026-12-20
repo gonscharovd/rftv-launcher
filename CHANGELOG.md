@@ -31,8 +31,11 @@
 
 ## Unreleased
 
-- No new application changes are currently queued. Stable v0.9.16 is ready for physical acceptance on Sber; installation and feedback are pending.
-- Independent source-level audit findings and deferred cleanup recommendations are recorded in `docs/UI_AUDIT.md`. No production code was changed by the audit.
+- Prepared the v0.9.17 UI and app-management update: compact half-screen four-column app catalog, icon-only hidden-app restore grid, and Android app-details actions from long-press menus in Dock/catalog.
+- Reduced Dock tile spacing, removed the duplicate Dock tint/fill layer so its glass opacity matches the Home weather/settings pills, and swapped the Control Center input-source / Launcher Settings positions.
+- Simplified Settings: larger vector-icon navigation, no close X or bottom key hints, only All Apps/Hidden Apps in Applications, direct System/OTA content, and deterministic DPAD traversal across the right detail pane.
+- Added System/RFTV screensaver mode selection, RFTV screensaver brightness options (TV default/10/50/100%), and automatic stable-release checking when opening System/OTA.
+- Added JVM coverage for settings focus movement, screensaver mode/brightness and release version comparison. Physical Android TV acceptance remains pending.
 
 ## 0.9.7 (2026-12-18) — stable Release
 
