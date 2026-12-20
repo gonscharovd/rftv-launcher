@@ -6,7 +6,7 @@
 
 - Базовый main для PR #109: `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` (после документационного PR #108).
 - PR #107 и последующий документационный PR #108 слиты; стабильный Release остаётся v0.9.18/versionCode30.
-- PR #109 открыт из `maintenance/remove-legacy-scenes-and-cleanup-v0.9.19`; CI выполняется. Кандидат `0.9.19` / versionCode `31` не опубликован.
+- PR #109 открыт в отдельной feature-ветке; CI выполняется. Кандидат `0.9.19` / versionCode `31` не опубликован.
 - PR #106 слит; feature-ветка `ui/remote-screensaver-regression-v0.9.18` закрыта. PR CI `50648133591` — SUCCESS.
 - Main CI `50648490044` — SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Подписанный Release APK собран постоянным ключом, подпись и метаданные проверены.
 - Publisher `50648796080` — SUCCESS: stable Release опубликован, все четыре assets сверены с проверенным CI APK.
@@ -593,7 +593,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 
 ## PR #109 — cleanup candidate
 
-- MainActivity сокращена с 5,821 строк на базовом main до 5,720 строк в feature-ветке после удаления неиспользуемого wallpaper path и связанных внутренних переработок.
+- MainActivity сокращена с 5,821 строк на базовом main до 5,748 строк в feature-ветке после удаления неиспользуемого wallpaper path и связанных внутренних переработок.
 - ScreensaverActivity и RftvDreamService используют общий `ScreensaverDashboardView`; обе точки входа и собственные lifecycle/brightness/key handling сохранены.
 - Все 20 фотообоев, локальный кэш, ключи настроек, OTA signature/SHA-256 verification и TV Manager safety policies остаются вне изменений.
 - Кандидат versionName `0.9.19`, versionCode `31`; CI, signed Release artifact и физическая проверка ТВ ещё не завершены.
