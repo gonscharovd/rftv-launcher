@@ -64,7 +64,7 @@ gradle --no-daemon assembleDebug
 
 Debug APK: app/build/outputs/apk/debug/app-debug.apk
 
-Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.16 uses versionCode 28. Its signed APK is 9,707,027 bytes with SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
+Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.17 uses versionCode 29. Its signed APK is 9,714,659 bytes with SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
 
 GitHub Actions builds pushes to main and feature/** branches and pull requests targeting main.
 
