@@ -118,9 +118,9 @@
 - APK SHA-256: `be224eaf0d1a916b9a2b37ee09cf2c016ce807e2816d3b1f567fded1eca9304a`.
 - Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (matches the permanent signing certificate).
 - Main Android CI #43616923593 and Publisher #43617178052 succeeded. The Publisher verified artifact identity, checksum and signature before publishing.
-- APK contains 20 offline wallpaper photographs, 14 donor LICENSE/NOTICE and source attribution.
+- APK contains 20 offline wallpaper photographs, donor LICENSE/NOTICE and source attribution.
 - Implements the shared Liquid Glass design system, glass clock, two-column Control Center, Settings focus/scroll restoration, unified glass dialogs and secondary-panel reveal transitions.
-- - Physical acceptance on Sber SDX-50U4123B remains pending; automated checks do not replace the TV test.
+- Physical acceptance on Sber SDX-50U4123B remains pending; automated checks do not replace the TV test.
 
 ## 0.9.4 (2026-11-10) — stable Release
 

@@ -421,14 +421,14 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 
 ### Confirmed baseline issue
 
-- On main `8c01719c9325c6935463ce95c4d143e0c02e3de1`, one serial `wallpaperExecutor` handled Home photo loading, picker thumbnails Tag/generation checks prevented stale results from replacing current UI state, but did not remove queued stale work.
+- On main `8c01719c9325c6935463ce95c4d143e0c02e3de1`, one serial `wallpaperExecutor` handled Home photo loading, picker thumbnails; tag/generation checks prevented stale results from replacing current UI state, but did not remove queued stale work.
 - Photo downloads could remain blocked in HTTP I/O after a new selection. Bitmap results were posted through Handler without a registry to account for resources if Activity teardown removed pending callbacks.
 
 ### Implementation
 
 - Preserved one worker and serial execution. Replaced `Executors.newSingleThreadExecutor()` with equivalent `ThreadPoolExecutor(1,1)` to support queue removal of cancelled FutureTasks.
-- Added cancellation callback support to `LatestTaskSlot`. Home photo requests use one slot; each thumbnail ImageView uses its own slot;  has a separate slot on the same executor.
-- Replacing/cancelling a photo request removes the queued task, clears its in-flight key and disconnects the active `HttpURLConnection`. Read loops and  decode check interruption; cancelled Bitmap results are recycled.
+- Added cancellation callback support to `LatestTaskSlot`. Home photo requests use one slot; each thumbnail ImageView uses its own slot.
+- Replacing/cancelling a photo request removes the queued task, clears its in-flight key and disconnects the active `HttpURLConnection`. Photo reads and decodes check interruption; cancelled Bitmap results are recycled.
 - Thumbnail tasks are cancelled when the picker is rebuilt or Home is recreated. Home callbacks reject a result if the target ImageView has been replaced or the active home mode is no longer photos.
 - Added `PendingResourceRegistry` for Bitmap objects awaiting Handler delivery. Successful delivery transfers ownership; failed posting or Activity teardown recycles resources still pending.
 - No wallpaper list, asset, cache naming, offline fallback, photo selection, visual layout or day/night behavior was changed.
@@ -455,7 +455,7 @@ Audit scope: source inspection and CI only. No heap dump, Android instrumented t
 
 ### Confirmed findings and changes
 
-- **MainActivity blur Bitmap teardown:** `onDestroy` recycled Home/overlay/Dock blur bitmaps without first clearing every tracked ImageView drawable.  views already had explicit detach-before-recycle handling. PR #98 now clears `activeGlassBackdropView`, `homeHeroBackdropView` and `homeDockBackdropView` and drops their Activity references before releasing owned blur bitmaps. This is a resource ownership safety fix; it is not evidence that a leak or crash had been observed on device.
+- **MainActivity blur Bitmap teardown:** `onDestroy` recycled Home/overlay/Dock blur bitmaps without first clearing every tracked ImageView drawable. Wallpaper ImageViews already had explicit detach-before-recycle handling. PR #98 now clears `activeGlassBackdropView`, `homeHeroBackdropView` and `homeDockBackdropView` and drops their Activity references before releasing owned blur bitmaps. This is a resource ownership safety fix; it is not evidence that a leak or crash had been observed on device.
 - **DreamService pending Bitmap delivery:** decoded blur results were posted to the main Handler without being registered as pending resources. If the dream stopped and removed callbacks before delivery, the Bitmap was no longer explicitly accounted for. PR #98 reuses `PendingResourceRegistry`, drains only undelivered resources during stop/destroy, and handles failed posting. Delivered Bitmap ownership transfers to the ImageView.
 - **DreamService replaced frame:** the previous `BitmapDrawable.bitmap` was immediately recycled after `setImageBitmap`. The renderer may still hold the previous frame. Immediate recycle was removed; replacing the drawable drops View ownership and the previous bitmap is left for renderer/GC release. No claim is made about native-memory release timing.
 - **Screensaver dashboard Context retention:** asynchronous dashboard loading passed the Activity as Context. The repository and callers now use `applicationContext`; the worker captures only application-scoped references and a `WeakReference` for UI delivery.
@@ -515,7 +515,7 @@ This audit changed no screen layout, visual tokens, DPAD navigation or user-visi
 
 ### CI and Release verification
 
-- PR #102 CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper and 9  asset checks. Main CI `50633588403` SUCCESS: same source checks plus signed Release APK verification.
+- PR #102 CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper asset checks. Main CI `50633588403` SUCCESS: same source checks plus signed Release APK verification.
 - Stable Release [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16) published by Publisher `50633893637`, `draft=false`, `prerelease=false`.
 - APK: package `com.rftv.launcher`, versionName `0.9.16`, versionCode `28`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), v2 signature. Size `9,707,027` bytes; SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`.
 - Permanent signing certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher compared the GitHub `app-release.apk` asset digest and size against the signed CI artifact; both matched exactly. All four expected assets are present.
