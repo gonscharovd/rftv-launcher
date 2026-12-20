@@ -6,7 +6,7 @@
 - Added one concurrent JVM regression test for delivery-versus-teardown ownership.
 - APK: `com.rftv.launcher`, versionName `0.9.16`, versionCode `28`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent (no native libraries), APK Signature Scheme v2; 9,707,027 bytes.
 - APK SHA-256: `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`.
-- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (matches the installed v0.9.15 signing certificate).
+- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (matches the established permanent Release signing certificate).
 - PR CI `50633339515`, Main CI `50633588403` and Publisher `50633893637` succeeded. Publisher verified the Release APK asset digest and size against the signed CI artifact and published all four assets.
 - No UI, navigation, wallpaper selection/content, screensaver concept, OTA contract, dependencies, SDK levels or signing configuration changed. Physical Sber acceptance remains pending.
 
