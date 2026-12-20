@@ -33,7 +33,7 @@ class ScreensaverDisplayPolicyTest {
 
     @Test
     fun brightnessLabelsAreClear() {
-        assertEquals("По умолчанию", ScreensaverDisplayPolicy.brightnessLabel(-1))
+        assertEquals("Как у ТВ", ScreensaverDisplayPolicy.brightnessLabel(-1))
         assertEquals("10%", ScreensaverDisplayPolicy.brightnessLabel(10))
     }
 }
