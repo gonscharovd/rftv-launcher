@@ -706,7 +706,9 @@ class MainActivity : Activity() {
                     if (focusDirection != null) {
                         val moved = moveSettingsFocusWithinDetail(focused, focusDirection)
                         if (!moved && focusDirection == SettingsFocusDirection.LEFT) {
-                            settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
+                            if (!scrollFocusedViewport(focused, View.FOCUS_LEFT)) {
+                                settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
+                            }
                         } else if (!moved && focusDirection == SettingsFocusDirection.UP) {
                             scrollFocusedViewport(focused, View.FOCUS_UP)
                         } else if (!moved && focusDirection == SettingsFocusDirection.DOWN) {
