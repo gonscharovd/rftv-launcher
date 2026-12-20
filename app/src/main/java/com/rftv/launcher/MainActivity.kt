@@ -26,6 +26,9 @@ import android.util.Log
 import android.util.LruCache
 import android.widget.GridLayout
 import android.graphics.Typeface
+import android.media.tv.TvContract
+import android.media.tv.TvInputInfo
+import android.media.tv.TvInputManager
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
@@ -1196,9 +1199,14 @@ class MainActivity : Activity() {
             text = "Челябинск\nПолучаем погоду…"
             textSize = sp(RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP)
             setTextColor(weatherPillColors.restingText)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            // Match the Home clock face; the glass pill needs almost no text halo.
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            letterSpacing = -0.01f
+            includeFontPadding = false
             maxLines = 2
-            setShadowLayer(4f, 0f, 1f, RftvDesignSystem.ColorTokens.HOME_WEATHER_SHADOW)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(),
+                RftvDesignSystem.ColorTokens.HOME_WEATHER_SHADOW)
             isFocusable = false
         }
         weatherPill.addView(weatherIcon, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
@@ -2130,14 +2138,9 @@ class MainActivity : Activity() {
         }
         val saver = makeTile("clock", "Заставка", "") { showScreensaver() }
         val launcherSettings = makeTile("settings", "Настройки\nлаунчера", "") { showLauncherSettings() }
-        val tvSettings = makeTile("tv", "Настройки ТВ", "Системные параметры") { openSettings(Settings.ACTION_SETTINGS) }
+        val tvSettings = makeTile("tv", "Настройки ТВ", "") { openSettings(Settings.ACTION_SETTINGS) }
+        val inputSources = makeTile("input", "Источник\nсигнала", "") { showInputSources() }
 
-        fun addFull(tile: View) {
-            content.addView(tile, LinearLayout.LayoutParams(-1,
-                dp(RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)).apply {
-                bottomMargin = dp(RftvDesignSystem.Size.CONTROL_CENTER_TILE_BOTTOM_GAP)
-            })
-        }
         fun addPair(left: View, right: View) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             val tileHeight = dp(RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)
@@ -2155,10 +2158,10 @@ class MainActivity : Activity() {
         addPair(wifi, bluetooth)
         addPair(theme, ram)
         addPair(saver, launcherSettings)
-        addFull(tvSettings)
+        addPair(tvSettings, inputSources)
 
         val focusRows = listOf(listOf(wifi, bluetooth), listOf(theme, ram),
-            listOf(saver, launcherSettings), listOf(tvSettings))
+            listOf(saver, launcherSettings), listOf(tvSettings, inputSources))
         focusRows.flatten().forEach { it.id = View.generateViewId() }
         focusRows.forEachIndexed { rowIndex, row ->
             row.forEachIndexed { columnIndex, view ->
@@ -3162,44 +3165,14 @@ class MainActivity : Activity() {
     }
 
     private fun addWallpaperSettings(body: LinearLayout) {
-        body.addView(sectionLabel("ТЕМА"))
-        val themeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            clipChildren = false
-        }
-        listOf(0 to "Светлая", 1 to "Тёмная", 2 to "Автоматически").forEach { (mode, title) ->
-            val selected = themeMode == mode
-            val chip = TextView(this).apply {
-                text = if (selected) "✓  $title" else title
-                textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                setPadding(dp(12), 0, dp(12), 0)
-                isFocusable = true
-                isClickable = true
-                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
-                setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || themeMode == mode, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
-                }
-                setOnClickListener {
-                    themeMode = mode
-                    prefs.edit().putInt("theme_mode", themeMode).apply()
-                    activatePhotoWallpapers()
-                    applyWallpaper()
-                    showLauncherSettings()
-                }
-            }
-            themeRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                if (mode > 0) leftMargin = dp(8)
-            })
-        }
-        body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
-
-        body.addView(sectionLabel("МАСШТАБ ЭЛЕМЕНТОВ ЛАУНЧЕРА"))
+        body.addView(sectionLabel("РАЗМЕР ИНТЕРФЕЙСА · ${launcherScalePercent}%"))
+        body.addView(TextView(this).apply {
+            text = "90% — компактнее · 100% — стандарт · 110% — крупнее"
+            textSize = sp(12f)
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+            includeFontPadding = false
+            setPadding(dp(2), 0, dp(2), dp(8))
+        }, LinearLayout.LayoutParams(-1, -2))
         val scaleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -3240,7 +3213,44 @@ class MainActivity : Activity() {
                 if (percent > 90) leftMargin = dp(6)
             })
         }
-        body.addView(scaleRow, LinearLayout.LayoutParams(-1, dp(54)))
+        body.addView(scaleRow, LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(12) })
+
+        body.addView(sectionLabel("ТЕМА"))
+        val themeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+        }
+        listOf(0 to "Светлая", 1 to "Тёмная", 2 to "Автоматически").forEach { (mode, title) ->
+            val selected = themeMode == mode
+            val chip = TextView(this).apply {
+                text = if (selected) "✓  $title" else title
+                textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                setPadding(dp(12), 0, dp(12), 0)
+                isFocusable = true
+                isClickable = true
+                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused || themeMode == mode, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                    )
+                }
+                setOnClickListener {
+                    themeMode = mode
+                    prefs.edit().putInt("theme_mode", themeMode).apply()
+                    activatePhotoWallpapers()
+                    applyWallpaper()
+                    showLauncherSettings()
+                }
+            }
+            themeRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (mode > 0) leftMargin = dp(8)
+            })
+        }
+        body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
 
         body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size} · ${lightCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(false))
