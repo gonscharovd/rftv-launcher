@@ -67,7 +67,7 @@
 - Пять MainActivity executor'ов выполняют разные типы задач и корректно завершаются в `onDestroy`; слепое объединение не выполняется.
 - ScreensaverActivity использует свой pool для двух параллельных задач (dashboard и wallpaper); repository использует четыре worker'а для четырёх независимых сетевых источников. DreamService имеет отдельный single-thread executor и иной lifecycle.
 - Glass Blur остаётся на одном worker thread. На feature branch введены три независимых latest-task slots (overlay/Dock/Home), отмена queued FutureTask с удалением из очереди, безопасный ownership input Bitmap и cooperative interruption между строками box blur. Сохранены алгоритм/параметры blur. PR CI `50616509714` и Main CI `50616776000` подтвердили source/tests/lint/debug/assets и signed Release APK verification. Физические показатели не измерены.
-- MainActivity остаётся крупным монолитом (5,282 строки на main после интеграции асинхронного каталога). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
+- MainActivity остаётся крупным монолитом (5,379 строк на main после PR #98). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
 - ScreensaverActivity и DreamService визуально дублируют часть карточек, но отличаются списком/прокруткой новостей, системным lifecycle и обработкой пульта. Общую фабрику Views отложить до физической приёмки, чтобы не менять визуальное/пультовое поведение вслепую.
 - Сборка/CI не доказывают отсутствие утечек и не заменяют измерения heap, thread count, frame pacing и DPAD на целевом ТВ.
 
