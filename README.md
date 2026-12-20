@@ -30,9 +30,10 @@ TV Manager is retained as an existing, lower-priority subsystem. Do not expand i
 - TV Cleaner lists user-installed apps and delegates uninstall to Android's confirmation screen.
 - Existing RFTV TV Manager code provides package inventory/analysis and Shizuku-backed reversible package operations. Further TV Manager development is deferred behind the launcher priorities; physical Shizuku validation has not been performed.
 - Remote-control focus states and large TV-friendly controls, including 44dp Settings navigation targets and a responsive Settings sidebar.
-- Photo wallpaper clock contrast adapts to the luminance behind the clock; layered scenes retain their dedicated glass textures.
+- Home clock uses the shared `sans-serif-light` typeface and restrained photo-safe text treatment; layered scenes retain their dedicated glass textures.
 - Glass panels reveal more of the blurred wallpaper through translucent surfaces and restrained backdrop saturation.
-- All Apps uses a responsive icon grid over a full-screen blurred Home snapshot; Control Center also blurs the full-screen snapshot while remaining a right-side panel.\n- Overlay diagnostics are retained as an in-memory ring buffer for internal performance review (last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes and heap deltas); this is not a separate user-facing Settings tab and is not written to disk.
+- All Apps uses a responsive icon grid over a full-screen blurred Home snapshot; Control Center also blurs the full-screen snapshot while remaining a right-side panel.
+- Overlay diagnostics are retained as an in-memory ring buffer for internal performance review (last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes and heap deltas); this is not a separate user-facing Settings tab and is not written to disk.
 - Manual screensaver dashboard uses the active Home wallpaper with a blurred backdrop, clock, CBR currency rates, current weather, and separate Russia/World RSS columns. Android DreamService also uses the active Home wallpaper. Burn-in prevention by slow clock movement is not implemented.
 
 ## Target device
