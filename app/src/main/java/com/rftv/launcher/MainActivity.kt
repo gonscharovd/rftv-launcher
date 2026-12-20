@@ -3257,19 +3257,23 @@ class MainActivity : Activity() {
                 }
 
                 activity.appIconCache.put(packageId, bitmap)
-                activity.appIconRequests.remove(packageId, requestToken)
-                activity.handler.post {
+                val posted = activity.handler.post {
                     val currentActivity = activityReference.get() ?: return@post
                     if (currentActivity.activityDestroyed || bitmap.isRecycled ||
-                        currentActivity.appIconCache.get(packageId) !== bitmap
-                    ) return@post
+                        currentActivity.appIconRequests[packageId] !== requestToken
+                    ) {
+                        currentActivity.appIconRequests.remove(packageId, requestToken)
+                        return@post
+                    }
                     val attachedTarget = targetReference.get()
                         ?.takeIf { it.parent != null && it.tag == imageTag }
                         ?: if (currentActivity::root.isInitialized) {
                             currentActivity.root.findViewWithTag<ImageView>(imageTag)
                         } else null
                     attachedTarget?.setImageBitmap(bitmap)
+                    currentActivity.appIconRequests.remove(packageId, requestToken)
                 }
+                if (!posted) activity.appIconRequests.remove(packageId, requestToken)
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             appIconRequests.remove(packageId, requestToken)
