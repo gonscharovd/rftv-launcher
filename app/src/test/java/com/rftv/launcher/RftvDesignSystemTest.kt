@@ -203,7 +203,7 @@ class RftvDesignSystemTest {
             RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT
         )
         assertEquals(66, RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)
-        assertEquals(0xC8, RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF)
+        assertEquals(0xA8, RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF)
         assertTrue(
             (RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF) in 150..190
         )
