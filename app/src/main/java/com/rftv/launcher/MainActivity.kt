@@ -652,6 +652,10 @@ class MainActivity : Activity() {
         showHome()
     }
 
+    override fun onBackPressed() {
+        navigateBack()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode == KeyEvent.KEYCODE_HOME) {
