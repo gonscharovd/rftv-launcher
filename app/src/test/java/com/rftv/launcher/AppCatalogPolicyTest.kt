@@ -15,16 +15,16 @@ class AppCatalogPolicyTest {
     }
 
     @Test
-    fun adaptiveGridTargetsFourRowsAndCapsAtSixColumns() {
+    fun adaptiveGridTargetsFourRowsAndCapsAtFourColumns() {
         assertEquals(1, AppCatalogPolicy.columnsFor(1))
         assertEquals(2, AppCatalogPolicy.columnsFor(2))
         assertEquals(3, AppCatalogPolicy.columnsFor(4))
         assertEquals(3, AppCatalogPolicy.columnsFor(6))
-        assertEquals(5, AppCatalogPolicy.columnsFor(12))
-        assertEquals(5, AppCatalogPolicy.columnsFor(16))
-        assertEquals(6, AppCatalogPolicy.columnsFor(20))
-        assertEquals(6, AppCatalogPolicy.columnsFor(24))
-        assertEquals(5, AppCatalogPolicy.rowsFor(25, 6))
+        assertEquals(4, AppCatalogPolicy.columnsFor(12, maxColumns = 4))
+        assertEquals(4, AppCatalogPolicy.columnsFor(16, maxColumns = 4))
+        assertEquals(4, AppCatalogPolicy.columnsFor(20, maxColumns = 4))
+        assertEquals(4, AppCatalogPolicy.columnsFor(24, maxColumns = 4))
+        assertEquals(7, AppCatalogPolicy.rowsFor(25, 4))
     }
 
     @Test
