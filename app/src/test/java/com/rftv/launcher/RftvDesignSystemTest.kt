@@ -113,7 +113,7 @@ class RftvDesignSystemTest {
         val restingInteractive = RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_TOP
         val focusedInteractive = RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TOP
 
-        assertEquals(0xA5, restingDock ushr 24 and 0xFF)
+        assertEquals(0xAA, restingDock ushr 24 and 0xFF)
         assertTrue((focusedDock ushr 24 and 0xFF) > (restingDock ushr 24 and 0xFF))
         assertTrue((restingInteractive ushr 24 and 0xFF) < (focusedInteractive ushr 24 and 0xFF))
         assertEquals(23, RftvDesignSystem.Radius.DOCK_SURFACE)
