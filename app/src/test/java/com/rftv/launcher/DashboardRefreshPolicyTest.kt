@@ -75,7 +75,6 @@ class RequestExecutionGateTest {
     fun concurrentRefreshCallersRecheckCacheInsideSerializedSection() {
         val gate = RequestExecutionGate()
         val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
-        val start = java.util.concurrent.CountDownLatch(1)
         val firstRefreshStarted = java.util.concurrent.CountDownLatch(1)
         val finishFirstRefresh = java.util.concurrent.CountDownLatch(1)
         val cached = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -83,7 +82,6 @@ class RequestExecutionGateTest {
 
         try {
             val first = executor.submit {
-                start.await()
                 gate.run {
                     if (!cached.get()) {
                         networkCalls.incrementAndGet()
@@ -93,8 +91,8 @@ class RequestExecutionGateTest {
                     }
                 }
             }
+            assertTrue(firstRefreshStarted.await(2, java.util.concurrent.TimeUnit.SECONDS))
             val second = executor.submit {
-                start.await()
                 gate.run {
                     if (!cached.get()) {
                         networkCalls.incrementAndGet()
@@ -103,8 +101,6 @@ class RequestExecutionGateTest {
                 }
             }
 
-            start.countDown()
-            assertTrue(firstRefreshStarted.await(2, java.util.concurrent.TimeUnit.SECONDS))
             finishFirstRefresh.countDown()
             first.get(2, java.util.concurrent.TimeUnit.SECONDS)
             second.get(2, java.util.concurrent.TimeUnit.SECONDS)
