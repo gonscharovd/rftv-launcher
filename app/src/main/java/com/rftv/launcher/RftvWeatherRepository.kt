@@ -38,6 +38,7 @@ internal object RftvWeatherRepository {
     private const val PLACE = "Челябинск"
     private const val TIME_ZONE = "Asia/Yekaterinburg"
     private const val MAX_BYTES = 2 * 1024 * 1024
+    private val refreshGate = RequestExecutionGate()
 
     data class Day(
         val date: String,
@@ -69,9 +70,18 @@ internal object RftvWeatherRepository {
         return decode(raw)
     }
 
-    fun load(context: Context, force: Boolean = false): Snapshot {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val cached = cached(context)
+    fun load(context: Context, force: Boolean = false): Snapshot =
+        refreshGate.run { loadLocked(context, force) }
+
+    private fun loadLocked(context: Context, force: Boolean): Snapshot {
+        // Home, forecast and screensaver may request weather concurrently. Serialize
+        // refreshes so a caller rechecks the cache after the active request completes.
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cached = cached(appContext)
+        if (Thread.currentThread().isInterrupted) {
+            return cached ?: throw InterruptedException("Weather refresh cancelled")
+        }
         val now = System.currentTimeMillis()
         if (!force && cached != null && now >= cached.fetchedAt && now - cached.fetchedAt < FRESH_MS) {
             return cached
@@ -89,6 +99,11 @@ internal object RftvWeatherRepository {
                 prefs.edit().putString(CACHE_KEY, encode(result)).apply()
                 return result
             } catch (error: Exception) {
+                if (error is InterruptedException || Thread.currentThread().isInterrupted) {
+                    Thread.currentThread().interrupt()
+                    if (cached != null) return cached
+                    throw error
+                }
                 errors += "$name: ${error.message ?: error.javaClass.simpleName}"
             }
         }
@@ -330,14 +345,18 @@ internal object RftvWeatherRepository {
             connection.useCaches = true
             connection.setRequestProperty("User-Agent", "RFTV-Launcher/0.9 (Android TV; github.com/gonscharovd/rftv-launcher)")
             connection.setRequestProperty("Accept", "$accept, */*;q=0.5")
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Weather request cancelled")
             val status = connection.responseCode
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Weather request cancelled")
             check(status in 200..299) { "HTTP $status" }
             val bytes = ByteArrayOutputStream()
             connection.inputStream.use { input ->
                 val buffer = ByteArray(8 * 1024)
                 var total = 0
                 while (true) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException("Weather request cancelled")
                     val count = input.read(buffer)
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException("Weather request cancelled")
                     if (count < 0) break
                     total += count
                     check(total <= MAX_BYTES) { "Weather response exceeds 2 MB" }
