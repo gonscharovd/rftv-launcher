@@ -34,6 +34,10 @@ internal object RftvDesignSystem {
         const val APP_ICON_LIGHT_FOCUS_STROKE = 0xFF303B48.toInt()
         const val FOCUS_OUTLINE_DARK = 0xFFE5EAF0.toInt()
         const val FOCUS_OUTLINE_LIGHT = 0xFF303B48.toInt()
+        const val INTERACTIVE_RESTING_STROKE_DARK = 0x8AFFFFFF.toInt()
+        const val INTERACTIVE_RESTING_STROKE_LIGHT = 0x9A8294A6.toInt()
+        const val CONTROL_CENTER_TILE_RESTING_STROKE_DARK = 0x86FFFFFF.toInt()
+        const val CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT = 0x8894A5B6.toInt()
         const val DOCK_TOOLTIP_DARK_FILL = 0xEB1C1E24.toInt()
         const val DOCK_TOOLTIP_DARK_STROKE = 0x2EFFFFFF
         const val DOCK_TOOLTIP_DARK_TEXT = 0xFFFFFFFF.toInt()
@@ -348,6 +352,9 @@ internal object RftvDesignSystem {
         const val TV_PACKAGE_DETAIL_SP = 12f
         const val CLOCK_TEXT_SP = 88f
         const val DATE_TEXT_SP = 18f
+        const val HOME_CLOCK_TEXT_SP = 42f
+        const val HOME_DATE_TEXT_SP = 16f
+        const val HOME_TOP_WIDGET_HEIGHT = 66
         const val HOME_WEATHER_TEXT_SP = 19f
         const val PAGE_TITLE_SP = 29f
         const val CONTROL_CENTER_TITLE_SP = 21f
@@ -532,7 +539,7 @@ internal object RftvDesignSystem {
             else -> intArrayOf(ColorTokens.LIGHT_INTERACTIVE_RESTING_TOP, ColorTokens.LIGHT_INTERACTIVE_RESTING_BOTTOM)
         },
         radiusDp,
-        if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_GLASS_STROKE,
+        if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.INTERACTIVE_RESTING_STROKE_DARK else ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT,
         if (focused) Size.FOCUS_OUTLINE_STROKE else 1
     )
 
@@ -578,7 +585,7 @@ internal object RftvDesignSystem {
             context,
             colors,
             Radius.SETTINGS_NAV,
-            if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_GLASS_STROKE,
+            if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.INTERACTIVE_RESTING_STROKE_DARK else ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT,
             if (focused) Size.FOCUS_OUTLINE_STROKE else 1
         )
     }

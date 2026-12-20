@@ -556,6 +556,18 @@ class MainActivity : Activity() {
                 }
             }
 
+            // Sliders own LEFT/RIGHT even inside the Settings hub; check before the
+            // sidebar's LEFT shortcut so both directions adjust the Dock value.
+            if (page == "panel" && currentFocus is SeekBar &&
+                (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+            ) return super.dispatchKeyEvent(event)
+
+            // Weather has no visible controls by design. Its focused ScrollView must
+            // receive vertical DPAD so the forecast remains reachable on shorter TVs.
+            if (page == "panel" && activePanelTitle == "Погода" && currentFocus is ScrollView &&
+                (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
+            ) return super.dispatchKeyEvent(event)
+
             if (page == "panel" && settingsNavigationActive && settingsHubVisible) {
                 val focused = currentFocus
                 if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT &&
@@ -1153,7 +1165,7 @@ class MainActivity : Activity() {
         })
         weatherPill.addView(homeWeatherText, LinearLayout.LayoutParams(-2, -2))
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(66)).apply {
+        top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)).apply {
             rightMargin = dp(12)
         })
         top.addView(glassButton("⚙") { showControlCenter() }.apply {
@@ -1172,7 +1184,7 @@ class MainActivity : Activity() {
         }
         clockText = TextView(this).apply {
             text = "09:41"
-            textSize = sp(RftvDesignSystem.Size.CLOCK_TEXT_SP)
+            textSize = sp(RftvDesignSystem.Size.HOME_CLOCK_TEXT_SP)
             letterSpacing = -0.035f
             setTextColor(0xFFF9FBFF.toInt())
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -1182,7 +1194,7 @@ class MainActivity : Activity() {
             setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x88000000.toInt())
         }
         dateText = TextView(this).apply {
-            textSize = sp(RftvDesignSystem.Size.DATE_TEXT_SP)
+            textSize = sp(RftvDesignSystem.Size.HOME_DATE_TEXT_SP)
             letterSpacing = 0.015f
             setTextColor(RftvDesignSystem.ColorTokens.HOME_DATE_TEXT)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -1196,19 +1208,9 @@ class MainActivity : Activity() {
         timeRow.addView(dateText, LinearLayout.LayoutParams(-2, -2).apply {
             marginStart = dp(RftvDesignSystem.Spacing.HOME_CLOCK_DATE_GAP)
         })
-        val heroFrame = FrameLayout(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            isFocusable = false
-            isClickable = false
-        }
-        heroFrame.addView(
-            timeRow,
-            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-                marginStart = dp(RftvDesignSystem.Spacing.HOME_CLOCK_LEFT_INSET)
-                topMargin = dp(RftvDesignSystem.Spacing.HOME_CLOCK_TOP_INSET)
-            }
-        )
-        root.addView(heroFrame, FrameLayout.LayoutParams(-1, -1))
+        // Clock/date share the weather pill's top alignment and 66-unit height.
+        top.removeViewAt(0)
+        top.addView(timeRow, 0, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT), 1f))
         homeSceneForegroundView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             visibility = View.GONE
@@ -1218,15 +1220,16 @@ class MainActivity : Activity() {
             contentDescription = "Прозрачный передний план сцены"
         }
         root.addView(homeSceneForegroundView, FrameLayout.LayoutParams(-1, -1))
-        // Scene foreground belongs behind the clock; it must never mask the digits.
-        heroFrame.bringToFront()
+        // Keep the clock and weather controls above the transparent scene foreground.
+        top.bringToFront()
         applyWallpaper()
 
         dock = FrameLayout(this).apply {
             background = RftvDesignSystem.dockSurface(this@MainActivity, isDarkTheme())
             clipChildren = false
             clipToPadding = false
-            clipToOutline = false
+            // Clip the full-size translucent backdrop layers to the shared rounded outline.
+            clipToOutline = true
             elevation = dp(20).toFloat()
         }
         homeDockBackdropView = ImageView(this).apply {
@@ -1635,7 +1638,7 @@ class MainActivity : Activity() {
     }
 
     private fun showWeather() {
-        showPanel("Погода", fullScreen = true) { body ->
+        showPanel("Погода", fullScreen = true, showHeader = false) { body ->
             val darkTheme = isDarkTheme()
             val primary = RftvDesignSystem.primaryText(darkTheme)
             val secondary = RftvDesignSystem.secondaryText(darkTheme)
@@ -1643,7 +1646,8 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = RftvDesignSystem.cardSurface(this@MainActivity, darkTheme)
-                setPadding(dp(28), dp(22), dp(28), dp(22))
+                setPadding(dp(24), dp(20), dp(24), dp(20))
+                minimumHeight = dp(150)
             }
             val weatherIcon = RftvWeatherIconView(this, 3, primary)
             hero.addView(weatherIcon, LinearLayout.LayoutParams(dp(96), dp(96)).apply {
@@ -1702,7 +1706,8 @@ class MainActivity : Activity() {
             body.addView(sectionLabel("ПРОГНОЗ НА 5 ДНЕЙ"))
             val forecastRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                gravity = Gravity.TOP
+                clipChildren = false
             }
             body.addView(forecastRow, LinearLayout.LayoutParams(-1, -2))
 
@@ -1729,7 +1734,9 @@ class MainActivity : Activity() {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
                         background = RftvDesignSystem.cardSurface(this@MainActivity, darkTheme)
-                        setPadding(dp(10), dp(14), dp(10), dp(14))
+                        minimumHeight = dp(168)
+                        clipChildren = false
+                        setPadding(dp(8), dp(12), dp(8), dp(12))
                     }
                     val dayName = TextView(this).apply {
                         text = if (index == 0) "СЕГОДНЯ" else day.label.substringBefore(",").uppercase(Locale.getDefault())
@@ -1977,12 +1984,13 @@ class MainActivity : Activity() {
                     else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                         RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                     RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
-                    if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE
+                    if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK
+                    else RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT
                 )
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
-                contentDescription = "$title. $subtitle"
+                contentDescription = if (subtitle.isBlank()) title.replace("\n", " ") else "$title. $subtitle"
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.glassSurface(
                         this@MainActivity,
@@ -1993,7 +2001,9 @@ class MainActivity : Activity() {
                             RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                         RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
-                        RftvDesignSystem.focusOutlineColor(darkTheme),
+                        if (focused) RftvDesignSystem.focusOutlineColor(darkTheme)
+                        else if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK
+                        else RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT,
                         if (focused) RftvDesignSystem.Size.FOCUS_OUTLINE_STROKE else 1
                     )
                     iconView.setTint(if (focused) RftvDesignSystem.controlCenterFocusedText(darkTheme)
@@ -2027,18 +2037,21 @@ class MainActivity : Activity() {
                 textSize = sp(RftvDesignSystem.Size.CONTROL_CENTER_TILE_TITLE_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(RftvDesignSystem.primaryText(darkTheme))
-                maxLines = 1
+                maxLines = if (title.contains("\n")) 2 else 1
+                includeFontPadding = false
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 tag = if (metricPercent != null) "metric" else null
             })
-            labels.addView(TextView(this).apply {
-                text = subtitle
-                textSize = sp(RftvDesignSystem.Size.CONTROL_CENTER_TILE_SUBTITLE_SP)
-                setTextColor(RftvDesignSystem.secondaryText(darkTheme))
-                tag = "subtitle"
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            })
+            if (subtitle.isNotBlank()) {
+                labels.addView(TextView(this).apply {
+                    text = subtitle
+                    textSize = sp(RftvDesignSystem.Size.CONTROL_CENTER_TILE_SUBTITLE_SP)
+                    setTextColor(RftvDesignSystem.secondaryText(darkTheme))
+                    tag = "subtitle"
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            }
             if (metricPercent != null) {
                 val progress = android.widget.ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 100
@@ -2069,8 +2082,8 @@ class MainActivity : Activity() {
                 if (root.findViewWithTag<View>("rftv-control-center") != null) showControlCenter()
             }, 500)
         }
-        val saver = makeTile("clock", "Заставка", "Погода · курсы · новости") { showScreensaver() }
-        val launcherSettings = makeTile("settings", "Лаунчер", "Настройки RFTV") { showLauncherSettings() }
+        val saver = makeTile("clock", "Заставка", "") { showScreensaver() }
+        val launcherSettings = makeTile("settings", "Настройки\nлаунчера", "") { showLauncherSettings() }
         val tvSettings = makeTile("tv", "Настройки ТВ", "Системные параметры") { openSettings(Settings.ACTION_SETTINGS) }
 
         fun addFull(tile: View) {
@@ -2578,7 +2591,11 @@ class MainActivity : Activity() {
         activePanelTitle = "Настройки RFTV"
         handler.removeCallbacks(clockTask)
         handler.removeCallbacks(carouselTask)
-        root = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
+        root = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
+            clipToPadding = false
+        }
         addGlassBackdrop(root, settingsBackdropSnapshot)
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2588,6 +2605,8 @@ class MainActivity : Activity() {
         }
         val sidebar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
             background = RftvDesignSystem.settingsSidebarSurface(this@MainActivity, isDarkTheme())
             setPadding(0, 0, 0, 0)
         }
@@ -2604,6 +2623,7 @@ class MainActivity : Activity() {
         val navigationScroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
+            clipChildren = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val navigationList = LinearLayout(this).apply {
@@ -2617,6 +2637,8 @@ class MainActivity : Activity() {
         settingsSidebarView = sidebar
         val contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
             setPadding(0, 0, 0, 0)
         }
         settingsContentColumnView = contentColumn
@@ -2635,9 +2657,16 @@ class MainActivity : Activity() {
         contentColumn.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
             leftMargin = dp(16); topMargin = dp(14); bottomMargin = dp(12)
         })
-        val detailScroll = ScrollView(this).apply { clipToPadding = false }
+        val detailScroll = ScrollView(this).apply {
+            tag = "rftv-settings-detail-scroll"
+            clipToPadding = false
+            clipChildren = false
+        }
         val detail = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(28))
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
+            setPadding(dp(18), dp(8), dp(18), dp(28))
         }
         detailScroll.addView(detail)
         contentColumn.addView(detailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -2652,8 +2681,7 @@ class MainActivity : Activity() {
         }
         contentColumn.addView(settingsHintFooter, LinearLayout.LayoutParams(-1, dp(34)))
         val sections = listOf(
-            Triple("Внешний вид", "Тема, обои и панель Dock", { }),
-            Triple("Заставка", "Таймер и экран ожидания", { showScreensaverSettings() }),
+            Triple("Внешний вид", "Тема, обои, Dock и заставка", { }),
             Triple("Приложения", "Каталог, избранное и скрытые", { showAppSettings() }),
             Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager() }),
             Triple("О системе", "Версия и OTA-обновления", { showAboutSystem() })
@@ -2709,10 +2737,9 @@ class MainActivity : Activity() {
             selectedIndex = index.coerceIn(0, sections.lastIndex)
             settingsSelectedIndex = selectedIndex
             settingsHintFooter.text = when (selectedIndex) {
-                0 -> "Вверх/вниз — тема и обои · ОК — изменить · Назад — закрыть"
-                1 -> "Вверх/вниз — интервал · ОК — выбрать · Назад — настройки"
-                2 -> "Вверх/вниз — приложения · ОК — открыть · Назад — настройки"
-                3 -> "Вверх/вниз — разделы ТВ · ОК — открыть · Назад — настройки"
+                0 -> "Внешний вид · тема, обои, Dock и заставка"
+                1 -> "ОК — управление приложениями · Назад — настройки"
+                2 -> "ОК — разделы ТВ · Назад — настройки"
                 else -> "ОК — сведения и OTA · Назад — настройки"
             }
             refreshNavigation()
@@ -2720,33 +2747,14 @@ class MainActivity : Activity() {
             val section = sections[selectedIndex]
             val label = when (selectedIndex) {
                 0 -> "ВНЕШНИЙ ВИД"
-                1 -> "ЭКРАН ОЖИДАНИЯ"
-                2 -> "УПРАВЛЕНИЕ ПРИЛОЖЕНИЯМИ"
-                3 -> "TV MANAGER"
+                1 -> "УПРАВЛЕНИЕ ПРИЛОЖЕНИЯМИ"
+                2 -> "TV MANAGER"
                 else -> "СИСТЕМА И ОБНОВЛЕНИЯ"
             }
             detail.addView(infoCard(label, section.first, section.second))
             when (selectedIndex) {
                 0 -> addWallpaperSettings(detail)
                 1 -> {
-                    detail.addView(sectionLabel("АВТОЗАПУСК ПОСЛЕ БЕЗДЕЙСТВИЯ"))
-                    listOf(0, 5, 15, 30, 60).forEach { minutes ->
-                        val optionLabel = if (minutes == 0) "Отключено" else "$minutes минут"
-                        detail.addView(controlTile(
-                            if (screensaverTimeoutMinutes == minutes) "✓  $optionLabel" else optionLabel,
-                            if (screensaverTimeoutMinutes == minutes) "Текущий интервал" else "Запуск через $optionLabel"
-                        ) {
-                            screensaverTimeoutMinutes = minutes
-                            prefs.edit().putInt("screensaver_timeout_minutes", minutes).apply()
-                            renderSection(1)
-                            detail.post { requestFirstFocusable(detail) }
-                        }, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(7) })
-                    }
-                    detail.addView(controlTile("Системные настройки заставки", "Выбор Dream Service") {
-                        openSettings("android.settings.DREAM_SETTINGS")
-                    }, LinearLayout.LayoutParams(-1, dp(64)))
-                }
-                2 -> {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_APP_CATALOG,
                         "Каталог приложений",
@@ -2759,11 +2767,11 @@ class MainActivity : Activity() {
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(controlTile("Обновить список приложений", "Повторно прочитать установленные приложения Android") {
                         loadInstalledApps()
-                        renderSection(2)
+                        renderSection(1)
                         detail.post { requestFirstFocusable(detail) }
                     }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
-                3 -> {
+                2 -> {
                     val matchedProfiles = TvManagerProfiles.matchingProfiles()
                     detail.addView(infoCard(
                         "АНАЛИЗ УСТРОЙСТВА",
@@ -2873,32 +2881,6 @@ class MainActivity : Activity() {
             } else {
                 navItems.getOrNull(settingsSelectedIndex)?.requestFocus()
             }
-        }
-    }
-
-    private fun showScreensaverSettings() {
-        showPanel("Настройки заставки") { body ->
-            body.addView(infoCard(
-                "АВТОМАТИЧЕСКИЙ ЗАПУСК",
-                "После бездействия",
-                "Любая кнопка пульта завершает заставку. Выбери время ожидания перед запуском."
-            ))
-            listOf(0, 5, 15, 30, 60).forEach { minutes ->
-                val label = if (minutes == 0) "Отключено" else "$minutes минут"
-                body.addView(controlTile(
-                    if (screensaverTimeoutMinutes == minutes) "✓  $label" else label,
-                    if (screensaverTimeoutMinutes == minutes) "Текущий интервал" else "Запуск экрана ожидания через $label"
-                ) {
-                    screensaverTimeoutMinutes = minutes
-                    prefs.edit().putInt("screensaver_timeout_minutes", minutes).apply()
-                    showScreensaverSettings()
-                }, LinearLayout.LayoutParams(-1, dp(60)).apply { bottomMargin = dp(8) })
-            }
-            body.addView(controlTile("Системные настройки заставки", "Выбор и параметры системного Dream Service") {
-                openSettings("android.settings.DREAM_SETTINGS")
-            }, LinearLayout.LayoutParams(-1, dp(68)).apply { topMargin = dp(8) })
-            body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
-                LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(14) })
         }
     }
 
@@ -3232,18 +3214,69 @@ class MainActivity : Activity() {
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
 
         body.addView(sectionLabel("ПАНЕЛЬ DOCK"))
-        body.addView(sectionLabel("ШИРИНА DOCK · $dockWidthPercent%"))
+        val dockWidthLabel = sectionLabel("ШИРИНА DOCK · $dockWidthPercent%")
+        body.addView(dockWidthLabel)
         body.addView(settingSlider(65, 100, dockWidthPercent) { value ->
             dockWidthPercent = value
+            dockWidthLabel.text = "ШИРИНА DOCK · $value%"
             prefs.edit().putInt("dock_width", value).apply()
             updateDockSize()
         })
-        body.addView(sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp"))
+        val dockHeightLabel = sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp")
+        body.addView(dockHeightLabel)
         body.addView(settingSlider(70, 110, dockHeightDp) { value ->
             dockHeightDp = value
+            dockHeightLabel.text = "ВЫСОТА DOCK · $value dp"
             prefs.edit().putInt("dock_height", value).apply()
             updateDockSize()
         })
+
+        body.addView(sectionLabel("ЗАСТАВКА"))
+        body.addView(sectionLabel("АВТОЗАПУСК ПОСЛЕ БЕЗДЕЙСТВИЯ"))
+        val screensaverIntervals = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+        }
+        listOf(0, 5, 15, 30, 60).forEach { minutes ->
+            val selected = screensaverTimeoutMinutes == minutes
+            val label = if (minutes == 0) "Выкл." else "$minutes мин."
+            val chip = TextView(this).apply {
+                text = if (selected) "• $label" else label
+                textSize = sp(12f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                tag = "screensaver-timeout-$minutes"
+                background = RftvDesignSystem.interactiveSurface(
+                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                )
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused || screensaverTimeoutMinutes == minutes,
+                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                    )
+                }
+                setOnClickListener {
+                    screensaverTimeoutMinutes = minutes
+                    prefs.edit().putInt("screensaver_timeout_minutes", minutes).apply()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "screensaver-timeout-$minutes"
+                    showLauncherSettings()
+                }
+            }
+            screensaverIntervals.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (minutes > 0) leftMargin = dp(6)
+            })
+        }
+        body.addView(screensaverIntervals, LinearLayout.LayoutParams(-1, dp(54)))
+        body.addView(controlTile("Системные настройки заставки", "Выбор Dream Service") {
+            openSettings("android.settings.DREAM_SETTINGS")
+        }, LinearLayout.LayoutParams(-1, dp(64)))
     }
 
     private fun toggleWallpaperCarouselItem(dark: Boolean, index: Int) {
@@ -3266,6 +3299,9 @@ class MainActivity : Activity() {
         }
         lastAppliedWallpaperKey = null
         applyWallpaper()
+        settingsDetailScrollY = settingsContentColumnView
+            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+        settingsReturnFocusTag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
         showLauncherSettings()
     }
 
@@ -3290,6 +3326,9 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 isFocusable = true
                 isFocusableInTouchMode = true
+                isClickable = true
+                tag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
+                contentDescription = "Обои ${index + 1}. OK — включить или исключить из карусели"
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 background = RftvDesignSystem.interactiveSurface(
                     this@MainActivity, index == selected, RftvDesignSystem.Radius.CARD, isDarkTheme()
@@ -3297,6 +3336,66 @@ class MainActivity : Activity() {
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.interactiveSurface(
                         this@MainActivity, focused || index == selected, RftvDesignSystem.Radius.CARD, isDarkTheme()
+                    )
+                }
+                setOnClickListener { toggleWallpaperCarouselItem(dark, index) }
+            }
+            val isEnabled = index in enabled
+            val previewFrame = FrameLayout(this).apply {
+                isFocusable = false
+                isClickable = true
+                setOnClickListener { toggleWallpaperCarouselItem(dark, index) }
+            }
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(colors[0], colors[1], colors[2])
+                ).apply { cornerRadius = dp(10).toFloat() }
+                isFocusable = false
+            }
+            loadPhoto(index, dark, preview, thumbnail = true)
+            previewFrame.addView(preview, FrameLayout.LayoutParams(-1, -1))
+            val indicatorColor = if (isDarkTheme()) Color.WHITE else 0xFF263747.toInt()
+            val indicator = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0x66000000)
+                    setStroke(dp(2), indicatorColor)
+                }
+                isFocusable = false
+                isClickable = false
+            }
+            if (isEnabled) {
+                indicator.addView(View(this).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(indicatorColor)
+                    }
+                }, FrameLayout.LayoutParams(dp(7), dp(7), Gravity.CENTER))
+            }
+            previewFrame.addView(indicator, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(6)
+                rightMargin = dp(6)
+            })
+            item.addView(previewFrame, LinearLayout.LayoutParams(dp(116), dp(66)))
+            val selectLabel = TextView(this).apply {
+                text = if (index == selected) "Текущие обои" else "Выбрать обои ${index + 1}"
+                textSize = sp(RftvDesignSystem.Size.WALLPAPER_INDEX_SP)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                maxLines = 1
+                setPadding(0, dp(4), 0, dp(2))
+                tag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                background = RftvDesignSystem.interactiveSurface(
+                    this@MainActivity, false, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                )
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
                     )
                 }
                 setOnClickListener {
@@ -3310,50 +3409,14 @@ class MainActivity : Activity() {
                     }
                     lastAppliedWallpaperKey = null
                     applyWallpaper()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
                     showLauncherSettings()
                 }
             }
-            val preview = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(colors[0], colors[1], colors[2])
-                ).apply { cornerRadius = dp(10).toFloat() }
-                isFocusable = false
-            }
-            loadPhoto(index, dark, preview, thumbnail = true)
-            item.addView(preview, LinearLayout.LayoutParams(dp(116), dp(66)))
-            item.addView(TextView(this).apply {
-                text = if (index == selected) "Выбраны · ${index + 1}" else "Обои ${index + 1}"
-                textSize = sp(RftvDesignSystem.Size.WALLPAPER_INDEX_SP)
-                gravity = Gravity.CENTER
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                maxLines = 1
-                setPadding(0, dp(4), 0, dp(2))
-            })
-            val isEnabled = index in enabled
-            val carouselToggle = TextView(this).apply {
-                text = if (isEnabled) "✓ В карусели" else "Исключено"
-                textSize = sp(RftvDesignSystem.Size.WALLPAPER_INDEX_SP)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                maxLines = 1
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                isFocusable = true
-                isFocusableInTouchMode = true
-                isClickable = true
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, false, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                )
-                setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
-                }
-                setOnClickListener { toggleWallpaperCarouselItem(dark, index) }
-            }
-            item.addView(carouselToggle, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
-            row.addView(item, LinearLayout.LayoutParams(dp(138), dp(142)).apply {
+            item.addView(selectLabel, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
+            row.addView(item, LinearLayout.LayoutParams(dp(138), dp(120)).apply {
                 rightMargin = dp(8)
             })
         }
@@ -4398,7 +4461,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showPanel(title: String, fullScreen: Boolean = false, content: (LinearLayout) -> Unit) {
+    private fun showPanel(
+        title: String,
+        fullScreen: Boolean = false,
+        showHeader: Boolean = true,
+        content: (LinearLayout) -> Unit
+    ) {
         val isCatalog = title == "Каталог приложений"
         val perf = if (isCatalog) beginOverlayPerf("app_catalog") else null
         val backdropSnapshot = perf?.let { captureBackdropSnapshot(it) }
@@ -4421,6 +4489,8 @@ class MainActivity : Activity() {
         }
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
             background = RftvDesignSystem.panelSurface(this@MainActivity, isDarkTheme())
             val verticalInset = when {
                 fullScreen -> dp(20)
@@ -4432,7 +4502,7 @@ class MainActivity : Activity() {
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
         var header: LinearLayout? = null
-        if (!isCatalog) {
+        if (!isCatalog && showHeader) {
             header = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -4453,13 +4523,18 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply {
             isFillViewport = fullScreen
             clipToPadding = false
+            clipChildren = false
             isVerticalScrollBarEnabled = !fullScreen
+            isFocusable = fullScreen && !showHeader
+            isFocusableInTouchMode = fullScreen && !showHeader
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
             when {
                 isCatalog -> setPadding(0, 0, 0, 0)
-                fullScreen -> setPadding(dp(8), dp(18), dp(8), dp(12))
+                fullScreen -> setPadding(dp(8), dp(12), dp(8), dp(28))
                 else -> setPadding(0, dp(RftvDesignSystem.Spacing.PANEL_BODY_TOP), 0, dp(RftvDesignSystem.Spacing.PANEL_BODY_BOTTOM))
             }
         }
@@ -4504,7 +4579,11 @@ class MainActivity : Activity() {
         // only for informational panels without focusable controls.
         body.post {
             if (isCatalog) return@post
-            if (!requestFirstFocusable(body)) header?.getChildAt(1)?.requestFocus()
+            if (!requestFirstFocusable(body)) {
+                if (header?.getChildAt(1)?.requestFocus() != true && fullScreen && !showHeader) {
+                    scroll.requestFocus()
+                }
+            }
         }
     }
 

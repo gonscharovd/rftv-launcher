@@ -1,9 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
-Audit date: 2026-12-18  
-Current baseline: `main` at `81528f0edc3d16a05a09614802b4ba455a61f30d`; PR #77 merged. Stable Release `v0.9.11` / versionCode 23 remains latest; Main CI `50297985545` passed, Publisher `50298387733` skipped publication because versionCode 23 already exists.  
-Current feature branch: `ui/fullscreen-weather-forecast`; PR #78 is open. Current task: keep the existing Home weather pill unchanged and open a dedicated full-screen forecast window when it is activated. Release target is `v0.9.12` / versionCode 24.  
-Scope: preserve existing weather providers, shared cache/fallback, Home pill layout/action, theme palette, DPAD/Back navigation and all unrelated screens.
+Audit date: 2026-12-20  
+Current baseline: `main` at `2023be149089ddd00194ebc6df708930bfac2e61`; PR #78 merged. Stable Release `v0.9.12` / versionCode 24 is published and installed by the owner. Main CI `50301676774` and Publisher `50302193681` succeeded; signed APK, persistent certificate and four Release assets were verified.  
+Current feature branch: `ui/tv-ui-polish-v0.9.13`. Last source checkpoint before this documentation sync: `693e0f41d579789e17120bce62241b3021fc859f`. Home clock/date use separate 42/16sp tokens; the screensaver retains its original 88/18sp typography. Wallpaper carousel/selection and screensaver interval actions restore focus to the same control and preserve the detail scroll position after rebuilding Settings. PR number/state and CI must be checked in GitHub for this branch rather than hardcoded here. Earlier CI runs do not cover the latest focus-restoration change; a fresh gate is required. Release target: `v0.9.13` / versionCode 25.  
+Scope: only the owner's post-v0.9.12 visual/remote-control feedback. Preserve the existing screen architecture, wallpaper cache/providers, Home weather pill action, app/Dock persistence, DPAD/Back behavior outside the named fixes, and all TV Manager behavior. No TV Manager feature work.
 
 ## 2. Existing design-system coverage
 
@@ -100,37 +100,54 @@ Severity describes visual consistency risk, not a runtime crash.
 - Keep the existing clock position, time/date update path and Home hierarchy. No new clock settings or features.
 - Validation: PR #70 merged, Main CI and signed v0.9.9 Release publisher passed; the owner installed the release and reported that everything works. No additional claims about individual screen/DPAD checklist items are made.
 
-### UIA-14 — Dock spacing, focus and remote-driven ordering — IN PROGRESS
+### UIA-14 — Dock spacing, focus and remote-driven ordering — IMPLEMENTED / RELEASED v0.9.12
 
 - Owner feedback after installing v0.9.11: Dock app tiles are too far apart; both the app icon and the whole Dock tile appear focused; long-OK should expose remove/reorder actions.
 - Implementation on `ui/dock-catalog-controlcenter-polish`: Dock tile width is reduced to 82 design units and horizontal gap to 4; `DockWidthPolicy` uses matching geometry and a two-tile minimum.
 - The focused app keeps its existing rounded icon outline, while the whole Dock tile no longer draws a second focus surface. The All Apps action uses a dedicated four-tile vector glyph rather than a text character.
 - Long-OK on a Dock app opens Move / Remove from Dock. Move mode raises the selected tile, shows a position hint, accepts DPAD_LEFT/RIGHT to preview ordering, OK to save and Back to cancel. The existing persisted favorite package order is reused; removing an app does not hide it from the app catalog.
 - Preserve the All Apps action even when Dock membership becomes empty. No app is deleted and no user data is removed.
-- Unit tests, lint, build and CI are pending; no physical DPAD acceptance is claimed.
+- Included in stable v0.9.12 after Main CI and signed Release verification. Owner installed v0.9.12; no detailed physical acceptance of reorder/remove is claimed.
 
-### UIA-15 — Adaptive app catalog grid — IN PROGRESS
+### UIA-15 — Adaptive app catalog grid — IMPLEMENTED / RELEASED v0.9.12
 
 - Owner feedback: large catalogs should show up to 6 columns × 4 rows and scroll vertically beyond the first viewport; small catalogs should expand across the available panel rather than retaining an unnecessarily sparse fixed grid.
 - `AppCatalogPolicy` now selects a balanced column count based on app count, capped at 6. Tile height and icon size expand when the catalog contains fewer rows; dense catalogs retain compact 100-unit tiles and scroll beyond four rows.
 - Preserve app sorting, icon cache, long-OK actions, click-to-launch, DPAD focus graph, scroll-into-view and return focus.
-- Tests cover column caps, row counts, sparse tile/icon expansion and dense-grid sizing. CI and physical TV review remain pending.
+- Tests cover column caps, row counts, sparse tile/icon expansion and dense-grid sizing. Included in stable v0.9.12; detailed physical catalog/DPAD acceptance remains pending.
 
-### UIA-16 — Control Center glyph initial tint — IN PROGRESS
+### UIA-16 — Control Center glyph initial tint — IMPLEMENTED / RELEASED v0.9.12
 
 - Owner feedback: settings glyphs are not visible until focused and then remain visible after focus leaves.
 - Root cause: `RftvControlIconView` defaults to the dark-theme white tint; `makeTile` only applied a theme-aware tint from the focus listener, so no correct resting tint was set at construction.
 - The initial tint is now assigned when each glyph is created. Subtitle labels are tagged and restored to the secondary semantic text color when focus leaves; focused states continue using the shared focus color.
-- Unit tests, lint, build and CI are pending. Physical light/dark theme verification remains outstanding.
+- Included in stable v0.9.12 after CI and signed Release verification. The current v0.9.13 pass separately corrects resting border consistency and simplifies two tile labels.
 
-### UIA-17 — Full-screen weather forecast — IN PROGRESS
+### UIA-17 — Full-screen weather forecast — IMPLEMENTED / RELEASED v0.9.12; VISUAL REFINEMENT IN v0.9.13
 
 - Owner clarified the desired behavior: the Home weather pill stays exactly as it is; selecting it opens a full-screen weather window, matching the previously discussed RFTV weather sketch.
 - The window uses the existing `RftvWeatherRepository`: Open-Meteo → MET Norway → wttr.in, shared 15-minute cache, and stale-cache fallback. Do not introduce a second provider stack or change the Home pill.
 - Current conditions are presented as a prominent hero: city, temperature, condition, feels-like temperature, humidity and wind. A five-day forecast is shown as five compact cards with day/date, a vector weather glyph, condition and max/min temperatures.
 - New `RftvWeatherIconView` draws simple vector glyphs for clear/partly-cloudy/cloud/fog/rain/snow/storm; this avoids OEM emoji-font differences and has no external image/network dependency.
-- `showPanel` now supports an opt-in full-screen layout. Only the weather screen uses it; other panels retain their previous dimensions. Back and the visible Back control both return Home.
-- Source/CI validation and physical TV acceptance are pending. The weather request is asynchronous and does not block panel opening; cached data renders immediately when available.
+- `showPanel` supports an opt-in full-screen layout used only by weather; other panels retain their previous dimensions. In v0.9.13 the weather panel hides its generic title/Back header, relies on the remote Back key, and receives more bottom inset/scroll room to prevent the lower edge from being cut off.
+- The owner installed v0.9.12 and reports the weather layout is structurally good but visually weak, with the bottom boundary clipped. The v0.9.13 pass refines forecast card sizing/spacing and keeps the existing asynchronous request/cache behavior.
+- v0.9.12 source and Release gates passed. v0.9.13 validation and physical acceptance are pending.
+
+### UIA-18 — Owner feedback after v0.9.12: visual and remote-control polish — IN PROGRESS
+
+Baseline: owner installed stable v0.9.12 and reported the overall appearance is substantially closer to usable, then identified the following specific issues. The v0.9.13 branch addresses only these items:
+
+- Dock: the rounded outer surface contains full-size photo/tint layers; clip these layers to the rounded Dock outline to remove square translucent corner leaks.
+- Home clock/date: move the lockup into the same top row as the weather pill, use the same 66-unit widget height, and use dedicated 42sp/16sp Home typography tokens. Preserve the existing 88sp/18sp screensaver tokens so the Home adjustment cannot shrink the screensaver clock.
+- Weather: remove the generic "Погода" title and visible Back control; remote Back remains the only close action. Increase forecast-card breathing room and bottom scroll inset to avoid the clipped lower edge; focus the otherwise control-free ScrollView and route vertical DPAD to it so the forecast remains scrollable on shorter TVs; preserve the existing weather repository/cache/fallback.
+- Control Center: remove the subtitle under Screensaver; use a clear gear glyph and the two-line label "Настройки лаунчера". Resting tile outlines must already be visible before focus and must return to the same resting appearance after focus leaves.
+- Settings remote navigation: the Activity-level DPAD router previously intercepted LEFT before the focused Dock SeekBar could process it. Route LEFT/RIGHT to the focused SeekBar before Settings sidebar shortcuts, and update Dock width/height labels live while adjusting.
+- Settings focus clipping: allow scaled focused items to draw outside their immediate scroll child bounds while keeping the parent panel geometry unchanged.
+- Wallpaper carousel: replace per-wallpaper text toggle with an empty/filled circular marker over the photo. OK on the photo toggles carousel inclusion; the separate caption remains the explicit action for selecting the current wallpaper. After either action, restore focus to the same photo/caption and preserve the Settings detail scroll position.
+- Screensaver settings: remove the separate sidebar entry and place timeout choices plus system Dream Service access under Appearance. Update the shared section glyph list and tests to four visible sections. After changing an interval, restore focus to that interval chip and retain the detail scroll position.
+- TV Manager is intentionally unchanged. No package analysis, permissions, profiles, or system actions are modified.
+
+Validation status at this checkpoint: source changes and unit-test updates are on `ui/tv-ui-polish-v0.9.13`. Earlier Android CI runs do not cover the final Home/screensaver token split and require a fresh gate. Signed Release and physical TV validation are not yet complete. Do not treat source implementation as physical acceptance.
 
 ## 4. Test coverage inventory
 
@@ -195,10 +212,10 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Validation: source tests, Android Lint, Debug build and CI are pending for the final branch head. No physical TV validation is implied.
 
 
-### UIA-13 — Launcher Settings information architecture and Appearance — IN PROGRESS
+### UIA-13 — Launcher Settings information architecture and Appearance — IMPLEMENTED IN v0.9.12; REFINEMENT IN v0.9.13
 - Owner request (2026-12-18): remove Overview and Diagnostics navigation tabs; remove unrelated tvOS scene presets from Appearance; make Appearance the single place for theme, wallpaper, carousel and Dock settings.
-- New navigation: Appearance, Screensaver, Apps, TV Manager, About. Diagnostics implementation is not deleted from the codebase; only its unnecessary top-level settings tab is removed.
-- Appearance contents: Light/Dark/Automatic theme; separate day/night wallpaper selectors; per-wallpaper include/exclude from carousel; per-theme carousel on/off; interval choices exactly 1, 5, 10, 30, 60 minutes; Dock width and height controls.
+- The v0.9.12 navigation has Appearance, Screensaver, Apps, TV Manager and About. The v0.9.13 refinement removes the separate Screensaver entry and places its timeout/Dream Service settings inside Appearance, leaving four navigation entries: Appearance, Apps, TV Manager and About. Diagnostics implementation remains untouched.
+- Appearance contains Light/Dark/Automatic theme; separate day/night wallpaper selectors; per-wallpaper carousel inclusion; per-theme carousel on/off; interval choices exactly 1, 5, 10, 30, 60 minutes; Dock width/height controls; and now screensaver timeout/Dream Service settings.
 - Legacy wallpaper carousel preferences default to all ten day/night photos enabled. At least one photo per theme must remain eligible; rotation skips excluded images.
 - Remove tvOS scene preset picker and the separate Dock navigation page; retain underlying scene/photo engine and wallpaper cache because the photo renderer still depends on them.
 - Preserve DPAD focus graph, nested page return targets, settings persistence and all existing app/TV Manager/screensaver functions.

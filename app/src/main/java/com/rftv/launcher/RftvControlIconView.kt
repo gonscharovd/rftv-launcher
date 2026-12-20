@@ -90,15 +90,26 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
     }
 
     private fun drawSettings(c: Canvas) {
-        c.drawCircle(32f, 32f, 10f, paint)
-        for (angle in 0..7) {
-            val radians = Math.toRadians(angle * 45.0)
-            val x1 = (32 + 15 * kotlin.math.cos(radians)).toFloat()
-            val y1 = (32 + 15 * kotlin.math.sin(radians)).toFloat()
-            val x2 = (32 + 23 * kotlin.math.cos(radians)).toFloat()
-            val y2 = (32 + 23 * kotlin.math.sin(radians)).toFloat()
-            c.drawLine(x1, y1, x2, y2, paint)
+        // A continuous cog silhouette reads as Settings rather than a sunburst.
+        val gear = Path()
+        for (tooth in 0 until 8) {
+            val center = tooth * 45.0
+            val points = listOf(
+                -16.0 to 19f,
+                -10.0 to 25f,
+                10.0 to 25f,
+                16.0 to 19f
+            )
+            points.forEachIndexed { index, point ->
+                val angle = Math.toRadians(center + point.first)
+                val x = (32.0 + kotlin.math.cos(angle) * point.second).toFloat()
+                val y = (32.0 + kotlin.math.sin(angle) * point.second).toFloat()
+                if (tooth == 0 && index == 0) gear.moveTo(x, y) else gear.lineTo(x, y)
+            }
         }
+        gear.close()
+        c.drawPath(gear, paint)
+        c.drawCircle(32f, 32f, 9f, paint)
     }
 
     private fun drawWeather(c: Canvas) {

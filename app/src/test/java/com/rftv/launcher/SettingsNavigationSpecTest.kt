@@ -7,12 +7,20 @@ import org.junit.Test
 class SettingsNavigationSpecTest {
     @Test
     fun everySettingsSectionHasAnIcon() {
-        assertEquals(5, SettingsNavigationSpec.SECTION_GLYPHS.size)
+        assertEquals(4, SettingsNavigationSpec.SECTION_GLYPHS.size)
     }
 
     @Test
     fun missingFutureGlyphUsesSafeFallbackInsteadOfThrowing() {
         assertEquals("•", SettingsNavigationSpec.glyphFor(5))
+    }
+
+    @Test
+    fun visibleSectionsKeepTheirExpectedGlyphs() {
+        assertEquals("◉", SettingsNavigationSpec.glyphFor(0))
+        assertEquals("▦", SettingsNavigationSpec.glyphFor(1))
+        assertEquals("▤", SettingsNavigationSpec.glyphFor(2))
+        assertEquals("ⓘ", SettingsNavigationSpec.glyphFor(3))
     }
 
     @Test
