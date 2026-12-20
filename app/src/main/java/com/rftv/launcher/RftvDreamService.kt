@@ -30,6 +30,8 @@ import java.util.concurrent.Future
 class RftvDreamService : DreamService() {
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
+    private val pendingWallpaperLock = Any()
+    private val pendingWallpaperBitmaps = PendingResourceRegistry<Bitmap>()
     private var refreshFuture: Future<*>? = null
     private var root: FrameLayout? = null
     private var wallpaper: ImageView? = null
@@ -90,6 +92,7 @@ class RftvDreamService : DreamService() {
         handler.removeCallbacksAndMessages(null)
         refreshFuture?.cancel(true)
         refreshFuture = null
+        drainPendingWallpaperBitmaps()
         releaseScreenResources()
         if (sessionAcquired) ScreensaverSession.release()
         sessionAcquired = false
@@ -97,9 +100,11 @@ class RftvDreamService : DreamService() {
     }
 
     override fun onDestroy() {
+        dreaming = false
         handler.removeCallbacksAndMessages(null)
         refreshFuture?.cancel(true)
         refreshFuture = null
+        drainPendingWallpaperBitmaps()
         releaseScreenResources()
         executor.shutdownNow()
         if (sessionAcquired) ScreensaverSession.release()
@@ -297,7 +302,7 @@ class RftvDreamService : DreamService() {
         renderDashboard(ScreensaverDashboardRepository.readCached(this))
         refreshFuture?.cancel(true)
         refreshFuture = executor.submit {
-            val dashboard = ScreensaverDashboardRepository.load(this)
+            val dashboard = ScreensaverDashboardRepository.load(applicationContext)
             if (!dreaming || Thread.currentThread().isInterrupted) return@submit
             val imageFile = if (refreshWallpaper) activeHomeWallpaperFile() else null
             val blurred = imageFile?.let { file ->
@@ -316,20 +321,55 @@ class RftvDreamService : DreamService() {
                     result
                 }
             }
-            handler.post {
+            postRefreshResult(blurred, dashboard)
+        }
+    }
+
+    /**
+     * Tracks a decoded image until its main-thread delivery either transfers ownership
+     * to the ImageView or the dream stops and drains undelivered resources.
+     */
+    private fun postRefreshResult(
+        bitmap: Bitmap?,
+        dashboard: ScreensaverDashboardRepository.Snapshot
+    ) {
+        synchronized(pendingWallpaperLock) {
+            if (!dreaming) {
+                bitmap?.takeIf { !it.isRecycled }?.recycle()
+                return
+            }
+            val resources = listOfNotNull(bitmap)
+            // A failed registration means another delivery already owns this identity.
+            // Leave it to that owner rather than recycling a resource it may still use.
+            if (resources.isNotEmpty() && !pendingWallpaperBitmaps.registerAll(resources)) return
+            val posted = handler.post {
+                val ownsBitmap = resources.isEmpty() || synchronized(pendingWallpaperLock) {
+                    pendingWallpaperBitmaps.takeAll(resources)
+                }
+                if (!ownsBitmap) return@post
                 if (!dreaming) {
-                    blurred?.recycle()
+                    resources.forEach { if (!it.isRecycled) it.recycle() }
                     return@post
                 }
-                if (blurred != null) {
-                    val previous = wallpaper?.drawable
-                    wallpaper?.setImageBitmap(blurred)
-                    if (previous is android.graphics.drawable.BitmapDrawable) {
-                        val old = previous.bitmap
-                        if (old !== blurred && !old.isRecycled) old.recycle()
-                    }
+                if (bitmap != null) {
+                    // Replacing the drawable drops View ownership of the old bitmap.
+                    // Do not recycle it here: the renderer may still be using its last frame.
+                    wallpaper?.setImageBitmap(bitmap)
                 }
                 renderDashboard(dashboard)
+            }
+            if (!posted && resources.isNotEmpty() &&
+                pendingWallpaperBitmaps.takeAll(resources)
+            ) {
+                resources.forEach { if (!it.isRecycled) it.recycle() }
+            }
+        }
+    }
+
+    private fun drainPendingWallpaperBitmaps() {
+        synchronized(pendingWallpaperLock) {
+            pendingWallpaperBitmaps.drain().forEach { bitmap ->
+                if (!bitmap.isRecycled) bitmap.recycle()
             }
         }
     }

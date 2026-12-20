@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
+import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -31,6 +32,7 @@ class ScreensaverActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(4)
     private val refreshing = AtomicBoolean(false)
+    private val dashboardRequestGeneration = RequestGeneration()
     private var dashboardFuture: Future<*>? = null
     private var wallpaperFuture: Future<*>? = null
     @Volatile private var pendingWallpaperBitmap: Bitmap? = null
@@ -94,6 +96,7 @@ class ScreensaverActivity : Activity() {
 
     override fun onPause() {
         alive = false
+        dashboardRequestGeneration.invalidate()
         dashboardFuture?.cancel(true)
         dashboardFuture = null
         wallpaperFuture?.cancel(true)
@@ -107,6 +110,7 @@ class ScreensaverActivity : Activity() {
 
     override fun onDestroy() {
         alive = false
+        dashboardRequestGeneration.invalidate()
         handler.removeCallbacksAndMessages(null)
         dashboardFuture?.cancel(true)
         wallpaperFuture?.cancel(true)
@@ -370,23 +374,37 @@ class ScreensaverActivity : Activity() {
 
     private fun loadDashboard(force: Boolean = false) {
         if (!refreshing.compareAndSet(false, true)) return
-        if (!force && ScreensaverDashboardRepository.isFresh(this)) {
+        if (!force && ScreensaverDashboardRepository.isFresh(applicationContext)) {
             renderDashboard(readCachedDashboard())
             refreshing.set(false)
             return
         }
+        val generation = dashboardRequestGeneration.next()
+        // The worker needs only application-scoped data and a weak route back to the UI.
+        val appContext = applicationContext
+        val requestGeneration = dashboardRequestGeneration
+        val refreshState = refreshing
+        val mainHandler = handler
+        val activityReference = WeakReference(this)
         dashboardFuture = io.submit {
             try {
-                val next = ScreensaverDashboardRepository.load(this, force)
-                handler.post {
-                    if (alive && !isFinishing) renderDashboard(next)
+                val next = ScreensaverDashboardRepository.load(appContext, force)
+                if (Thread.currentThread().isInterrupted ||
+                    !requestGeneration.isCurrent(generation)
+                ) return@submit
+                mainHandler.post {
+                    val activity = activityReference.get() ?: return@post
+                    if (requestGeneration.isCurrent(generation) && activity.alive && !activity.isFinishing) {
+                        activity.renderDashboard(next)
+                    }
                 }
             } catch (interrupted: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (error: Exception) {
                 android.util.Log.w("RFTVScreensaver", "Dashboard refresh failed", error)
             } finally {
-                refreshing.set(false)
+                // A cancelled older request must not clear the in-flight state of its successor.
+                if (requestGeneration.isCurrent(generation)) refreshState.set(false)
             }
         }
     }
