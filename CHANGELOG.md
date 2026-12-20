@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.9.16 (2026-12-20) — release candidate
-- Hardened manual Screensaver wallpaper Bitmap delivery: decoded images are registered before main-thread posting and drained safely on pause/destroy, preventing a lifecycle race from stranding a pending bitmap when callbacks are removed.
-- Added a concurrent ownership regression test for delivery-versus-teardown.
-- No UI, navigation, wallpaper selection, screensaver content, OTA contract, dependencies, SDK levels or signing configuration changed.
-- Release candidate only. Stable publication is gated on merged-main CI, signed APK identity/checksum/certificate verification and Publisher success.
+## 0.9.16 (2026-12-20) — stable Release
+- [Stable Release v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16), versionCode 28; `draft=false`, `prerelease=false`.
+- Fixed a confirmed ScreensaverActivity pending-Bitmap ownership race during pause/destroy. Pending wallpaper results are tracked until UI delivery or lifecycle drain; stale requests are invalidated with RequestGeneration.
+- Added one concurrent JVM regression test for delivery-versus-teardown ownership.
+- APK: `com.rftv.launcher`, versionName `0.9.16`, versionCode `28`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent (no native libraries), APK Signature Scheme v2; 9,707,027 bytes.
+- APK SHA-256: `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`.
+- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (matches the established permanent Release signing certificate).
+- PR CI `50633339515`, Main CI `50633588403` and Publisher `50633893637` succeeded. Publisher verified the Release APK asset digest and size against the signed CI artifact and published all four assets.
+- No UI, navigation, wallpaper selection/content, screensaver concept, OTA contract, dependencies, SDK levels or signing configuration changed. Physical Sber acceptance remains pending.
 
 
 ## 0.9.15 (2026-12-20) — stable Release
@@ -27,7 +31,7 @@
 
 ## Unreleased
 
-- No new application changes are currently queued. The owner has paused physical installation/testing of v0.9.15.
+- No new application changes are currently queued. Stable v0.9.16 is ready for physical acceptance on Sber; installation and feedback are pending.
 - Independent source-level audit findings and deferred cleanup recommendations are recorded in `docs/UI_AUDIT.md`. No production code was changed by the audit.
 
 ## 0.9.7 (2026-12-18) — stable Release

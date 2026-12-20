@@ -1,6 +1,6 @@
 # RFTV Launcher
 
-**Current stable release: [0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15) · versionCode 27 · 9,695,883 bytes.** Signed APK SHA-256: `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Physical acceptance on the target Sber TV is pending; see [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+**Current stable release: [0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16) · versionCode 28 · 9,707,027 bytes.** Signed APK SHA-256: `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Physical acceptance on the target Sber TV is pending; see [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
 
 A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direction.
 
@@ -16,7 +16,7 @@ The screensaver is available from Control Center and, where supported by firmwar
 
 TV Manager is retained as an existing, lower-priority subsystem. Do not expand it while the primary launcher work is in progress. Its future safety requirements are documented in [TV_MANAGER.md](TV_MANAGER.md).
 
-## Implemented features (stable v0.9.15)
+## Implemented features (stable v0.9.16)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
 - Home screen with five layered photographic scenes, a glass clock/date composited between background and transparent foreground layers, compact weather status pill, five-day forecast overlay and Control Center entry point.
@@ -61,7 +61,7 @@ gradle --no-daemon assembleDebug
 
 Debug APK: app/build/outputs/apk/debug/app-debug.apk
 
-Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.15 uses versionCode 27. Its signed APK is 9,695,883 bytes with SHA-256 `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
+Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.16 uses versionCode 28. Its signed APK is 9,707,027 bytes with SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
 
 GitHub Actions builds pushes to main and feature/** branches and pull requests targeting main.
 

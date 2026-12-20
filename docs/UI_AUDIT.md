@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `a78b9e050ad301d24adf3e78d4f10993ed36aae8` after PR #100. PR CI `50631825331` completed SUCCESS (Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets); Main CI `50632137012` completed SUCCESS (Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets, signed Release APK verification). Publisher `50632370893` completed SUCCESS with all publication steps skipped because v0.9.15/versionCode27 is already current. No new Release/OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `aa8bbef389f5c749818068c0e8156397b75d230f` after PR #102. PR CI `50633339515` and Main CI `50633588403` completed SUCCESS (Unit Tests, Android Lint, Debug Build/metadata, 20 wallpapers, 9 scenes, signed Release APK verification). Publisher `50633893637` completed SUCCESS and published stable v0.9.16/versionCode28. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -493,3 +493,36 @@ This audit changed no screen layout, visual tokens, DPAD navigation or user-visi
 - HTTP timeout/response limits and fallback behavior remain. Interruption checks are added around response and stream-read operations; a currently blocking socket read can still wait until the existing read timeout. No live network failure or offline device test was run.
 - PR #100 CI `50631825331`: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper asset checks — SUCCESS. Signed Release job was skipped on PR. Main CI `50632137012` and Publisher `50632370893` both completed SUCCESS; Release publication was skipped because v0.9.15/versionCode27 remains current.
 - Added 6 JVM tests for dashboard source scheduling and the shared request gate. No instrumented Activity/Handler or actual HTTP integration tests. No UI, remote-control, OTA, settings, TV Manager, wallpaper content or Release signing changes. No physical Sber acceptance or performance/network traffic measurements.
+
+
+## 15. Full Regression Audit & Release Preparation — PR #102 / v0.9.16
+
+### Screensaver lifecycle finding
+
+- **Confirmed source-level race:** `ScreensaverActivity.loadCurrentWallpaper()` stored a decoded Bitmap in a single pending field and posted a Handler callback. During `onPause`, the field could be checked/recycled before the worker assigned it, and the callback queue was then cleared. Depending on interleaving, a pending bitmap could remain without an explicit owner until another lifecycle event. This was not an observed device crash or measured leak; it was a source-level ownership race.
+- **Fix in PR #102:** reuse `PendingResourceRegistry<Bitmap>` with a shared lifecycle lock. Workers register the decoded result before posting; the delivery callback claims it before `ImageView.setImageBitmap`; onPause/onDestroy drain unclaimed resources. `RequestGeneration` invalidates stale wallpaper work on pause/destroy, and `alive` is volatile because worker code now reads it.
+- Added one concurrent JVM test for delivery-versus-teardown ownership. Existing registry tests and RequestGeneration tests provide the rest of the abstraction coverage. These are JVM tests, not Android Handler/BitmapFactory/Activity instrumentation.
+
+### Regression source review
+
+- Home: checked lifecycle scheduling of clock/weather/carousel, cached wallpaper rendering, async photo/scene and Dock blur ownership; no new source-level defect selected.
+- Dock/catalog: checked asynchronous installed-app inventory, cached launch intents/icons, package-change refresh and existing focus restoration policies; no new source-level defect selected.
+- Control Center: checked explicit four-row/two-column focus graph, initial Wi-Fi focus, DPAD movement, close/back path and restoration of the previous focus target.
+- Settings: checked current four-section navigation (Appearance, Apps, TV Manager, System/OTA), nested-panel return tags, sidebar/detail scroll restoration and first-focusable routing. Removed Overview/Diagnostics tabs remain absent.
+- Screensaver: checked manual Activity and system DreamService mutual exclusion, pause/stop cancellation, refresh scheduling, cached dashboard rendering, key dismissal and pending bitmap ownership. Physical StarOS DreamService behavior remains unverified.
+- OTA: source-reviewed stable-release lookup, draft/prerelease rejection, asset name, SHA-256, package/version monotonicity, installed-certificate comparison, native ABI guard, 250 MiB cap, installer session and permission-return path. OTA implementation/contract was not modified.
+- TV Manager: reviewed package classification, hard protection policy, manual preview and snapshot/rollback paths. No packages were disabled or modified during this audit; the real Sber/OEM dependency graph still requires read-only physical validation.
+
+### CI and Release verification
+
+- PR #102 CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper and 9 scene asset checks. Main CI `50633588403` SUCCESS: same source checks plus signed Release APK verification.
+- Stable Release [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16) published by Publisher `50633893637`, `draft=false`, `prerelease=false`.
+- APK: package `com.rftv.launcher`, versionName `0.9.16`, versionCode `28`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), v2 signature. Size `9,707,027` bytes; SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`.
+- Permanent signing certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher compared the GitHub `app-release.apk` asset digest and size against the signed CI artifact; both matched exactly. All four expected assets are present.
+
+### Limitations / physical acceptance
+
+- No screenshots or emulator/device sessions were available for visual review. DPAD/OK/Back behavior was inspected in source but not physically exercised.
+- No Android instrumented tests for Handler, BitmapFactory, renderer or Activity lifecycle. No DNS/offline/HTTP interruption test on Sber. No heap/RAM/FPS/frame pacing/network traffic/latency measurements.
+- CI verifies compilation, lint, test abstractions, resources and APK identity/signature; it cannot establish real StarOS/OEM behavior. Physical Sber acceptance remains outstanding.
+- No UI, visual tokens, settings, DPAD behavior, wallpaper list, TV Manager operation, OTA contract, dependencies, SDK levels or signing configuration changed.

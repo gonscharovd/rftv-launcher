@@ -4,15 +4,15 @@
 
 ## Текущее состояние
 
-- Актуальный main после слияния PR #100: `a78b9e050ad301d24adf3e78d4f10993ed36aae8`.
-- PR #100 CI `50631825331` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks. Signed Release job штатно skipped на PR.
-- Main CI `50632137012` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Publisher `50632370893` завершился SUCCESS, все Release publication steps skipped: v0.9.15/versionCode27 уже актуален. Новый Release/OTA не создавался.
+- Актуальный main после слияния PR #102: `aa8bbef389f5c749818068c0e8156397b75d230f`.
+- PR #102 CI `50633339515` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper/9 scene checks. Signed Release job штатно skipped на PR.
+- Main CI `50633588403` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper/9 scene checks и Signed Release APK verification. Publisher `50633893637` завершился SUCCESS: stable v0.9.16 опубликован, все 4 Release assets проверены на совпадение APK SHA-256 и размера.
 - PR #93 Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS. После PR #94 Main CI `50623244247` и Publisher `50623569570` также SUCCESS; Publisher пропустил публикацию, так как v0.9.15/versionCode27 уже актуален.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
-- Последний stable Release: [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27. APK/подпись/хэш зафиксированы в release audit; новый APK не создавался.
+- Последний stable Release: [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16), versionName `0.9.16`, versionCode `28`. APK: 9,707,027 bytes; SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`; v2 signature; постоянный certificate SHA-256 совпадает.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Физическая приёмка v0.9.15 на Sber SDX-50U4123B приостановлена владельцем. Не запрашивать установку/тестирование до его возвращения.
+- Физическая приёмка v0.9.16 на Sber SDX-50U4123B ожидает установки и обратной связи владельца. Автоматические CI/Release проверки не считаются физической приёмкой.
 - Техническая очистка PR #88 слита в main. PR CI `50614154687` и Main CI `50614385132` завершились SUCCESS; Main CI проверил подписанный Release APK. Feature branch закрыта.
 - Main CI после PR #90 (`50616776000`) завершился SUCCESS: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper checks и signed Release APK verification. Подписанный APK был собран и проверен как CI-артефакт, но GitHub Release/OTA не запускались.
 - PR #92 с безопасным удалением неиспользуемого helper и source-level runtime audit слит в main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`. PR CI `50619651488`, Main CI `50619937628` — SUCCESS; Publisher `50620230891` SUCCESS, публикация Release штатно skipped, поскольку v0.9.15/versionCode27 уже актуален. Открытый исторический PR #15 не изменялся и не включается в эту работу.
@@ -546,3 +546,17 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Проверенные источники: Open-Meteo → MET Norway → wttr.in для погоды; CBR XML и два RSS feed для заставки; локальные SharedPreferences caches. OTA проверка/скачивание остаётся отдельным user-triggered flow с timeout, size cap, SHA-256 и certificate verification; OTA код не менялся. Wallpaper network cancellation из PR #96 не менялся.
 - Не менялись UI, дизайн, частота пользовательского обновления, содержимое данных, настройки, TV Manager, OTA contract, SDK, ABI, dependencies, executor count и release signing. Стабильный Release остаётся v0.9.15/versionCode27; новый Release/OTA не создавался.
 - Нет реальных сетевых интеграционных тестов, Android instrumented tests, DNS/offline simulation на устройстве или физической проверки Sber. JVM tests подтверждают policy/gate, но не поведение реальных HttpURLConnection при сетевых сбоях. RAM/latency/network traffic не измерялись.
+
+
+## Завершённая задача — Full Regression Audit & Release Preparation v0.9.16 (2026-12-20)
+
+- PR #101 documentation-only merged; Main CI `50633021766` and Publisher `50633317781` succeeded. The Publisher correctly skipped publication because v0.9.15/code27 was still current.
+- PR #102 merged into main as `aa8bbef389f5c749818068c0e8156397b75d230f`.
+- Confirmed lifecycle race in `ScreensaverActivity`: a decoded wallpaper Bitmap could be posted between lifecycle cancellation and Handler callback removal, leaving no explicit owner while the Activity remained paused. Replaced the single pending Bitmap field with `PendingResourceRegistry`, guarded registration/drain/transfer with a shared lock, invalidated stale wallpaper requests on pause/destroy with `RequestGeneration`, and made `alive` volatile for worker visibility. The View receives ownership only after the delivery callback claims the resource.
+- Added one concurrent JVM regression test proving delivery and teardown cannot both claim the same pending resource. Existing `RequestGenerationTest` covers invalidation; `PendingResourceRegistryTest` now covers four ownership scenarios.
+- PR CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata and all 20 wallpaper/9 scene checks. Main CI `50633588403` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata/assets and Signed Release APK verification.
+- Signed APK: `com.rftv.launcher`, versionName `0.9.16`, versionCode `28`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2. APK size `9,707,027` bytes; SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`. Permanent signing certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Publisher `50633893637` SUCCESS. Stable [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16) published (`draft=false`, `prerelease=false`). Release `app-release.apk` digest and size match the signed CI artifact; all four assets (`app-release.apk`, `.sha256`, `apk-metadata.txt`, `signature.txt`) are present and verified.
+- Source review also covered Home lifecycle/weather, wallpaper/cache use, Dock/catalog focus restoration, Control Center's 4×2 explicit focus graph, Settings section navigation, screensaver Activity and DreamService, OTA verification/install flow, and TV Manager protected-package/rollback policies. No other source-level defect was selected for change.
+- No UI, DPAD behavior, settings, TV Manager operations, wallpaper list/content, network cadence, OTA contract, dependency, SDK, ABI or signing configuration changed. No user data was changed. No Debug APK installed on TV.
+- Limitations: no automated screenshot/DPAD/device UI suite, no Android instrumented tests for Activity/Handler/BitmapFactory, no actual offline/DNS/HTTP-failure simulation on device, no heap/frame pacing/network/latency measurements. Physical Sber acceptance remains pending owner installation and feedback.
