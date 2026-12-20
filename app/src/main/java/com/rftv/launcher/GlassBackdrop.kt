@@ -34,7 +34,7 @@ internal object GlassBackdrop {
             )
             val pixels = IntArray(width * height)
             output.getPixels(pixels, 0, width, 0, 0, width, height)
-            output.setPixels(blurPixels(pixels, width, height, safeRadius, safePasses), 0, 0, width, 0, 0, width, height)
+            output.setPixels(blurPixels(pixels, width, height, safeRadius, safePasses), 0, width, 0, 0, width, height)
             return output
         } catch (failure: Throwable) {
             if (!output.isRecycled) output.recycle()
