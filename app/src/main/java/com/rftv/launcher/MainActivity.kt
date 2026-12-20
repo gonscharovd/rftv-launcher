@@ -1418,7 +1418,6 @@ class MainActivity : Activity() {
         // Clock/date share the weather pill's top alignment and 66-unit height.
         top.removeViewAt(0)
         top.addView(timeRow, 0, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT), 1f))
-        top.bringToFront()        // Keep the clock and weather controls above the transparent scene foreground.
         top.bringToFront()
         applyWallpaper()
 
