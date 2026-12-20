@@ -4431,7 +4431,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showTvPackageDetails(app: ApplicationInfo, returnToManual: Boolean = false) {
+    private fun showTvPackageDetails(app: ApplicationInfo) {
         val packageInfo = try {
             packageManager.getPackageInfo(
                 app.packageName,
@@ -4549,7 +4549,7 @@ class MainActivity : Activity() {
                     })
                 }
             }
-            body.addView(glassButton(if (returnToManual) "Назад" else "Назад") {
+            body.addView(glassButton("Назад") {
                 navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
         }
@@ -4851,7 +4851,7 @@ class MainActivity : Activity() {
                         contentDescription = "Подробности пакета $label"
                         setOnClickListener {
                             tvManagerFocusPackage = app.packageName
-                            navigateToNestedPanel({ showTvManualCleanup() }) { showTvPackageDetails(app, returnToManual = true) }
+                            navigateToNestedPanel({ showTvManualCleanup() }) { showTvPackageDetails(app) }
                         }
                     }
                     val detailView = TextView(this).apply {
