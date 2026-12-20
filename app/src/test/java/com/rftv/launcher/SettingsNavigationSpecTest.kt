@@ -19,7 +19,7 @@ class SettingsNavigationSpecTest {
     fun visibleSectionsKeepTheirExpectedIcons() {
         assertEquals("theme", SettingsNavigationSpec.iconFor(0))
         assertEquals("apps", SettingsNavigationSpec.iconFor(1))
-        assertEquals("tv", SettingsNavigationSpec.glyphFor(2))
+        assertEquals("tv", SettingsNavigationSpec.iconFor(2))
         assertEquals("info", SettingsNavigationSpec.glyphFor(3))
     }
 
