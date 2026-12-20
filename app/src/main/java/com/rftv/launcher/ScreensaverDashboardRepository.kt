@@ -196,7 +196,7 @@ internal object ScreensaverDashboardRepository {
     private fun fetchWeather(context: Context): String {
         val weather = RftvWeatherRepository.load(context, force = false)
         return "${weather.temperature}° · ${RftvWeatherRepository.weatherDescription(weather.code)}" +
-            "\nОщущ. ${weather.feelsLike}° · ${weather.wind} ${weather.windUnit}"
+            "\nОщущ. ${weather.feelsLike}° · ветер ${weather.wind} ${weather.windUnit}"
     }
 
     private fun fetchRates(): String {
