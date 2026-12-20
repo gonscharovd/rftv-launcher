@@ -164,9 +164,6 @@ val packageWallpapers by tasks.registering {
     }
 }
 
-tasks.named("preBuild")    }
-}
-
 tasks.named("preBuild").configure {
     dependsOn(packageWallpapers)
 }

@@ -180,19 +180,6 @@ internal object ScreensaverDashboardRepository {
         }
     }
 
-    internal fun weatherDescription(code: Int): String = when (code) {
-        0 -> "Ясно"
-        1, 2 -> "Переменная облачность"
-        3 -> "Облачно"
-        45, 48 -> "Туман"
-        in 51..67 -> "Дождь"
-        in 71..77 -> "Снег"
-        in 80..82 -> "Ливень"
-        in 85..86 -> "Снегопад"
-        95, 96, 99 -> "Гроза"
-        else -> "Погодные условия"
-    }
-
     private fun fetchWeather(context: Context): String {
         val weather = RftvWeatherRepository.load(context, force = false)
         return "${weather.temperature}° · ${RftvWeatherRepository.weatherDescription(weather.code)}" +
