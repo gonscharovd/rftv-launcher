@@ -43,7 +43,7 @@
 - Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Cleanup PR #88 is merged into main `93a9bee844bebc04b994438d174e318587c7a091`: 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing removed (212 lines), DreamService wallpaper/view references cleared on stop/destroy, and concurrent ScreensaverSession test added.
 - MainActivity is 5,080 lines after the cleanup; no wholesale extraction or UI changes were made. PR CI `50614154687` and Main CI `50614385132` passed; Main CI verified a signed Release APK, but no GitHub Release or OTA update was published.
 - Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
-- Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. Stale blur queue handling is being addressed in feature branch `perf/coalesce-glass-blur-v0.9.15`; no thread/heap reduction is claimed without measurements.
+- Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. Feature branch `perf/coalesce-glass-blur-v0.9.15` implements per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup; CI on the latest head is pending. No thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
 
 ## Next work
