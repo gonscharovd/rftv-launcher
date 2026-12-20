@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после технического cleanup PR #88: `93a9bee844bebc04b994438d174e318587c7a091`. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после документационного PR #89: `49d8793b0c6b41f229eef1083c922f14899bf77f`. Main CI `50614914928` завершился SUCCESS, включая проверку подписанного Release APK. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -43,14 +43,16 @@
 - Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Cleanup PR #88 is merged into main `93a9bee844bebc04b994438d174e318587c7a091`: 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing removed (212 lines), DreamService wallpaper/view references cleared on stop/destroy, and concurrent ScreensaverSession test added.
 - MainActivity is 5,080 lines after the cleanup; no wholesale extraction or UI changes were made. PR CI `50614154687` and Main CI `50614385132` passed; Main CI verified a signed Release APK, but no GitHub Release or OTA update was published.
 - Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
-- Risks: duplicate screensaver presentation code, stale queued blur jobs, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. No thread/heap reduction is claimed without measurements.
+- Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. Stale blur queue handling is being addressed in feature branch `perf/coalesce-glass-blur-v0.9.15`; no thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
 
 ## Next work
 
-1. Owner is taking a pause; do not request OTA installation or physical tests until they return.
-2. On return, continue physical v0.9.15 acceptance, then full visual/DPAD/screensaver review. TV Manager remains deferred.
-3. Do not infer physical performance, OEM source switching or focus behavior from source code.
+1. Current feature branch `perf/coalesce-glass-blur-v0.9.15` introduces per-target latest-task cancellation for overlay/Dock/Home blur while retaining one worker; it is awaiting PR CI. Review the final diff and CI before merge.
+2. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
+3. Owner is taking a pause; do not request OTA installation or physical tests until they return.
+4. On return, continue physical v0.9.15 acceptance, then full visual/DPAD/screensaver review. TV Manager remains deferred.
+5. Do not infer physical performance, OEM source switching or focus behavior from source code.
 
 ## Boundaries
 
