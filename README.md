@@ -12,7 +12,7 @@ The intended Home composition is now shipped in v0.9.6: five layered photographi
 
 Weather belongs beside the clock. The city and provider configuration must be changeable; neither is to remain permanently hard-coded. The Dock contains favourites and an All Apps entry. All Apps opens an app grid over a full-screen blurred backdrop. The gear opens Control Center over a full-screen blurred backdrop. Settings use tvOS-style left navigation and a right content pane, preserving focus when entering and leaving nested screens.
 
-The screensaver is available from Control Center and, where supported by firmware, as Android DreamService. It shows clock/date, weather, CBR currency rates and Russia/world news. Clock position must drift slowly to reduce burn-in. Any remote key must dismiss the manual and system screensaver paths where the platform delivers key events.
+The screensaver is available from Control Center and, where supported by firmware, as Android DreamService. It shows clock/date, weather, CBR currency rates and Russia/world news. Burn-in clock drift is a desired requirement but is not implemented yet. Any remote key should dismiss the manual and system screensaver paths where the platform delivers key events.
 
 TV Manager is retained as an existing, lower-priority subsystem. Do not expand it while the primary launcher work is in progress. Its future safety requirements are documented in [TV_MANAGER.md](TV_MANAGER.md).
 
@@ -31,7 +31,8 @@ TV Manager is retained as an existing, lower-priority subsystem. Do not expand i
 - Existing RFTV TV Manager code provides package inventory/analysis and Shizuku-backed reversible package operations. Further TV Manager development is deferred behind the launcher priorities; physical Shizuku validation has not been performed.
 - Remote-control focus states and large TV-friendly controls, including 44dp Settings navigation targets and a responsive Settings sidebar.
 - Photo wallpaper clock contrast adapts to the luminance behind the clock; layered scenes retain their dedicated glass textures.
-- Glass panels reveal more of the blurred wallpaper through translucent surfaces and restrained backdrop saturation.\n- All Apps uses a responsive icon grid over a full-screen blurred Home snapshot; Control Center also blurs the full-screen snapshot while remaining a right-side panel.\n- Settings include a local Diagnostics screen with the last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes, Java/native heap deltas and device/build details. Data is held in a process-memory ring buffer only; it is not written to disk and requires no new permissions.
+- Glass panels reveal more of the blurred wallpaper through translucent surfaces and restrained backdrop saturation.
+- All Apps uses a responsive icon grid over a full-screen blurred Home snapshot; Control Center also blurs the full-screen snapshot while remaining a right-side panel.\n- Settings include a local Diagnostics screen with the last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes, Java/native heap deltas and device/build details. Data is held in a process-memory ring buffer only; it is not written to disk and requires no new permissions.
 - Manual screensaver dashboard uses the active Home wallpaper with a blurred backdrop, clock, CBR currency rates, current weather, and separate Russia/World RSS columns. Android DreamService also uses the active Home wallpaper. Burn-in prevention by slow clock movement is not implemented.
 
 ## Target device
