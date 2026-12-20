@@ -155,7 +155,7 @@ internal object RftvDesignSystem {
         const val HOME_DATE_TEXT = 0xE8FFFFFF.toInt()
         const val HOME_DATE_SHADOW = 0x99000000.toInt()
         const val DOCK_BACKDROP_TINT = 0x16070B10
-        const val LIGHT_DOCK_BACKDROP_TINT = 0x38D5DCE4
+        const val LIGHT_DOCK_BACKDROP_TINT = 0x60D5DCE4
         const val PANEL_BACKDROP_TINT = 0x38050B16
         const val OVERLAY_BACKDROP_TINT = 0x48050B16
         const val PANEL_BACKDROP_GRADIENT_START = 0x2008101E
