@@ -2238,7 +2238,7 @@ class MainActivity : Activity() {
                     else -> "Вход телевизора"
                 }
                 val state = try {
-                    manager.getInputState(input.id)
+                    manager?.getInputState(input.id) ?: TvInputManager.INPUT_STATE_DISCONNECTED
                 } catch (_: Exception) {
                     TvInputManager.INPUT_STATE_DISCONNECTED
                 }
