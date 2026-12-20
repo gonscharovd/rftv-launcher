@@ -342,7 +342,9 @@ internal object RftvWeatherRepository {
             connection.useCaches = true
             connection.setRequestProperty("User-Agent", "RFTV-Launcher/0.9 (Android TV; github.com/gonscharovd/rftv-launcher)")
             connection.setRequestProperty("Accept", "$accept, */*;q=0.5")
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Weather request cancelled")
             val status = connection.responseCode
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Weather request cancelled")
             check(status in 200..299) { "HTTP $status" }
             val bytes = ByteArrayOutputStream()
             connection.inputStream.use { input ->
