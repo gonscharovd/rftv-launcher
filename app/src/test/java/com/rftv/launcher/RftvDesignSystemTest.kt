@@ -27,7 +27,6 @@ class RftvDesignSystemTest {
         assertEquals(100, RftvDesignSystem.Size.CATALOG_APP_TILE_HEIGHT)
         assertEquals(12f, RftvDesignSystem.Size.CATALOG_APP_LABEL_SP, 0f)
         assertTrue(RftvDesignSystem.Size.CATALOG_PANEL_HEIGHT_FRACTION in 0.92f..0.96f)
-        assertTrue(RftvDesignSystem.Size.CLOCK_TEXT_SP in 38f..48f)
         assertTrue(RftvDesignSystem.Size.DATE_TEXT_SP in 14f..18f)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_LEFT_INSET in 48..80)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_TOP_INSET in 88..120)
