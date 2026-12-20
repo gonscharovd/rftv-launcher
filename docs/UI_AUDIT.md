@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `5e170dde7af6bc29e0acf9056ed3eb27a6641f35` after PR #106. PR CI `50648133591`, Main CI `50648490044` and Publisher `50648796080` completed SUCCESS. Stable v0.9.18/versionCode30 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
+Current confirmed base: `main` at `b5fcc600ee923e23bdbd9e05d3bc37ab4c67d048` after documentation-only PR #107. Main CI `50656170011` and Publisher `50656421552` completed SUCCESS; Publisher skipped publication because stable v0.9.18/versionCode30 remains current. Source baseline and implementation findings below remain based on PR #106. Stable v0.9.18/versionCode30 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
