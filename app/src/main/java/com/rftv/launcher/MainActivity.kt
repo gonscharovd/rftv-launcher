@@ -3432,8 +3432,17 @@ class MainActivity : Activity() {
                     if (focused && selectedIndex != index) renderSection(index)
                     else refreshNavigation()
                     if (focused) {
-                        val focusRect = Rect(0, 0, view.width, view.height)
-                        navigationScroll.post { navigationScroll.requestChildRectangleOnScreen(view, focusRect, true) }
+                        navigationScroll.post {
+                            val focusRect = Rect(0, 0, view.width, view.height)
+                            navigationScroll.offsetDescendantRectToMyCoords(view, focusRect)
+                            val visibleTop = navigationScroll.scrollY
+                            val visibleBottom = visibleTop + navigationScroll.height
+                            when {
+                                focusRect.top < visibleTop -> navigationScroll.scrollTo(0, focusRect.top.coerceAtLeast(0))
+                                focusRect.bottom > visibleBottom ->
+                                    navigationScroll.scrollTo(0, (focusRect.bottom - navigationScroll.height).coerceAtLeast(0))
+                            }
+                        }
                     }
                     RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
                 }
