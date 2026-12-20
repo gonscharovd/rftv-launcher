@@ -140,15 +140,17 @@ class LatestRequestTaskTest {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         val task = LatestRequestTask(worker, Executor { it.run() })
+        val submitReturned = CountDownLatch(1)
         try {
-            val before = System.nanoTime()
-            task.submit(
-                load = { started.countDown(); release.await(); "done" },
-                onResult = {}
-            )
-            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - before)
+            Thread {
+                task.submit(
+                    load = { started.countDown(); release.await(); "done" },
+                    onResult = {}
+                )
+                submitReturned.countDown()
+            }.start()
+            assertTrue("submit must return while PackageManager work is still running", submitReturned.await(1, TimeUnit.SECONDS))
             assertTrue(started.await(2, TimeUnit.SECONDS))
-            assertTrue("submit must not block for the worker", elapsedMs < 250L)
         } finally {
             release.countDown()
             task.close()
