@@ -1,5 +1,6 @@
 package com.rftv.launcher
 
+import android.content.Intent
 import android.service.dreams.DreamService
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
