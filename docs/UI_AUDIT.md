@@ -558,3 +558,30 @@ This audit changed no screen layout, visual tokens, DPAD navigation or user-visi
 - No Sber screenshot/visual comparison, DPAD/OK/Back device run, app-details uninstall/cache operation, system Dream selection or screensaver brightness measurement has been performed.
 - No Android instrumented tests for real Activity/DreamService/Window behavior. No OEM settings capability confirmation, offline OTA test, RAM/FPS/frame pacing or network measurement.
 - Physical Sber acceptance remains pending. CI and source review do not establish device behavior.
+
+
+## 17. Owner regression feedback — UI navigation and screensaver dashboard v0.9.18 (FEATURE BRANCH)
+
+Baseline: main `be8baa017936e3726b552263df472278c2aff37b`, stable v0.9.17. Feature branch: `ui/remote-screensaver-regression-v0.9.18`. This section records source changes under CI review; it is not a physical TV acceptance.
+
+### Confirmed source-level causes and implementation
+
+- **Dock still too sparse:** the tile width (82 design units), inner horizontal padding and DockWidthPolicy's independent width constants all contributed; reducing only the gap did not compact the actual icon layout. Branch reduces tile width to 68, inner padding to 2, gap/margins to zero, and synchronizes DockWidthPolicy. The final rightmost tile has an explicit self-link for DPAD_RIGHT, preventing focus from escaping to the Home settings action.
+- **All Apps actions:** catalog long-press reused an action list that exposed Dock-only reorder commands for favorites. The catalog menu now offers app details, favorite removal and hide/restore only; left/right reorder remains in Dock-specific actions.
+- **Glass/focus:** centralized `surface` and `glassSurface` builders halve surface-fill/highlight alpha while leaving text and strokes intact. Settings/Control Center focused backgrounds are transparent with the semantic outline; focused text uses the active theme's primary text color. A selected sidebar section uses a subtle selected fill without drawing the same outline as actual focus.
+- **Settings scrolling and hierarchy:** the geometric focus router previously moved focus but did not explicitly scroll the owning viewport. It now resolves the containing ScrollView, maps target bounds into its coordinates and scrolls the focused control fully into view. Sidebar focus requests visibility within its own scroll container. Back from nested Settings pages returns to Settings; Home routes to the launcher Home. The About/System section suppresses the redundant generic section card and duplicate title.
+- **Screensaver dismissal:** the manual Activity previously finished on every ACTION_DOWN. It now consumes passive input and finishes only for Back/Home. DreamService is interactive solely to receive keys and applies the same filter.
+- **Screensaver layout:** both renderers reduce the clock to 58 design SP, shift it within the left half of the top card, add a current-month Monday-first calendar and highlight today. The news region grows after removing the bottom hint. Weather is smaller and multiline; news uses fixed-height two-line headline cards and adds only as many complete cards as fit.
+- **Rates:** CBR JSON endpoint is attempted first, with official CBR XML as fallback; decimal values are formatted using Russian locale. Interrupted requests propagate cancellation rather than starting fallback I/O.
+- **News:** Google News topic feeds plus RIA/TASS for Russia and BBC Russian/DW for world are merged, deduplicated and limited to headlines. Cache/last-good values, 15-minute source TTL, 2 MiB response cap and cancellation remain. Activity refreshes on every open and every 15 minutes; DreamService forces refresh on session start and on its 15-minute cadence.
+
+### Tests and verification
+
+- Added tests for Russian currency formatting, headline suffix cleanup/deduplication/limit and multiple configured feeds per region.
+- Updated design-system tests for effective translucent alpha and theme-readable focus; updated DockWidthPolicy tests for compact tile dimensions.
+- Android CI, PR review, signed Release APK verification and physical Sber testing are pending. No claim is made that the sources are reachable from StarOS or that DPAD/screensaver behavior has been physically verified.
+
+### Safety and scope
+
+- No TV Manager package classification/operation code changed. No package disable/uninstall/data clear, user data reset, new permission/dependency, SDK/ABI/native change, OTA verification-contract change or signing-key change.
+- Version branch prepares v0.9.18/versionCode30; stable Release remains v0.9.17 until the full CI/signature/publisher gate passes.
