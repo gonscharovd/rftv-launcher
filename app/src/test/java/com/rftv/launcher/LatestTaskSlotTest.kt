@@ -58,7 +58,9 @@ class LatestTaskSlotTest {
         val slot = LatestTaskSlot(executor)
         val taskStarted = CountDownLatch(1)
         val taskInterrupted = CountDownLatch(1)
+        val allowWorkerToExit = CountDownLatch(1)
         val workerCleanup = CountDownLatch(1)
+        val cancelReturned = CountDownLatch(1)
         val discardedBeforeStart = AtomicInteger()
 
         try {
@@ -70,15 +72,22 @@ class LatestTaskSlotTest {
                     CountDownLatch(1).await()
                 } catch (_: InterruptedException) {
                     taskInterrupted.countDown()
+                    allowWorkerToExit.await(2, TimeUnit.SECONDS)
                 } finally {
                     workerCleanup.countDown()
                 }
             }
 
             assertTrue(taskStarted.await(2, TimeUnit.SECONDS))
-            slot.cancel()
+            Thread {
+                slot.cancel()
+                cancelReturned.countDown()
+            }.start()
 
+            assertTrue(cancelReturned.await(2, TimeUnit.SECONDS))
             assertTrue(taskInterrupted.await(2, TimeUnit.SECONDS))
+            assertEquals(1L, workerCleanup.count)
+            allowWorkerToExit.countDown()
             assertTrue(workerCleanup.await(2, TimeUnit.SECONDS))
             assertEquals(0, discardedBeforeStart.get())
         } finally {
