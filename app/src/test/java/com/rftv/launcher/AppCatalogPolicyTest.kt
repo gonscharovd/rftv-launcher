@@ -20,10 +20,10 @@ class AppCatalogPolicyTest {
         assertEquals(2, AppCatalogPolicy.columnsFor(2))
         assertEquals(3, AppCatalogPolicy.columnsFor(4))
         assertEquals(3, AppCatalogPolicy.columnsFor(6))
-        assertEquals(4, AppCatalogPolicy.columnsFor(12, maxColumns = 4))
-        assertEquals(4, AppCatalogPolicy.columnsFor(16, maxColumns = 4))
-        assertEquals(4, AppCatalogPolicy.columnsFor(20, maxColumns = 4))
-        assertEquals(4, AppCatalogPolicy.columnsFor(24, maxColumns = 4))
+        assertEquals(4, AppCatalogPolicy.columnsFor(12))
+        assertEquals(4, AppCatalogPolicy.columnsFor(16))
+        assertEquals(4, AppCatalogPolicy.columnsFor(20))
+        assertEquals(4, AppCatalogPolicy.columnsFor(24))
         assertEquals(7, AppCatalogPolicy.rowsFor(25, 4))
     }
 
