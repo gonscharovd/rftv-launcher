@@ -18,8 +18,7 @@ internal object SettingsNavigationSpec {
         RETURN_TV_DEVICE_INFO,
         RETURN_TV_CLEANUP,
         RETURN_TV_DISABLED,
-        RETURN_TV_LOG,
-        RETURN_ABOUT
+        RETURN_TV_LOG
     )
 
     fun iconFor(sectionIndex: Int): String = SECTION_ICONS.getOrElse(sectionIndex) { "info" }
