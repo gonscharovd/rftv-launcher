@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-20  
 Current baseline: `main` at `2023be149089ddd00194ebc6df708930bfac2e61`; PR #78 merged. Stable Release `v0.9.12` / versionCode 24 is published and installed by the owner. Main CI `50301676774` and Publisher `50302193681` succeeded; signed APK, persistent certificate and four Release assets were verified.  
-Current feature branch: `ui/tv-ui-polish-v0.9.13`; PR #79 is open. PR head at opening: `2cda1dcb68b379b1393ca86f60d7a1f1e48a4705`; Android CI `50598476406` was queued at the initial PR checkpoint. This documentation update changes the head, so verify the latest PR SHA and CI before merge. Release target: `v0.9.13` / versionCode 25.  
+Current feature branch: `ui/tv-ui-polish-v0.9.13`; PR #79 is open. Current PR head after the weather-scroll and test follow-ups: `cf6e3953d9a06e37a14f623742563721a24e70a8`. Android CI `50598476406` passed on the earlier head `2cda1dcb68b379b1393ca86f60d7a1f1e48a4705`; it covered unit tests, lint and Debug verification but not the follow-up changes. A fresh gate is required for the current SHA. Release target: `v0.9.13` / versionCode 25.  
 Scope: only the owner's post-v0.9.12 visual/remote-control feedback. Preserve the existing screen architecture, wallpaper cache/providers, Home weather pill action, app/Dock persistence, DPAD/Back behavior outside the named fixes, and all TV Manager behavior. No TV Manager feature work.
 
 ## 2. Existing design-system coverage
@@ -139,7 +139,7 @@ Baseline: owner installed stable v0.9.12 and reported the overall appearance is 
 
 - Dock: the rounded outer surface contains full-size photo/tint layers; clip these layers to the rounded Dock outline to remove square translucent corner leaks.
 - Home clock/date: move the lockup into the same top row as the weather pill, use the same 66-unit widget height, and reduce the typography to 42sp time / 16sp date.
-- Weather: remove the generic "Погода" title and visible Back control; remote Back remains the only close action. Increase forecast-card breathing room and bottom scroll inset to avoid the clipped lower edge; preserve the existing weather repository/cache/fallback.
+- Weather: remove the generic "Погода" title and visible Back control; remote Back remains the only close action. Increase forecast-card breathing room and bottom scroll inset to avoid the clipped lower edge; focus the otherwise control-free ScrollView and route vertical DPAD to it so the forecast remains scrollable on shorter TVs; preserve the existing weather repository/cache/fallback.
 - Control Center: remove the subtitle under Screensaver; use a clear gear glyph and the two-line label "Настройки лаунчера". Resting tile outlines must already be visible before focus and must return to the same resting appearance after focus leaves.
 - Settings remote navigation: the Activity-level DPAD router previously intercepted LEFT before the focused Dock SeekBar could process it. Route LEFT/RIGHT to the focused SeekBar before Settings sidebar shortcuts, and update Dock width/height labels live while adjusting.
 - Settings focus clipping: allow scaled focused items to draw outside their immediate scroll child bounds while keeping the parent panel geometry unchanged.
@@ -147,7 +147,7 @@ Baseline: owner installed stable v0.9.12 and reported the overall appearance is 
 - Screensaver settings: remove the separate sidebar entry and place timeout choices plus system Dream Service access under Appearance. Update the shared section glyph list and tests to four visible sections.
 - TV Manager is intentionally unchanged. No package analysis, permissions, profiles, or system actions are modified.
 
-Validation status at this checkpoint: source changes and unit-test updates are on `ui/tv-ui-polish-v0.9.13`; PR #79 is open. Android CI `50598476406` was queued for the initial PR head; this documentation commit changes the branch head and requires a fresh status check. Tests, Android Lint, Debug build, signed Release and physical TV validation are not yet complete. Do not treat source implementation as physical acceptance.
+Validation status at this checkpoint: source changes and unit-test updates are on `ui/tv-ui-polish-v0.9.13`; PR #79 is open. Android CI `50598476406` passed for the earlier PR head, but the latest weather-scroll and glyph-test follow-ups require a new CI run. Signed Release and physical TV validation are not yet complete. Do not treat source implementation as physical acceptance.
 
 ## 4. Test coverage inventory
 
