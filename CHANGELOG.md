@@ -29,13 +29,21 @@
 
 - Refined Home/Dock/Control Center/Settings layout, focus treatment and screensaver settings placement.
 
-## Unreleased
+## 0.9.17 (2026-12-20) — stable Release
 
-- Prepared the v0.9.17 UI and app-management update: compact half-screen four-column app catalog, icon-only hidden-app restore grid, and Android app-details actions from long-press menus in Dock/catalog.
-- Reduced Dock tile spacing, removed the duplicate Dock tint/fill layer so its glass opacity matches the Home weather/settings pills, and swapped the Control Center input-source / Launcher Settings positions.
-- Simplified Settings: larger vector-icon navigation, no close X or bottom key hints, only All Apps/Hidden Apps in Applications, direct System/OTA content, and deterministic DPAD traversal across the right detail pane.
-- Added System/RFTV screensaver mode selection, RFTV screensaver brightness options (TV default/10/50/100%), and automatic stable-release checking when opening System/OTA.
-- Added JVM coverage for settings focus movement, screensaver mode/brightness and release version comparison. Physical Android TV acceptance remains pending.
+- [Stable Release v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionCode 29; `draft=false`, `prerelease=false`.
+- Dock spacing reduced by half and redundant backdrop tint/fill removed so the single Dock glass material matches Home weather/settings opacity.
+- All Apps is a 52%-width four-column maximum panel; Hidden Apps is an icon-only restore grid. Long-press menus in Dock/catalog open Android app details for OS-managed uninstall/cache/storage actions.
+- Control Center Input Source and Launcher Settings positions swapped.
+- Settings sidebar uses larger vector icons and navigation targets; removed close X, duplicate Appearance heading and bottom OK/Back hint. Applications has only All Apps/Hidden Apps. About is direct and checks stable OTA on entry. Right-pane DPAD traversal is deterministic.
+- Added System/RFTV screensaver source mode and RFTV brightness choices (TV default/10/50/100%) for Activity and DreamService. Protected Android Dream/OEM settings still require manual user selection where firmware does not expose the control.
+- Added JVM tests for focus geometry, screensaver mode/brightness and release version comparison.
+- PR CI `50639438492`, Main CI `50639661204` and Publisher `50639964779` succeeded. Main CI verified Unit Tests, Android Lint, Debug metadata, 20 wallpapers and signed Release APK.
+- APK: `com.rftv.launcher`, versionName `0.9.17`, versionCode `29`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent (no native libraries), APK Signature Scheme v2; 9,714,659 bytes.
+- APK SHA-256: `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`.
+- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (unchanged).
+- Publisher verified the Release APK asset digest and size against the signed CI artifact and published all four assets.
+- No new permissions, dependencies, SDK/ABI/native libraries, signing configuration, TV Manager operations or user-data changes. Physical Sber acceptance remains pending.
 
 ## 0.9.7 (2026-12-18) — stable Release
 

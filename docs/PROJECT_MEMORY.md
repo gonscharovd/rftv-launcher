@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #102: `aa8bbef389f5c749818068c0e8156397b75d230f`. PR CI `50633339515`, Main CI `50633588403` и Publisher `50633893637` завершились SUCCESS. Stable v0.9.16/versionCode28 опубликован и проверен; OTA готова к пользовательской установке. Физическая приёмка на Sber ещё не выполнена. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #104: `b64074ba325d7f6dffd3ebcdbcb97aac6e3750bb`. PR CI `50639438492`, Main CI `50639661204` и Publisher `50639964779` завершились SUCCESS. Stable v0.9.17/versionCode29 опубликован и проверен; OTA готова к пользовательской установке. Физическая приёмка на Sber ещё не выполнена. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -12,11 +12,11 @@
 
 ## Latest stable Release
 
-- [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16), versionName `0.9.16`, versionCode `28`, stable (`draft=false`, `prerelease=false`).
-- APK size: 9,707,027 bytes; APK SHA-256: `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`.
+- [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionName `0.9.17`, versionCode `29`, stable (`draft=false`, `prerelease=false`).
+- APK size: 9,714,659 bytes; APK SHA-256: `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; v2 signature valid; no native libraries (ABI-independent).
-- PR #102 CI `50633339515`, Main CI `50633588403` and Publisher `50633893637` succeeded. Main CI verified the signed APK and all 20 wallpapers/9 scenes; Publisher verified Release asset SHA-256 and size before publishing.
-- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.
+- PR #104 CI `50639438492`, Main CI `50639661204` and Publisher `50639964779` succeeded. Main CI verified Unit Tests, Android Lint, Debug metadata, 20 wallpaper assets and signed Release APK; Publisher verified Release asset SHA-256 and size before publishing.
+- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation of v0.9.17 and feedback.
 
 ## Merged design improvements through v0.9.15
 
@@ -48,11 +48,12 @@
 
 ## Next work
 
-1. PR #93 is merged as main `cbe3665b3c98f58e35d5e112caea6d229e8520d9`; Main CI `50620642208` and Publisher `50620892060` passed. Publisher skipped Release publication because v0.9.15/versionCode27 is already current.
-2. PR #94 merged as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`; async app inventory, launch intent caching, latest-wins cancellation, icon request deduplication and focus restoration are in main. PR CI `50622906136` and Main CI `50623244247` passed.
-3. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
-4. Owner is taking a pause; do not request OTA installation or physical tests until they return.
-5. Do not infer physical performance, OEM behavior or focus correctness from source code alone.
+1. Owner installs stable v0.9.17 through the in-app OTA flow; do not install Debug APK.
+2. First acceptance pass: Home/Dock spacing and opacity, half-screen All Apps, icon-only Hidden Apps restore, long-press Android app details, Control Center tile order, Settings layout and DPAD traversal.
+3. Screensaver acceptance: choose TV/System or RFTV source in Appearance; confirm the corresponding Android/StarOS system setting manually, then test RFTV brightness (TV default/10/50/100%) and duplicate-session prevention. Protected Secure Dream/OEM settings cannot be silently changed by a normal launcher.
+4. About/OTA acceptance: verify v0.9.17 version display, automatic stable-release check, no-update state, and preserved settings after upgrade.
+5. TV Manager remains read-only during this first pass. Do not disable/restore packages until a separate reviewed test plan is agreed.
+6. Record only observed TV behavior. Source review/CI do not prove physical visual quality, OEM behavior, DPAD focus or performance.
 
 ## Boundaries
 
@@ -143,3 +144,17 @@
 - Source audit covered Home lifecycle/weather, Dock/catalog, Control Center focus matrix and focus restoration, Settings navigation, manual/system screensaver lifecycle, OTA validation/install, TV Manager package protection and rollback. This is source-level review; it does not establish physical DPAD or visual behavior.
 - No UI, new feature, settings, user data, TV Manager action, wallpaper content, network cadence, OTA contract, dependency, SDK, ABI or signing key changes. No Debug APK installed on TV.
 - Remaining: no screenshot/DPAD automation, no Android instrumented tests for actual Handler/BitmapFactory/Activity lifecycle, no real offline/DNS/server failure testing, no device RAM/FPS/latency/network measurements. Physical Sber test remains required.
+
+
+## UI, app management, Settings navigation and screensaver controls — PR #104 / v0.9.17
+
+- Main `b64074ba325d7f6dffd3ebcdbcb97aac6e3750bb`; PR #104 merged. PR CI `50639438492`, Main CI `50639661204`, Publisher `50639964779` all SUCCESS.
+- Dock spacing 2 design units; duplicate painted surface/backdrop tint removed. One Dock glass fill now uses the same resting fill token as Home weather/settings pills. Transparent rounded parent remains for clipping only.
+- All Apps is a 52%-width panel, maximum four columns. Hidden Apps uses icon-only restore tiles with explicit DPAD links. Long-press menus in Dock/catalog open Android application details; RFTV does not uninstall/disable apps. Package inventory refresh and focus restoration run on return.
+- Control Center Input Source and Launcher Settings positions swapped.
+- Settings navigation uses vector icons, larger targets/spacing, explicit sidebar up/down links and geometric detail-pane DPAD selection. Horizontal movement stays within a row; left at a row edge returns to sidebar. Close X, duplicate Appearance header card and bottom key hints removed. Applications has two entries. About/OTA content is direct, with stable release check on entry.
+- Screensaver source mode (`system` / `launcher`) and RFTV brightness (`-1`/TV default, 10, 50, 100 percent) are persisted. Activity and DreamService apply brightness through Window screenBrightness. When RFTV DreamService is the preferred Android dream, the manual Activity fallback is not scheduled.
+- Important limitation: a normal app cannot write protected Secure Dream settings or disable OEM-specific screensavers without privileged permission. Source buttons open Android Dream settings for the user to select TV/System or RFTV. If StarOS does not expose Android Dream settings, configure/disable the OEM saver manually. RFTV brightness only affects RFTV screensaver, not external TV saver.
+- New JVM coverage: 3 Settings focus policy cases, 4 screensaver display policy cases, 2 release version comparison cases. CI ran all Unit Tests and Lint successfully. No instrumented Activity/DreamService or physical DPAD test.
+- Stable [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionCode29. APK 9,714,659 bytes, SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`; permanent signing certificate `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`, v2 signature. Publisher verified the GitHub APK asset size and digest against the signed CI artifact.
+- No new permissions, dependencies, SDK/ABI/native changes or signing changes. TV Manager package-analysis/operation code untouched. No user data or packages modified.
