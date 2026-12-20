@@ -10,6 +10,9 @@ import kotlin.math.min
 
 /** Small dependency-free vector glyphs shared by Control Center and Settings navigation. */
 internal class RftvControlIconView(context: Context, private val kind: String) : View(context) {
+    private val rect = RectF()
+    private val path = Path()
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = RftvDesignSystem.ColorTokens.CONTROL_CENTER_ICON
         style = Paint.Style.STROKE
@@ -47,36 +50,33 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
     }
 
     private fun drawWifi(c: Canvas) {
-        c.drawArc(RectF(9f, 12f, 55f, 58f), 225f, 90f, false, paint)
-        c.drawArc(RectF(18f, 22f, 46f, 50f), 225f, 90f, false, paint)
-        c.drawArc(RectF(27f, 32f, 37f, 42f), 225f, 90f, false, paint)
+        rect.set(9f, 12f, 55f, 58f); c.drawArc(rect, 225f, 90f, false, paint)
+        rect.set(18f, 22f, 46f, 50f); c.drawArc(rect, 225f, 90f, false, paint)
+        rect.set(27f, 32f, 37f, 42f); c.drawArc(rect, 225f, 90f, false, paint)
         c.drawCircle(32f, 52f, 2.8f, paint)
     }
 
     private fun drawBluetooth(c: Canvas) {
-        val p = Path().apply {
-            moveTo(29f, 8f); lineTo(46f, 22f); lineTo(20f, 44f)
-            moveTo(29f, 8f); lineTo(29f, 56f); lineTo(46f, 42f); lineTo(20f, 20f)
-        }
-        c.drawPath(p, paint)
+        path.reset()
+        path.moveTo(29f, 8f); path.lineTo(46f, 22f); path.lineTo(20f, 44f)
+        path.moveTo(29f, 8f); path.lineTo(29f, 56f); path.lineTo(46f, 42f); path.lineTo(20f, 20f)
+        c.drawPath(path, paint)
     }
 
     private fun drawTheme(c: Canvas) {
         c.drawCircle(32f, 32f, 22f, paint)
-        val half = Path().apply {
-            moveTo(32f, 10f)
-            arcTo(RectF(10f, 10f, 54f, 54f), -90f, 180f)
-            close()
-        }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = RftvControlIconTintPolicy.themeFillColor(paint.color)
-            style = Paint.Style.FILL
-        }
-        c.drawPath(half, fill)
+        path.reset()
+        path.moveTo(32f, 10f)
+        rect.set(10f, 10f, 54f, 54f)
+        path.arcTo(rect, -90f, 180f)
+        path.close()
+        fillPaint.color = RftvControlIconTintPolicy.themeFillColor(paint.color)
+        c.drawPath(path, fillPaint)
     }
 
     private fun drawMemory(c: Canvas) {
-        c.drawRoundRect(RectF(13f, 19f, 51f, 45f), 5f, 5f, paint)
+        rect.set(13f, 19f, 51f, 45f)
+        c.drawRoundRect(rect, 5f, 5f, paint)
         for (x in 19..45 step 9) {
             c.drawLine(x.toFloat(), 13f, x.toFloat(), 19f, paint)
             c.drawLine(x.toFloat(), 45f, x.toFloat(), 51f, paint)
@@ -93,24 +93,20 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
 
     private fun drawSettings(c: Canvas) {
         // A continuous cog silhouette reads as Settings rather than a sunburst.
-        val gear = Path()
+        path.reset()
         for (tooth in 0 until 8) {
             val center = tooth * 45.0
-            val points = listOf(
-                -16.0 to 19f,
-                -10.0 to 25f,
-                10.0 to 25f,
-                16.0 to 19f
-            )
-            points.forEachIndexed { index, point ->
-                val angle = Math.toRadians(center + point.first)
-                val x = (32.0 + kotlin.math.cos(angle) * point.second).toFloat()
-                val y = (32.0 + kotlin.math.sin(angle) * point.second).toFloat()
-                if (tooth == 0 && index == 0) gear.moveTo(x, y) else gear.lineTo(x, y)
+            for (index in 0..3) {
+                val angleOffset = when (index) { 0 -> -16.0; 1 -> -10.0; 2 -> 10.0; else -> 16.0 }
+                val radius = if (index == 0 || index == 3) 19f else 25f
+                val angle = Math.toRadians(center + angleOffset)
+                val x = (32.0 + kotlin.math.cos(angle) * radius).toFloat()
+                val y = (32.0 + kotlin.math.sin(angle) * radius).toFloat()
+                if (tooth == 0 && index == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
         }
-        gear.close()
-        c.drawPath(gear, paint)
+        path.close()
+        c.drawPath(path, paint)
         c.drawCircle(32f, 32f, 9f, paint)
     }
 
@@ -123,8 +119,10 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
         c.drawLine(33f, 22f, 37f, 22f, paint)
         c.drawLine(8f, 10f, 11f, 13f, paint)
         c.drawLine(29f, 31f, 32f, 34f, paint)
-        c.drawRoundRect(RectF(17f, 28f, 57f, 53f), 12f, 12f, paint)
-        c.drawArc(RectF(25f, 20f, 52f, 49f), 180f, 180f, false, paint)
+        rect.set(17f, 28f, 57f, 53f)
+        c.drawRoundRect(rect, 12f, 12f, paint)
+        rect.set(25f, 20f, 52f, 49f)
+        c.drawArc(rect, 180f, 180f, false, paint)
     }
 
     private fun drawInfo(c: Canvas) {
@@ -134,17 +132,15 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
     }
 
     private fun drawApps(c: Canvas) {
-        val tiles = arrayOf(
-            RectF(8f, 8f, 28f, 28f),
-            RectF(36f, 8f, 56f, 28f),
-            RectF(8f, 36f, 28f, 56f),
-            RectF(36f, 36f, 56f, 56f)
-        )
-        tiles.forEach { c.drawRoundRect(it, 6f, 6f, paint) }
+        rect.set(8f, 8f, 28f, 28f); c.drawRoundRect(rect, 6f, 6f, paint)
+        rect.set(36f, 8f, 56f, 28f); c.drawRoundRect(rect, 6f, 6f, paint)
+        rect.set(8f, 36f, 28f, 56f); c.drawRoundRect(rect, 6f, 6f, paint)
+        rect.set(36f, 36f, 56f, 56f); c.drawRoundRect(rect, 6f, 6f, paint)
     }
 
     private fun drawInput(c: Canvas) {
-        c.drawRoundRect(RectF(18f, 12f, 56f, 52f), 6f, 6f, paint)
+        rect.set(18f, 12f, 56f, 52f)
+        c.drawRoundRect(rect, 6f, 6f, paint)
         c.drawLine(5f, 32f, 25f, 32f, paint)
         c.drawLine(5f, 32f, 13f, 24f, paint)
         c.drawLine(5f, 32f, 13f, 40f, paint)
@@ -152,7 +148,8 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
     }
 
     private fun drawTv(c: Canvas) {
-        c.drawRoundRect(RectF(9f, 13f, 55f, 45f), 5f, 5f, paint)
+        rect.set(9f, 13f, 55f, 45f)
+        c.drawRoundRect(rect, 5f, 5f, paint)
         c.drawLine(24f, 53f, 40f, 53f, paint)
         c.drawLine(32f, 45f, 32f, 53f, paint)
         c.drawLine(23f, 8f, 32f, 14f, paint)

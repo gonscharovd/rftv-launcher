@@ -1,13 +1,29 @@
-## 0.9.19 — maintenance candidate (not yet released)
-
-- Remove the unused legacy wallpaper selection and asset-packaging path; the 20 Unsplash photo wallpapers and their local cache remain unchanged.
-- Remove obsolete design-system tokens, duplicate weather-description mapping and an unused Open-Meteo current-field request.
-- Run OTA network work through cancellable futures and move TV Manager package inspection off the main thread.
-- Share the screensaver dashboard UI between manual ScreensaverActivity and Android DreamService while retaining both lifecycle entry points.
-- Refresh Appearance settings content without rebuilding the glass shell for chip selections.
-- Candidate versionName `0.9.19`, versionCode `31`; publication remains gated on CI and signed APK verification.
-
 # Changelog
+
+## Unreleased — техническая стабилизация (feature branch)
+
+- Исправлена гонка загрузки обоев в ScreensaverActivity: запуск загрузки выполняется после перехода Activity в active/resumed state.
+- Системные клавиши громкости и питания передаются Android в обоих screensaver wrappers; Back/Home остаются единственными клавишами закрытия заставки.
+- DreamService выравнивает обновление часов по границе минуты.
+- Настройки пересоздают оболочку только при изменении глобального масштаба; боковые заголовки корректно обновляют цвета при смене темы.
+- OTA: запись APK в PackageInstaller выполняется в фоне, progress callback ограничен по частоте, lifecycle callback защищены.
+- RSS: отдельный таймаут для каждого источника, заголовки Google News нормализуются отдельно; внутренние дефисы остальных лент сохраняются.
+- TV Manager: Binder ambiguity вызывает немедленную проверку и откат, dynamic HOME/Settings/IME/TV input protection вычисляется заново, инвентаризация/снимки не читаются на UI thread; отмена Switch confirmation сохраняет текущий список и скролл.
+- Убраны аллокации Paint/Path/RectF из draw callbacks; blur использует in-place буфер, сохраняя копирующий API для тестов.
+- Удалены подтверждённые неиспользуемые wallpaper quick settings и Home hero backdrop references.
+
+## [0.9.19] — 2026-12-20 — stable Release
+
+- Удалён неиспользуемый legacy wallpaper scene pipeline; 20 фотообоев, кэш и legal notices сохранены.
+- Удалены подтверждённые мёртвые дизайн-токены и дублирующее описание погоды.
+- OTA network tasks используют cancellable Futures; PackageManager inventory/detail queries TV Manager вынесены с UI thread.
+- Manual ScreensaverActivity и Android DreamService используют общий ScreensaverDashboardView.
+- Appearance refresh сохраняет стеклянную оболочку при обычном изменении chips.
+- PR #109 merged; PR CI `50663799179`, Main CI `50675561552`, Publisher `50675854459` — SUCCESS.
+- Stable Release [v0.9.19](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.19), versionCode `31`, package `com.rftv.launcher`, minSdk `24`, targetSdk `28`, compileSdk `35`.
+- APK: 8,020,143 bytes; SHA-256 `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`; APK Signature Scheme v2; ABI-independent.
+- Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` unchanged.
+- Physical Sber acceptance remains pending owner OTA installation and feedback.
 
 ## [0.9.18] — 2026-12-20
 

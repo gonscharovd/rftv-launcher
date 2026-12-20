@@ -1,20 +1,18 @@
 # RFTV Launcher — рабочая дорожная карта и журнал выполнения
 
-Последняя актуализация: 2026-12-20. Источник истины: GitHub, PR, CI и Releases.
+Последняя актуализация: 2026-12-21. Источник истины: GitHub, PR, CI и Releases.
 
 ## Текущее состояние
 
-- Базовый main для PR #109: `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` (после документационного PR #108).
-- PR #107 и последующий документационный PR #108 слиты; стабильный Release остаётся v0.9.18/versionCode30.
-- PR #109 открыт в отдельной feature-ветке; CI выполняется. Кандидат `0.9.19` / versionCode `31` не опубликован.
-- PR #106 слит; feature-ветка `ui/remote-screensaver-regression-v0.9.18` закрыта. PR CI `50648133591` — SUCCESS.
-- Main CI `50648490044` — SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Подписанный Release APK собран постоянным ключом, подпись и метаданные проверены.
-- Publisher `50648796080` — SUCCESS: stable Release опубликован, все четыре assets сверены с проверенным CI APK.
-- Последний stable Release: [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18), versionName `0.9.18`, versionCode `30`, package `com.rftv.launcher`, minSdk `24`, targetSdk `28`, compileSdk `35`.
-- APK: 9,722,591 bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`; APK Signature Scheme v2; native libraries отсутствуют, APK ABI-independent.
-- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; сертификат совпадает с предыдущими stable Release.
-- Физическая приёмка v0.9.18 на Sber SDX-50U4123B ещё не выполнена. Следующий шаг — OTA-установка владельцем и проверка по [DEVICE_TESTING.md](DEVICE_TESTING.md). Автоматические CI/Release проверки не считаются физической приёмкой.
-- Новые пользовательские функции не добавляются без согласования. PR #109 ограничен технической очисткой и внутренней оптимизацией; физическая приёмка v0.9.18 всё ещё ожидает OTA-установки владельцем.
+- Актуальный main: `7758595887b4ec45c44e22318f384e9eb953fd7c`; стабильная база — v0.9.19 / versionCode 31.
+- PR #109 слит; стабильный Release [v0.9.19](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.19) опубликован (`draft=false`, `prerelease=false`).
+- Последний stable APK: package `com.rftv.launcher`, versionName `0.9.19`, versionCode `31`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent, APK Signature Scheme v2.
+- APK: 8,020,143 bytes; SHA-256 `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`.
+- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; сертификат сохранён.
+- PR #109 CI `50663799179`, Main CI `50675561552` и Publisher `50675854459` — SUCCESS. Signed Release APK проверен и опубликован.
+- Текущая работа: feature-ветка `fix/stabilization-lifecycle-ota-tvmanager`, созданная от указанного main. Она ограничена технической стабилизацией; UI/дизайн, настройки пользователя, SDK, зависимости и signing key не меняются. Релиз для этой ветки не создаётся.
+- Физическая приёмка v0.9.19 на Sber SDX-50U4123B ещё не подтверждена. Следующий физический тест — после установки владельцем соответствующего стабильного APK через OTA; автоматические проверки не считаются приёмкой.
+- PR #15 не входит в текущую работу и остаётся нетронутым. Новые пользовательские функции не добавляются без согласования.
 
 ## Завершённая задача — безопасная очистка и оптимизация
 
@@ -323,7 +321,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Dock, каталог, избранное, сортировка, скрытие и запуск приложений;
 - Control Center: открытие справа, размер, все плитки, фокус внутри, возврат фокуса;
 - DPAD, OK/Enter, Back, длинные сессии и отсутствие зависаний;
-- ручной и автоматический запуск заставки, таймер, выход любой кнопкой, DreamService на данной прошивке;
+- ручной и автоматический запуск заставки, таймер, закрытие только Back/Home, передача системных клавиш громкости/питания Android, DreamService на данной прошивке;
 - OTA и сохранность пользовательских настроек после обновления.
 
 Все дефекты, обнаруженные при приёмке, исправлять в отдельном feature/fix PR и включать в ближайший Release.

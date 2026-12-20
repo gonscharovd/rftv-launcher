@@ -12,7 +12,38 @@ import android.os.Build
  * Every mutation is preceded by a synchronous snapshot commit and followed by a
  * PackageManager read-back. A failed verification triggers an immediate rollback.
  */
-internal class TvManagerPackageController(
+internal /**
+ * Handles the ambiguous Binder case where the remote operation may have applied before
+ * the caller received an exception. The original state is always re-read before deciding.
+ */
+internal object TvManagerBinderFailureRollback {
+    data class Outcome(
+        val observedState: Int,
+        val rollbackAttempted: Boolean,
+        val restored: Boolean
+    )
+
+    fun execute(
+        originalEnabledSetting: Int,
+        readCurrentState: () -> Int,
+        restore: () -> Boolean,
+        recordFailure: () -> Unit,
+        recordRollback: (Int, Boolean) -> Unit,
+        recordRestored: () -> Unit
+    ): Outcome {
+        val observed = readCurrentState()
+        if (observed == originalEnabledSetting) {
+            recordFailure()
+            return Outcome(observed, rollbackAttempted = false, restored = false)
+        }
+        val restored = restore()
+        recordRollback(observed, restored)
+        if (restored) recordRestored()
+        return Outcome(observed, rollbackAttempted = true, restored = restored)
+    }
+}
+
+class TvManagerPackageController(
     context: Context,
     private val serviceProvider: () -> ITvManagerShellService?,
     private val serviceUidProvider: () -> Int
@@ -48,8 +79,8 @@ internal class TvManagerPackageController(
     private val profileEntries by lazy {
         matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
     }
-    private val tvInputServicePackages: Set<String>? by lazy {
-        try {
+    private val tvInputServicePackages: Set<String>?
+        get() = try {
             packageManager.queryIntentServices(
                 android.content.Intent("android.media.tv.TvInputService"),
                 PackageManager.MATCH_DISABLED_COMPONENTS
@@ -57,42 +88,43 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             null
         }
-    }
-    private val dynamicProtectedPackages by lazy {
-        val protected = mutableSetOf<String>()
-        try {
-            val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
-                .addCategory(android.content.Intent.CATEGORY_HOME)
-            packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-                .mapNotNullTo(protected) { it.activityInfo?.packageName }
-        } catch (_: Exception) { }
-        try {
-            packageManager.resolveActivity(
-                android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
-                PackageManager.MATCH_DEFAULT_ONLY
-            )?.activityInfo?.packageName?.let { protected += it }
-        } catch (_: Exception) { }
-        try {
-            val resolver = appContext.contentResolver
-            val inputMethods = listOf(
-                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
-                android.provider.Settings.Secure.ENABLED_INPUT_METHODS
-            )
-            inputMethods.forEach { key ->
-                android.provider.Settings.Secure.getString(resolver, key)
-                    ?.split(':')
+
+    private val dynamicProtectedPackages: Set<String>
+        get() {
+            val protected = mutableSetOf<String>()
+            try {
+                val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .addCategory(android.content.Intent.CATEGORY_HOME)
+                packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                    .mapNotNullTo(protected) { it.activityInfo?.packageName }
+            } catch (_: Exception) { }
+            try {
+                packageManager.resolveActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
+                    PackageManager.MATCH_DEFAULT_ONLY
+                )?.activityInfo?.packageName?.let { protected += it }
+            } catch (_: Exception) { }
+            try {
+                val resolver = appContext.contentResolver
+                val inputMethods = listOf(
+                    android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
+                    android.provider.Settings.Secure.ENABLED_INPUT_METHODS
+                )
+                inputMethods.forEach { key ->
+                    android.provider.Settings.Secure.getString(resolver, key)
+                        ?.split(':')
+                        ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
+                        ?.let(protected::addAll)
+                }
+                android.provider.Settings.Secure.getString(
+                    resolver,
+                    "screensaver_components"
+                )?.split(':')
                     ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
                     ?.let(protected::addAll)
-            }
-            android.provider.Settings.Secure.getString(
-                resolver,
-                "screensaver_components"
-            )?.split(':')
-                ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
-                ?.let(protected::addAll)
-        } catch (_: Exception) { }
-        protected
-    }
+            } catch (_: Exception) { }
+            return protected
+        }
 
     fun preview(
         packageName: String,
@@ -287,8 +319,30 @@ internal class TvManagerPackageController(
         val commandResult = try {
             service.setEnabledSetting(packageName, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER, 0)
         } catch (error: Exception) {
-            store.recordFailure(snapshot, error.message ?: "Ошибка Binder")
-            return OperationResult(false, "Ошибка канала управления: ${error.message ?: "Binder"}", snapshot)
+            val failure = TvManagerBinderFailureRollback.execute(
+                originalEnabledSetting = snapshot.originalEnabledSetting,
+                readCurrentState = { currentState(packageName) },
+                restore = { restoreState(service, snapshot) },
+                recordFailure = {
+                    store.recordFailure(snapshot, error.message ?: "Ошибка Binder")
+                },
+                recordRollback = { observedState, restored ->
+                    store.recordRollback(
+                        snapshot,
+                        restored,
+                        "Binder exception after setEnabledSetting: ${error.message ?: "unknown"}; observed state after exception: $observedState"
+                    )
+                },
+                recordRestored = {
+                    store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)
+                }
+            )
+            val message = when {
+                !failure.rollbackAttempted -> "Ошибка канала управления: ${error.message ?: "Binder"}. Исходное состояние не изменилось."
+                failure.restored -> "Binder оборвал ответ после изменения состояния; исходное состояние немедленно восстановлено."
+                else -> "КРИТИЧЕСКАЯ ОШИБКА: Binder оборвал ответ после изменения состояния, автоматический откат не подтверждён. Не перезагружайте ТВ; используйте журнал и повторное восстановление."
+            }
+            return OperationResult(false, message, snapshot)
         }
         val verified = commandResult.startsWith("OK:") &&
             verifyState(packageName, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER)

@@ -2,6 +2,7 @@ package com.rftv.launcher
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import java.util.concurrent.CancellationException
@@ -21,6 +22,22 @@ class GlassBackdropTest {
         assertEquals(width * height, result.size)
         assertNotEquals(source[3 * width + 3], result[3 * width + 3])
         assertTrue(result.all { (it ushr 24) == 0xFF })
+    }
+
+    @Test
+    fun blurPixelsInPlaceMutatesAndReturnsTheSameBuffer() {
+        val width = 8
+        val height = 8
+        val pixels = IntArray(width * height) { index ->
+            if ((index % width) < width / 2) 0xFFFF0000.toInt() else 0xFF0000FF.toInt()
+        }
+        val originalCenter = pixels[3 * width + 3]
+
+        val result = GlassBackdrop.blurPixelsInPlace(pixels, width, height, radius = 1, passes = 2)
+
+        assertSame(pixels, result)
+        assertNotEquals(originalCenter, pixels[3 * width + 3])
+        assertTrue(pixels.all { (it ushr 24) == 0xFF })
     }
 
     @Test

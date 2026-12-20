@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
-Audit date: 2026-12-20  
-Current confirmed base: `main` at `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` after PR #108. PR #109 is open from a dedicated feature branch; CI is pending. Candidate versionName `0.9.19`, versionCode `31` is not released. Stable v0.9.18/versionCode30 remains published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
+Audit date: 2026-12-21  
+Current confirmed base: `main` at `7758595887b4ec45c44e22318f384e9eb953fd7c` after PR #109. Stable v0.9.19/versionCode31 is published and verified. The current technical-stability feature branch is `fix/stabilization-lifecycle-ota-tvmanager`; its changes are not yet part of a stable Release. Physical acceptance on Sber SDX-50U4123B remains pending owner OTA installation and feedback.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -164,7 +164,7 @@ There are no instrumented/UI screenshot tests or automated DPAD traversal tests 
 
 ## 5. Historical acceptance order (v0.9.17; superseded)
 
-v0.9.17 checklist is historical. Current owner acceptance is stable v0.9.18; use [DEVICE_TESTING.md](../DEVICE_TESTING.md) and section 17 below. Do not install Debug APK.
+v0.9.17 checklist is historical. Current owner acceptance is stable v0.9.19; use [DEVICE_TESTING.md](../DEVICE_TESTING.md) and section 17 below. Do not install Debug APK.
 2. Validate Home/Dock opacity and spacing, half-screen All Apps, Hidden Apps restore, long-press app details, Control Center order, Settings layout and DPAD/OK/Back on Sber.
 3. Test screensaver source selection and brightness. Android Secure Dream/OEM screensaver configuration may require manual TV settings; do not claim the launcher silently disables a system saver.
 4. Verify About's automatic stable-release check and OTA state, then confirm settings survive the update.
@@ -561,7 +561,7 @@ This audit changed no screen layout, visual tokens, DPAD navigation or user-visi
 
 ## 17. Owner regression feedback — UI navigation and screensaver dashboard v0.9.18 (PR #106 / stable Release)
 
-Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18. PR #106 is merged and the feature branch is complete. This section records source-level implementation and automated verification; it is not a physical TV acceptance.
+Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18 (historical implementation baseline); current stable Release is v0.9.19. PR #106 is merged and the feature branch is complete. This section records source-level implementation and automated verification; it is not a physical TV acceptance.
 
 ### Confirmed source-level causes and implementation
 
@@ -593,4 +593,4 @@ Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18. PR #1
 - Appearance chip updates now rerender only the detail column and retain the existing glass shell/backdrop; settings view callbacks are released when navigating away.
 - OTA work is submitted to the existing network executor via cancellable Futures; active HTTP connection is disconnected on Activity teardown.
 - TV Manager inventory and package detail PackageManager queries are dispatched to `tvManagerExecutor`; package analysis and safety policies are unchanged.
-- `ScreensaverDashboardView` is the shared UI implementation. MainActivity is 5,767 lines on the candidate branch versus 5,821 on its v0.9.18 base. CI and physical validation remain pending.
+- PR #109 merged; `ScreensaverDashboardView` is the shared UI implementation. MainActivity is 5,767 lines on the v0.9.18 base after cleanup; stable v0.9.19 was published after successful CI and signed APK verification. Physical validation remains pending.

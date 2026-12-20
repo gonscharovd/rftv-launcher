@@ -20,6 +20,8 @@ internal class DockTooltipDrawable(
     private val pointerHeight = 5f * density
     private val horizontalTextPadding = 24f * density
     private val minBubbleWidth = 44f * density
+    private val path = Path()
+    private val bubbleRect = RectF()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = colors.fill
@@ -42,16 +44,13 @@ internal class DockTooltipDrawable(
         val left = centerX - bubbleWidth / 2f
         val right = centerX + bubbleWidth / 2f
         val halfStroke = border.strokeWidth / 2f
-        val path = Path().apply {
-            addRoundRect(
-                RectF(left + halfStroke, b.top + halfStroke, right - halfStroke, b.top + height),
-                radius, radius, Path.Direction.CW
-            )
-            moveTo(centerX - pointerWidth / 2f, b.top + height - halfStroke)
-            lineTo(centerX, b.top + height + pointerHeight)
-            lineTo(centerX + pointerWidth / 2f, b.top + height - halfStroke)
-            close()
-        }
+        path.reset()
+        bubbleRect.set(left + halfStroke, b.top + halfStroke, right - halfStroke, b.top + height)
+        path.addRoundRect(bubbleRect, radius, radius, Path.Direction.CW)
+        path.moveTo(centerX - pointerWidth / 2f, b.top + height - halfStroke)
+        path.lineTo(centerX, b.top + height + pointerHeight)
+        path.lineTo(centerX + pointerWidth / 2f, b.top + height - halfStroke)
+        path.close()
         canvas.drawPath(path, fill)
         canvas.drawPath(path, border)
     }

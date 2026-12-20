@@ -12,6 +12,7 @@ internal class RftvWeatherIconView(
     private var weatherCode: Int,
     private val tint: Int
 ) : View(context) {
+    private val path = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = tint
         style = Paint.Style.STROKE
@@ -19,6 +20,8 @@ internal class RftvWeatherIconView(
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
+
+    private val cloudPaint = Paint(paint).apply { strokeWidth = 3.2f }
 
     init {
         contentDescription = RftvWeatherRepository.weatherDescription(weatherCode)
@@ -62,13 +65,12 @@ internal class RftvWeatherIconView(
                 drawSnowflake(canvas, 43f, 56f)
             }
             isStorm -> {
-                val bolt = Path().apply {
-                    moveTo(38f, 46f)
-                    lineTo(29f, 57f)
-                    lineTo(37f, 57f)
-                    lineTo(32f, 64f)
-                }
-                canvas.drawPath(bolt, paint)
+                path.reset()
+                path.moveTo(38f, 46f)
+                path.lineTo(29f, 57f)
+                path.lineTo(37f, 57f)
+                path.lineTo(32f, 64f)
+                canvas.drawPath(path, paint)
             }
             isFog -> {
                 canvas.drawLine(9f, 53f, 55f, 53f, paint)
@@ -93,15 +95,14 @@ internal class RftvWeatherIconView(
     }
 
     private fun drawCloud(canvas: Canvas, scale: Float) {
-        val path = Path().apply {
-            moveTo(11f, 48f)
-            cubicTo(5f, 48f, 4f, 40f, 9f, 36f)
-            cubicTo(10f, 29f, 17f, 25f, 24f, 28f)
-            cubicTo(29f, 17f, 46f, 18f, 49f, 32f)
-            cubicTo(60f, 32f, 62f, 45f, 53f, 48f)
-            close()
-        }
-        val cloudPaint = Paint(paint).apply { strokeWidth = 3.2f * scale }
+        path.reset()
+        path.moveTo(11f, 48f)
+        path.cubicTo(5f, 48f, 4f, 40f, 9f, 36f)
+        path.cubicTo(10f, 29f, 17f, 25f, 24f, 28f)
+        path.cubicTo(29f, 17f, 46f, 18f, 49f, 32f)
+        path.cubicTo(60f, 32f, 62f, 45f, 53f, 48f)
+        path.close()
+        cloudPaint.strokeWidth = 3.2f * scale
         canvas.drawPath(path, cloudPaint)
     }
 

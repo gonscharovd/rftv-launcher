@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Базовый main для PR #109: `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` после PR #108. PR #109 открыт; отдельная feature-ветка, CI ожидает завершения. Кандидат `0.9.19`/versionCode `31` не опубликован. Stable v0.9.18/versionCode30 остаётся последним Release; физическая приёмка на Sber ожидает OTA-установки владельцем. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-21. Актуальный main: `7758595887b4ec45c44e22318f384e9eb953fd7c`; PR #109 слит, stable v0.9.19/versionCode31 опубликован. Текущая работа выполняется в отдельной feature-ветке `fix/stabilization-lifecycle-ota-tvmanager` от main; она не меняет визуальный дизайн, SharedPreferences keys, SDK, зависимости, OTA signing key или продуктовую концепцию. PR #15 не затрагивается. Физическая приёмка v0.9.19 на Sber ещё не подтверждена.
 
 ## Репозиторий и стек
 
@@ -12,12 +12,12 @@
 
 ## Latest stable Release
 
-- [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18), versionName `0.9.18`, versionCode `30`, stable (`draft=false`, `prerelease=false`).
+- [v0.9.19](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.19), versionName `0.9.19`, versionCode `31`, stable (`draft=false`, `prerelease=false`).
 - Package `com.rftv.launcher`; minSdk `24`; targetSdk `28`; compileSdk `35`; no native libraries (ABI-independent).
-- APK size: 9,722,591 bytes; APK SHA-256: `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`; APK Signature Scheme v2 valid.
+- APK size: 8,020,143 bytes; APK SHA-256: `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`; APK Signature Scheme v2 valid.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; matches the established permanent Release certificate.
-- PR #106 CI `50648133591`, Main CI `50648490044` and Publisher `50648796080` succeeded. Main CI verified Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper assets and signed Release APK. Publisher verified the four Release assets against the signed CI artifact before publishing.
-- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation of v0.9.18 and feedback.
+- PR #109 CI `50663799179`, Main CI `50675561552` and Publisher `50675854459` succeeded. Signed Release artifact identity, checksum and signature were verified before publication.
+- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation of v0.9.19 and feedback.
 
 ## Merged design improvements through v0.9.15
 
