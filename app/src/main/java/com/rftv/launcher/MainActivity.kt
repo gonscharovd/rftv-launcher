@@ -3369,6 +3369,9 @@ class MainActivity : Activity() {
         val currentScroll = settingsContentColumnView
             ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")
         settingsDetailScrollY = currentScroll?.scrollY ?: settingsDetailScrollY
+        if (settingsReturnFocusTag.isNullOrBlank()) {
+            settingsReturnFocusTag = currentScroll?.findFocus()?.tag as? String
+        }
         render()
         settingsShellView?.background = RftvDesignSystem.settingsShellSurface(this, isDarkTheme())
         settingsSidebarView?.background = RftvDesignSystem.settingsSidebarSurface(this, isDarkTheme())
@@ -3707,6 +3710,7 @@ class MainActivity : Activity() {
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
+                tag = "theme-mode-$mode"
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(dp(12), 0, dp(12), 0)
                 isFocusable = true
@@ -3719,6 +3723,7 @@ class MainActivity : Activity() {
                     themeMode = mode
                     prefs.edit().putInt("theme_mode", themeMode).apply()
                     applyWallpaper()
+                    settingsReturnFocusTag = "theme-mode-$mode"
                     refreshSettingsDetail()
                 }
             }
@@ -3735,8 +3740,9 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("wallpaper_light_carousel", lightCarousel).apply()
             handler.removeCallbacks(carouselTask)
             handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
+            settingsReturnFocusTag = "wallpaper-light-carousel"
             refreshSettingsDetail()
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
+        }.apply { tag = "wallpaper-light-carousel" }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
         body.addView(sectionLabel("НОЧНЫЕ ОБОИ · ${wallpaperDark + 1}/${darkWallpapers.size} · ${darkCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(true))
@@ -3745,8 +3751,9 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("wallpaper_dark_carousel", darkCarousel).apply()
             handler.removeCallbacks(carouselTask)
             handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
+            settingsReturnFocusTag = "wallpaper-dark-carousel"
             refreshSettingsDetail()
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
+        }.apply { tag = "wallpaper-dark-carousel" }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
         body.addView(sectionLabel("ИНТЕРВАЛ СМЕНЫ ОБОЕВ"))
         val intervalRow = LinearLayout(this).apply {
@@ -3762,6 +3769,7 @@ class MainActivity : Activity() {
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
+                tag = "wallpaper-interval-$minutes"
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 isFocusable = true
                 isClickable = true
@@ -3774,6 +3782,7 @@ class MainActivity : Activity() {
                     prefs.edit().putInt("wallpaper_interval", minutes).apply()
                     handler.removeCallbacks(carouselTask)
                     handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
+                    settingsReturnFocusTag = "wallpaper-interval-$minutes"
                     refreshSettingsDetail()
                 }
             }
