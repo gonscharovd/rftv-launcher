@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main: `23a420d757ee7cac822ea2b9ba81918589f775ea`. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Подтверждённая база main после docs PR #87: `9b8b12e1f2341c919551b8ebf1ea8144f928858d`. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -38,12 +38,13 @@
 - Physical acceptance on Sber SDX-50U4123B remains unconfirmed. Use DEVICE_TESTING.md for the OTA acceptance.
 - Final opacity, color and layout balance must be judged from the actual TV output; current review is source-level plus CI.
 
-## Current independent audit
+## Current independent audit and cleanup
 
-- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`; no production source was changed.
-- Confirmed: lifecycle shutdown paths exist for the inspected executor pools; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
-- Risks: 5,292-line MainActivity, duplicated screensaver view construction, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements.
-- Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift.
+- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Follow-up feature branch `chore/safe-code-cleanup-v0.9.15` removes 12 confirmed unreachable private MainActivity helpers (205 lines), clears DreamService wallpaper/view references on stop/destroy, and adds a concurrent ScreensaverSession test.
+- MainActivity is 5,087 lines after the cleanup; no wholesale extraction or UI changes were made.
+- Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
+- Risks: duplicate screensaver presentation code, stale queued blur jobs, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. No thread/heap reduction is claimed without measurements.
+- Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
 
 ## Next work
 
