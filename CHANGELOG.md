@@ -17,7 +17,7 @@
 ### Технически
 - Сохранены 15-минутный кэш, last-good-value fallback, ограничение размера сетевого ответа и отмена прерванных запросов.
 - Обновлены JVM tests для дизайна, Dock, валют и объединения новостных лент.
-- TV Manager, OTA signing key, minSdk/targetSdk и пользовательские данные не менялись.
+- TV Manager package-analysis/operation code, OTA signing key, minSdk/targetSdk и пользовательские данные не менялись; для вложенных экранов TV Manager унифицирован только возврат Back.
 
 
 
