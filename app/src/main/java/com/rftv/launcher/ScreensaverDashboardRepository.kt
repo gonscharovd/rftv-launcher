@@ -19,8 +19,9 @@ import java.util.Locale
 
 /**
  * Shared, cached data source for both the manual and Android DreamService screensavers.
- * Every source is fetched independently and in parallel. A failed source never overwrites
- * its last successful value or freshness timestamp.
+ * Dashboard data categories are fetched independently in parallel; RSS feeds within each
+ * region are fetched sequentially with bounded per-source timeouts. A failed source never
+ * overwrites its last successful value or freshness timestamp.
  */
 internal object ScreensaverDashboardRepository {
     private const val TAG = "RFTVScreensaverData"

@@ -188,6 +188,6 @@
 - Changes cover screensaver lifecycle/system-key delegation, minute-aligned DreamService clock, Settings scale/theme refresh, OTA installer I/O/progress/lifecycle, bounded RSS fetches/title normalization, TV Manager rollback/dynamic protection/asynchronous inventory/cancel behavior, drawing allocation reuse and in-place blur.
 - Added JVM coverage for RSS title normalization, in-place blur and Binder-exception rollback decision/transaction behavior.
 - Visual design, SharedPreferences keys, SDK levels, dependencies, wallpaper packaging, permanent signing key and physical-device state are unchanged.
-- Local Gradle tasks have not been run in the current execution environment (Gradle is unavailable and the repository clone could not resolve GitHub). GitHub Actions CI is the next automated verification gate.
+- Local Gradle tasks have not been run in the current execution environment (Gradle is unavailable and the repository clone could not resolve GitHub). GitHub Actions PR CI `50680289616` passed `testDebugUnitTest`, `lintDebug`, `assembleDebug`, Debug metadata and 20 wallpaper checks; signed Release verification was skipped as expected for a PR.
 - No physical TV test, signed Release build or OTA publication is claimed.
 

@@ -158,9 +158,6 @@
 - [ ] Свернуть/приостановить заставку во время загрузки обоев, затем вернуться: нет пустого фона, старого изображения поверх нового или зависшего состояния.
 - [ ] Повторить запуск/выход из заставки несколько раз: нет одновременных сессий, мерцания и зависания.
 - [ ] Выбор «Системная заставка» прекращает автозапуск ScreensaverActivity; система/прошивка запускает выбранную TV-заставку.
-- [ ] Клавиши Volume Up/Down/Mute продолжают управлять системной громкостью в обеих заставках.
-- [ ] Системные Power/Sleep/WakeUp не поглощаются RFTV; фактическое поведение определяется Android/OEM.
-- [ ] В DreamService обновление часов остаётся синхронизированным с границей минуты.
 - [ ] Выбор «Заставка лаунчера» и выбор RFTV DreamService в Android Dream settings приводит к запуску RFTV системой; если прошивка не предоставляет Dream settings, вручную отключить OEM saver или отметить ограничение.
 - [ ] Если RFTV DreamService выбран, нет одновременного запуска ручной ScreensaverActivity.
 - [ ] Проверить яркость RFTV заставки: «Как у ТВ», 10%, 50%, 100%; значение сохраняется после перезапуска.
@@ -411,4 +408,19 @@ TV Manager не является частью ближайшей разрабо�
 - [ ] В About/System отображается `0.9.19 / 31`; при повторной проверке OTA сообщает, что установлена последняя стабильная версия.
 - [ ] После обновления сохранены тема, обои, режим/интервал карусели, масштаб, избранное, порядок и скрытые приложения.
 - [ ] Не устанавливать Debug APK; не очищать данные и не сбрасывать ТВ в ходе проверки.
+
+## 3. PR #110 — technical stability acceptance (after a stable OTA containing these changes)
+
+These checks apply only after PR #110 is merged and a corresponding signed stable Release is installed. They are not part of v0.9.19 acceptance.
+
+- [ ] Cold-start manual ScreensaverActivity: wallpaper loads after resume; no empty/stale wallpaper frame.
+- [ ] In both ScreensaverActivity and RftvDreamService, Volume Up/Down/Mute continue to control system volume.
+- [ ] Power/Sleep/WakeUp are delegated to Android/OEM; Back/Home remain the only RFTV screensaver dismissal keys.
+- [ ] DreamService clock refresh aligns to minute boundaries without drift.
+- [ ] OTA download progress remains readable and does not flood the UI; installer session writing does not block navigation.
+- [ ] Changing global launcher scale rebuilds the complete Settings shell, including sidebar scale, while preserving section, scroll and focused control.
+- [ ] Switching theme updates both sidebar title colors without stale text colors.
+- [ ] RSS news retains already fetched source headlines when another source is unavailable; editorial hyphens remain intact for non-Google feeds.
+- [ ] Canceling a manual TV Manager package confirmation restores the switch without resetting search text or scroll position.
+- [ ] No destructive package operation is performed during this acceptance; TV Manager remains read-only unless separately authorized.
 
