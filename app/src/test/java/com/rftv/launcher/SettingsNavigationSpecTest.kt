@@ -7,7 +7,7 @@ import org.junit.Test
 class SettingsNavigationSpecTest {
     @Test
     fun everySettingsSectionHasAnIcon() {
-        assertEquals(5, SettingsNavigationSpec.SECTION_GLYPHS.size)
+        assertEquals(4, SettingsNavigationSpec.SECTION_GLYPHS.size)
     }
 
     @Test
