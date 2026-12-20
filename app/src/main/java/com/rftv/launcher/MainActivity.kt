@@ -3316,6 +3316,7 @@ class MainActivity : Activity() {
             if (selectedIndex != index) {
                 settingsReturnFocusTag = null
                 settingsDetailScrollY = 0
+                detailScroll.scrollTo(0, 0)
             }
             selectedIndex = index.coerceIn(0, sections.lastIndex)
             settingsSelectedIndex = selectedIndex
