@@ -254,6 +254,7 @@ class MainActivity : Activity() {
     private var controlCenterDockPreviousVisibility: Int? = null
     private var page = "home"
     private var activePanelTitle = ""
+    private val panelBackStack = java.util.ArrayDeque<() -> Unit>()
     private var settingsNavigationActive = false
     private var settingsHubVisible = false
     private var settingsSelectedIndex = 0
@@ -616,6 +617,11 @@ class MainActivity : Activity() {
         ) handler.postDelayed(idleScreensaverTask, screensaverTimeoutMinutes * 60_000L)
     }
 
+    private fun navigateToNestedPanel(parent: () -> Unit, open: () -> Unit) {
+        panelBackStack.addLast(parent)
+        open()
+    }
+
     private fun navigateBack() {
         if (dockReorderPackage != null) {
             finishDockReorder(save = false)
@@ -623,6 +629,10 @@ class MainActivity : Activity() {
         }
         if (page == "home") {
             if (root.findViewWithTag<View>("rftv-control-center") != null) closeControlCenter()
+            return
+        }
+        if (page == "panel" && !panelBackStack.isEmpty()) {
+            panelBackStack.removeLast().invoke()
             return
         }
         if (page == "panel" && settingsNavigationActive && !settingsHubVisible) {
@@ -4122,16 +4132,16 @@ class MainActivity : Activity() {
                 "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\nУстановлено пакетов: ${apps.size} · отключено: $disabled"
             ))
             body.addView(controlTile("Данные по ТВ", "Характеристики устройства и установленные пакеты") {
-                showTvDeviceInfo()
+                navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() }
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Очистка ТВ", "Подбор профиля и безопасный предварительный анализ") {
-                showTvCleanup()
+                navigateToNestedPanel({ showTvManager() }) { showTvCleanup() }
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Отключённые пакеты", "Состояние и доступность восстановления") {
-                showTvDisabledPackages()
+                navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() }
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Журнал операций", "История действий TV Manager") {
-                showTvOperationLog()
+                navigateToNestedPanel({ showTvManager() }) { showTvOperationLog() }
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(infoCard(
                 "РЕЖИМ БЕЗОПАСНОСТИ",
@@ -4215,12 +4225,12 @@ class MainActivity : Activity() {
                 "${systemApps.size} системных · ${userApps.size} пользовательских",
                 "Полный перечень пакетов доступен в следующем подразделе."))
             body.addView(controlTile("Установленные пакеты", "Поиск, фильтр и цветовая классификация") {
-                showTvPackages()
+                navigateToNestedPanel({ showTvDeviceInfo() }) { showTvPackages() }
             }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("ADB и разрешения", "Состояние отладки, IP, порт и реальные возможности") {
-                showTvAdb()
+                navigateToNestedPanel({ showTvDeviceInfo() }) { showTvAdb() }
             }, LinearLayout.LayoutParams(-1, dp(68)))
-            body.addView(glassButton("Назад в TV Manager") { showTvManager() },
+            body.addView(glassButton("Назад в TV Manager") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(12) })
         }
     }
@@ -4288,7 +4298,7 @@ class MainActivity : Activity() {
                         item.label,
                         "${item.app.packageName} · ${if (item.isSystem) "Системное" else "Пользовательское"} · ${if (item.disabled) "Отключено" else "Включено"} · ${item.riskLabel} · ${if (item.isProtected) "Изменение заблокировано" else "Требуется оценка"} · ОК — подробности"
                     ) {
-                        showTvPackageDetails(item.app)
+                        navigateToNestedPanel({ showTvPackages() }) { showTvPackageDetails(item.app) }
                     }
                     card.background = roundedGlass(
                         Color.argb(
@@ -4324,7 +4334,7 @@ class MainActivity : Activity() {
                     startActivity(Intent.createChooser(send, "Экспорт пакетов"))
                 }
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
-            body.addView(glassButton("Назад к данным ТВ") { showTvDeviceInfo() },
+            body.addView(glassButton("Назад к данным ТВ") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
 
             tvManagerExecutor.execute {
@@ -4385,7 +4395,7 @@ class MainActivity : Activity() {
                     PackageManager.GET_RECEIVERS or PackageManager.GET_ACTIVITIES
             )
         } catch (_: Exception) {
-            if (returnToManual) showTvManualCleanup() else showTvPackages()
+            navigateBack()
             return
         }
         val requested = packageInfo.requestedPermissions ?: emptyArray()
@@ -4496,12 +4506,7 @@ class MainActivity : Activity() {
                 }
             }
             body.addView(glassButton(if (returnToManual) "Назад к ручной очистке" else "Назад к списку пакетов") {
-                if (returnToManual) {
-                    tvManagerFocusPackage = app.packageName
-                    showTvManualCleanup()
-                } else {
-                    showTvPackages()
-                }
+                navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
         }
     }
@@ -4623,7 +4628,7 @@ class MainActivity : Activity() {
                 "Root не требуется для обычной диагностики и не предполагается автоматически."))
             body.addView(glassButton("Повторить проверку") { showTvAdb() },
                 LinearLayout.LayoutParams(-2, dp(48)))
-            body.addView(glassButton("Назад к данным ТВ") { showTvDeviceInfo() },
+            body.addView(glassButton("Назад к данным ТВ") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
@@ -4648,12 +4653,12 @@ class MainActivity : Activity() {
                     !channelReady -> "Профиль найден, но Shizuku privileged channel не подключён."
                     else -> "Кандидатов: ${autoCandidates.size}. Будет показан полный список, затем каждое изменение пройдёт с snapshot, проверкой и общим откатом при первой ошибке."
                 }))
-            body.addView(glassButton("Открыть автоматическую очистку") { showTvAutomaticCleanup() },
+            body.addView(glassButton("Открыть автоматическую очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvAutomaticCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             body.addView(infoCard("РУЧНАЯ ОЧИСТКА",
                 if (channelReady) "Привилегированный канал подключён" else "Требуется Shizuku",
                 "Полный список приложений и системных пакетов. Защищённые компоненты заблокированы. Для неизвестных пакетов — отдельное предупреждение и подтверждение."))
-            body.addView(glassButton("Открыть ручную очистку") { showTvManualCleanup() },
+            body.addView(glassButton("Открыть ручную очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvManualCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             if (!channelReady) {
                 body.addView(glassButton("Подключить Shizuku") { connectTvManagerShizuku() },
@@ -4662,12 +4667,12 @@ class MainActivity : Activity() {
             body.addView(sectionLabel("КАТАЛОГ ПРОФИЛЕЙ"))
             TvManagerProfiles.all.forEach { item ->
                 body.addView(controlTile(item.title, "${item.androidLabel} · ${item.packages.size} справочных записей") {
-                    showTvManagerProfile(item.id)
+                    navigateToNestedPanel({ showTvCleanup() }) { showTvManagerProfile(item.id) }
                 }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
             }
-            body.addView(glassButton("Сканировать пакеты") { showTvPackages() },
+            body.addView(glassButton("Сканировать пакеты") { navigateToNestedPanel({ showTvCleanup() }) { showTvPackages() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
-            body.addView(glassButton("Назад в TV Manager") { showTvManager() },
+            body.addView(glassButton("Назад в TV Manager") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
@@ -4715,7 +4720,7 @@ class MainActivity : Activity() {
                     "Профиль не подтверждает безопасные кандидаты",
                     "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
             }
-            body.addView(glassButton("Назад к очистке ТВ") { showTvCleanup() },
+            body.addView(glassButton("Назад к очистке ТВ") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
@@ -4802,7 +4807,7 @@ class MainActivity : Activity() {
                         contentDescription = "Подробности пакета $label"
                         setOnClickListener {
                             tvManagerFocusPackage = app.packageName
-                            showTvPackageDetails(app, returnToManual = true)
+                            navigateToNestedPanel({ showTvManualCleanup() }) { showTvPackageDetails(app, returnToManual = true) }
                         }
                     }
                     val detailView = TextView(this).apply {
@@ -4906,7 +4911,7 @@ class MainActivity : Activity() {
             })
             render("")
             body.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
-            body.addView(glassButton("Назад к очистке ТВ") { showTvCleanup() },
+            body.addView(glassButton("Назад к очистке ТВ") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
 
             tvManagerExecutor.execute {
@@ -4984,7 +4989,7 @@ class MainActivity : Activity() {
             val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
             list.addView(infoCard("СКАНИРОВАНИЕ", "Проверяем состояние пакетов", "Чтение PackageManager выполняется в фоне."))
             body.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
-            body.addView(glassButton("Назад в TV Manager") { showTvManager() },
+            body.addView(glassButton("Назад в TV Manager") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
 
             tvManagerExecutor.execute {
@@ -5051,14 +5056,14 @@ class MainActivity : Activity() {
                     "${entry.result}\nПровайдер: ${entry.provider}\nСостояние: ${entry.beforeState} → ${entry.afterState}"
                 ))
             }
-            body.addView(glassButton("Назад в TV Manager") { showTvManager() },
+            body.addView(glassButton("Назад в TV Manager") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
 
     private fun showTvManagerProfile(profileId: String) {
         val profile = TvManagerProfiles.all.firstOrNull { it.id == profileId } ?: run {
-            showTvManager()
+            navigateBack()
             return
         }
         val isMatch = profile in TvManagerProfiles.matchingProfiles()
@@ -5097,7 +5102,7 @@ class MainActivity : Activity() {
                 "CleanYourTV · MIT",
                 "Списки адаптированы как справочные данные. Оригинальные файлы, история изменений и инструкции доступны по ссылке выше."
             ))
-            body.addView(glassButton("Назад к каталогу") { showTvManager() },
+            body.addView(glassButton("Назад к каталогу") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
