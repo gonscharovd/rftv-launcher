@@ -3714,7 +3714,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "launcher-scale-$percent"
-                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
                     view.background = optionSurface(focused, launcherScalePercent == percent, RftvDesignSystem.Radius.BUTTON)
                 }
@@ -3751,7 +3751,7 @@ class MainActivity : Activity() {
                 setPadding(dp(12), 0, dp(12), 0)
                 isFocusable = true
                 isClickable = true
-                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
                     view.background = optionSurface(focused, themeMode == mode, RftvDesignSystem.Radius.BUTTON)
                 }
@@ -3808,7 +3808,7 @@ class MainActivity : Activity() {
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 isFocusable = true
                 isClickable = true
-                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
                     view.background = optionSurface(focused, carouselIntervalMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
                 }
@@ -3877,7 +3877,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "screensaver-brightness-$tagValue"
-                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
                     view.background = optionSurface(focused, screensaverBrightnessPercent == percent, RftvDesignSystem.Radius.BUTTON)
                 }
@@ -3915,7 +3915,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "screensaver-timeout-$minutes"
-                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
                     view.background = optionSurface(focused, screensaverTimeoutMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
                 }
@@ -3986,7 +3986,7 @@ class MainActivity : Activity() {
                 tag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
                 contentDescription = "Обои ${index + 1}. OK — включить или исключить из карусели"
                 setPadding(dp(5), dp(5), dp(5), dp(5))
-                background = optionSurface(focused = false, selected = index == selected, RftvDesignSystem.Radius.CARD)
+                background = optionSurface(false, index == selected, RftvDesignSystem.Radius.CARD)
                 setOnFocusChangeListener { view, focused ->
                     view.background = optionSurface(focused, index == selected, RftvDesignSystem.Radius.CARD)
                 }
