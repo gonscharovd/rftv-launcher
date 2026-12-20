@@ -684,6 +684,32 @@ class MainActivity : Activity() {
         return hour >= 19 || hour < 7
     }
 
+    private fun refreshHomeThemeSurfaces() {
+        val dark = isDarkTheme()
+        if (::dock.isInitialized) {
+            val dockMaterial = RftvDesignSystem.dockSurface(this, dark)
+            dock.background = dockMaterial
+            if (dock.childCount > 1) {
+                dock.getChildAt(1).setBackgroundColor(
+                    if (dark) RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT
+                    else RftvDesignSystem.ColorTokens.LIGHT_DOCK_BACKDROP_TINT
+                )
+            }
+            if (dock.childCount > 2) dock.getChildAt(2).background = dockMaterial
+        }
+        val colors = RftvDesignSystem.homeWeatherPillColors(dark)
+        root.findViewWithTag<View>("rftv-home-weather-pill")?.background =
+            RftvDesignSystem.surface(this, colors.restingFill, RftvDesignSystem.Radius.BUTTON, colors.restingStrokeAlpha)
+        if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(colors.restingText)
+        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(colors.restingText)
+        root.findViewWithTag<TextView>("rftv-control-center-trigger")?.let { button ->
+            button.background = RftvDesignSystem.surface(
+                this, colors.restingFill, RftvDesignSystem.Radius.BUTTON, colors.restingStrokeAlpha
+            )
+            button.setTextColor(colors.restingText)
+        }
+    }
+
     private fun currentWallpaper(): IntArray {
         val list = if (isDarkTheme()) darkWallpapers else lightWallpapers
         val index = if (isDarkTheme()) wallpaperDark else wallpaperLight
@@ -1135,9 +1161,11 @@ class MainActivity : Activity() {
 
         val weatherPillColors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
         val weatherIcon = RftvControlIconView(this, "weather").apply {
+            tag = "rftv-home-weather-icon"
             setTint(weatherPillColors.restingText)
         }
         val weatherPill = LinearLayout(this).apply {
+            tag = "rftv-home-weather-pill"
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = RftvDesignSystem.surface(
@@ -2091,6 +2119,7 @@ class MainActivity : Activity() {
             themeMode = (themeMode + 1) % 3
             prefs.edit().putInt("theme_mode", themeMode).apply()
             applyWallpaper()
+            refreshHomeThemeSurfaces()
             showControlCenter()
         }
         val ramInfo = readRamUsage()
