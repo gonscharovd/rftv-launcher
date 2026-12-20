@@ -84,9 +84,9 @@
 - Five MainActivity executors remain separate and are shut down in `onDestroy`; no pool merge/resize and no dependency removal were justified. Shizuku API/provider and JUnit are used.
 - No UI, navigation, TV Manager, settings, OTA, release version, signing configuration or user data changes. No physical Sber testing or performance measurements are claimed.
 
-## App catalog asynchronous loading — in progress
+## App catalog asynchronous loading — merged PR #94
 
-- Baseline `main`: `cbe3665b3c98f58e35d5e112caea6d229e8520d9`; feature branch `perf/async-app-catalog-v0.9.15`.
+- Merged to `main` as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`; implementation branch `perf/async-app-catalog-v0.9.15`.
 - Confirmed UI-thread issue: `loadInstalledApps()` enumerated packages and synchronously read launch intents, labels and icons at startup, package broadcasts and manual refresh.
 - Reuse existing two-thread `appIconExecutor`; no new worker pool or dependency. `LatestRequestTask` cancels queued/running stale requests and suppresses callbacks from old generations.
 - `AppCatalogLoader` retains apps when individual icon lookup fails; labels fall back to package names. Launch Intents are stored in `TvApp` and reused at click time.
