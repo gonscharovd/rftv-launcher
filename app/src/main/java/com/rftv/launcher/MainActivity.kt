@@ -4487,8 +4487,6 @@ class MainActivity : Activity() {
             body.addView(glassButton("Назад") {
                 navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
-        }
-            }
             }
         } catch (error: Exception) {
             runOnUiThread {

@@ -17,7 +17,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Shared dashboard UI for both supported screensaver entry points. */
-class ScreensaverDashboardView(private val context: Context) {
+internal class ScreensaverDashboardView(private val context: Context) {
     lateinit var root: FrameLayout
         private set
     lateinit var wallpaper: ImageView
