@@ -16,7 +16,7 @@ class LatestRequestTaskTest {
     fun loadsOnWorkerAndDeliversResultThroughCallbackExecutor() {
         val worker = newExecutor(1)
         val callbackQueue = LinkedBlockingQueue<Runnable>()
-        val task = LatestRequestTask(worker, Executor { callbackQueue.put(it) })
+        val task = LatestRequestTask<String>(worker, Executor { callbackQueue.put(it) })
         val caller = Thread.currentThread()
         val loadThread = AtomicReference<Thread>()
         val delivered = AtomicReference<String>()
@@ -42,7 +42,7 @@ class LatestRequestTaskTest {
         val blockerStarted = CountDownLatch(1)
         val releaseBlocker = CountDownLatch(1)
         val delivered = AtomicReference<String>()
-        val task = LatestRequestTask(worker, Executor { it.run() })
+        val task = LatestRequestTask<String>(worker, Executor { it.run() })
         try {
             worker.execute {
                 blockerStarted.countDown()
@@ -65,7 +65,7 @@ class LatestRequestTaskTest {
     fun alreadyQueuedStaleCallbackCannotOverwriteNewerResult() {
         val worker = newExecutor(2)
         val callbacks = LinkedBlockingQueue<Runnable>()
-        val task = LatestRequestTask(worker, Executor { callbacks.put(it) })
+        val task = LatestRequestTask<String>(worker, Executor { callbacks.put(it) })
         val delivered = AtomicReference<String>()
         try {
             task.submit({ "old" }, { delivered.set(it) })
@@ -109,7 +109,7 @@ class LatestRequestTaskTest {
         val started = CountDownLatch(1)
         val interrupted = CountDownLatch(1)
         val delivered = AtomicInteger()
-        val task = LatestRequestTask(worker, Executor { it.run() })
+        val task = LatestRequestTask<String>(worker, Executor { it.run() })
         try {
             task.submit(
                 load = {
@@ -139,7 +139,7 @@ class LatestRequestTaskTest {
         val worker = newExecutor(1)
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val task = LatestRequestTask(worker, Executor { it.run() })
+        val task = LatestRequestTask<String>(worker, Executor { it.run() })
         val submitReturned = CountDownLatch(1)
         try {
             Thread {
