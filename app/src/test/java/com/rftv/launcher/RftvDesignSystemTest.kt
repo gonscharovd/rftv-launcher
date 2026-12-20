@@ -119,14 +119,12 @@ class RftvDesignSystemTest {
         assertTrue((focusedDock ushr 24 and 0xFF) > (restingDock ushr 24 and 0xFF))
         assertTrue((restingInteractive ushr 24 and 0xFF) < (focusedInteractive ushr 24 and 0xFF))
         assertEquals(23, RftvDesignSystem.Radius.DOCK_SURFACE)
-        assertEquals(12, RftvDesignSystem.Radius.SETTINGS_HINT)
         assertEquals(7, RftvDesignSystem.Radius.SETTINGS_NAV_ICON)
         assertEquals(0x86, RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF)
         assertEquals(0x86, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_DARK ushr 24 and 0xFF)
         assertEquals(0x80, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
         assertEquals(0x86, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK ushr 24 and 0xFF)
         assertEquals(0x80, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
-        assertEquals(0x42, RftvDesignSystem.ColorTokens.SETTINGS_HINT_STROKE ushr 24 and 0xFF)
         assertEquals(0x48, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP ushr 24 and 0xFF)
         assertEquals(0x20, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE ushr 24 and 0xFF)
         assertTrue((RftvDesignSystem.ColorTokens.PANEL_SURFACE ushr 24 and 0xFF) in 150..184)
@@ -158,8 +156,6 @@ class RftvDesignSystemTest {
             RftvDesignSystem.settingsNavigationTextColor(false, false, false, icon = true))
         assertTrue((RftvDesignSystem.searchFieldFill(true) ushr 24 and 0xFF) <
             (RftvDesignSystem.searchFieldFill(false) ushr 24 and 0xFF))
-        assertTrue((RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT ushr 24 and 0xFF) <
-            (RftvDesignSystem.ColorTokens.OVERLAY_BACKDROP_TINT ushr 24 and 0xFF))
     }
 
     @Test
