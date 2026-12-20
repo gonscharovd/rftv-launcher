@@ -36,8 +36,8 @@
 - [x] Сохранить исходные размеры snapshot, radius 7, passes 3, конфигурацию Bitmap, алгоритм box blur и single-thread concurrency. UI capture/отрисовка остаются на прежних местах; blur не выполняется и не ожидается на UI thread.
 - [x] Добавить JVM tests для замены queued задачи, освобождения невостребованного input ровно один раз, прерывания работающей задачи, non-blocking cancel и cooperative blur cancellation.
 - [x] Отслеживать готовые output Bitmap до передачи UI: callback удаляет запись при доставке; onDestroy освобождает ожидающие результаты, а поздно завершившиеся workers сами освобождают output. Это закрывает race с removeCallbacksAndMessages().
-- [ ] Проверить итоговый PR CI: unit tests, Android Lint, Debug build/metadata, wallpaper assets.
-- [ ] После успешного PR CI слить PR и проверить Main CI. Не публиковать Release/OTA: пользовательский интерфейс и версия APK не меняются.
+- [x] PR #90 CI `50616234306` на итоговом head `ac7d3f8e440afc064f6c305c764c78b3b3d48029`: wallpaper validation, Unit Tests, Android Lint, Debug build, Debug metadata, все 20 wallpaper assets и diagnostics upload — SUCCESS. Signed Release job skipped штатно на PR.
+- [ ] После документального sync CI слить PR #90 и проверить Main CI. Не публиковать Release/OTA: пользовательский интерфейс и версия APK не меняются.
 
 Ограничение проверки: JVM tests и CI подтверждают протокол задач/исходники, но не измеряют frame pacing, UI latency, native heap или реальное поведение GPU на Sber. Физическая приёмка остаётся приостановленной.
 
@@ -45,7 +45,7 @@
 
 - Пять MainActivity executor'ов выполняют разные типы задач и корректно завершаются в `onDestroy`; слепое объединение не выполняется.
 - ScreensaverActivity использует свой pool для двух параллельных задач (dashboard и wallpaper); repository использует четыре worker'а для четырёх независимых сетевых источников. DreamService имеет отдельный single-thread executor и иной lifecycle.
-- Glass Blur остаётся на одном worker thread. На feature branch введены три независимых latest-task slots (overlay/Dock/Home), отмена queued FutureTask с удалением из очереди, безопасный ownership input Bitmap и cooperative interruption между строками box blur. Сохранены алгоритм/параметры blur. CI ещё должен подтвердить реализацию; физические показатели не измерены.
+- Glass Blur остаётся на одном worker thread. На feature branch введены три независимых latest-task slots (overlay/Dock/Home), отмена queued FutureTask с удалением из очереди, безопасный ownership input Bitmap и cooperative interruption между строками box blur. Сохранены алгоритм/параметры blur. PR CI `50616234306` подтвердил source/tests/lint/debug/assets на итоговом head. Физические показатели не измерены.
 - MainActivity остаётся крупным монолитом (5,080 строк после удаления dead code). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
 - ScreensaverActivity и DreamService визуально дублируют часть карточек, но отличаются списком/прокруткой новостей, системным lifecycle и обработкой пульта. Общую фабрику Views отложить до физической приёмки, чтобы не менять визуальное/пультовое поведение вслепую.
 - Сборка/CI не доказывают отсутствие утечек и не заменяют измерения heap, thread count, frame pacing и DPAD на целевом ТВ.
