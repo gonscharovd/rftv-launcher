@@ -4,8 +4,8 @@
 
 ## Текущее состояние
 
-- Актуальный `main` после слияния PR #93: `cbe3665b3c98f58e35d5e112caea6d229e8520d9`.
-- PR #93 Main CI `50620642208` (Source/Debug + Signed Release verification) и Publisher `50620892060` завершились SUCCESS. Publisher не создал новый Release, поскольку v0.9.15/versionCode27 уже актуален.
+- Актуальный `main` после слияния PR #94: `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`.
+- PR #93 Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS. После PR #94 Main CI `50623244247` и Publisher `50623569570` также SUCCESS; Publisher пропустил публикацию, так как v0.9.15/versionCode27 уже актуален.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
 - Последний stable Release: [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27. APK/подпись/хэш зафиксированы в release audit; новый APK не создавался.
@@ -43,7 +43,7 @@
 Ограничение проверки: JVM tests и CI подтверждают протокол задач/исходники, но не измеряют frame pacing, UI latency, native heap или реальное поведение GPU на Sber. Физическая приёмка остаётся приостановленной.
 
 
-## Текущая задача — асинхронная загрузка приложений и каталога Dock
+## Завершённая задача — асинхронная загрузка приложений и каталога Dock
 
 База: main `cbe3665b3c98f58e35d5e112caea6d229e8520d9`. Feature branch: `perf/async-app-catalog-v0.9.15`.
 
@@ -56,16 +56,16 @@
 - [x] Сохранить favorites в пользовательском порядке; удалять только недоступные/скрытые пакеты. Для удалённого focused app выбирается ближайший сохранившийся сосед, при равном расстоянии предпочтение следующему.
 - [x] Сохранить текущий 4 MiB LruCache; добавить дедупликацию in-flight icon decode по packageName, защиту от устаревшего package generation и weak references для Activity/ImageView callback.
 - [x] Добавить JVM tests для background loader, label/icon fallback, launchable filtering, latest request replacement, stale callback rejection, cancellation/close, non-blocking submit, favorites ordering и focus fallback.
-- [ ] Запустить PR CI: Unit Tests, Android Lint, Debug Build/metadata, wallpaper/scene assets. Затем исправить возможные ошибки и проверить итоговый Main CI после merge.
+- [x] PR #94 merged в main `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`. Итоговый PR CI `50622906136`: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpapers и 9 scene assets — SUCCESS. Main CI `50623244247`: Source/Debug и Signed Release APK verification — SUCCESS. Publisher `50623569570` — SUCCESS, все Release publication steps skipped, поскольку stable v0.9.15/versionCode27 уже актуален.
 
-Визуальная структура, Dock geometry, каталог, DPAD/OK/Back, launch flow, TV Manager, Settings, OTA, wallpapers, release signing и user data не менялись. Физический ТВ и измерения производительности не выполнялись.
+Визуальная структура, Dock geometry, каталог, DPAD/OK/Back, launch flow, TV Manager, Settings, OTA, wallpapers, release signing и user data не менялись. Новый Release/OTA не создавался. Физический ТВ и измерения производительности не выполнялись.
 
 ## Подтверждённые риски и отложенные решения
 
 - Пять MainActivity executor'ов выполняют разные типы задач и корректно завершаются в `onDestroy`; слепое объединение не выполняется.
 - ScreensaverActivity использует свой pool для двух параллельных задач (dashboard и wallpaper); repository использует четыре worker'а для четырёх независимых сетевых источников. DreamService имеет отдельный single-thread executor и иной lifecycle.
 - Glass Blur остаётся на одном worker thread. На feature branch введены три независимых latest-task slots (overlay/Dock/Home), отмена queued FutureTask с удалением из очереди, безопасный ownership input Bitmap и cooperative interruption между строками box blur. Сохранены алгоритм/параметры blur. PR CI `50616509714` и Main CI `50616776000` подтвердили source/tests/lint/debug/assets и signed Release APK verification. Физические показатели не измерены.
-- MainActivity остаётся крупным монолитом (5,118 строк на feature branch после удаления ещё одного неиспользуемого helper). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
+- MainActivity остаётся крупным монолитом (5,282 строки на main после интеграции асинхронного каталога). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
 - ScreensaverActivity и DreamService визуально дублируют часть карточек, но отличаются списком/прокруткой новостей, системным lifecycle и обработкой пульта. Общую фабрику Views отложить до физической приёмки, чтобы не менять визуальное/пультовое поведение вслепую.
 - Сборка/CI не доказывают отсутствие утечек и не заменяют измерения heap, thread count, frame pacing и DPAD на целевом ТВ.
 
@@ -489,7 +489,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - База аудита: main `244f5361ca51e553fbeac98f599744fcfe2dbe63` после слияния документационного PR #91. PR #91 CI `50617078313` и Main CI `50619111104` — SUCCESS. Publisher `50619384388` завершился SUCCESS, но шаги публикации Release были штатно skipped: versionCode 27 уже представлен стабильным v0.9.15. Новый Release/OTA не создавался.
 - Повторно просмотрен полный MainActivity: 5,133 строки на базовом main, пять отдельных executor'ов (wallpaper, Glass Blur, app icons, network, TV Manager); все пять завершаются в onDestroy. Пулы не объединялись.
 - Удалён один подтверждённо неиспользуемый приватный helper `MainActivity.weatherDescription` (15 строк). Вызовов helper не было; экран погоды уже использует `RftvWeatherRepository.weatherDescription`. После удаления в feature branch MainActivity — 5,118 строк. Поведение не меняется.
-- Подтверждён потенциальный источник UI-задержек: `loadInstalledApps()` синхронно выполняет PackageManager enumeration, поиск launch intents, чтение labels и application icons. Вызовы есть в onCreate, package-change receiver и ручном обновлении списка. Это риск jank/startup latency, но измерений нет. Асинхронный перенос отложен: он меняет момент наполнения Dock и требует отдельного тестирования восстановления фокуса и обновления каталога.
+- Риск UI-задержек от синхронного `loadInstalledApps()` подтверждён и устранён PR #94: PackageManager enumeration, launch intent, labels и icons теперь загружаются в фоне; latest-wins cancellation и сохранение фокуса покрыты JVM tests. Startup latency/jank на устройстве не измерялись.
 - Подтверждён риск лишней фоновой работы: один wallpaper executor обслуживает фотообои, миниатюры и layered scenes. Проверки tag/generation не дают показать устаревший результат, но не отменяют уже поставленные задачи `loadPhoto`; после быстрой смены обоев старые задачи могут всё ещё читать/декодировать файлы или завершать загрузку. Это не измеренный дефект скорости. Нужен отдельный per-target cancellable coordinator с тестами владения Bitmap до изменения.
 - `loadCatalogIcon()` уже выполняет получение/растеризацию иконок вне UI-потока с LruCache. Weather и TV Manager также используют фоновые executor'ы. Screensaver dashboard запускает четыре независимых источника параллельно; его вызовы из Activity/DreamService идут с фоновых worker'ов. Существующие тайм-ауты и cache/fallback сохранены.
 - В Gradle обнаружены только необходимые runtime-зависимости Shizuku API/provider (TV Manager) и JUnit для тестов; доказательств безопасного удаления зависимостей нет.

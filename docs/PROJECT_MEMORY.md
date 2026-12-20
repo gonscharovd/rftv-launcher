@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #93: `cbe3665b3c98f58e35d5e112caea6d229e8520d9`. Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #94: `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`. PR CI `50622906136`, Main CI `50623244247` и Publisher `50623569570` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -41,7 +41,7 @@
 ## Current independent audit and cleanup
 
 - Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Cleanup PR #88 is merged into main `93a9bee844bebc04b994438d174e318587c7a091`: 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing removed (212 lines), DreamService wallpaper/view references cleared on stop/destroy, and concurrent ScreensaverSession test added.
-- MainActivity was 5,133 lines on main before the current audit; feature branch removes one unused 15-line helper, leaving 5,118 lines. No wholesale extraction or UI changes were made. PR CI `50614154687` and Main CI `50614385132` passed; Main CI verified a signed Release APK, but no GitHub Release or OTA update was published.
+- MainActivity was 5,133 lines before the runtime audit. PR #92 removed one unused 15-line helper; PR #94 added a focused async catalog loader/coordinator and lifecycle handling. Current main MainActivity is 5,282 lines. No wholesale extraction or UI changes were made. PR #92 CI `50619651488`/Main CI `50619937628` and PR #94 CI `50622906136`/Main CI `50623244247` passed.
 - Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
 - Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. PR #90 is merged at main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; PR CI `50616509714` and Main CI `50616776000` passed. Per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup are included. No thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
@@ -49,7 +49,7 @@
 ## Next work
 
 1. PR #93 is merged as main `cbe3665b3c98f58e35d5e112caea6d229e8520d9`; Main CI `50620642208` and Publisher `50620892060` passed. Publisher skipped Release publication because v0.9.15/versionCode27 is already current.
-2. Current feature branch `perf/async-app-catalog-v0.9.15` moves installed-app enumeration/labels/icons/launch intent lookup off the UI thread using the existing two-worker app-icon pool. PR CI is pending.
+2. PR #94 merged as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`; async app inventory, launch intent caching, latest-wins cancellation, icon request deduplication and focus restoration are in main. PR CI `50622906136` and Main CI `50623244247` passed.
 3. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
 4. Owner is taking a pause; do not request OTA installation or physical tests until they return.
 5. Do not infer physical performance, OEM behavior or focus correctness from source code alone.
@@ -79,18 +79,18 @@
 ## Current runtime optimization audit — 2026-12-20
 
 - PR #92 merged to main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`; PR CI `50619651488` and Main CI `50619937628` passed. Publisher `50620230891` succeeded and skipped Release publication because stable v0.9.15/versionCode27 remains current.
-- Removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. MainActivity is 5,118 lines on current main.
-- Confirmed follow-up risks, not yet changed: `loadInstalledApps()` performs package enumeration, launch-intent lookup, label and icon reads on the UI thread during startup/package broadcasts/manual refresh; `wallpaperExecutor` serializes photo/thumbnail/scene tasks without cancelling stale queued `loadPhoto` requests. Both require focused tests for Dock/focus behavior and Bitmap ownership before implementation.
+- PR #92 removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. PR #94 then added the focused async catalog integration; MainActivity is 5,282 lines on current main.
+- Resolved by PR #94: `loadInstalledApps()` PackageManager enumeration, launch-intent lookup, label and icon reads now run on a worker; latest-wins cancellation, main-thread generation checks, icon request deduplication and focus restoration are implemented. Remaining source-level risk: `wallpaperExecutor` serializes photo/thumbnail/scene tasks without cancelling stale queued `loadPhoto` requests; treat as a separate follow-up with Bitmap ownership tests.
 - Five MainActivity executors remain separate and are shut down in `onDestroy`; no pool merge/resize and no dependency removal were justified. Shizuku API/provider and JUnit are used.
 - No UI, navigation, TV Manager, settings, OTA, release version, signing configuration or user data changes. No physical Sber testing or performance measurements are claimed.
 
-## App catalog asynchronous loading — in progress
+## App catalog asynchronous loading — merged PR #94
 
-- Baseline `main`: `cbe3665b3c98f58e35d5e112caea6d229e8520d9`; feature branch `perf/async-app-catalog-v0.9.15`.
+- Merged to `main` as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`; implementation branch `perf/async-app-catalog-v0.9.15`.
 - Confirmed UI-thread issue: `loadInstalledApps()` enumerated packages and synchronously read launch intents, labels and icons at startup, package broadcasts and manual refresh.
 - Reuse existing two-thread `appIconExecutor`; no new worker pool or dependency. `LatestRequestTask` cancels queued/running stale requests and suppresses callbacks from old generations.
 - `AppCatalogLoader` retains apps when individual icon lookup fails; labels fall back to package names. Launch Intents are stored in `TvApp` and reused at click time.
 - Preserve existing favorites order and nearest-neighbor focus restoration when an app disappears. Keep old catalog until a successful result arrives.
 - Existing 4 MiB icon cache retained; in-flight icon requests deduplicated and package change invalidates request tokens. Worker and callback use application Context/weak Activity/View references where appropriate.
 - New tests: `AppCatalogLoaderTest`, `LatestRequestTaskTest`, and added `AppCatalogPolicyTest` cases. Existing package broadcast policy tests remain.
-- PR CI pending. No UI/visual changes, Release/OTA, TV Manager/settings changes, physical Sber test or measured performance claim.
+- PR CI `50622906136`, Main CI `50623244247` and Publisher `50623569570` passed. Publisher skipped all publication steps; stable v0.9.15/versionCode27 remains current. No UI/visual changes, Release/OTA, TV Manager/settings changes, physical Sber test or measured performance claim.
