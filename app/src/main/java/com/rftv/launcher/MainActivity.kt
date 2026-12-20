@@ -1158,7 +1158,7 @@ class MainActivity : Activity() {
         })
         weatherPill.addView(homeWeatherText, LinearLayout.LayoutParams(-2, -2))
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(66)).apply {
+        top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)).apply {
             rightMargin = dp(12)
         })
         top.addView(glassButton("⚙") { showControlCenter() }.apply {
@@ -1177,7 +1177,7 @@ class MainActivity : Activity() {
         }
         clockText = TextView(this).apply {
             text = "09:41"
-            textSize = sp(42f)
+            textSize = sp(RftvDesignSystem.Size.CLOCK_TEXT_SP)
             letterSpacing = -0.035f
             setTextColor(0xFFF9FBFF.toInt())
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -1187,7 +1187,7 @@ class MainActivity : Activity() {
             setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x88000000.toInt())
         }
         dateText = TextView(this).apply {
-            textSize = sp(16f)
+            textSize = sp(RftvDesignSystem.Size.DATE_TEXT_SP)
             letterSpacing = 0.015f
             setTextColor(RftvDesignSystem.ColorTokens.HOME_DATE_TEXT)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -1203,7 +1203,7 @@ class MainActivity : Activity() {
         })
         // Clock/date share the weather pill's top alignment and 66-unit height.
         top.removeViewAt(0)
-        top.addView(timeRow, 0, LinearLayout.LayoutParams(0, dp(66), 1f))
+        top.addView(timeRow, 0, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT), 1f))
         homeSceneForegroundView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             visibility = View.GONE
