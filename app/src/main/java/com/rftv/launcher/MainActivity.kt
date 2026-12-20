@@ -3714,14 +3714,9 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "launcher-scale-$percent"
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                )
+                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || launcherScalePercent == percent,
-                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, launcherScalePercent == percent, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     launcherScalePercent = percent
@@ -3756,11 +3751,9 @@ class MainActivity : Activity() {
                 setPadding(dp(12), 0, dp(12), 0)
                 isFocusable = true
                 isClickable = true
-                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
+                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || themeMode == mode, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, themeMode == mode, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     themeMode = mode
@@ -3815,12 +3808,9 @@ class MainActivity : Activity() {
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 isFocusable = true
                 isClickable = true
-                background = RftvDesignSystem.interactiveSurface(this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
+                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || carouselIntervalMinutes == minutes,
-                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, carouselIntervalMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     carouselIntervalMinutes = minutes
@@ -3887,14 +3877,9 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "screensaver-brightness-$tagValue"
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                )
+                background = optionSurface(focused = false, selected = selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || screensaverBrightnessPercent == percent,
-                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, screensaverBrightnessPercent == percent, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     screensaverBrightnessPercent = percent
@@ -3934,10 +3919,7 @@ class MainActivity : Activity() {
                     this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
                 )
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || screensaverTimeoutMinutes == minutes,
-                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, screensaverTimeoutMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
                     screensaverTimeoutMinutes = minutes
@@ -4006,13 +3988,9 @@ class MainActivity : Activity() {
                 tag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
                 contentDescription = "Обои ${index + 1}. OK — включить или исключить из карусели"
                 setPadding(dp(5), dp(5), dp(5), dp(5))
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, index == selected, RftvDesignSystem.Radius.CARD, isDarkTheme()
-                )
+                background = optionSurface(focused = false, selected = index == selected, RftvDesignSystem.Radius.CARD)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused || index == selected, RftvDesignSystem.Radius.CARD, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, index == selected, RftvDesignSystem.Radius.CARD)
                 }
                 setOnClickListener { toggleWallpaperCarouselItem(dark, index) }
             }
@@ -5689,6 +5667,16 @@ class MainActivity : Activity() {
                 RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
             }
         }
+    }
+
+    private fun optionSurface(
+        focused: Boolean,
+        selected: Boolean,
+        radiusDp: Int
+    ): android.graphics.drawable.Drawable = when {
+        focused -> RftvDesignSystem.interactiveSurface(this, true, radiusDp, isDarkTheme())
+        selected -> RftvDesignSystem.selectedSurface(this, radiusDp, isDarkTheme())
+        else -> RftvDesignSystem.interactiveSurface(this, false, radiusDp, isDarkTheme())
     }
 
     private fun glassButton(label: String, action: () -> Unit): TextView {
