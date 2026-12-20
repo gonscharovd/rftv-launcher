@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после документационного PR #91: `244f5361ca51e553fbeac98f599744fcfe2dbe63`. Main CI `50619111104` и Publisher `50619384388` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #92: `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`. PR CI `50619651488`, Main CI `50619937628` и Publisher `50620230891` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -78,8 +78,8 @@
 
 ## Current runtime optimization audit — 2026-12-20
 
-- Feature branch: `perf/audit-dead-code-ui-thread-v0.9.15`, based on main `244f5361ca51e553fbeac98f599744fcfe2dbe63`.
-- Removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. MainActivity is 5,118 lines on this branch.
+- PR #92 merged to main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`; PR CI `50619651488` and Main CI `50619937628` passed. Publisher `50620230891` succeeded and skipped Release publication because stable v0.9.15/versionCode27 remains current.
+- Removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. MainActivity is 5,118 lines on current main.
 - Confirmed follow-up risks, not yet changed: `loadInstalledApps()` performs package enumeration, launch-intent lookup, label and icon reads on the UI thread during startup/package broadcasts/manual refresh; `wallpaperExecutor` serializes photo/thumbnail/scene tasks without cancelling stale queued `loadPhoto` requests. Both require focused tests for Dock/focus behavior and Bitmap ownership before implementation.
 - Five MainActivity executors remain separate and are shut down in `onDestroy`; no pool merge/resize and no dependency removal were justified. Shizuku API/provider and JUnit are used.
 - No UI, navigation, TV Manager, settings, OTA, release version, signing configuration or user data changes. No physical Sber testing or performance measurements are claimed.
