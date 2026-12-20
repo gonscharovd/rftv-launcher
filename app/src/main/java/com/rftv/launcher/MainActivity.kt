@@ -660,11 +660,23 @@ class MainActivity : Activity() {
                     }
                     return true
                 }
-                if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT &&
-                    focused != null && settingsContentColumnView?.let { isDescendantOf(focused, it) } == true
+                if (focused != null &&
+                    settingsContentColumnView?.let { isDescendantOf(focused, it) } == true
                 ) {
-                    settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
-                    return true
+                    val focusDirection = when (event.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> SettingsFocusDirection.LEFT
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> SettingsFocusDirection.RIGHT
+                        KeyEvent.KEYCODE_DPAD_UP -> SettingsFocusDirection.UP
+                        KeyEvent.KEYCODE_DPAD_DOWN -> SettingsFocusDirection.DOWN
+                        else -> null
+                    }
+                    if (focusDirection != null) {
+                        val moved = moveSettingsFocusWithinDetail(focused, focusDirection)
+                        if (!moved && focusDirection == SettingsFocusDirection.LEFT) {
+                            settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
+                        }
+                        return true
+                    }
                 }
             }
 
@@ -704,6 +716,41 @@ class MainActivity : Activity() {
         val next = focused.focusSearch(direction)
         if (next != null && isDescendantOf(next, container)) next.requestFocus()
         // Consume boundary movement so focus cannot escape the active surface.
+    }
+
+    private fun moveSettingsFocusWithinDetail(
+        focused: View,
+        direction: SettingsFocusDirection
+    ): Boolean {
+        val container = settingsContentColumnView ?: return false
+        val targets = mutableListOf<View>()
+        fun collect(view: View) {
+            if (view !== container && view.isFocusable && view.isEnabled &&
+                view.visibility == View.VISIBLE && view.isShown
+            ) targets += view
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) collect(view.getChildAt(index))
+            }
+        }
+        collect(container)
+        val currentIndex = targets.indexOf(focused)
+        if (currentIndex < 0) return false
+        val bounds = targets.map { view ->
+            val location = IntArray(2)
+            view.getLocationOnScreen(location)
+            FocusBounds(
+                location[0],
+                location[1],
+                location[0] + view.width,
+                location[1] + view.height
+            )
+        }
+        val nextIndex = SettingsFocusNavigationPolicy.nearestIndex(currentIndex, bounds, direction)
+            ?: return false
+        val target = targets.getOrNull(nextIndex) ?: return false
+        if (!target.requestFocus()) return false
+        target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), false)
+        return true
     }
 
     private fun isDescendantOf(view: View, container: View): Boolean {
