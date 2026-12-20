@@ -41,6 +41,7 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
             "input" -> drawInput(canvas)
             "weather" -> drawWeather(canvas)
             "apps" -> drawApps(canvas)
+            "info" -> drawInfo(canvas)
         }
         canvas.restoreToCount(save)
     }
@@ -124,6 +125,12 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
         c.drawLine(29f, 31f, 32f, 34f, paint)
         c.drawRoundRect(RectF(17f, 28f, 57f, 53f), 12f, 12f, paint)
         c.drawArc(RectF(25f, 20f, 52f, 49f), 180f, 180f, false, paint)
+    }
+
+    private fun drawInfo(c: Canvas) {
+        c.drawCircle(32f, 32f, 23f, paint)
+        c.drawCircle(32f, 19f, 2.4f, paint)
+        c.drawLine(32f, 27f, 32f, 45f, paint)
     }
 
     private fun drawApps(c: Canvas) {
