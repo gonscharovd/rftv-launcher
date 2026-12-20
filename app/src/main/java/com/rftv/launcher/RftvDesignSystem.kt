@@ -619,8 +619,8 @@ internal object RftvDesignSystem {
             context,
             colors,
             Radius.SETTINGS_NAV,
-            if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.INTERACTIVE_RESTING_STROKE_DARK else ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT,
-            if (focused) Size.FOCUS_OUTLINE_STROKE else 1
+            if (focused) focusOutlineColor(dark) else Color.TRANSPARENT,
+            if (focused) Size.FOCUS_OUTLINE_STROKE else 0
         )
     }
 
