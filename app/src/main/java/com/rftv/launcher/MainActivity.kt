@@ -4951,7 +4951,7 @@ class MainActivity : Activity() {
             }
             postBlurResult(blurred) {
                 if (glassBackdropLoadingKey == selectionKey) glassBackdropLoadingKey = null
-                if (blurred == null) return@postBlurResultBlurResult
+                if (blurred == null) return@postBlurResult
                 if (selectionKey != lastAppliedWallpaperKey || activityDestroyed || isFinishing) {
                     blurred.recycle()
                     return@postBlurResult
