@@ -1327,6 +1327,7 @@ class MainActivity : Activity() {
         homeSceneForegroundView = null
         wallpaperBitmapSelectionKey = null
         dockTooltip = null
+        screensaverModeStatusView = null
         settingsNavigationActive = false
         settingsHubVisible = false
         settingsSelectedIndex = 0
@@ -3638,13 +3639,15 @@ class MainActivity : Activity() {
             if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) "Выбран режим телевизора" else "Использовать заставку, выбранную в настройках ТВ"
         ) {
             selectScreensaverMode(ScreensaverDisplayPolicy.MODE_SYSTEM)
-        }, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+        }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_SYSTEM}" },
+            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
         body.addView(controlTile(
             "Заставка лаунчера",
             if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) "Выбран экран ожидания RFTV" else "Использовать часы, погоду и новости RFTV"
         ) {
             selectScreensaverMode(ScreensaverDisplayPolicy.MODE_LAUNCHER)
-        }, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+        }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_LAUNCHER}" },
+            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
 
         body.addView(sectionLabel("ЯРКОСТЬ ЗАСТАВКИ"))
         val brightnessRow = LinearLayout(this).apply {
