@@ -2658,6 +2658,7 @@ class MainActivity : Activity() {
             leftMargin = dp(16); topMargin = dp(14); bottomMargin = dp(12)
         })
         val detailScroll = ScrollView(this).apply {
+            tag = "rftv-settings-detail-scroll"
             clipToPadding = false
             clipChildren = false
         }
@@ -3249,6 +3250,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
+                tag = "screensaver-timeout-$minutes"
                 background = RftvDesignSystem.interactiveSurface(
                     this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
                 )
@@ -3261,6 +3263,9 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     screensaverTimeoutMinutes = minutes
                     prefs.edit().putInt("screensaver_timeout_minutes", minutes).apply()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "screensaver-timeout-$minutes"
                     showLauncherSettings()
                 }
             }
@@ -3294,6 +3299,9 @@ class MainActivity : Activity() {
         }
         lastAppliedWallpaperKey = null
         applyWallpaper()
+        settingsDetailScrollY = settingsContentColumnView
+            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+        settingsReturnFocusTag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
         showLauncherSettings()
     }
 
@@ -3319,6 +3327,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
+                tag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
                 contentDescription = "Обои ${index + 1}. OK — включить или исключить из карусели"
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 background = RftvDesignSystem.interactiveSurface(
@@ -3377,6 +3386,7 @@ class MainActivity : Activity() {
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 maxLines = 1
                 setPadding(0, dp(4), 0, dp(2))
+                tag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
@@ -3399,6 +3409,9 @@ class MainActivity : Activity() {
                     }
                     lastAppliedWallpaperKey = null
                     applyWallpaper()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
                     showLauncherSettings()
                 }
             }
