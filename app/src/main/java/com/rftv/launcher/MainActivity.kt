@@ -715,6 +715,7 @@ class MainActivity : Activity() {
         // navigate while PackageManager is reading the inventory.
         val previousApps = installedApps.toList()
         val previousAvailable = previousApps.map { it.packageName }.toSet()
+        val previousFavoriteOrder = favoritePackages.toList()
         val previousDockOrder = favoritePackages.filter {
             it !in hiddenPackages && it in previousAvailable
         }
@@ -734,7 +735,7 @@ class MainActivity : Activity() {
         val available = installedApps.map { it.packageName }.toSet()
         favoritePackages.clear()
         favoritePackages.addAll(
-            AppCatalogPolicy.retainedFavorites(favoritePackagesSnapshot(previousDockOrder), hiddenPackages, available)
+            AppCatalogPolicy.retainedFavorites(previousFavoriteOrder, hiddenPackages, available)
         )
         hiddenPackages.retainAll(available)
         if (AppCatalogPolicy.shouldSeedDefaultFavorites(
@@ -778,13 +779,10 @@ class MainActivity : Activity() {
         completion?.invoke()
     }
 
-    private fun favoritePackagesSnapshot(previousDockOrder: List<String>): List<String> =
-        previousDockOrder + favoritePackages.filter { it !in previousDockOrder }
-
     private fun onInstalledAppsLoadFailure(error: Exception) {
         pendingAppCatalogCompletion = null
         if (!activityDestroyed) {
-            Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
+            android.util.Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
         }
     }
 
