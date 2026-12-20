@@ -252,14 +252,25 @@ internal object ScreensaverDashboardRepository {
     }
 
     internal fun mergeNewsFeeds(feeds: List<List<String>>, limit: Int = 5): List<String> {
+        val maximum = limit.coerceAtLeast(0)
+        if (maximum == 0) return emptyList()
+        val iterators = feeds.map { it.iterator() }
         val seen = HashSet<String>()
-        return feeds.asSequence()
-            .flatten()
-            .map { it.trim().substringBeforeLast(" - ").trim() }
-            .filter { it.isNotBlank() && !it.equals("Новости", ignoreCase = true) }
-            .filter { seen.add(it.lowercase(Locale.ROOT)) }
-            .take(limit.coerceAtLeast(0))
-            .toList()
+        val headlines = mutableListOf<String>()
+        while (headlines.size < maximum) {
+            var progressed = false
+            iterators.forEach { iterator ->
+                if (headlines.size < maximum && iterator.hasNext()) {
+                    progressed = true
+                    val headline = iterator.next().trim().substringBeforeLast(" - ").trim()
+                    if (headline.isNotBlank() && !headline.equals("Новости", ignoreCase = true) &&
+                        seen.add(headline.lowercase(Locale.ROOT))
+                    ) headlines += headline
+                }
+            }
+            if (!progressed) break
+        }
+        return headlines
     }
 
     private fun fetchNewsFromSources(feedUrls: List<String>): List<String> {
