@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `aa8bbef389f5c749818068c0e8156397b75d230f` after PR #102. PR CI `50633339515` and Main CI `50633588403` completed SUCCESS (Unit Tests, Android Lint, Debug Build/metadata, 20 wallpapers, 9 scenes, signed Release APK verification). Publisher `50633893637` completed SUCCESS and published stable v0.9.16/versionCode28. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
+Current confirmed base: `main` at `b64074ba325d7f6dffd3ebcdbcb97aac6e3750bb` after PR #104. PR CI `50639438492`, Main CI `50639661204` and Publisher `50639964779` completed SUCCESS. Stable v0.9.17/versionCode29 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -526,3 +526,34 @@ This audit changed no screen layout, visual tokens, DPAD navigation or user-visi
 - No Android instrumented tests for Handler, BitmapFactory, renderer or Activity lifecycle. No DNS/offline/HTTP interruption test on Sber. No heap/RAM/FPS/frame pacing/network traffic/latency measurements.
 - CI verifies compilation, lint, test abstractions, resources and APK identity/signature; it cannot establish real StarOS/OEM behavior. Physical Sber acceptance remains outstanding.
 - No UI, visual tokens, settings, DPAD behavior, wallpaper list, TV Manager operation, OTA contract, dependencies, SDK levels or signing configuration changed.
+
+
+## 16. UI, app management and Settings navigation — PR #104 / v0.9.17
+
+### Implemented changes
+
+- Dock spacing token reduced from 4 to 2 design units. Removed the extra backdrop tint and second painted fill. Parent Dock background is now transparent rounded geometry for clipping; the single glass child draws the surface/rim. Dock and Home weather/settings resting fill tokens are asserted equal in tests.
+- All Apps panel is 52% of display width and the grid caps at four columns. Hidden Apps is a grid of icons only; clicking restores an app. Explicit DPAD neighbor IDs are assigned for the hidden-app grid.
+- Dock and All Apps long-press action menus now include Android App details. This uses `Settings.ACTION_APPLICATION_DETAILS_SETTINGS` with the package URI and falls back to the Android applications list if the details activity is unavailable. RFTV does not uninstall or clear app data itself; OS app details exposes the supported uninstall/cache/storage actions. Inventory refresh and focus restoration happen on return.
+- Control Center Input Source and Launcher Settings tiles exchange positions; the matching explicit focus row order was changed too.
+- Settings sidebar targets, icons and spacing are larger; text glyphs were replaced with shared vector icons. Removed the close X, duplicate Appearance info card and bottom OK/Back hint. Applications now contains only All Apps and Hidden Apps. About is rendered directly in the right pane; opening it checks the latest stable GitHub Release and enables download only when the numeric tag is newer than installed version.
+- A source-level DPAD defect was found: the old LEFT handler always returned from any detail control to the sidebar, even when a left-hand sibling existed. New `SettingsFocusNavigationPolicy` chooses the nearest target by screen geometry; horizontal movement is constrained to the same row, vertical movement chooses the closest next row, and LEFT returns to the selected sidebar item only when no same-row target exists. Sidebar up/down links are explicit; focusing a new sidebar item also updates the detail section so RIGHT enters the matching content.
+- Appearance now exposes two screensaver source choices (TV/System and RFTV), plus RFTV brightness choices TV default/10/50/100%. Both manual `ScreensaverActivity` and `RftvDreamService` apply saved `screenBrightness`. Launcher idle Activity fallback runs only in launcher mode and only when RFTV is not the preferred Android Dream component.
+
+### Platform constraints and safety
+
+- Android Secure Dream settings are protected. A normal third-party launcher cannot silently write `screensaver_components` / `screensaver_enabled` or force-disable an OEM screensaver. The two source buttons persist the selected RFTV mode and open Android Dream settings for manual selection. If StarOS does not expose those settings, the owner must select/disable the OEM saver in TV settings. This limitation is explained in the UI/PR; do not describe source selection as an automatic privileged switch.
+- Brightness values apply to RFTV's Activity/DreamService windows. An external OEM/system screensaver owns its own brightness.
+- No direct uninstall, package disable, data clearing, new permission or TV Manager operation was added. TV Manager code is unchanged.
+
+### Tests, CI and Release
+
+- Added `SettingsFocusNavigationPolicyTest` (3 cases), `ScreensaverDisplayPolicyTest` (4 cases) and `ReleaseVersionPolicyTest` (2 cases). Existing SettingsNavigationSpec, AppCatalogPolicy and DesignSystem tests were updated for vector icons, 4-column grid, larger sidebar/nav and shared Dock/weather fill parity.
+- PR #104 CI `50639438492` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata and 20 wallpaper checks. Main CI `50639661204` SUCCESS: same source checks plus signed Release APK verification. Publisher `50639964779` SUCCESS.
+- Stable [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionName `0.9.17`, versionCode `29`, package `com.rftv.launcher`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), v2 signature. APK size `9,714,659` bytes; SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher compared asset digest and size to signed CI artifact; all four assets are present.
+
+### Not physically verified
+
+- No Sber screenshot/visual comparison, DPAD/OK/Back device run, app-details uninstall/cache operation, system Dream selection or screensaver brightness measurement has been performed.
+- No Android instrumented tests for real Activity/DreamService/Window behavior. No OEM settings capability confirmation, offline OTA test, RAM/FPS/frame pacing or network measurement.
+- Physical Sber acceptance remains pending. CI and source review do not establish device behavior.
