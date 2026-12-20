@@ -4,31 +4,25 @@
 
 ## Текущее состояние
 
-- Актуальный `main`: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR #85 merged.
-- Последний stable Release: `v0.9.15` / versionCode 27. GitHub Release опубликован, не draft и не prerelease: https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15.
-- PR CI `50606027486`, Main CI `50606242888` и Publisher `50606539666` завершились SUCCESS.
+- Актуальный `main`: `23a420d757ee7cac822ea2b9ba81918589f775ea`. PR #85 (UIA-20) и docs PR #86 merged.
+- Последний stable Release: [`v0.9.15`](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27; опубликован, не draft/prerelease.
+- PR CI #85 `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50606539666` и `50607167693` — SUCCESS. Docs PR #86 CI `50606696857` — SUCCESS.
 - Проверенный APK: package `com.rftv.launcher`; versionName `0.9.15`; versionCode `27`; compileSdk 35; minSdk 24; targetSdk 28; native libraries отсутствуют (ABI-independent); размер 9,695,883 bytes; SHA-256 `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`; v2 signature valid.
-- Постоянный Release certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` совпадает. Publisher сверил asset с APK и опубликовал все четыре assets: APK, SHA-256, metadata и signature.
-- PR #85 delivered: weather font matches clock `sans-serif-light`, restrained shadow and 220-unit max width; global scale moved to the top of Appearance; Control Center source picker dynamically lists only Android TV inputs with direct system handlers; the panel remains four rows by two tiles.
-- Owner feedback on v0.9.14: appearance is noticeably better. Physical acceptance of v0.9.15 has not yet been confirmed.
-- Текущая стадия: ожидание OTA-установки v0.9.15 и физической проверки шрифта погоды, масштаба, Control Center, HDMI/AV/эфира, DPAD/Back и отсутствия наложений.
-- TV input picker is not a universal OEM source-switch API. If the device does not publish an input or direct handler, it is omitted rather than represented by a fake button. Exact Sber SDX-50U4123B behavior remains to be tested.
-- TV Manager, app lists, weather providers/cache, wallpaper pipeline and OTA implementation were not changed. Debug APK must not be installed on TV.
+- Постоянный Release certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` совпадает. Publisher сверил asset с подписанным APK и опубликовал четыре assets.
+- PR #85: погодная плашка использует `sans-serif-light`, общий с часами; масштаб вынесен в начало «Внешнего вида»; в Control Center добавлен динамический TV input picker.
+- Владелец взял паузу на установку/физическое тестирование. v0.9.15 физически не принят; никаких выводов о работе на Sber/StarOS не делаем.
+- Независимый source-level аудит проведён по текущему `main`: архитектура, lifecycle, фоновые executor'ы, сети/кэш, manifest, TV input, TV Manager safety, тесты, CI и документация. Findings и приоритеты — в `docs/UI_AUDIT.md`.
+- Код приложения в этой сессии не менялся. Только документация; новый Release не создавался. Debug APK на ТВ не устанавливался.
 
-## Текущая задача — физическая приёмка v0.9.15
+## Текущая задача — независимый аудит и пауза владельца
 
-1. [x] Прочитать актуальные ROADMAP/UI_AUDIT, сверить main, PR #84, Release v0.9.14 и CI.
-2. [x] Реализовать Home weather typography, discoverable global scale and Control Center source picker.
-3. [x] Добавить unit tests для TV input filtering/deduplication/connected-first ordering.
-4. [x] PR #85 merged в main `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`.
-5. [x] PR CI, Main CI и Publisher прошли; signed APK и все четыре Release assets проверены.
-6. [ ] Владелец устанавливает v0.9.15 через OTA и проверяет:
-   - шрифт и чёткость Home weather, отсутствие вытеснения часов/настроек;
-   - видимость масштаба 90/95/100/105/110%, изменение размеров и сохранение после перезапуска;
-   - Control Center: новая кнопка, список реально доступных HDMI/AV/эфирных входов, запуск и возврат;
-   - DPAD/OK/Back, начальный/возвратный фокус, прокрутку списка входов;
-   - отсутствие наложений на Home и в Control Center.
-7. [ ] После физической приёмки продолжить общий визуальный аудит всех экранов, затем отдельный DPAD/OK/Back аудит и заставку. TV Manager не расширять до завершения этих этапов.
+1. [x] Сверить актуальный main, PR, CI, Release и APK metadata.
+2. [x] Прочитать ROADMAP, UI_AUDIT, PROJECT_MEMORY, README, CHANGELOG и DEVICE_TESTING; обнаружены устаревшие версии и статусы.
+3. [x] Проверить исходники: MainActivity, Home/Control Center, TV input picker, design system, weather/wallpaper pipeline, screensaver Activity/DreamService, TV Manager operation policy/store, manifest и workflows.
+4. [x] Составить source-level findings с разделением подтверждённых проблем, архитектурных рисков и требований, не реализованных пока.
+5. [x] Синхронизировать основные документы в docs-only PR.
+6. [ ] Ожидать возвращения владельца к физической проверке v0.9.15. До этого не менять UI/поведение и не выпускать новый APK без отдельной необходимости.
+7. [ ] После физической приёмки — полный визуальный/DPAD/заставка аудит; TV Manager оставить на следующий этап.
 
 ## Ограничения
 
@@ -61,10 +55,10 @@
 
 ## Текущий цикл и ограничения приёмки
 
-- v0.9.15 опубликован и проверен автоматически. Следующий шаг — физическая приёмка владельцем после OTA.
-- Проверить реальную поддержку источников сигнала на Sber SDX-50U4123B. TV Input Framework — стандартный механизм, но доступность конкретных входов и их handler зависит от OEM-прошивки.
-- Source-level visual audit не заменяет просмотр на ТВ: Home top row, ширина погоды и Control Center geometry проверены по исходникам; физические наложения и фокус подтверждаются только на устройстве.
-- После приёмки провести полный визуальный аудит, DPAD/OK/Back и заставку; TV Manager оставить на следующий этап.
+- Владелец взял паузу. Никаких действий по установке/тестированию на ТВ не требуется до его возвращения.
+- Source-level audit не доказывает физическую производительность, видимые наложения, OEM-переключение HDMI/антенны или поведение DPAD.
+- До физической приёмки не менять структуру экранов и не начинать TV Manager.
+- Без отдельного согласования не расширять функциональность и не менять поведение; безопасные внутренние улучшения сначала документировать и разбивать на узкие PR.
 - Не менять постоянный Release signing key, не удалять данные/настройки, не устанавливать Debug APK и не заявлять физическую проверку без подтверждения владельца.
 
 ## Журнал выполнения
@@ -439,3 +433,14 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Unit tests cover candidate validation, duplicate IDs and connected-first sorting. PR CI `50606027486` SUCCESS; Main CI `50606242888` SUCCESS; Publisher `50606539666` SUCCESS.
 - Stable Release `v0.9.15`, versionCode 27, published with all four verified assets. APK size 9,695,883 bytes; SHA-256 `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`; permanent signing certificate matched; v2 signature valid.
 - Physical TV acceptance remains pending OTA installation and owner feedback.
+
+
+### 2026-12-20 — Независимый source-level аудит и документационная синхронизация
+
+- Проверен актуальный main `23a420d757ee7cac822ea2b9ba81918589f775ea`, PR #85/#86, PR CI, Main CI и Publisher. Stable v0.9.15 остаётся последним Release; physical acceptance pending.
+- Проведён статический аудит lifecycle и executor ownership: MainActivity останавливает все пять собственных executor services в `onDestroy`; ScreensaverActivity и DreamService также отменяют задачи и останавливают собственные pools. Подтверждённой утечки потоков по этому пути не найдено.
+- Сетевые источники используют HTTPS, явные connect/read timeouts, ограничения размера ответов и fallback/cache. Manifest: backup отключён, cleartext traffic запрещён.
+- Зафиксированы архитектурные риски: MainActivity — 5,292 строки и совмещает UI/навигацию/каталог/обои/Control Center/TV Manager/OTA; ScreensaverActivity и DreamService имеют повторяющуюся разметку; нет instrumented/UI screenshot/реального DPAD тестового слоя; target-device performance metrics отсутствуют.
+- Продуктовые gap'ы: город/провайдеры погоды пока зафиксированы на Челябинске; burn-in clock drift в заставке не реализован (это явно указано в README). Не менять без согласования концепции/объёма.
+- Source-level review TV input picker подтверждает безопасное поведение при отсутствии Android TV input handler: входы без резолвящегося ACTION_VIEW обработчика не показываются. Универсального OEM source-switch API нет; физическая проверка отложена.
+- Код приложения не изменялся. Обновлены ROADMAP/UI_AUDIT/PROJECT_MEMORY/README/CHANGELOG/DEVICE_TESTING в docs-only PR. Никакого нового APK/Release не создавалось.
