@@ -679,6 +679,10 @@ class MainActivity : Activity() {
                         val moved = moveSettingsFocusWithinDetail(focused, focusDirection)
                         if (!moved && focusDirection == SettingsFocusDirection.LEFT) {
                             settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
+                        } else if (!moved && focusDirection == SettingsFocusDirection.UP) {
+                            scrollFocusedViewport(focused, View.FOCUS_UP)
+                        } else if (!moved && focusDirection == SettingsFocusDirection.DOWN) {
+                            scrollFocusedViewport(focused, View.FOCUS_DOWN)
                         }
                         return true
                     }
@@ -719,8 +723,31 @@ class MainActivity : Activity() {
             return
         }
         val next = focused.focusSearch(direction)
-        if (next != null && isDescendantOf(next, container)) next.requestFocus()
+        if (next != null && isDescendantOf(next, container) && next.requestFocus()) return
+        if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
+            scrollFocusedViewport(focused, direction)
+        }
         // Consume boundary movement so focus cannot escape the active surface.
+    }
+
+    private fun scrollFocusedViewport(focused: View, direction: Int): Boolean {
+        if (direction != View.FOCUS_UP && direction != View.FOCUS_DOWN) return false
+        var viewport: ScrollView? = focused as? ScrollView
+        var ancestor: View? = focused
+        while (viewport == null && ancestor != null) {
+            ancestor = ancestor.parent as? View
+            if (ancestor is ScrollView) viewport = ancestor
+        }
+        val scroll = viewport ?: return false
+        val content = scroll.getChildAt(0) ?: return false
+        val maximum = (content.height - scroll.height).coerceAtLeast(0)
+        if (maximum == 0) return false
+        val step = (scroll.height * 0.68f).toInt().coerceAtLeast(dp(48))
+        val nextY = (scroll.scrollY + if (direction == View.FOCUS_DOWN) step else -step)
+            .coerceIn(0, maximum)
+        if (nextY == scroll.scrollY) return false
+        scroll.scrollTo(0, nextY)
+        return true
     }
 
     private fun moveSettingsFocusWithinDetail(
