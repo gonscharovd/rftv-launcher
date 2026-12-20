@@ -30,7 +30,7 @@ class SettingsNavigationSpecTest {
 
     @Test
     fun nestedSettingsReturnTargetsAreStableAndUnique() {
-        assertEquals(7, SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size)
+        assertEquals(6, SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size)
         assertEquals(
             SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size,
             SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.toSet().size
