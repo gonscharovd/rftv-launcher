@@ -877,7 +877,9 @@ class MainActivity : Activity() {
         val safeIndex = index.coerceIn(0, photos.lastIndex)
         val photo = photos[safeIndex]
         val tag = WallpaperImageUrls.cacheKey(dark, safeIndex, thumbnail)
-        if (target.tag == tag && target.drawable != null) return
+        if (target.tag == tag && target.drawable != null &&
+            (target !== wallpaperView || wallpaperBitmapSelectionKey == WallpaperImageUrls.selectionKey(dark, safeIndex))
+        ) return
         // Keep the currently visible wallpaper until the next cached/downloaded
         // image is ready. This avoids a blank frame when the user changes photos.
         target.tag = tag
