@@ -46,7 +46,7 @@ internal object RftvDesignSystem {
         const val DOCK_TOOLTIP_LIGHT_TEXT = 0xFF182330.toInt()
         // Home actions sit directly on photography: keep both variants translucent while
         // preserving readable text over the brightest and darkest bundled wallpapers.
-        const val HOME_WEATHER_DARK_RESTING_FILL = 0xA52B3038.toInt()
+        const val HOME_WEATHER_DARK_RESTING_FILL = 0xAA2B3038.toInt()
         const val HOME_WEATHER_DARK_RESTING_STROKE_ALPHA = 134
         const val HOME_WEATHER_DARK_RESTING_TEXT = 0xFFFFFFFF.toInt()
         const val HOME_WEATHER_DARK_FOCUSED_FILL = 0xC8FFFFFF.toInt()
@@ -93,9 +93,9 @@ internal object RftvDesignSystem {
         const val GLASS_HIGHLIGHT_BOTTOM = 0x00FFFFFF
         const val INTERACTIVE_FOCUSED_TOP = 0xF5FFFFFF.toInt()
         const val INTERACTIVE_FOCUSED_BOTTOM = 0xE8FFFFFF.toInt()
-        const val INTERACTIVE_RESTING_TOP = 0xA52B3038.toInt()
-        const val INTERACTIVE_RESTING_BOTTOM = 0x98242A32.toInt()
-        const val DOCK_SURFACE = 0xA52B3038.toInt()
+        const val INTERACTIVE_RESTING_TOP = 0xAA2B3038.toInt()
+        const val INTERACTIVE_RESTING_BOTTOM = 0xA0242A32.toInt()
+        const val DOCK_SURFACE = 0xAA2B3038.toInt()
         const val DOCK_SURFACE_STROKE = 0x86FFFFFF.toInt()
         const val DOCK_TILE_FOCUSED = 0xDDF8FAFF.toInt()
         const val DOCK_TILE_FOCUSED_STROKE = 0xF2FFFFFF.toInt()
@@ -124,8 +124,8 @@ internal object RftvDesignSystem {
         const val CONTROL_CENTER_GRADIENT_MID = 0xA51A1E26.toInt()
         const val CONTROL_CENTER_GRADIENT_END = 0xAA0D1118.toInt()
         const val CONTROL_CENTER_STROKE = 0x5CFFFFFF
-        const val CONTROL_CENTER_TILE_START = 0xA52B3038.toInt()
-        const val CONTROL_CENTER_TILE_END = 0x98242A32.toInt()
+        const val CONTROL_CENTER_TILE_START = 0xAA2B3038.toInt()
+        const val CONTROL_CENTER_TILE_END = 0xA0242A32.toInt()
         const val CONTROL_CENTER_TILE_FOCUSED_START = 0xF7FFFFFF.toInt()
         const val CONTROL_CENTER_TILE_FOCUSED_END = 0xF7FFFFFF.toInt()
         const val CONTROL_CENTER_ICON = 0xFFFFFFFF.toInt()
