@@ -18,6 +18,7 @@ class ScreensaverSessionTest {
         assertTrue(ScreensaverSession.tryAcquire())
         ScreensaverSession.release()
     }
+
     @Test
     fun concurrentAcquisitionHasExactlyOneOwner() {
         ScreensaverSession.release()
@@ -45,5 +46,4 @@ class ScreensaverSessionTest {
             ScreensaverSession.release()
         }
     }
-
 }
