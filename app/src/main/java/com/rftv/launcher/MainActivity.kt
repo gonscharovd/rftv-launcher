@@ -151,6 +151,7 @@ class MainActivity : Activity() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
+    private var activityDestroyed = false
     private val wallpaperExecutor = Executors.newSingleThreadExecutor()
     // Keep one worker, but allow each visual target to replace its own stale queued blur.
     private val glassBlurExecutor = ThreadPoolExecutor(
@@ -500,6 +501,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
         handler.removeCallbacksAndMessages(null)
         Shizuku.removeRequestPermissionResultListener(tvManagerShizukuPermissionListener)
         TvManagerShizukuBridge.unbind(this, tvManagerShizukuConnection)
@@ -4709,7 +4711,7 @@ class MainActivity : Activity() {
             val blurElapsed = SystemClock.elapsedRealtime() - blurStartedAt
             val blurredBytes = blurred?.allocationByteCount ?: 0
             handler.post {
-                if (generation != overlayBlurGeneration || isFinishing || activeGlassBackdropView !== backdrop) {
+                if (generation != overlayBlurGeneration || activityDestroyed || isFinishing || activeGlassBackdropView !== backdrop) {
                     blurred?.takeIf { !it.isRecycled }?.recycle()
                     return@post
                 }
@@ -4856,7 +4858,7 @@ class MainActivity : Activity() {
                 if (!crop.isRecycled) crop.recycle()
             }
             handler.post {
-                if (generation != dockBackdropGeneration || isFinishing || homeDockBackdropView !== target) {
+                if (generation != dockBackdropGeneration || activityDestroyed || isFinishing || homeDockBackdropView !== target) {
                     blurred?.takeIf { !it.isRecycled }?.recycle()
                     return@post
                 }
@@ -4927,7 +4929,7 @@ class MainActivity : Activity() {
             handler.post {
                 if (glassBackdropLoadingKey == selectionKey) glassBackdropLoadingKey = null
                 if (blurred == null) return@post
-                if (selectionKey != lastAppliedWallpaperKey || isFinishing) {
+                if (selectionKey != lastAppliedWallpaperKey || activityDestroyed || isFinishing) {
                     blurred.recycle()
                     return@post
                 }
