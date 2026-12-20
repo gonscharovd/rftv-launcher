@@ -2232,7 +2232,7 @@ class MainActivity : Activity() {
                             it.packageName != "android" &&
                             !it.name.endsWith("ResolverActivity")
                     }?.packageName ?: return@mapNotNull null
-                val title = input.loadLabel(packageManager)?.toString()?.trim()
+                val title = input.loadLabel(this@MainActivity)?.toString()?.trim()
                     ?.takeIf { it.isNotBlank() } ?: when (input.type) {
                         TvInputInfo.TYPE_TUNER -> "Эфир / антенна"
                         TvInputInfo.TYPE_HDMI -> "HDMI"
