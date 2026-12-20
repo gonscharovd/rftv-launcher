@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #94: `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`. PR CI `50622906136`, Main CI `50623244247` и Publisher `50623569570` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #96: `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`. PR CI `50627957246`, Main CI `50628266652` и Publisher `50628613460` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -80,7 +80,7 @@
 
 - PR #92 merged to main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`; PR CI `50619651488` and Main CI `50619937628` passed. Publisher `50620230891` succeeded and skipped Release publication because stable v0.9.15/versionCode27 remains current.
 - PR #92 removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. PR #94 then added the focused async catalog integration; MainActivity is 5,282 lines on current main.
-- Resolved by PR #94: `loadInstalledApps()` PackageManager enumeration, launch-intent lookup, label and icon reads now run on a worker; latest-wins cancellation, main-thread generation checks, icon request deduplication and focus restoration are implemented. Remaining source-level risk: `wallpaperExecutor` serializes photo/thumbnail/scene tasks without cancelling stale queued `loadPhoto` requests; treat as a separate follow-up with Bitmap ownership tests.
+- Resolved by PR #94: `loadInstalledApps()` PackageManager enumeration, launch-intent lookup, label and icon reads now run on a worker; latest-wins cancellation, main-thread generation checks, icon request deduplication and focus restoration are implemented. Resolved by PR #96: photo, per-target thumbnail and scene tasks now use cancellable latest-task slots on the same single worker; pending Bitmap delivery is tracked through Handler/lifecycle teardown.
 - Five MainActivity executors remain separate and are shut down in `onDestroy`; no pool merge/resize and no dependency removal were justified. Shizuku API/provider and JUnit are used.
 - No UI, navigation, TV Manager, settings, OTA, release version, signing configuration or user data changes. No physical Sber testing or performance measurements are claimed.
 
@@ -94,3 +94,16 @@
 - Existing 4 MiB icon cache retained; in-flight icon requests deduplicated and package change invalidates request tokens. Worker and callback use application Context/weak Activity/View references where appropriate.
 - New tests: `AppCatalogLoaderTest`, `LatestRequestTaskTest`, and added `AppCatalogPolicyTest` cases. Existing package broadcast policy tests remain.
 - PR CI `50622906136`, Main CI `50623244247` and Publisher `50623569570` passed. Publisher skipped all publication steps; stable v0.9.15/versionCode27 remains current. No UI/visual changes, Release/OTA, TV Manager/settings changes, physical Sber test or measured performance claim.
+
+## Wallpaper Pipeline — merged PR #96
+
+- Merged to `main` as `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`; feature branch `perf/wallpaper-pipeline-v0.9.15`.
+- Confirmed baseline issue: stale photo/thumbnail/scene work remained queued on one serial executor. Generation/tag checks guarded UI delivery but did not cancel the underlying work.
+- Reused the same single worker. Replaced the delegated single-thread executor with equivalent `ThreadPoolExecutor(1,1)` so cancelled queued FutureTasks can be removed.
+- `LatestTaskSlot` now supports an `onCancel` hook. Home wallpaper, each thumbnail ImageView and scene decoding use separate slots; HTTP cancellation disconnects the active connection. The Home callback rejects results from replaced views or when the active home mode is no longer photos.
+- `PendingResourceRegistry` tracks Bitmap objects posted to Handler. Delivery takes ownership; Activity teardown drains and recycles results whose callbacks were removed.
+- 4 new JVM tests: cancellation hook for a running task; registry single transfer, teardown drain and duplicate registration. PR CI `50627957246` and Main CI `50628266652` passed Unit Tests, Android Lint, Debug build, wallpaper/scene asset checks and signed Release APK verification.
+- Signed internal CI artifact: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`; v2 signature; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`; size 9,704,111 bytes. No native `.so` files are packaged.
+- Publisher `50628613460` succeeded but skipped Release publication because stable v0.9.15/versionCode27 remains current. No Release/OTA created.
+- No UI, navigation, Dock, settings, TV Manager, wallpaper content or signing changes. No extra executor or dependency.
+- JVM tests do not verify actual Android Handler, BitmapFactory, network disconnect behavior or real Activity/View teardown. Physical Sber testing and performance measurements remain pending.
