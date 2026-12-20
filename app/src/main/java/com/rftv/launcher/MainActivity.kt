@@ -260,6 +260,9 @@ class MainActivity : Activity() {
     private var settingsSidebarScrollY = 0
     private var settingsDetailScrollY = 0
     private var settingsSidebarView: View? = null
+    private var settingsShellView: View? = null
+    private var settingsHeaderTextView: TextView? = null
+    private var settingsDetailRefresh: (() -> Unit)? = null
     private var settingsContentColumnView: View? = null
     private var settingsEntryFocusView: View? = null
     private val settingsNavViews = mutableListOf<View>()
@@ -505,6 +508,13 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        settingsDetailRefresh = null
+        settingsShellView = null
+        settingsHeaderTextView = null
+        settingsSidebarView = null
+        settingsContentColumnView = null
+        settingsEntryFocusView = null
+        settingsNavViews.clear()
         handler.removeCallbacksAndMessages(null)
         Shizuku.removeRequestPermissionResultListener(tvManagerShizukuPermissionListener)
         TvManagerShizukuBridge.unbind(this, tvManagerShizukuConnection)
@@ -2556,7 +2566,7 @@ class MainActivity : Activity() {
         settingsDetailScrollY = settingsContentColumnView
             ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
         settingsReturnFocusTag = "screensaver-mode-$screensaverMode"
-        showLauncherSettings()
+        refreshSettingsDetail()
         val instruction = if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) {
             "В системных настройках выбери «RFTV Экран ожидания». Если прошивка не позволяет выбрать его, отключи системную заставку, чтобы не было двух экранов ожидания."
         } else {
@@ -3023,6 +3033,9 @@ class MainActivity : Activity() {
     }
 
     private fun showLauncherSettings() {
+        settingsDetailRefresh = null
+        settingsShellView = null
+        settingsHeaderTextView = null
         panelBackStack.clear()
         // Hide Control Center before capture so the Settings backdrop contains the Home wallpaper,
         // not a screenshot of the panel that is being replaced.
@@ -3049,6 +3062,7 @@ class MainActivity : Activity() {
             setPadding(dp(44), dp(28), dp(48), dp(22))
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
+        settingsShellView = shell
         val sidebar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
@@ -3091,10 +3105,12 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(TextView(this).apply {
+        val settingsHeaderTitle = TextView(this).apply {
             text = "Настройки"; textSize = sp(RftvDesignSystem.Size.SETTINGS_HEADER_TEXT_SP); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        settingsHeaderTextView = settingsHeaderTitle
+        header.addView(settingsHeaderTitle, LinearLayout.LayoutParams(0, -2, 1f))
         contentColumn.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
             leftMargin = dp(16); topMargin = dp(14); bottomMargin = dp(12)
         })
@@ -3232,6 +3248,7 @@ class MainActivity : Activity() {
                 firstRight.nextFocusUpId = firstRight.id
             }
         }
+        settingsDetailRefresh = { renderSection(settingsSelectedIndex) }
         sections.forEachIndexed { index, section ->
             val item = LinearLayout(this).apply {
                 id = View.generateViewId()
@@ -3315,6 +3332,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun refreshSettingsDetail() {
+        val render = settingsDetailRefresh
+        if (!settingsNavigationActive || !settingsHubVisible || render == null) {
+            showLauncherSettings()
+            return
+        }
+        val currentScroll = settingsContentColumnView
+            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")
+        settingsDetailScrollY = currentScroll?.scrollY ?: settingsDetailScrollY
+        render()
+        settingsShellView?.background = RftvDesignSystem.settingsShellSurface(this, isDarkTheme())
+        settingsSidebarView?.background = RftvDesignSystem.settingsSidebarSurface(this, isDarkTheme())
+        settingsHeaderTextView?.setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+        val updatedScroll = settingsContentColumnView
+            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")
+        updatedScroll?.post {
+            updatedScroll.scrollTo(0, settingsDetailScrollY)
+            val returnTarget = settingsReturnFocusTag?.let { updatedScroll.findViewWithTag<View>(it) }
+            if (returnTarget?.requestFocus() == true) settingsReturnFocusTag = null
+        }
+    }
     private fun showWallpaperQuickSettings() {
         showPanel("Обои") { body ->
             body.addView(infoCard(
@@ -3610,7 +3648,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "launcher-scale-$percent"
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             scaleRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -3644,7 +3682,7 @@ class MainActivity : Activity() {
                     themeMode = mode
                     prefs.edit().putInt("theme_mode", themeMode).apply()
                     applyWallpaper()
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             themeRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -3660,7 +3698,7 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("wallpaper_light_carousel", lightCarousel).apply()
             handler.removeCallbacks(carouselTask)
             handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
-            showLauncherSettings()
+            refreshSettingsDetail()
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
         body.addView(sectionLabel("НОЧНЫЕ ОБОИ · ${wallpaperDark + 1}/${darkWallpapers.size} · ${darkCarouselEnabledWallpapers.size} в карусели"))
@@ -3670,7 +3708,7 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("wallpaper_dark_carousel", darkCarousel).apply()
             handler.removeCallbacks(carouselTask)
             handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
-            showLauncherSettings()
+            refreshSettingsDetail()
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
         body.addView(sectionLabel("ИНТЕРВАЛ СМЕНЫ ОБОЕВ"))
@@ -3699,7 +3737,7 @@ class MainActivity : Activity() {
                     prefs.edit().putInt("wallpaper_interval", minutes).apply()
                     handler.removeCallbacks(carouselTask)
                     handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             intervalRow.addView(chip, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
@@ -3769,7 +3807,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "screensaver-brightness-$tagValue"
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             brightnessRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -3807,7 +3845,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "screensaver-timeout-$minutes"
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             screensaverIntervals.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -3840,7 +3878,7 @@ class MainActivity : Activity() {
         settingsDetailScrollY = settingsContentColumnView
             ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
         settingsReturnFocusTag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
-        showLauncherSettings()
+        refreshSettingsDetail()
     }
 
     private fun wallpaperPicker(dark: Boolean): HorizontalScrollView {
@@ -3945,7 +3983,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             item.addView(selectLabel, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
