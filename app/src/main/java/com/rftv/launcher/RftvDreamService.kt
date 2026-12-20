@@ -225,7 +225,7 @@ class RftvDreamService : DreamService() {
         val clockColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), 0, dp(4), 0)
+            setPadding(dp(12), 0, dp(2), 0)
         }
         clockColumn.addView(time, LinearLayout.LayoutParams(-1, -2))
         clockColumn.addView(day, LinearLayout.LayoutParams(-1, -2))
