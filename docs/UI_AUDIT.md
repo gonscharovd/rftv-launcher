@@ -269,6 +269,17 @@ Audit scope: source and repository inspection only. No APK was installed on a TV
 | P2 OEM limitation | TV Input Framework discovery and ACTION_VIEW handler resolution are valid standard paths but cannot guarantee StarOS publishes HDMI/antenna/AV inputs or a usable handler. | Verify only when the owner resumes TV testing; show unavailable rather than a fake switch. |
 | P3 documentation drift | README, DEVICE_TESTING and PROJECT_MEMORY still described v0.9.6 as current; UI_AUDIT had stale UIA-09–13 statuses and repeated design-system text. | Corrected in this docs-only audit PR; keep the six current project documents synchronized on each release. |
 
+### MainActivity dead-code candidates — static reference scan
+
+A source-level scan of the 5,292-line `MainActivity.kt` found private declarations with no other identifier references in the class. These are cleanup candidates, not automatically safe deletions; each should be checked against resource IDs, reflection, callbacks and product intent before removal:
+
+- Legacy wallpaper path: `currentWallpaper()`, `retryCurrentWallpaper()`, `nextWallpaper()`.
+- Superseded weather helpers: `readHttpText()` and `weatherEndpoint()`; current Home weather is delegated to `RftvWeatherRepository`.
+- Unreferenced panel builders: `showDiagnosticsScreen()` and `showCleaner()`. The latter currently has no call site, so README must not present TV Cleaner as an exposed user feature.
+- Other unreferenced helpers: `compareVersionStrings()`, `settingSlider()`, `weightedParams()`, `readMemory()` and `glassPanel()`.
+
+The scan is deliberately conservative: no source code was removed in this audit. A future cleanup should remove one coherent group at a time, then run unit tests, Android Lint and the full CI gate. Do not delete the live wallpaper repositories, current settings controls, TV Manager paths or overlay diagnostics based on name similarity alone.
+
 ### Deliberately not changed
 
 - No production Kotlin/manifest/Gradle/workflow source.
