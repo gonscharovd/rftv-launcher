@@ -27,7 +27,6 @@ TV Manager is retained as an existing, lower-priority subsystem. Do not expand i
 - Wallpaper photographs are validated and packaged at build time, then restored into app-private cache; TV runtime access to Unsplash is not required.
 - Responsive right-side Liquid Glass Control Center with adaptive width, larger TV-readable labels, vector icons, grouped Wi-Fi/Bluetooth, theme, RAM, screensaver, launcher settings and a runtime-discovered TV input source picker; it stays clear of the Dock.
 - Shared launcher scale control (90/95/100/105/110%) is persisted and applies to Home, Settings and both screensaver paths; Dock width remains adaptive.
-- TV Cleaner lists user-installed apps and delegates uninstall to Android's confirmation screen.
 - Existing RFTV TV Manager code provides package inventory/analysis and Shizuku-backed reversible package operations. Further TV Manager development is deferred behind the launcher priorities; physical Shizuku validation has not been performed.
 - Remote-control focus states and large TV-friendly controls, including 44dp Settings navigation targets and a responsive Settings sidebar.
 - Home clock uses the shared `sans-serif-light` typeface and restrained photo-safe text treatment; layered scenes retain their dedicated glass textures.
