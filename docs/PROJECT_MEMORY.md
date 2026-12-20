@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #105: `be8baa017936e3726b552263df472278c2aff37b`. PR CI `50639438492`, Main CI `50639661204` и Publisher `50639964779` завершились SUCCESS. Stable v0.9.17/versionCode29 опубликован и проверен; OTA готова к пользовательской установке. Физическая приёмка на Sber ещё не выполнена. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #106: `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`. PR CI `50648133591`, Main CI `50648490044` и Publisher `50648796080` завершились SUCCESS. Stable v0.9.18/versionCode30 опубликован и проверен; OTA готова к пользовательской установке. Физическая приёмка на Sber ещё не выполнена. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -12,11 +12,12 @@
 
 ## Latest stable Release
 
-- [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionName `0.9.17`, versionCode `29`, stable (`draft=false`, `prerelease=false`).
-- APK size: 9,714,659 bytes; APK SHA-256: `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`.
-- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; v2 signature valid; no native libraries (ABI-independent).
-- PR #104 CI `50639438492`, Main CI `50639661204` and Publisher `50639964779` succeeded. Main CI verified Unit Tests, Android Lint, Debug metadata, 20 wallpaper assets and signed Release APK; Publisher verified Release asset SHA-256 and size before publishing.
-- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation of v0.9.17 and feedback.
+- [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18), versionName `0.9.18`, versionCode `30`, stable (`draft=false`, `prerelease=false`).
+- Package `com.rftv.launcher`; minSdk `24`; targetSdk `28`; compileSdk `35`; no native libraries (ABI-independent).
+- APK size: 9,722,591 bytes; APK SHA-256: `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`; APK Signature Scheme v2 valid.
+- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; matches the established permanent Release certificate.
+- PR #106 CI `50648133591`, Main CI `50648490044` and Publisher `50648796080` succeeded. Main CI verified Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper assets and signed Release APK. Publisher verified the four Release assets against the signed CI artifact before publishing.
+- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation of v0.9.18 and feedback.
 
 ## Merged design improvements through v0.9.15
 
@@ -48,10 +49,10 @@
 
 ## Next work
 
-1. Complete PR/CI and publish verified stable v0.9.18/versionCode30 for the current UI/navigation/screensaver regression pass; stable remains v0.9.17 until publisher confirms.
+1. Owner installs stable v0.9.18 through the in-app OTA updater and completes the v0.9.18 acceptance checklist; do not start new user-facing feature work until feedback.
 2. Owner installs the verified v0.9.18 through the in-app OTA flow; do not install Debug APK. First acceptance: Dock density/right-boundary focus, All Apps long-press, light/dark Settings focus and scroll, Back/Home, screensaver calendar/weather/rates/news and key dismissal.
 3. Confirm news source availability/quality and 15-minute refresh on the target network; test DreamService key delivery and system/OEM screensaver configuration. Protected Secure Dream/OEM settings cannot be silently changed by a normal launcher.
-4. About/OTA acceptance: verify v0.9.17 version display, automatic stable-release check, no-update state, and preserved settings after upgrade.
+4. About/OTA acceptance: verify v0.9.18 version display, automatic stable-release check, no-update state, and preserved settings after upgrade.
 5. TV Manager remains read-only during this first pass. Do not disable/restore packages until a separate reviewed test plan is agreed.
 6. Record only observed TV behavior. Source review/CI do not prove physical visual quality, OEM behavior, DPAD focus or performance.
 
@@ -160,14 +161,16 @@
 - No new permissions, dependencies, SDK/ABI/native changes or signing changes. TV Manager package-analysis/operation code untouched. No user data or packages modified.
 
 
-## Current feature branch — UI navigation and screensaver regression v0.9.18 (IN PROGRESS)
+## Merged and released — UI navigation and screensaver dashboard v0.9.18 / PR #106
 
-- Baseline: main `be8baa017936e3726b552263df472278c2aff37b`; branch `ui/remote-screensaver-regression-v0.9.18`. Gradle version prepared as versionName `0.9.18`, versionCode `30`; stable v0.9.17 remains current until the release pipeline publishes the signed APK.
+- PR #106 merged into main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`. Feature branch `ui/remote-screensaver-regression-v0.9.18` is complete.
 - Dock tiles narrowed from 82 to 68 design units; horizontal padding/gap reduced; DockWidthPolicy synchronized; final Dock tile explicitly traps DPAD_RIGHT. Catalog favorites no longer expose Dock reorder commands.
 - Central glass fill/highlight alpha halved; focus in Settings/Control Center is outline-only with theme-readable text; selected sidebar/Appearance/wallpaper states use fill without duplicating the focus outline.
-- Settings detail focus now scrolls its containing ScrollView to the target; generic panel DPAD has a vertical ScrollView fallback, sidebar scrolls focused items into view and section changes reset the viewport. About removes the generic duplicate section card. A LIFO panel-back stack returns through nested TV Manager screens; Settings subpages return to Settings; Home routes to launcher Home.
-- Both screensaver renderers receive the compact calendar/current-day marker, 52sp clock, weather and rates cards, compact 66-unit full headline cards without footer. Back/Home only dismiss; DreamService is interactive only for filtered remote key delivery.
-- Rates: JSON plus CBR XML fallback. News: Google News, RIA/TASS and BBC/DW feeds, deduplication and 15-minute refresh on opening/periodic cycle. Existing cache, last-good values, response cap and cancellation are retained.
-- New JVM coverage includes formatting, feed merge/deduplication/source count, compact Dock policy and translucent/focus design tokens. PR CI/release/physical acceptance are not yet complete.
-- TV Manager package classification/operations and user data remain untouched; only TV Manager nested panel navigation changed. Permanent Release certificate and OTA contract remain unchanged.
+- Vertical and horizontal panel DPAD has viewport scrolling fallback. Settings focus scrolls to the geometric target; sidebar keeps focused items visible and section changes reset the viewport. Back uses one-step navigation with a LIFO stack for nested TV Manager screens. MainActivity is singleTask and Home intents route to launcher Home.
+- About/System removes duplicate labels. Both screensaver renderers show a 52sp centered clock and current-month calendar, compact weather/rates, full 66-unit headline cards and no bottom hint. Only Back/Home dismisses the RFTV screensaver.
+- Rates use JSON plus CBR XML fallback. News uses Google News/RIA/TASS for Russia and Google News/BBC Russian/DW for world, interleaves/deduplicates headlines, refreshes on open and every 15 minutes. Existing cache, last-good values, response cap and cancellation are retained.
+- PR CI `50648133591`, Main CI `50648490044` and Publisher `50648796080` all SUCCESS. Stable [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18) is published and verified.
+- APK `com.rftv.launcher`, versionName `0.9.18`, versionCode `30`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries, v2 signature; size 9,722,591 bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher compared Release assets to the signed CI artifact.
+- TV Manager package classification/operations and user data remain untouched; only nested-panel Back navigation changed. No new permission/dependency/SDK/ABI/native change or OTA contract/signing-key change.
+- Physical Sber acceptance, screenshots, DPAD, network fallback and actual DreamService behavior remain unverified until owner installs v0.9.18 via OTA.
 
