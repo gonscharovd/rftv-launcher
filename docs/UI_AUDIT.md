@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac` after technical PR #90. PR CI `50616509714` and Main CI `50616776000` completed SUCCESS. Main CI included source tests, Android Lint, Debug build/metadata, 20 wallpaper validation, signed Release APK identity/ABI/signature/SHA-256 verification. The signed APK remained a CI artifact; no GitHub Release or OTA was published. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `244f5361ca51e553fbeac98f599744fcfe2dbe63` after documentation PR #91. PR CI `50616509714` and Main CI `50616776000` completed SUCCESS. Main CI included source tests, Android Lint, Debug build/metadata, 20 wallpaper validation, signed Release APK identity/ABI/signature/SHA-256 verification. The signed APK remained a CI artifact; no GitHub Release or OTA was published. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -355,3 +355,23 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 
 - PR #90 CI `50616234306` on final head `ac7d3f8e440afc064f6c305c764c78b3b3d48029` completed SUCCESS: wallpaper validation, Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper assets and diagnostics upload. Signed Release job was skipped as expected for a PR.
 - PR #90 is merged and post-merge Main CI `50616776000` is SUCCESS. No claim is made about measured frame pacing, UI latency, heap/native memory reduction, or physical Sber behavior. CI cannot prove absence of all leaks.
+
+## 10. MainActivity and runtime performance audit — 2026-12-20
+
+### Confirmed safe cleanup
+
+- Full MainActivity source contains 5,133 lines on the main baseline. A static reference scan found one unused private helper, `MainActivity.weatherDescription`; there were no call sites. The weather UI already calls `RftvWeatherRepository.weatherDescription` directly. The duplicate helper (15 lines) was removed on feature branch `perf/audit-dead-code-ui-thread-v0.9.15`; MainActivity is now 5,118 lines. No runtime behavior or visuals change.
+
+### Findings requiring a dedicated follow-up
+
+- **Potential UI-thread latency — installed app inventory.** `loadInstalledApps()` performs `getInstalledApplications`, per-package launch-intent lookup, label lookup and application-icon lookup synchronously. It is called during `onCreate`, after package-change broadcasts and from manual refresh controls. This is a credible startup/broadcast jank source on devices with many packages; no timing has been measured. Do not move it asynchronously as a drive-by change: Dock population timing, focus restoration, catalog refresh and package-broadcast coalescing need explicit tests first.
+- **Stale wallpaper work — shared serial executor.** `wallpaperExecutor` handles wallpaper photo loads, carousel thumbnails and layered scene decoding. `loadPhoto` validates the target tag before applying results, so stale results are discarded, but older queued requests are not cancelled and can still perform cache reads, decode or network transfer. The risk is wasted background work and delayed latest requests, not a measured frame-rate defect. A future fix should use per-target cancellation, cooperative interruption and explicit output-Bitmap delivery ownership, with JVM race tests before touching this path.
+- **Executor ownership.** MainActivity retains five separate pools for wallpaper, blur, app icons, network and TV Manager. Each has a distinct workload and all are shut down in `onDestroy`; no evidence supports merging or resizing them. ScreensaverDashboardRepository uses four workers because its four data sources are fetched concurrently. No pool changes were made.
+- **Package/dependency review.** Runtime dependencies are Shizuku API/provider for TV Manager; JUnit is test-only. No unused dependency was confirmed. App icon rasterization for catalog rows already runs on the two-thread app-icon executor and uses a 4 MiB LruCache.
+- **Network/UI separation.** Weather requests and screensaver dashboard refreshes are executed by background workers with explicit timeouts, response-size limits and cached fallback. No synchronous HTTP request was found in the reviewed Home/weather paths.
+
+### Verification and limitations
+
+- Main CI after PR #91: `50619111104` SUCCESS, including Unit Tests, Android Lint, Debug build/metadata, wallpaper/scene asset validation and signed Release APK verification. Publisher run `50619384388` SUCCESS; publication steps were skipped because v0.9.15/versionCode27 is already the current stable release.
+- This audit changes no UI, focus/DPAD, navigation, settings, wallpapers, TV Manager or OTA behavior. No release or OTA was created. No physical Sber test or performance measurement is claimed.
+- Current CI has JVM unit tests but no instrumented Activity lifecycle, screenshot, UI automation or real remote-control navigation tests. A package-inventory async refactor and wallpaper task cancellation both require dedicated regression coverage.

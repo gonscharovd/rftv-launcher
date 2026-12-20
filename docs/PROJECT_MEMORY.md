@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #90: `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`. Main CI `50616776000` завершился SUCCESS, включая signed Release APK verification. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после документационного PR #91: `244f5361ca51e553fbeac98f599744fcfe2dbe63`. Main CI `50619111104` и Publisher `50619384388` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -41,14 +41,14 @@
 ## Current independent audit and cleanup
 
 - Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Cleanup PR #88 is merged into main `93a9bee844bebc04b994438d174e318587c7a091`: 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing removed (212 lines), DreamService wallpaper/view references cleared on stop/destroy, and concurrent ScreensaverSession test added.
-- MainActivity is 5,080 lines after the cleanup; no wholesale extraction or UI changes were made. PR CI `50614154687` and Main CI `50614385132` passed; Main CI verified a signed Release APK, but no GitHub Release or OTA update was published.
+- MainActivity was 5,133 lines on main before the current audit; feature branch removes one unused 15-line helper, leaving 5,118 lines. No wholesale extraction or UI changes were made. PR CI `50614154687` and Main CI `50614385132` passed; Main CI verified a signed Release APK, but no GitHub Release or OTA update was published.
 - Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
-- Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. Feature branch `perf/coalesce-glass-blur-v0.9.15` implements per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup; CI on the latest head is pending. No thread/heap reduction is claimed without measurements.
+- Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. PR #90 is merged at main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; PR CI `50616509714` and Main CI `50616776000` passed. Per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup are included. No thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
 
 ## Next work
 
-1. PR #90 is merged in main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`. PR CI `50616509714` and Main CI `50616776000` both passed. The signed Release APK was verified as a CI artifact only; no Release/OTA was published.
+1. PR #90 is merged in main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; documentation PR #91 is merged as `244f5361ca51e553fbeac98f599744fcfe2dbe63`. Main CI `50619111104` and Publisher `50619384388` passed; publisher skipped Release publication because v0.9.15/versionCode27 is already current.
 2. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
 3. Owner is taking a pause; do not request OTA installation or physical tests until they return.
 4. On return, continue physical v0.9.15 acceptance, then full visual/DPAD/screensaver review. TV Manager remains deferred.
@@ -74,3 +74,12 @@
 - [Third-party notices](../THIRD_PARTY_NOTICES.md)
 - [Donor analysis](../DONOR_ANALYSIS.md)
 - [Iteration 4 acceptance](ITERATION_4_ACCEPTANCE.md)
+
+
+## Current runtime optimization audit — 2026-12-20
+
+- Feature branch: `perf/audit-dead-code-ui-thread-v0.9.15`, based on main `244f5361ca51e553fbeac98f599744fcfe2dbe63`.
+- Removed only the unused private `MainActivity.weatherDescription` helper (15 lines); the actual weather UI already uses the repository mapping. MainActivity is 5,118 lines on this branch.
+- Confirmed follow-up risks, not yet changed: `loadInstalledApps()` performs package enumeration, launch-intent lookup, label and icon reads on the UI thread during startup/package broadcasts/manual refresh; `wallpaperExecutor` serializes photo/thumbnail/scene tasks without cancelling stale queued `loadPhoto` requests. Both require focused tests for Dock/focus behavior and Bitmap ownership before implementation.
+- Five MainActivity executors remain separate and are shut down in `onDestroy`; no pool merge/resize and no dependency removal were justified. Shizuku API/provider and JUnit are used.
+- No UI, navigation, TV Manager, settings, OTA, release version, signing configuration or user data changes. No physical Sber testing or performance measurements are claimed.
