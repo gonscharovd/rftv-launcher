@@ -556,6 +556,12 @@ class MainActivity : Activity() {
                 }
             }
 
+            // Sliders own LEFT/RIGHT even inside the Settings hub; check before the
+            // sidebar's LEFT shortcut so both directions adjust the Dock value.
+            if (page == "panel" && currentFocus is SeekBar &&
+                (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+            ) return super.dispatchKeyEvent(event)
+
             if (page == "panel" && settingsNavigationActive && settingsHubVisible) {
                 val focused = currentFocus
                 if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT &&
@@ -573,11 +579,6 @@ class MainActivity : Activity() {
                     return true
                 }
             }
-
-            // Let the focused SeekBar receive horizontal DPAD input instead of routing it as focus movement.
-            if (page == "panel" && currentFocus is SeekBar &&
-                (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
-            ) return super.dispatchKeyEvent(event)
 
             val direction = when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
@@ -3206,15 +3207,19 @@ class MainActivity : Activity() {
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
 
         body.addView(sectionLabel("ПАНЕЛЬ DOCK"))
-        body.addView(sectionLabel("ШИРИНА DOCK · $dockWidthPercent%"))
+        val dockWidthLabel = sectionLabel("ШИРИНА DOCK · $dockWidthPercent%")
+        body.addView(dockWidthLabel)
         body.addView(settingSlider(65, 100, dockWidthPercent) { value ->
             dockWidthPercent = value
+            dockWidthLabel.text = "ШИРИНА DOCK · $value%"
             prefs.edit().putInt("dock_width", value).apply()
             updateDockSize()
         })
-        body.addView(sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp"))
+        val dockHeightLabel = sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp")
+        body.addView(dockHeightLabel)
         body.addView(settingSlider(70, 110, dockHeightDp) { value ->
             dockHeightDp = value
+            dockHeightLabel.text = "ВЫСОТА DOCK · $value dp"
             prefs.edit().putInt("dock_height", value).apply()
             updateDockSize()
         })
@@ -3341,7 +3346,7 @@ class MainActivity : Activity() {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(0x66000000)
-                    setStroke(dp(2), Color.WHITE)
+                    setStroke(dp(2), indicatorColor)
                 }
                 isFocusable = false
                 isClickable = false
