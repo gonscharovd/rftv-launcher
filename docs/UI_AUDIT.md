@@ -165,11 +165,12 @@ There are no instrumented/UI screenshot tests or automated DPAD traversal tests 
 
 ## 5. Recommended implementation order
 
-1. Wait for owner to resume physical acceptance of stable v0.9.15; no test action is required during the pause.
-2. On return, validate Home/weather/scale, Dock glass/theme, Control Center including source picker, Settings, screensaver, and DPAD/OK/Back on the Sber TV.
-3. Only after physical feedback, prepare focused fixes for demonstrated defects. Do not start a redesign or add user-facing sections without approval.
-4. After the UI acceptance pass, complete a separate screensaver review and only then return to the deferred TV Manager stage.
-5. Remaining one-off color literals are not a cleanup target by themselves; migrate only when a specific visual inconsistency is established.
+1. Owner installs stable v0.9.17 through OTA; do not install Debug APK.
+2. Validate Home/Dock opacity and spacing, half-screen All Apps, Hidden Apps restore, long-press app details, Control Center order, Settings layout and DPAD/OK/Back on Sber.
+3. Test screensaver source selection and brightness. Android Secure Dream/OEM screensaver configuration may require manual TV settings; do not claim the launcher silently disables a system saver.
+4. Verify About's automatic stable-release check and OTA state, then confirm settings survive the update.
+5. Keep TV Manager read-only during this first acceptance pass. Only prepare focused fixes from observed defects; do not redesign or add sections without approval.
+6. Remaining one-off color literals are not a cleanup target by themselves; migrate only when a specific visual inconsistency is established.
 
 All source-level fixes and stable releases remain distinct from physical acceptance. No instrumented/UI screenshot or OEM remote tests currently exist in CI.
 
