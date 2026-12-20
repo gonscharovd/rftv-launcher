@@ -20,7 +20,7 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.DATE_TEXT_SP in 16f..20f)
         assertNotEquals(RftvDesignSystem.Size.CLOCK_TEXT_SP, RftvDesignSystem.Size.HOME_CLOCK_TEXT_SP, 0f)
         assertNotEquals(RftvDesignSystem.Size.DATE_TEXT_SP, RftvDesignSystem.Size.HOME_DATE_TEXT_SP, 0f)
-        assertEquals(6, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
+        assertEquals(4, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
         assertEquals(56, RftvDesignSystem.Size.CATALOG_APP_ICON)
         assertEquals(RftvDesignSystem.Radius.DOCK_TILE, RftvDesignSystem.Radius.APP_ICON)
         assertEquals(3, RftvDesignSystem.Size.APP_ICON_FRAME_INSET)
@@ -32,6 +32,8 @@ class RftvDesignSystemTest {
         assertEquals(100, RftvDesignSystem.Size.CATALOG_APP_TILE_HEIGHT)
         assertEquals(12f, RftvDesignSystem.Size.CATALOG_APP_LABEL_SP, 0f)
         assertTrue(RftvDesignSystem.Size.CATALOG_PANEL_HEIGHT_FRACTION in 0.92f..0.96f)
+        assertTrue(RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION in 0.48f..0.56f)
+        assertEquals(2, RftvDesignSystem.Spacing.DOCK_TILE_GAP)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_LEFT_INSET in 48..80)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_TOP_INSET in 88..120)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_DATE_GAP in 12..24)
@@ -49,10 +51,10 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.SETTINGS_SIDEBAR_WIDTH_FRACTION in 0.20f..0.32f)
         assertTrue(RftvDesignSystem.Size.SETTINGS_PANEL_WIDTH_FRACTION in 0.88f..0.96f)
         assertTrue(RftvDesignSystem.Size.SETTINGS_PANEL_HEIGHT_FRACTION in 0.82f..0.94f)
-        assertEquals(48, RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
-        assertEquals(280, RftvDesignSystem.settingsSidebarWidthDp(853))
-        assertEquals(317, RftvDesignSystem.settingsSidebarWidthDp(1177))
-        assertEquals(340, RftvDesignSystem.settingsSidebarWidthDp(1920))
+        assertEquals(62, RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
+        assertEquals(300, RftvDesignSystem.settingsSidebarWidthDp(853))
+        assertEquals(353, RftvDesignSystem.settingsSidebarWidthDp(1177))
+        assertEquals(360, RftvDesignSystem.settingsSidebarWidthDp(1920))
     }
 
     @Test
