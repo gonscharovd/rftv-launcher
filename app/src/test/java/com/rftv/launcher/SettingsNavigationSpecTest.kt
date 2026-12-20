@@ -17,7 +17,7 @@ class SettingsNavigationSpecTest {
 
     @Test
     fun visibleSectionsKeepTheirExpectedIcons() {
-        assertEquals("theme", SettingsNavigationSpec.glyphFor(0))
+        assertEquals("theme", SettingsNavigationSpec.iconFor(0))
         assertEquals("apps", SettingsNavigationSpec.glyphFor(1))
         assertEquals("tv", SettingsNavigationSpec.glyphFor(2))
         assertEquals("info", SettingsNavigationSpec.glyphFor(3))
@@ -25,7 +25,7 @@ class SettingsNavigationSpecTest {
 
     @Test
     fun settingsIconsAreNotBlank() {
-        assertFalse(SettingsNavigationSpec.SECTION_GLYPHS.any { it.isBlank() })
+        assertFalse(SettingsNavigationSpec.SECTION_ICONS.any { it.isBlank() })
     }
 
     @Test
