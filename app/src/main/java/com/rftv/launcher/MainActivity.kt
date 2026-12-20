@@ -618,6 +618,11 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.keyCode == KeyEvent.KEYCODE_HOME) {
+                if (dockReorderPackage != null) finishDockReorder(save = false)
+                showHome()
+                return true
+            }
             if (dockReorderPackage != null) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_BACK -> { finishDockReorder(save = false); return true }
@@ -749,7 +754,24 @@ class MainActivity : Activity() {
             ?: return false
         val target = targets.getOrNull(nextIndex) ?: return false
         if (!target.requestFocus()) return false
-        target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), false)
+        var scroll: ScrollView? = null
+        var ancestor: View? = target
+        while (ancestor != null) {
+            if (ancestor is ScrollView) { scroll = ancestor; break }
+            ancestor = ancestor.parent as? View
+        }
+        if (scroll != null) {
+            val rect = Rect(0, 0, target.width, target.height)
+            scroll.offsetDescendantRectToMyCoords(target, rect)
+            val visibleTop = scroll.scrollY
+            val visibleBottom = visibleTop + scroll.height
+            when {
+                rect.top < visibleTop -> scroll.scrollTo(0, rect.top.coerceAtLeast(0))
+                rect.bottom > visibleBottom -> scroll.scrollTo(0, (rect.bottom - scroll.height).coerceAtLeast(0))
+            }
+        } else {
+            target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
+        }
         return true
     }
 
@@ -1673,6 +1695,7 @@ class MainActivity : Activity() {
         val iconSize = dp(iconSizeDp)
         val tileGap = dp(RftvDesignSystem.Spacing.DOCK_TILE_GAP)
         val edgeInset = dp(RftvDesignSystem.Spacing.DOCK_EDGE_INSET)
+        val dockTiles = mutableListOf<View>()
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -1753,6 +1776,8 @@ class MainActivity : Activity() {
                 }
             }
             tile.addView(tileContent, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+            tile.id = View.generateViewId()
+            dockTiles += tile
             row.addView(tile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
                 leftMargin = tileGap / 2
                 rightMargin = tileGap / 2
@@ -1761,6 +1786,10 @@ class MainActivity : Activity() {
 
         items.forEach { app -> addTile(app.label, app.packageName, app.icon) }
         addTile("Все приложения", null, null, "apps")
+        dockTiles.forEachIndexed { index, tile ->
+            tile.nextFocusLeftId = dockTiles.getOrNull(index - 1)?.id ?: tile.id
+            tile.nextFocusRightId = dockTiles.getOrNull(index + 1)?.id ?: tile.id
+        }
         scroll.addView(row, ViewGroup.LayoutParams(-2, tileHeight))
         return scroll
     }
@@ -2121,7 +2150,7 @@ class MainActivity : Activity() {
         val previouslyFocusedPackage = currentFocus?.tag as? String
         val isFavorite = app.packageName in favoritePackages
         val actions = if (isFavorite) {
-            arrayOf("Настройки приложения", "Переместить левее", "Переместить правее", "Убрать из избранного", "Скрыть приложение")
+            arrayOf("Настройки приложения", "Убрать из избранного", "Скрыть приложение")
         } else {
             arrayOf("Настройки приложения", "Добавить в избранное", "Скрыть приложение")
         }
@@ -2133,18 +2162,9 @@ class MainActivity : Activity() {
                 } else {
                     val actionIndex = which - 1
                     if (isFavorite) {
-                        val position = favoritePackages.indexOf(app.packageName)
                         when (actionIndex) {
-                            0 -> if (position > 0) {
-                                favoritePackages.removeAt(position)
-                                favoritePackages.add(position - 1, app.packageName)
-                            }
-                            1 -> if (position >= 0 && position < favoritePackages.lastIndex) {
-                                favoritePackages.removeAt(position)
-                                favoritePackages.add(position + 1, app.packageName)
-                            }
-                            2 -> favoritePackages.remove(app.packageName)
-                            3 -> {
+                            0 -> favoritePackages.remove(app.packageName)
+                            1 -> {
                                 favoritePackages.remove(app.packageName)
                                 hiddenPackages.add(app.packageName)
                             }
@@ -2353,9 +2373,9 @@ class MainActivity : Activity() {
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.glassSurface(
                         this@MainActivity,
-                        if (focused) if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_FOCUSED_START,
-                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_FOCUSED_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED,
-                            RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED)
+                        if (focused) intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
+                        else if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
+                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END)
                         else if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
@@ -3282,7 +3302,8 @@ class MainActivity : Activity() {
                 2 -> "TV MANAGER"
                 else -> "СИСТЕМА И ОБНОВЛЕНИЯ"
             }
-            if (selectedIndex != 0) detail.addView(infoCard(label, section.first, section.second))
+            header.visibility = if (selectedIndex == 3) View.GONE else View.VISIBLE
+            if (selectedIndex != 0 && selectedIndex != 3) detail.addView(infoCard(label, section.first, section.second))
             when (selectedIndex) {
                 0 -> addWallpaperSettings(detail)
                 1 -> {
@@ -3364,6 +3385,10 @@ class MainActivity : Activity() {
                 setOnFocusChangeListener { view, focused ->
                     if (focused && selectedIndex != index) renderSection(index)
                     else refreshNavigation()
+                    if (focused) {
+                        val focusRect = Rect(0, 0, view.width, view.height)
+                        navigationScroll.post { navigationScroll.requestChildRectangleOnScreen(view, focusRect, true) }
+                    }
                     RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
                 }
                 setOnClickListener { renderSection(index) }
