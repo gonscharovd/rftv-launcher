@@ -24,7 +24,7 @@ class LatestTaskSlotTest {
         try {
             executor.execute {
                 blockerStarted.countDown()
-                releaseBlocker.await(2, TimeUnit.SECONDS)
+                releaseBlocker.await()
             }
             assertTrue(blockerStarted.await(2, TimeUnit.SECONDS))
 
@@ -111,7 +111,7 @@ class LatestTaskSlotTest {
             executor.execute {
                 blockerStarted.countDown()
                 try {
-                    releaseBlocker.await(2, TimeUnit.SECONDS)
+                    releaseBlocker.await()
                 } finally {
                     blockerFinished.countDown()
                 }
