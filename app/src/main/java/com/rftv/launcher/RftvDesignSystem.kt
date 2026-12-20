@@ -571,7 +571,7 @@ internal object RftvDesignSystem {
     )
 
     /** Transparent shape supplies clipping geometry; the single glass child draws the rim. */
-    fun dockOutlineSurface(context: Context, dark: Boolean = true): GradientDrawable = GradientDrawable().apply {
+    fun dockOutlineSurface(context: Context): GradientDrawable = GradientDrawable().apply {
         setColor(Color.TRANSPARENT)
         cornerRadius = dp(context, Radius.DOCK_SURFACE).toFloat()
     }
