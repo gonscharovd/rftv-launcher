@@ -177,7 +177,7 @@
 ## PR #109 — maintenance candidate
 
 - Feature branch starts from main `5ca123e0548dbf5232daaccd9d86ba7aa12c5184`; PR #109 is open. Do not treat this candidate as stable until CI, merge, signed Release verification and Publisher checks complete.
-- MainActivity on the candidate branch is 5,748 lines versus 5,821 on its v0.9.18 base. This is a net source-line count, not a performance measurement.
+- MainActivity on the candidate branch is 5,758 lines versus 5,821 on its v0.9.18 base. This is a net source-line count, not a performance measurement.
 - `ScreensaverDashboardView` owns the common cards, clock/date, calendar and news rendering. ScreensaverActivity and RftvDreamService remain separate entry points and retain their own lifecycle/brightness/key handling.
 - All 20 Unsplash photo wallpapers, local cache, preference keys, favorites/hidden app keys, OTA signature/SHA-256 implementation and TV Manager safety policies are unchanged.
 - No physical TV test or RAM/FPS/latency measurement is claimed.

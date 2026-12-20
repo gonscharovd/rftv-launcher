@@ -593,7 +593,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 
 ## PR #109 — cleanup candidate
 
-- MainActivity сокращена с 5,821 строк на базовом main до 5,748 строк в feature-ветке после удаления неиспользуемого wallpaper path и связанных внутренних переработок.
+- MainActivity сокращена с 5,821 строк на базовом main до 5,758 строк в feature-ветке после удаления неиспользуемого wallpaper path и связанных внутренних переработок.
 - ScreensaverActivity и RftvDreamService используют общий `ScreensaverDashboardView`; обе точки входа и собственные lifecycle/brightness/key handling сохранены.
 - Все 20 фотообоев, локальный кэш, ключи настроек, OTA signature/SHA-256 verification и TV Manager safety policies остаются вне изменений.
 - Кандидат versionName `0.9.19`, versionCode `31`; CI, signed Release artifact и физическая проверка ТВ ещё не завершены.
