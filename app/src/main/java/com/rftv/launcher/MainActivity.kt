@@ -3260,7 +3260,9 @@ class MainActivity : Activity() {
                 activity.appIconRequests.remove(packageId, requestToken)
                 activity.handler.post {
                     val currentActivity = activityReference.get() ?: return@post
-                    if (currentActivity.activityDestroyed || bitmap.isRecycled) return@post
+                    if (currentActivity.activityDestroyed || bitmap.isRecycled ||
+                        currentActivity.appIconCache.get(packageId) !== bitmap
+                    ) return@post
                     val attachedTarget = targetReference.get()
                         ?.takeIf { it.parent != null && it.tag == imageTag }
                         ?: if (currentActivity::root.isInitialized) {
