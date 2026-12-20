@@ -42,7 +42,7 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Validate wallpaper sources and package layered scene assets
+      - name: Validate and package wallpaper sources
         run: |
           python3 -m pip install --disable-pip-version-check pillow
           python3 scripts/check_wallpaper_urls.py
@@ -96,25 +96,7 @@ jobs:
                   data = archive.read(name)
                   assert len(data) > 10_000, f"{name} is too small"
                   assert data[:3] == bytes((0xFF, 0xD8, 0xFF)), f"{name} is not JPEG"
-              scene_names = [name for name in archive.namelist()
-                             if name.startswith("assets/scenes/") and name.rsplit("/", 1)[-1].endswith((".jpg", ".webp"))]
-              assert len(scene_names) == 9, f"Expected 9 layered scene assets, found {len(scene_names)}"
-              for name in scene_names:
-                  data = archive.read(name)
-                  assert len(data) > 10_000, f"{name} is too small"
-                  if name.endswith(".webp"):
-                      assert data[:4] == b"RIFF" and data[8:12] == b"WEBP", f"{name} is not WebP"
-                  else:
-                      assert data[:3] == bytes((0xFF, 0xD8, 0xFF)), f"{name} is not JPEG"
-              from io import BytesIO
-              from PIL import Image
-              for name in scene_names:
-                  image = Image.open(BytesIO(archive.read(name)))
-                  image.verify()
-                  if name.endswith("-fg.webp"):
-                      foreground = Image.open(BytesIO(archive.read(name)))
-                      assert "A" in foreground.getbands(), f"{name} must preserve transparent alpha"
-              print(f"Verified {len(names)} wallpapers and {len(scene_names)} decodable scene assets with alpha cut-outs")
+              print(f"Verified {len(names)} bundled wallpaper photographs and legal notices")
           PY
 
       - name: Upload internal Debug diagnostics
@@ -200,25 +182,7 @@ jobs:
                   data = archive.read(name)
                   assert len(data) > 10_000, f"{name} is too small"
                   assert data[:3] == bytes((0xFF, 0xD8, 0xFF)), f"{name} is not JPEG"
-              scene_names = [name for name in archive.namelist()
-                             if name.startswith("assets/scenes/") and name.rsplit("/", 1)[-1].endswith((".jpg", ".webp"))]
-              assert len(scene_names) == 9, f"Expected 9 layered scene assets, found {len(scene_names)}"
-              for name in scene_names:
-                  data = archive.read(name)
-                  assert len(data) > 10_000, f"{name} is too small"
-                  if name.endswith(".webp"):
-                      assert data[:4] == b"RIFF" and data[8:12] == b"WEBP", f"{name} is not WebP"
-                  else:
-                      assert data[:3] == bytes((0xFF, 0xD8, 0xFF)), f"{name} is not JPEG"
-              from io import BytesIO
-              from PIL import Image
-              for name in scene_names:
-                  image = Image.open(BytesIO(archive.read(name)))
-                  image.verify()
-                  if name.endswith("-fg.webp"):
-                      foreground = Image.open(BytesIO(archive.read(name)))
-                      assert "A" in foreground.getbands(), f"{name} must preserve transparent alpha"
-              print(f"Verified {len(names)} wallpapers and {len(scene_names)} decodable scene assets with alpha cut-outs")
+              print(f"Verified {len(names)} bundled wallpaper photographs and legal notices")
           PY
 
       - name: Verify Release APK identity, SDK, ABI, signature and checksum

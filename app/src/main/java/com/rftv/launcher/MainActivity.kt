@@ -112,12 +112,6 @@ class MainActivity : Activity() {
     private lateinit var homeWeatherText: TextView
     private lateinit var wallpaperView: ImageView
     private var lastAppliedWallpaperKey: String? = null
-    private var homeSceneId: String = "auto"
-    private var homeSceneBackgroundView: ImageView? = null
-    private var homeSceneForegroundView: ImageView? = null
-    private var loadedHomeScene: LoadedHomeScene? = null
-    private var loadingHomeSceneId: String? = null
-    private var sceneLoadGeneration: Int = 0
     @Volatile private var tvManagerShellService: ITvManagerShellService? = null
     @Volatile private var tvManagerShellUid: Int = -1
     private var tvManagerFocusPackage: String? = null
@@ -160,7 +154,6 @@ class MainActivity : Activity() {
     private val pendingBlurBitmaps = ConcurrentHashMap<Bitmap, Boolean>()
     // Same one-worker serial executor, now with removable queued FutureTasks.
     private val wallpaperExecutor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
-    private val sceneLoadTasks = LatestTaskSlot(wallpaperExecutor)
     private val homeWallpaperTasks = LatestTaskSlot(wallpaperExecutor)
     private val thumbnailTaskLock = Any()
     private val thumbnailTasks = WeakHashMap<ImageView, LatestTaskSlot>()
@@ -308,45 +301,6 @@ class MainActivity : Activity() {
 
     private data class WallpaperPhoto(val title: String, val author: String, val pageUrl: String, val imageUrl: String)
 
-    private data class LoadedHomeScene(
-        val id: String,
-        val background: Bitmap,
-        val foreground: Bitmap?
-    ) {
-        fun recycle() {
-            if (!background.isRecycled) background.recycle()
-            foreground?.takeIf { !it.isRecycled }?.recycle()
-        }
-    }
-
-    // Unsplash photographs are cached in app-private storage on first use.
-    private val lightPhotos = listOf(
-        WallpaperPhoto("Emerald Lake at sunrise", "Philipp", "https://unsplash.com/photos/a-large-body-of-water-surrounded-by-mountains-OvfI1PiuTpE", "https://images.unsplash.com/photo-1724169913051-49f6ff76a070?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Calm alpine lake", "Shai Pal", "https://unsplash.com/photos/calm-lake-between-mountains-at-sunrise-WntO4gmkp7E", "https://images.unsplash.com/photo-1777573087870-2cf5cab4421d?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Misty forest valley", "Roberto Shumski", "https://unsplash.com/photos/misty-forest-valley-with-mountains-in-background-oYEGPZebzGw", "https://images.unsplash.com/photo-1765871319901-0aaafe3f1a2a?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Japanese Alps river", "Joris Beugels", "https://unsplash.com/photos/scenic-landscape-with-a-lake-and-a-mountain-qy5VLB3bkjE", "https://images.unsplash.com/photo-1754390032251-953abfedc34c?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Moraine Lake", "Brandon Jean", "https://unsplash.com/photos/lake-mountains-and-trees-w79UXGGlvhQ", "https://images.unsplash.com/photo-1533579436102-fcc5a403c554?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Cadillac Mountain sunrise", "Eugene Krasnaok", "https://unsplash.com/photos/a-scenic-view-of-a-lake-and-mountains-in-the-distance-M4JnO3-hhIQ", "https://images.unsplash.com/photo-1706733839515-c3e809d6b1ed?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Peyto Lake", "Mario Häfliger", "https://unsplash.com/photos/sunlight-shines-over-a-mountain-lake-at-sunrise-Svnrlh3lXZ0", "https://images.unsplash.com/photo-1660162129606-c12ece87e967?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Forest lake morning", "Shai Pal", "https://unsplash.com/photos/sunrise-over-a-tranquil-lake-with-forested-mountains-6CHmP0msPDw", "https://images.unsplash.com/photo-1777573087858-cd1fe80db56a?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Misty green hills", "Andrea Caramello", "https://unsplash.com/photos/misty-forest-landscape-with-rolling-green-hills-ZqlVkilbzhg", "https://images.unsplash.com/photo-1778004494946-ce539160c979?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Golden mist forest", "Fabrice Villard", "https://unsplash.com/photos/misty-forest-landscape-with-soft-golden-light-tkoA1sWwHUg", "https://images.unsplash.com/photo-1768808520785-a4ce8c12c335?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080")
-    )
-
-    private val darkPhotos = listOf(
-        WallpaperPhoto("Snowy mountain night", "Florian Schindler", "https://unsplash.com/photos/starry-night-sky-over-a-snowy-mountain-landscape-I3VWe-dSHKY", "https://images.unsplash.com/photo-1768590238594-625fe0d913aa?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Dolomites under stars", "Marek Piwnicki", "https://unsplash.com/photos/snowy-mountains-under-a-starry-night-sky-SumjjLhysZM", "https://images.unsplash.com/photo-1765476608471-c30c09564def?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Aurora over a lake", "Niklas Jonasson", "https://unsplash.com/photos/green-aurora-borealis-over-a-calm-lake-at-night-ZPbfvIN4NXs", "https://images.unsplash.com/photo-1768813282031-2aec62eee8b7?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Northern lights reflection", "Scott Goodwill", "https://unsplash.com/photos/aurora-borealis-over-a-calm-lake-at-night-aZ5EiV2-afc", "https://images.unsplash.com/photo-1775663880435-8edb7efe3ecf?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Aurora over dark hills", "Lucas Gallone", "https://unsplash.com/photos/aurora-borealis-glows-over-a-silhouetted-hillside-DzYVUP8cIKw", "https://images.unsplash.com/photo-1769038856791-dab2060b9497?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Aurora over Norwegian fjord", "Angela Compagnone", "https://unsplash.com/photos/aurora-borealis-above-mountain-and-body-of-water-l9cneQNE03Y", "https://images.unsplash.com/photo-1550656722-8099c82ab00c?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Aurora over snowy forest", "Wolfgang Hasselmann", "https://unsplash.com/photos/aurora-borealis-over-snow-covered-trees-at-night-tlBWf1BZLzs", "https://images.unsplash.com/photo-1772136440778-a51aee48088c?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Northern lights", "Mats-Peter Forss", "https://unsplash.com/photos/aurora-borealis-m6hpb2rWP7Q", "https://images.unsplash.com/photo-1426840963626-ffdf2d7ef80b?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Iceland aurora", "Anton Nikolov", "https://unsplash.com/photos/aurora-borealis-on-night-sky-JKeIu3jjJFw", "https://images.unsplash.com/photo-1460751398360-a8d6be9b8208?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Green and purple aurora", "Troy Olson", "https://unsplash.com/photos/a-night-sky-filled-with-stars-and-a-green-and-purple-aurora-tNNVfyZ_VbQ", "https://images.unsplash.com/photo-1728279320747-e29867b7e455?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080")
-    )
-
-    // Fallback palettes remain available while the first photograph is being cached.
     private val lightWallpapers = listOf(
         intArrayOf(Color.rgb(104,184,215), Color.rgb(60,145,166), Color.rgb(237,204,151)),
         intArrayOf(Color.rgb(110,177,211), Color.rgb(126,190,157), Color.rgb(242,219,165)),
@@ -376,13 +330,13 @@ class MainActivity : Activity() {
     private val carouselTask = object : Runnable {
         override fun run() {
             if (page == "home") {
-                if (homeSceneId == "photos" && isDarkTheme() && darkCarousel) {
+                if (isDarkTheme() && darkCarousel) {
                     wallpaperDark = WallpaperCarouselPolicy.nextEnabledIndex(
                         wallpaperDark, darkCarouselEnabledWallpapers, darkWallpapers.size
                     )
                     prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
                     applyWallpaper()
-                } else if (homeSceneId == "photos" && !isDarkTheme() && lightCarousel) {
+                } else if (!isDarkTheme() && lightCarousel) {
                     wallpaperLight = WallpaperCarouselPolicy.nextEnabledIndex(
                         wallpaperLight, lightCarouselEnabledWallpapers, lightWallpapers.size
                     )
@@ -424,13 +378,6 @@ class MainActivity : Activity() {
         themeMode = prefs.getInt("theme_mode", 2)
         wallpaperLight = prefs.getInt("wallpaper_light", 0)
         wallpaperDark = prefs.getInt("wallpaper_dark", 0)
-        homeSceneId = prefs.getString(
-            "home_scene_id",
-            if (prefs.contains("wallpaper_light") || prefs.contains("wallpaper_dark") ||
-                prefs.getBoolean("wallpaper_light_carousel", false) ||
-                prefs.getBoolean("wallpaper_dark_carousel", false)
-            ) "photos" else "auto"
-        ) ?: "auto"
         lightCarousel = prefs.getBoolean("wallpaper_light_carousel", false)
         darkCarousel = prefs.getBoolean("wallpaper_dark_carousel", false)
         lightCarouselEnabledWallpapers = WallpaperCarouselPolicy.parseEnabledIndices(
@@ -563,17 +510,6 @@ class MainActivity : Activity() {
         }
         cancelThumbnailTasks()
         homeWallpaperTasks.cancel()
-        sceneLoadTasks.cancel()
-        sceneLoadGeneration++
-        loadingHomeSceneId = null
-        // Detach every View/Shader reference before recycling scene bitmaps. This
-        // keeps the Activity teardown path symmetrical with releaseHomeScene().
-        homeSceneBackgroundView?.setImageDrawable(null)
-        homeSceneForegroundView?.setImageDrawable(null)
-        homeSceneBackgroundView = null
-        homeSceneForegroundView = null
-        loadedHomeScene?.recycle()
-        loadedHomeScene = null
         // Drop every ImageView's drawable reference before releasing its backing Bitmap.
         // The views may still be attached to the outgoing Activity window during onDestroy.
         activeGlassBackdropView?.setImageDrawable(null)
@@ -736,9 +672,7 @@ class MainActivity : Activity() {
                         moveFocusWithin(controlCenter, direction)
                         return true
                     }
-                    when (event.keyCode) {
-                // Dock is a single row; vertical navigation no longer expands or collapses it.
-            }
+
                 } else if (page == "panel") {
                     moveFocusWithin(root, direction)
                     return true
@@ -1034,21 +968,6 @@ class MainActivity : Activity() {
     private fun applyWallpaper() {
         if (!::wallpaperView.isInitialized) return
         val dark = isDarkTheme()
-        val selectedSceneId = when (homeSceneId) {
-            "auto" -> RftvHomeSceneSpec.automaticSceneId(dark)
-            "photos" -> null
-            else -> homeSceneId
-        }
-        val scene = selectedSceneId?.let(RftvHomeSceneSpec::find)
-        if (scene != null) {
-            applyHomeScene(scene)
-            return
-        }
-        if (homeSceneId != "photos") {
-            homeSceneId = "photos"
-            prefs.edit().putString("home_scene_id", homeSceneId).apply()
-        }
-        releaseHomeScene()
         val palette = if (dark) darkWallpapers else lightWallpapers
         val index = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, palette.lastIndex)
         val selectionKey = WallpaperImageUrls.selectionKey(dark, index)
@@ -1060,15 +979,12 @@ class MainActivity : Activity() {
             refreshGlassBackdrop()
             return
         }
-
         invalidateDockGlassBackdrop()
         wallpaperBitmapSelectionKey = null
         lastAppliedWallpaperKey = selectionKey
         setActiveGlassBackdropKey(selectionKey)
         wallpaperView.visibility = View.VISIBLE
         wallpaperFallbackAttempted.remove(selectionKey)
-        // A neutral fallback is intentionally quiet; the packaged photograph is the
-        // actual Home surface, not a decorative blue gradient pretending to be wallpaper.
         wallpaperView.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             if (dark) intArrayOf(0xFF080B11.toInt(), 0xFF141923.toInt(), 0xFF090C12.toInt())
@@ -1076,128 +992,6 @@ class MainActivity : Activity() {
         )
         loadPhoto(index, dark, wallpaperView)
         refreshGlassBackdrop()
-    }
-
-    private fun activatePhotoWallpapers() {
-        if (homeSceneId == "photos") return
-        homeSceneId = "photos"
-        prefs.edit().putString("home_scene_id", homeSceneId).apply()
-        lastAppliedWallpaperKey = null
-    }
-
-    private fun applyHomeScene(scene: SceneAsset) {
-        homeWallpaperTasks.cancel()
-        val selectionKey = "scene:${scene.id}"
-        if (selectionKey != lastAppliedWallpaperKey) invalidateDockGlassBackdrop()
-        if (loadedHomeScene?.id == scene.id) {
-            lastAppliedWallpaperKey = selectionKey
-            setActiveGlassBackdropKey(selectionKey)
-            activateLoadedHomeScene(loadedHomeScene!!)
-            refreshGlassBackdrop()
-            return
-        }
-        if (loadingHomeSceneId == scene.id) return
-
-        lastAppliedWallpaperKey = selectionKey
-        setActiveGlassBackdropKey(selectionKey)
-        loadingHomeSceneId = scene.id
-        val generation = ++sceneLoadGeneration
-        val targetWidth = resources.displayMetrics.widthPixels.coerceAtLeast(480)
-        val targetHeight = resources.displayMetrics.heightPixels.coerceAtLeast(270)
-        sceneLoadTasks.submit(onDiscardBeforeStart = {}) {
-            if (Thread.currentThread().isInterrupted) return@submit
-            val background = decodeSceneBitmap(scene.backgroundAsset, Bitmap.Config.RGB_565, targetWidth, targetHeight)
-            if (Thread.currentThread().isInterrupted) {
-                background?.takeIf { !it.isRecycled }?.recycle()
-                return@submit
-            }
-            val foreground = scene.foregroundAsset?.let {
-                decodeSceneBitmap(it, Bitmap.Config.ARGB_8888, targetWidth, targetHeight)
-            }
-            if (Thread.currentThread().isInterrupted) {
-                background?.takeIf { !it.isRecycled }?.recycle()
-                foreground?.takeIf { !it.isRecycled }?.recycle()
-                return@submit
-            }
-            postWallpaperBitmaps(listOfNotNull(background, foreground)) {
-                if (generation != sceneLoadGeneration || isFinishing) {
-                    background?.takeIf { !it.isRecycled }?.recycle()
-                    foreground?.takeIf { !it.isRecycled }?.recycle()
-                    return@postWallpaperBitmaps
-                }
-                loadingHomeSceneId = null
-                if (background == null ||
-                    (scene.foregroundAsset != null && foreground == null)
-                ) {
-                    background?.takeIf { !it.isRecycled }?.recycle()
-                    foreground?.takeIf { !it.isRecycled }?.recycle()
-                    homeSceneId = "photos"
-                    prefs.edit().putString("home_scene_id", homeSceneId).apply()
-                    lastAppliedWallpaperKey = null
-                    applyWallpaper()
-                    return@postWallpaperBitmaps
-                }
-                val previous = loadedHomeScene
-                val loaded = LoadedHomeScene(scene.id, background, foreground)
-                loadedHomeScene = loaded
-                activateLoadedHomeScene(loaded)
-                previous?.recycle()
-                refreshGlassBackdrop()
-            }
-        }
-    }
-
-    private fun activateLoadedHomeScene(scene: LoadedHomeScene) {
-        homeSceneBackgroundView?.setImageBitmap(scene.background)
-        homeSceneForegroundView?.setImageBitmap(scene.foreground)
-        homeSceneBackgroundView?.visibility = View.VISIBLE
-        homeSceneForegroundView?.visibility = if (scene.foreground != null) View.VISIBLE else View.GONE
-        wallpaperView.visibility = View.GONE
-        refreshDockGlassBackdrop(scene.background)
-    }
-
-    private fun releaseHomeScene() {
-        sceneLoadTasks.cancel()
-        sceneLoadGeneration++
-        loadingHomeSceneId = null
-        homeSceneBackgroundView?.setImageDrawable(null)
-        homeSceneForegroundView?.setImageDrawable(null)
-        homeSceneBackgroundView?.visibility = View.GONE
-        homeSceneForegroundView?.visibility = View.GONE
-        if (::wallpaperView.isInitialized) wallpaperView.visibility = View.VISIBLE
-        loadedHomeScene?.recycle()
-        loadedHomeScene = null
-        setActiveGlassBackdropKey(null)
-    }
-
-    private fun decodeSceneBitmap(
-        assetPath: String,
-        config: Bitmap.Config,
-        targetWidth: Int,
-        targetHeight: Int
-    ): Bitmap? {
-        return try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (Thread.currentThread().isInterrupted || bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            var sampleSize = 1
-            while (
-                bounds.outWidth / sampleSize > targetWidth * 1.25f ||
-                bounds.outHeight / sampleSize > targetHeight * 1.25f
-            ) sampleSize *= 2
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = config
-                inDither = config == Bitmap.Config.RGB_565
-            }
-            val bitmap = assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, options) }
-            if (Thread.currentThread().isInterrupted) {
-                bitmap?.takeIf { !it.isRecycled }?.recycle()
-                null
-            } else bitmap
-        } catch (_: Exception) {
-            null
-        }
     }
 
     private fun loadPhoto(index: Int, dark: Boolean, target: ImageView, thumbnail: Boolean = false) {
@@ -1299,7 +1093,7 @@ class MainActivity : Activity() {
             }
             postWallpaperBitmaps(listOfNotNull(bitmap)) {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
-                if (target.tag != tag || (isHomeTarget && (target !== wallpaperView || homeSceneId != "photos"))) {
+                if (target.tag != tag || (isHomeTarget && target !== wallpaperView)) {
                     bitmap?.recycle()
                     return@postWallpaperBitmaps
                 }
@@ -1482,8 +1276,6 @@ class MainActivity : Activity() {
         homeHeroBackdropView = null
         invalidateDockGlassBackdrop()
         homeDockBackdropView = null
-        homeSceneBackgroundView = null
-        homeSceneForegroundView = null
         wallpaperBitmapSelectionKey = null
         dockTooltip = null
         screensaverModeStatusView = null
@@ -1512,15 +1304,6 @@ class MainActivity : Activity() {
         }
         lastAppliedWallpaperKey = null
         root.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
-        homeSceneBackgroundView = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            visibility = View.GONE
-            isFocusable = false
-            isClickable = false
-            contentDescription = "Фоновый слой многослойной сцены"
-        }
-        root.addView(homeSceneBackgroundView, FrameLayout.LayoutParams(-1, -1))
-
         // A restrained edge gradient keeps white tvOS-style typography readable without
         // tinting the photograph into a flat blue background.
         root.addView(View(this).apply {
@@ -1635,16 +1418,7 @@ class MainActivity : Activity() {
         // Clock/date share the weather pill's top alignment and 66-unit height.
         top.removeViewAt(0)
         top.addView(timeRow, 0, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT), 1f))
-        homeSceneForegroundView = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            visibility = View.GONE
-            isFocusable = false
-            isClickable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            contentDescription = "Прозрачный передний план сцены"
-        }
-        root.addView(homeSceneForegroundView, FrameLayout.LayoutParams(-1, -1))
-        // Keep the clock and weather controls above the transparent scene foreground.
+        top.bringToFront()        // Keep the clock and weather controls above the transparent scene foreground.
         top.bringToFront()
         applyWallpaper()
 
@@ -3228,7 +3002,7 @@ class MainActivity : Activity() {
 
     private fun showLauncherSettings() {
         panelBackStack.clear()
-        // Hide Control Center before capture so the Settings backdrop contains the Home scene,
+        // Hide Control Center before capture so the Settings backdrop contains the Home wallpaper,
         // not a screenshot of the panel that is being replaced.
         root.findViewWithTag<View>("rftv-control-center")?.visibility = View.GONE
         val settingsBackdropSnapshot = captureBackdropSnapshot()
@@ -3847,7 +3621,6 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     themeMode = mode
                     prefs.edit().putInt("theme_mode", themeMode).apply()
-                    activatePhotoWallpapers()
                     applyWallpaper()
                     showLauncherSettings()
                 }
@@ -3861,7 +3634,6 @@ class MainActivity : Activity() {
         body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size} · ${lightCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(false))
         body.addView(glassButton(if (lightCarousel) "Дневная карусель: ВКЛ" else "Дневная карусель: ВЫКЛ") {
-            activatePhotoWallpapers()
             lightCarousel = !lightCarousel
             prefs.edit().putBoolean("wallpaper_light_carousel", lightCarousel).apply()
             handler.removeCallbacks(carouselTask)
@@ -3872,7 +3644,6 @@ class MainActivity : Activity() {
         body.addView(sectionLabel("НОЧНЫЕ ОБОИ · ${wallpaperDark + 1}/${darkWallpapers.size} · ${darkCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(true))
         body.addView(glassButton(if (darkCarousel) "Ночная карусель: ВКЛ" else "Ночная карусель: ВЫКЛ") {
-            activatePhotoWallpapers()
             darkCarousel = !darkCarousel
             prefs.edit().putBoolean("wallpaper_dark_carousel", darkCarousel).apply()
             handler.removeCallbacks(carouselTask)
@@ -4140,7 +3911,6 @@ class MainActivity : Activity() {
                     )
                 }
                 setOnClickListener {
-                    activatePhotoWallpapers()
                     if (dark) {
                         wallpaperDark = index
                         prefs.edit().putInt("wallpaper_dark", index).apply()
@@ -4347,7 +4117,7 @@ class MainActivity : Activity() {
                     card.background = roundedGlass(
                         Color.argb(
                             RftvDesignSystem.GlassAlpha.RISK_CARD,
-                            item.riskColor.red(), item.riskColor.green(), item.riskColor.blue()
+                            android.graphics.Color.red(item.riskColor), android.graphics.Color.green(item.riskColor), android.graphics.Color.blue(item.riskColor)
                         ),
                         RftvDesignSystem.Radius.CONTROL
                     )
@@ -4554,10 +4324,6 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
         }
     }
-
-    private fun Int.red(): Int = android.graphics.Color.red(this)
-    private fun Int.green(): Int = android.graphics.Color.green(this)
-    private fun Int.blue(): Int = android.graphics.Color.blue(this)
 
     private fun refreshTvManagerScreen() {
         if (page != "panel") return
@@ -5312,9 +5078,7 @@ class MainActivity : Activity() {
     // bakes the clock, weather controls and Dock into the blur, creating visible ghosting
     // underneath Control Center, catalog and Settings.
     private fun captureBackdropSnapshot(metrics: OverlayPerfMetrics? = null): Bitmap? {
-        val backdropSource = homeSceneBackgroundView?.takeIf {
-            it.visibility == View.VISIBLE && it.drawable != null
-        } ?: if (::wallpaperView.isInitialized) wallpaperView else null
+        val backdropSource = if (::wallpaperView.isInitialized) wallpaperView else null
         if (!::root.isInitialized || root.width <= 0 || root.height <= 0 ||
             backdropSource == null || backdropSource.width <= 0 || backdropSource.height <= 0
         ) return null
@@ -5475,9 +5239,6 @@ class MainActivity : Activity() {
      */
     private fun currentHomeBackdropBitmap(): Bitmap? {
         val selectionKey = activeGlassBackdropKey ?: lastAppliedWallpaperKey ?: return null
-        if (selectionKey.startsWith("scene:")) {
-            return loadedHomeScene?.takeIf { selectionKey == "scene:${it.id}" }?.background
-        }
         if (wallpaperBitmapSelectionKey != selectionKey) return null
         return (wallpaperView.drawable as? BitmapDrawable)?.bitmap
     }
@@ -5592,14 +5353,10 @@ class MainActivity : Activity() {
             return
         }
         if (glassBackdropLoadingKey == selectionKey) return
-        val backdropView = homeSceneBackgroundView?.takeIf {
-            it.visibility == View.VISIBLE && it.drawable != null
-        } ?: wallpaperView
-        val source = (backdropView.drawable as? BitmapDrawable)?.bitmap ?: return
+        val source = (wallpaperView.drawable as? BitmapDrawable)?.bitmap ?: return
         if (source.isRecycled) return
         // Dock crop is rendered synchronously into its own small bitmap before its
-        // blur task is queued. Never let a worker retain the scene/wallpaper bitmap:
-        // releaseHomeScene() may recycle it as soon as the user switches scenes.
+        // blur task is queued. Never let a worker retain the wallpaper bitmap:
         refreshDockGlassBackdrop(source)
         val width = min(480, (resources.displayMetrics.widthPixels / 2).coerceAtLeast(240))
         val height = (width * 9f / 16f).toInt().coerceAtLeast(135)
