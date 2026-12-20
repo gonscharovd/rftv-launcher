@@ -31,7 +31,7 @@
 
 ## Unreleased
 
-- No new application changes are currently queued. The owner has paused physical installation/testing of v0.9.15.
+- No new application changes are currently queued. Stable v0.9.16 is ready for physical acceptance on Sber; installation and feedback are pending.
 - Independent source-level audit findings and deferred cleanup recommendations are recorded in `docs/UI_AUDIT.md`. No production code was changed by the audit.
 
 ## 0.9.7 (2026-12-18) — stable Release
