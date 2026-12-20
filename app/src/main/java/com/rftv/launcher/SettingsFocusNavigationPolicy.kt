@@ -34,7 +34,7 @@ internal object SettingsFocusNavigationPolicy {
                     direction == SettingsFocusDirection.RIGHT
                 ) kotlin.math.abs(dy) else kotlin.math.abs(dx)
                 if ((direction == SettingsFocusDirection.LEFT || direction == SettingsFocusDirection.RIGHT) &&
-                    crossDistance > maxOf(current.height, candidate.height) * 1.5
+                    crossDistance > maxOf(current.height, candidate.height) * 0.75
                 ) return@mapNotNull null
                 Triple(index, mainDistance, crossDistance)
             }
