@@ -1118,7 +1118,7 @@ class MainActivity : Activity() {
             }
             postWallpaperBitmaps(listOfNotNull(bitmap)) {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
-                if (target.tag != tag || (isHomeTarget && target !== wallpaperView)) {
+                if (target.tag != tag || (isHomeTarget && (target !== wallpaperView || homeSceneId != "photos"))) {
                     bitmap?.recycle()
                     return@postWallpaperBitmaps
                 }
@@ -1221,6 +1221,7 @@ class MainActivity : Activity() {
                     val full = try {
                         fetch(fullFile, fullUrl, 24L * 1024L * 1024L, 2)
                     } catch (error: Exception) {
+                        if (error is InterruptedException || Thread.currentThread().isInterrupted) throw error
                         android.util.Log.w("RFTVWallpaper", "Full wallpaper fallback failed for ${photo.imageUrl}", error)
                         prefs.edit().putString("wallpaper_last_error", error.message ?: error.javaClass.simpleName).apply()
                         null
@@ -1228,6 +1229,10 @@ class MainActivity : Activity() {
                     finish(full, completed = true, failure = full == null && !previewShown)
                 }
             } catch (error: Exception) {
+                if (error is InterruptedException || Thread.currentThread().isInterrupted) {
+                    Thread.currentThread().interrupt()
+                    return@submit
+                }
                 android.util.Log.w("RFTVWallpaper", "Wallpaper load failed for ${photo.imageUrl}", error)
                 prefs.edit().putString("wallpaper_last_error", error.message ?: error.javaClass.simpleName).apply()
                 finish(null, completed = true, failure = !previewShown)
