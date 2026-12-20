@@ -1,10 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current baseline: `main` at `877998c5e5fc411b5cf5f2231ae0f8fd66929db6`; PR #83 merged. Stable Release `v0.9.14` / versionCode 26 is published and verified. PR CI `50603060127`, Main CI `50603294446` and Publisher `50603544274` succeeded. The owner has not yet installed v0.9.14; physical acceptance is pending OTA.  
-Release artifact: package `com.rftv.launcher`; compileSdk 35; minSdk 24; targetSdk 28; ABI-independent; 9,690,891 bytes; SHA-256 `25c7918987538317af6c22f07c5fc0a70d27570918e195e8969969df5aea4b5e`; v2 signature valid; permanent certificate `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher verified the APK asset digest/size and all four Release assets.  
-PR #83 delivered the unified light/dark glass palette, Dock bitmap invalidation on theme/wallpaper changes, shared 66-unit heights, adaptive Dock width without manual Dock controls, and persisted 90–110% launcher scale across MainActivity and screensaver renderers.  
-Scope: only the owner's request for a unified glass style, consistent element sizing and a shared launcher scale. Preserve screen architecture, wallpaper cache/providers, Home weather action, app/Dock persistence, DPAD/Back behavior, and all TV Manager behavior. No TV Manager feature work.
+Current baseline: `main` at `b8b368ff6ea34195b2426dd004f16e742915f1dc`; PR #83 and docs-only PR #84 are merged. Stable Release `v0.9.14` / versionCode 26 is published and verified. Owner feedback: appearance is noticeably better; complete physical acceptance is still pending.  
+Current feature branch: `ui/weather-input-visual-audit-v0.9.15`, PR #85 open at `067d7f9ad2442213d1ed4d8ea65c508e436ee919`. Target Release: `v0.9.15` / versionCode 27. PR CI `50605750781` succeeded (tests, lint, Debug build/metadata and wallpaper/scene asset checks).  
+Scope: refine Home weather typography to match the Home clock, make the shared launcher scale easy to discover, add a runtime-discovered TV input picker to Control Center, and perform a source-level pass for alignment/overlap/duplicate actions. Preserve Home hierarchy, app/Dock persistence, weather providers/cache, DPAD behavior outside the changed focus row, and TV Manager.
 
 ## 2. Existing design-system coverage
 
@@ -17,9 +16,7 @@ Scope: only the owner's request for a unified glass style, consistent element si
 
 The system is substantial, but not yet universal: some drawable/resource and Home-specific colors bypass the semantic palette. A literal color is not automatically a defect (some scene overlays intentionally preserve contrast); each occurrence must be classified by role before migration.
 
-## 2. Existing design-system coverage
-
-`RftvDesignSystem.kt` defines semantic light/dark palettes, glass surfaces, alpha, radii, spacing, elevation, sizing, motion and reusable focus/material helpers. The current branch extends this foundation with a resolution-independent 960×540 design grid:
+`RftvDesignSystem.kt` also defines semantic light/dark palettes, glass surfaces, alpha, radii, spacing, elevation, sizing, motion and reusable focus/material helpers. The current branch extends this foundation with a resolution-independent 960×540 design grid:
 
 - `designScalePx(widthPx, heightPx)` uses `min(maxDimension / 960, minDimension / 540)`, matching the donor's physical design-grid principle.
 - `px(context, value)` scales layout/radius/spacing units against the display resolution, not the OEM's density setting.
@@ -231,3 +228,16 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 - Geometry: Dock, Home weather action, Home settings action and compact Control Center tiles use 66 design units. Dock retains adaptive width based on app count/screen bounds; its old per-width/per-height settings are no longer shown or read. Legacy preference keys are left untouched.
 - Global scale: Appearance exposes 90/95/100/105/110%; the setting is persisted as `launcher_scale_percent` and multiplies design-grid dp/sp conversions. MainActivity, ScreensaverActivity and DreamService load the saved value. Focus/scroll are restored after choosing a scale.
 - Tests cover shared glass opacity/outline tokens, 66-unit geometry and bounded scale factors. PR CI `50603060127`, Main CI `50603294446` and Publisher `50603544274` passed. Stable v0.9.14 is published with all four verified assets; signed APK SHA-256 `25c7918987538317af6c22f07c5fc0a70d27570918e195e8969969df5aea4b5e`, permanent certificate matched. Physical v0.9.14 validation remains pending OTA installation and owner feedback.
+
+
+### UIA-20 — Weather typography, discoverable scale and TV input selection — IMPLEMENTED IN FEATURE SOURCE; CI PENDING
+
+Owner feedback after v0.9.14: the launcher looks noticeably better, but the Home weather text appears heavier and softer than the clock; the shared scale control was not easy to find; and a source-selection action is wanted in Control Center.
+
+- Home weather now uses the same `sans-serif-light` family as the clock, disables font padding, uses a restrained 1dp shadow, has a 220-unit max width, and ellipsizes after two lines. Font size and the existing weather summary/provider behavior are unchanged.
+- The global scale control was already persisted and applied in v0.9.14, but its label and placement were too easy to overlook. It is now the first control in Appearance, titled `РАЗМЕР ИНТЕРФЕЙСА · N%`, with a short explanation of 90/100/110% and the existing five selectable values. Preference key and persistence remain unchanged.
+- Control Center gains `Источник сигнала` beside `Настройки ТВ`. The two occupy the existing final two-column row; panel height, four-row count and explicit DPAD focus graph remain unchanged.
+- Source discovery uses Android `TvInputManager`. Passthrough sources use `TvContract.buildChannelUriForPassthroughInput` and the item/channel MIME type; tuner sources use `buildChannelsUriForInput` and directory/channel MIME type. An entry is shown only when PackageManager resolves an exported system handler for that exact intent. The handler package is pinned at launch to avoid a generic chooser. Connected entries sort first; duplicate IDs and malformed/unresolvable candidates are excluded.
+- This is not a universal OEM source-switch API. A source absent from TV Input services or without a resolvable handler is omitted; the empty state explicitly explains that no fake source buttons are provided. Exact HDMI/antenna behavior on Sber SDX-50U4123B remains a physical test.
+- Source-level visual review: Home clock/date and weather/actions remain in separate weighted regions of the same top row; weather text is bounded to 220 design units and two lines; Control Center retains four rows of two tiles, so the new tile does not extend the panel or introduce a new vertical overlap. The existing Control Center actions are distinct; no duplicate action was found or removed.
+- Tests cover filtering blank/unresolvable input candidates, de-duplication, and connected-first sorting. PR CI `50605750781` passed on the final source head. Signed Release verification/Publisher and physical TV validation remain pending.
