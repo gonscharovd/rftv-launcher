@@ -2376,8 +2376,7 @@ class MainActivity : Activity() {
                         if (focused) intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
                         else if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END)
-                        else if (darkTheme) intArrayOf(RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START,
-                            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_END) else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
+                        else intArrayOf(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START,
                             RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_END),
                         RftvDesignSystem.Radius.CONTROL_CENTER_TILE,
                         if (focused) RftvDesignSystem.focusOutlineColor(darkTheme)
