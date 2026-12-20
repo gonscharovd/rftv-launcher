@@ -1203,6 +1203,7 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             letterSpacing = -0.01f
             includeFontPadding = false
+            maxWidth = dp(220)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(),
