@@ -49,12 +49,10 @@
 
 ## Next work
 
-1. Owner installs stable v0.9.18 through the in-app OTA updater and completes the v0.9.18 acceptance checklist; do not start new user-facing feature work until feedback.
-2. Owner installs the verified v0.9.18 through the in-app OTA flow; do not install Debug APK. First acceptance: Dock density/right-boundary focus, All Apps long-press, light/dark Settings focus and scroll, Back/Home, screensaver calendar/weather/rates/news and key dismissal.
-3. Confirm news source availability/quality and 15-minute refresh on the target network; test DreamService key delivery and system/OEM screensaver configuration. Protected Secure Dream/OEM settings cannot be silently changed by a normal launcher.
-4. About/OTA acceptance: verify v0.9.18 version display, automatic stable-release check, no-update state, and preserved settings after upgrade.
-5. TV Manager remains read-only during this first pass. Do not disable/restore packages until a separate reviewed test plan is agreed.
-6. Record only observed TV behavior. Source review/CI do not prove physical visual quality, OEM behavior, DPAD focus or performance.
+1. Owner installs stable v0.9.18 through the in-app OTA updater and completes the physical acceptance checklist in `DEVICE_TESTING.md`; do not start new user-facing feature work until feedback arrives.
+2. On feedback, reproduce and fix only confirmed regressions; preserve the stable OTA/signing contract.
+3. Verify About/OTA displays v0.9.18, stable-release check reports current version, and settings remain preserved after update.
+4. Keep TV Manager package classification/operation changes deferred until launcher UI/navigation/screensaver acceptance is complete.
 
 ## Boundaries
 
