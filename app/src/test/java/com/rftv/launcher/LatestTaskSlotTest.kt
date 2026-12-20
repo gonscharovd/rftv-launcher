@@ -1,7 +1,6 @@
 package com.rftv.launcher
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
@@ -120,7 +119,7 @@ class LatestTaskSlotTest {
 
             releaseBlocker.countDown()
             assertTrue(blockerFinished.await(2, TimeUnit.SECONDS))
-            Thread.sleep(50)
+            assertTrue(executor.queue.isEmpty())
             assertEquals(0, taskRan.get())
             assertEquals(1, inputReleased.get())
         } finally {
