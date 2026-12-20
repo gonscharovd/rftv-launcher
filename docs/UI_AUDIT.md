@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `9839d8ec8c15b41e2e878180113bdf1ec355f4cd` after PR #98. PR CI `50630129048`, Main CI `50630412057` and Publisher `50630723902` completed SUCCESS; signed Release APK verification passed, publication was skipped because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `a78b9e050ad301d24adf3e78d4f10993ed36aae8` after PR #100. PR CI `50631825331` completed SUCCESS (Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets); Main CI `50632137012` completed SUCCESS (Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets, signed Release APK verification). Publisher `50632370893` completed SUCCESS with all publication steps skipped because v0.9.15/versionCode27 is already current. No new Release/OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -482,3 +482,14 @@ Audit scope: source inspection and CI only. No heap dump, Android instrumented t
 - No heap/native-memory, idle-thread, frame-pacing, blur-latency or DPAD-response measurements are recorded.
 - No physical Sber SDX-50U4123B validation was performed; owner acceptance remains paused.
 - Stable Release remains v0.9.15/versionCode27. CI APK is an internal artifact only; no new OTA.
+
+
+## 14. Network & Data Pipeline lifecycle notes — PR #100
+
+This audit changed no screen layout, visual tokens, DPAD navigation or user-visible refresh cadence. It records source-level network/lifecycle behavior relevant to the screensaver and weather UI.
+
+- Home weather and forecast continue to display cached data first and request refreshes on background workers. The shared weather repository now serializes refresh entry using an interruptible gate; concurrent callers recheck the 15-minute cache after the active refresh rather than starting duplicate provider chains.
+- Screensaver dashboard continues to render the last cached snapshot immediately. Normal refresh now schedules only missing/expired sources (weather, CBR rates, Russia RSS, World RSS); forced refresh preserves the existing all-source behavior. UI callbacks and existing Activity/DreamService lifecycle guards are unchanged.
+- HTTP timeout/response limits and fallback behavior remain. Interruption checks are added around response and stream-read operations; a currently blocking socket read can still wait until the existing read timeout. No live network failure or offline device test was run.
+- PR #100 CI `50631825331`: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper asset checks — SUCCESS. Signed Release job was skipped on PR. Main CI `50632137012` and Publisher `50632370893` both completed SUCCESS; Release publication was skipped because v0.9.15/versionCode27 remains current.
+- Added 6 JVM tests for dashboard source scheduling and the shared request gate. No instrumented Activity/Handler or actual HTTP integration tests. No UI, remote-control, OTA, settings, TV Manager, wallpaper content or Release signing changes. No physical Sber acceptance or performance/network traffic measurements.

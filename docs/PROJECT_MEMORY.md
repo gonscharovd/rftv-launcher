@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #98: `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`. PR CI `50630129048`, Main CI `50630412057` и Publisher `50630723902` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #100: `a78b9e050ad301d24adf3e78d4f10993ed36aae8`. PR CI `50631825331`, Main CI `50632137012` и Publisher `50632370893` завершились SUCCESS. Main CI проверил Unit Tests, Lint, Debug build/metadata/assets и signed Release APK; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Новый Release/OTA не создавался. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -119,3 +119,15 @@
 - Signed internal CI APK verified: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`, ABI `armeabi-v7a`, v2 signature, permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`, APK SHA-256 `22ac6603eef73d5c803b428c17eb25c3420368c9ffcd5b5d437ff51c5ac90b17`. Internal CI artifact only.
 - Stable v0.9.15/versionCode27 remains current. Publisher skipped all publication steps; no new Release or OTA.
 - No UI, navigation, settings, TV Manager, OTA, dependency, executor-count, SDK or signing-key changes. No FPS/RAM/heap measurement, Android instrumented test or physical Sber test. The shared dashboard request pool remains process-lifetime; thread consolidation is deferred until target-device profiling justifies it.
+
+
+## Network & Data Pipeline Audit — merged PR #100 (2026-12-20)
+
+- Main: `a78b9e050ad301d24adf3e78d4f10993ed36aae8`. PR #100 merged. PR CI `50631825331` passed Unit Tests, Android Lint, Debug Build/metadata and all 20 wallpaper checks; signed Release job skipped as expected for PR. Main CI `50632137012` passed source tests, Android Lint, Debug Build/metadata, all 20 wallpaper assets and signed Release APK verification. Publisher `50632370893` succeeded; all publication steps were skipped because stable v0.9.15/versionCode27 is already current.
+- RftvWeatherRepository: Home, forecast and screensaver share a 15-minute SharedPreferences cache. Sources remain Open-Meteo, MET Norway and wttr.in, tried sequentially with existing 3s connect / 4s read timeouts and 2 MiB response cap. Concurrent refreshes previously could pass the stale-cache check simultaneously. A shared interruptible RequestExecutionGate now serializes refreshes; a waiter rechecks cache after the active refresh. Interrupted reads stop after the current blocking operation returns, and existing fallback/cache behavior is retained.
+- ScreensaverDashboardRepository: sources remain weather, CBR rates, Russia RSS and World RSS; per-source freshness remains 15 minutes. Previously, any stale source caused all four sources to be scheduled. DashboardRefreshPolicy now schedules only missing/stale sources; explicit force=true still schedules all four. A separate interruptible gate prevents overlapping dashboard refresh batches. Existing four-worker pool, 8s HTTP timeouts, 22s per-future wait, 2 MiB cap and last-good-value fallback remain.
+- RequestExecutionGate uses ReentrantLock.lockInterruptibly(); no executor/thread is created by the gate. A cancelled caller waiting for the gate exits without starting more network work.
+- Added 6 JVM tests: 4 for source selection (single stale, missing, forced, all fresh) and 2 for serialized cache recheck / interruptible waiter cancellation. These do not simulate actual DNS, HTTP server failures, Android lifecycle or device offline transitions.
+- OTA remains a separate user-triggered flow. Existing release lookup/download checks (HTTP timeouts, 250 MiB cap, SHA-256, package/version/ABI/signature verification) were reviewed and not changed. Wallpaper HTTP cancellation from PR #96 remains unchanged.
+- No UI, refresh interval, data source, user-facing behavior, OTA contract, dependency, SDK, ABI, executor count or signing change. Stable v0.9.15/code27 remains current; no new Release/OTA.
+- Remaining gap: weather/dashboard HttpURLConnection operations do not have a dedicated active-connection disconnect hook; cancellation is checked before/after response and each read, while current connect/read timeouts bound a blocked call. Real HTTP integration/instrumented and physical Sber tests remain outstanding. No network traffic, latency, RAM or FPS measurements are claimed.
