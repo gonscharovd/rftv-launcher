@@ -34,7 +34,8 @@
 - [x] Разделить владение input Bitmap: если FutureTask отменён до старта, slot освобождает input; после старта input принадлежит worker и освобождается только в finally. Используется атомарный claim, закрывающий race между стартом и отменой.
 - [x] Отмена запущенной устаревшей задачи посылает interrupt; GlassBackdrop проверяет interrupt между строками blur и прекращает лишнее вычисление. Выходной Bitmap освобождается внутри createBlurredSnapshot, если blur прерван/падает.
 - [x] Сохранить исходные размеры snapshot, radius 7, passes 3, конфигурацию Bitmap, алгоритм box blur и single-thread concurrency. UI capture/отрисовка остаются на прежних местах; blur не выполняется и не ожидается на UI thread.
-- [x] Добавить JVM tests для замены queued задачи, освобождения невостребованного input ровно один раз, прерывания работающей задачи и cooperative blur cancellation.
+- [x] Добавить JVM tests для замены queued задачи, освобождения невостребованного input ровно один раз, прерывания работающей задачи, non-blocking cancel и cooperative blur cancellation.
+- [x] Отслеживать готовые output Bitmap до передачи UI: callback удаляет запись при доставке; onDestroy освобождает ожидающие результаты, а поздно завершившиеся workers сами освобождают output. Это закрывает race с removeCallbacksAndMessages().
 - [ ] Проверить итоговый PR CI: unit tests, Android Lint, Debug build/metadata, wallpaper assets.
 - [ ] После успешного PR CI слить PR и проверить Main CI. Не публиковать Release/OTA: пользовательский интерфейс и версия APK не меняются.
 
