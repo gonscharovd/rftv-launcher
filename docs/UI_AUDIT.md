@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `b64074ba325d7f6dffd3ebcdbcb97aac6e3750bb` after PR #104. PR CI `50639438492`, Main CI `50639661204` and Publisher `50639964779` completed SUCCESS. Stable v0.9.17/versionCode29 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
+Current confirmed base: `main` at `5e170dde7af6bc29e0acf9056ed3eb27a6641f35` after PR #106. PR CI `50648133591`, Main CI `50648490044` and Publisher `50648796080` completed SUCCESS. Stable v0.9.18/versionCode30 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -163,9 +163,9 @@ CI additionally runs Android Lint, Debug build/metadata and wallpaper asset chec
 
 There are no instrumented/UI screenshot tests or automated DPAD traversal tests in the audited source tree. Unit tests cannot establish actual TV visual quality, OEM source switching, or full remote focus behavior.
 
-## 5. Recommended implementation order
+## 5. Historical acceptance order (v0.9.17; superseded)
 
-1. Owner installs stable v0.9.17 through OTA; do not install Debug APK.
+v0.9.17 checklist is historical. Current owner acceptance is stable v0.9.18; use [DEVICE_TESTING.md](../DEVICE_TESTING.md) and section 17 below. Do not install Debug APK.
 2. Validate Home/Dock opacity and spacing, half-screen All Apps, Hidden Apps restore, long-press app details, Control Center order, Settings layout and DPAD/OK/Back on Sber.
 3. Test screensaver source selection and brightness. Android Secure Dream/OEM screensaver configuration may require manual TV settings; do not claim the launcher silently disables a system saver.
 4. Verify About's automatic stable-release check and OTA state, then confirm settings survive the update.
@@ -560,9 +560,9 @@ This audit changed no screen layout, visual tokens, DPAD navigation or user-visi
 - Physical Sber acceptance remains pending. CI and source review do not establish device behavior.
 
 
-## 17. Owner regression feedback — UI navigation and screensaver dashboard v0.9.18 (FEATURE BRANCH)
+## 17. Owner regression feedback — UI navigation and screensaver dashboard v0.9.18 (PR #106 / stable Release)
 
-Baseline: main `be8baa017936e3726b552263df472278c2aff37b`, stable v0.9.17. Feature branch: `ui/remote-screensaver-regression-v0.9.18`. This section records source changes under CI review; it is not a physical TV acceptance.
+Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18. PR #106 is merged and the feature branch is complete. This section records source-level implementation and automated verification; it is not a physical TV acceptance.
 
 ### Confirmed source-level causes and implementation
 
@@ -579,9 +579,9 @@ Baseline: main `be8baa017936e3726b552263df472278c2aff37b`, stable v0.9.17. Featu
 
 - Added tests for Russian currency formatting, headline suffix cleanup/deduplication/limit and multiple configured feeds per region.
 - Updated design-system tests for effective translucent alpha and theme-readable focus; updated DockWidthPolicy tests for compact tile dimensions.
-- Android CI, PR review, signed Release APK verification and physical Sber testing are pending. No claim is made that the sources are reachable from StarOS or that DPAD/screensaver behavior has been physically verified.
+- PR CI `50648133591`, Main CI `50648490044` and Publisher `50648796080` all succeeded. Main CI passed Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper checks and signed Release APK verification. Publisher compared all four Release assets to the signed CI artifact before publishing stable v0.9.18.
 
 ### Safety and scope
 
 - TV Manager package classification/operation code is unchanged; only nested panel Back navigation is aligned. No package disable/uninstall/data clear, user data reset, new permission/dependency, SDK/ABI/native change, OTA verification-contract change or signing-key change.
-- Version branch prepares v0.9.18/versionCode30; stable Release remains v0.9.17 until the full CI/signature/publisher gate passes.
+- Stable [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18) is `draft=false`, `prerelease=false`. APK `com.rftv.launcher`, versionName `0.9.18`, versionCode `30`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2; size `9,722,591` bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Physical Sber acceptance remains pending; no claim is made that sources are reachable from StarOS or that DPAD/screensaver behavior has been physically verified.

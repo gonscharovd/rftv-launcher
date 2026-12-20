@@ -17,8 +17,33 @@
 ### Технически
 - Сохранены 15-минутный кэш, last-good-value fallback, ограничение размера сетевого ответа и отмена прерванных запросов.
 - Обновлены JVM tests для дизайна, Dock, валют и объединения новостных лент.
-- TV Manager package-analysis/operation code, OTA signing key, minSdk/targetSdk и пользовательские данные не менялись; для вложенных экранов TV Manager унифицирован только возврат Back.
+- Код анализа пакетов и операций TV Manager, постоянный OTA signing key, minSdk/targetSdk и пользовательские данные не менялись; для вложенных экранов TV Manager унифицирована только навигация Back.
 
+### Stable Release
+- [Stable Release v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18), versionCode 30; `draft=false`, `prerelease=false`. PR #106 merged.
+- PR CI `50648133591`, Main CI `50648490044` and Publisher `50648796080` succeeded. Publisher verified the four Release assets against the signed CI artifact before publishing.
+- APK: `com.rftv.launcher`, versionName `0.9.18`, versionCode `30`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent (no native libraries), APK Signature Scheme v2; 9,722,591 bytes.
+- APK SHA-256: `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`.
+- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (unchanged).
+- Physical Sber acceptance remains pending owner OTA installation and feedback.
+
+
+
+## 0.9.17 (2026-12-20) — stable Release
+
+- [Stable Release v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionCode 29; `draft=false`, `prerelease=false`.
+- Dock spacing reduced by half and redundant backdrop tint/fill removed so the single Dock glass material matches Home weather/settings opacity.
+- All Apps is a 52%-width four-column maximum panel; Hidden Apps is an icon-only restore grid. Long-press menus in Dock/catalog open Android app details for OS-managed uninstall/cache/storage actions.
+- Control Center Input Source and Launcher Settings positions swapped.
+- Settings sidebar uses larger vector icons and navigation targets; removed close X, duplicate Appearance heading and bottom OK/Back hint. Applications has only All Apps/Hidden Apps. About is direct and checks stable OTA on entry. Right-pane DPAD traversal is deterministic.
+- Added System/RFTV screensaver source mode and RFTV brightness choices (TV default/10/50/100%) for Activity and DreamService. Protected Android Dream/OEM settings still require manual user selection where firmware does not expose the control.
+- Added JVM tests for focus geometry, screensaver mode/brightness and release version comparison.
+- PR CI `50639438492`, Main CI `50639661204` and Publisher `50639964779` succeeded. Main CI verified Unit Tests, Android Lint, Debug metadata, 20 wallpapers and signed Release APK.
+- APK: `com.rftv.launcher`, versionName `0.9.17`, versionCode `29`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent (no native libraries), APK Signature Scheme v2; 9,714,659 bytes.
+- APK SHA-256: `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`.
+- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (unchanged).
+- Publisher verified the Release APK asset digest and size against the signed CI artifact and published all four assets.
+- No new permissions, dependencies, SDK/ABI/native libraries, signing configuration, TV Manager operations or user-data changes. Physical Sber acceptance remains pending.
 
 
 ## 0.9.16 (2026-12-20) — stable Release
@@ -49,22 +74,6 @@
 ## 0.9.13 (2026-12-20) — stable Release
 
 - Refined Home/Dock/Control Center/Settings layout, focus treatment and screensaver settings placement.
-
-## 0.9.17 (2026-12-20) — stable Release
-
-- [Stable Release v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionCode 29; `draft=false`, `prerelease=false`.
-- Dock spacing reduced by half and redundant backdrop tint/fill removed so the single Dock glass material matches Home weather/settings opacity.
-- All Apps is a 52%-width four-column maximum panel; Hidden Apps is an icon-only restore grid. Long-press menus in Dock/catalog open Android app details for OS-managed uninstall/cache/storage actions.
-- Control Center Input Source and Launcher Settings positions swapped.
-- Settings sidebar uses larger vector icons and navigation targets; removed close X, duplicate Appearance heading and bottom OK/Back hint. Applications has only All Apps/Hidden Apps. About is direct and checks stable OTA on entry. Right-pane DPAD traversal is deterministic.
-- Added System/RFTV screensaver source mode and RFTV brightness choices (TV default/10/50/100%) for Activity and DreamService. Protected Android Dream/OEM settings still require manual user selection where firmware does not expose the control.
-- Added JVM tests for focus geometry, screensaver mode/brightness and release version comparison.
-- PR CI `50639438492`, Main CI `50639661204` and Publisher `50639964779` succeeded. Main CI verified Unit Tests, Android Lint, Debug metadata, 20 wallpapers and signed Release APK.
-- APK: `com.rftv.launcher`, versionName `0.9.17`, versionCode `29`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent (no native libraries), APK Signature Scheme v2; 9,714,659 bytes.
-- APK SHA-256: `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`.
-- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (unchanged).
-- Publisher verified the Release APK asset digest and size against the signed CI artifact and published all four assets.
-- No new permissions, dependencies, SDK/ABI/native libraries, signing configuration, TV Manager operations or user-data changes. Physical Sber acceptance remains pending.
 
 ## 0.9.7 (2026-12-18) — stable Release
 
