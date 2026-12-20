@@ -38,6 +38,7 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
             "clock" -> drawClock(canvas)
             "settings" -> drawSettings(canvas)
             "tv" -> drawTv(canvas)
+            "input" -> drawInput(canvas)
             "weather" -> drawWeather(canvas)
             "apps" -> drawApps(canvas)
         }
@@ -133,6 +134,14 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
             RectF(36f, 36f, 56f, 56f)
         )
         tiles.forEach { c.drawRoundRect(it, 6f, 6f, paint) }
+    }
+
+    private fun drawInput(c: Canvas) {
+        c.drawRoundRect(RectF(18f, 12f, 56f, 52f), 6f, 6f, paint)
+        c.drawLine(5f, 32f, 25f, 32f, paint)
+        c.drawLine(5f, 32f, 13f, 24f, paint)
+        c.drawLine(5f, 32f, 13f, 40f, paint)
+        c.drawLine(30f, 52f, 44f, 52f, paint)
     }
 
     private fun drawTv(c: Canvas) {
