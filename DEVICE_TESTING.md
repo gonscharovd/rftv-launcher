@@ -63,16 +63,14 @@
 - [ ] Повторный тик часов не вызывает повторную загрузку или перерисовку фонового изображения.
 - [ ] Нет заметного мерцания при смене темы/обоев/возврате с панели.
 
-### 1.1 Layered Home scenes and glass dialogs — v0.9.6
+### 1.1 Home photo wallpaper and glass dialogs
 
-- [ ] Auto mode selects the daytime/nighttime scene according to the configured automatic theme/time mode.
-- [ ] Manually select each of the five scenes; the selected scene survives launcher restart.
-- [ ] The four transparent foreground cut-outs overlap the clock as intended and do not cover Dock controls.
-- [ ] The water scene without a foreground cut-out still renders its background and glass clock correctly.
-- [ ] The glass clock remains readable on bright, dark and mixed photographic regions.
-- [ ] Photo wallpaper clock contrast adapts after the new image loads without visible flicker.
-- [ ] Switching to Photo wallpapers returns to the existing 10 daytime / 10 nighttime wallpaper sets and carousel.
-- [ ] Open existing confirmation dialogs, Dock context actions and catalog/Settings dialogs: glass surfaces render, text is readable from TV distance, and DPAD/OK/Back work.
+- [ ] Auto mode selects the daytime/nighttime wallpaper set according to the configured theme/time mode.
+- [ ] Manually select day and night photographs; selections survive launcher restart.
+- [ ] The Home clock remains readable on bright, dark and mixed photographic regions.
+- [ ] Photo wallpaper clock contrast remains stable after the selected image loads.
+- [ ] Switching between the 10 daytime / 10 nighttime photographs and carousel works without visible flicker.
+- [ ] Open confirmation dialogs, Dock context actions and catalog/Settings dialogs: glass surfaces render, text is readable from TV distance, and DPAD/OK/Back work.
 - [ ] Secondary panels and Settings reveal without a black flash, focus loss or visible backdrop recapture.
 
 ## 2. Dock и каталог приложений
@@ -319,28 +317,20 @@ adb logcat -d -s RFTV_PERF
 - [ ] При закрытии восстанавливается исходный фокус.
 - [ ] Повторные открытия используют кэш и не запускают лишние генерации.
 
-### 9.3 Часы между слоями фото
-
-- [ ] В APK присутствуют 3–5 сцен, каждая состоит из фонового изображения и отдельного прозрачного foreground PNG/WebP.
-- [ ] Часы расположены между слоями; передний план действительно перекрывает часть цифр.
-- [ ] Прозрачность переднего слоя корректна по краям, нет ореолов и прямоугольного фона.
-- [ ] Часы остаются читаемыми и корректно масштабируются на 16:9.
-- [ ] Переключение сцен не вызывает повторной загрузки на каждом тике часов.
-
-### 9.4 Погода
+### 9.3 Погода
 
 - [ ] Погодный блок находится рядом с часами.
 - [ ] Город можно изменить без пересборки APK.
 - [ ] Источники/провайдеры настраиваются; fallback и кэш работают.
 - [ ] При отсутствии сети показывается последняя достоверная запись либо понятное состояние недоступности, без выдуманных значений.
 
-### 9.5 Настройки и фокус
+### 9.4 Настройки и фокус
 
 - [ ] Постоянная боковая навигация и правая область содержимого соответствуют tvOS-паттерну.
 - [ ] При входе во вложенный раздел и возврате восстанавливается прежний сфокусированный элемент, а не только первый элемент раздела.
 - [ ] DPAD Left/Right, Up/Down, OK и Back работают без тупиков.
 
-### 9.6 Заставка и DreamService
+### 9.5 Заставка и DreamService
 
 - [ ] Ручной запуск из Control Center работает.
 - [ ] Любая кнопка пульта закрывает ручную заставку и возвращает на Home.

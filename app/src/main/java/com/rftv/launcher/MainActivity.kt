@@ -51,6 +51,7 @@ import java.io.BufferedInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -112,12 +113,6 @@ class MainActivity : Activity() {
     private lateinit var homeWeatherText: TextView
     private lateinit var wallpaperView: ImageView
     private var lastAppliedWallpaperKey: String? = null
-    private var homeSceneId: String = "auto"
-    private var homeSceneBackgroundView: ImageView? = null
-    private var homeSceneForegroundView: ImageView? = null
-    private var loadedHomeScene: LoadedHomeScene? = null
-    private var loadingHomeSceneId: String? = null
-    private var sceneLoadGeneration: Int = 0
     @Volatile private var tvManagerShellService: ITvManagerShellService? = null
     @Volatile private var tvManagerShellUid: Int = -1
     private var tvManagerFocusPackage: String? = null
@@ -160,7 +155,6 @@ class MainActivity : Activity() {
     private val pendingBlurBitmaps = ConcurrentHashMap<Bitmap, Boolean>()
     // Same one-worker serial executor, now with removable queued FutureTasks.
     private val wallpaperExecutor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
-    private val sceneLoadTasks = LatestTaskSlot(wallpaperExecutor)
     private val homeWallpaperTasks = LatestTaskSlot(wallpaperExecutor)
     private val thumbnailTaskLock = Any()
     private val thumbnailTasks = WeakHashMap<ImageView, LatestTaskSlot>()
@@ -215,6 +209,10 @@ class MainActivity : Activity() {
     private var dockGlassBackdropBitmap: Bitmap? = null
     private var dockBackdropGeneration = 0
     private val networkExecutor = Executors.newSingleThreadExecutor()
+    private var otaCheckFuture: Future<*>? = null
+    private var otaReleaseFuture: Future<*>? = null
+    private var otaDownloadFuture: Future<*>? = null
+    private val otaConnection = AtomicReference<HttpURLConnection?>()
     private val tvManagerExecutor = Executors.newSingleThreadExecutor()
     private val tvManagerController by lazy {
         TvManagerPackageController(
@@ -262,6 +260,9 @@ class MainActivity : Activity() {
     private var settingsSidebarScrollY = 0
     private var settingsDetailScrollY = 0
     private var settingsSidebarView: View? = null
+    private var settingsShellView: View? = null
+    private var settingsHeaderTextView: TextView? = null
+    private var settingsDetailRefresh: (() -> Unit)? = null
     private var settingsContentColumnView: View? = null
     private var settingsEntryFocusView: View? = null
     private val settingsNavViews = mutableListOf<View>()
@@ -308,18 +309,6 @@ class MainActivity : Activity() {
 
     private data class WallpaperPhoto(val title: String, val author: String, val pageUrl: String, val imageUrl: String)
 
-    private data class LoadedHomeScene(
-        val id: String,
-        val background: Bitmap,
-        val foreground: Bitmap?
-    ) {
-        fun recycle() {
-            if (!background.isRecycled) background.recycle()
-            foreground?.takeIf { !it.isRecycled }?.recycle()
-        }
-    }
-
-    // Unsplash photographs are cached in app-private storage on first use.
     private val lightPhotos = listOf(
         WallpaperPhoto("Emerald Lake at sunrise", "Philipp", "https://unsplash.com/photos/a-large-body-of-water-surrounded-by-mountains-OvfI1PiuTpE", "https://images.unsplash.com/photo-1724169913051-49f6ff76a070?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
         WallpaperPhoto("Calm alpine lake", "Shai Pal", "https://unsplash.com/photos/calm-lake-between-mountains-at-sunrise-WntO4gmkp7E", "https://images.unsplash.com/photo-1777573087870-2cf5cab4421d?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
@@ -376,13 +365,13 @@ class MainActivity : Activity() {
     private val carouselTask = object : Runnable {
         override fun run() {
             if (page == "home") {
-                if (homeSceneId == "photos" && isDarkTheme() && darkCarousel) {
+                if (isDarkTheme() && darkCarousel) {
                     wallpaperDark = WallpaperCarouselPolicy.nextEnabledIndex(
                         wallpaperDark, darkCarouselEnabledWallpapers, darkWallpapers.size
                     )
                     prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
                     applyWallpaper()
-                } else if (homeSceneId == "photos" && !isDarkTheme() && lightCarousel) {
+                } else if (!isDarkTheme() && lightCarousel) {
                     wallpaperLight = WallpaperCarouselPolicy.nextEnabledIndex(
                         wallpaperLight, lightCarouselEnabledWallpapers, lightWallpapers.size
                     )
@@ -424,13 +413,6 @@ class MainActivity : Activity() {
         themeMode = prefs.getInt("theme_mode", 2)
         wallpaperLight = prefs.getInt("wallpaper_light", 0)
         wallpaperDark = prefs.getInt("wallpaper_dark", 0)
-        homeSceneId = prefs.getString(
-            "home_scene_id",
-            if (prefs.contains("wallpaper_light") || prefs.contains("wallpaper_dark") ||
-                prefs.getBoolean("wallpaper_light_carousel", false) ||
-                prefs.getBoolean("wallpaper_dark_carousel", false)
-            ) "photos" else "auto"
-        ) ?: "auto"
         lightCarousel = prefs.getBoolean("wallpaper_light_carousel", false)
         darkCarousel = prefs.getBoolean("wallpaper_dark_carousel", false)
         lightCarouselEnabledWallpapers = WallpaperCarouselPolicy.parseEnabledIndices(
@@ -553,6 +535,13 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        settingsDetailRefresh = null
+        settingsShellView = null
+        settingsHeaderTextView = null
+        settingsSidebarView = null
+        settingsContentColumnView = null
+        settingsEntryFocusView = null
+        settingsNavViews.clear()
         handler.removeCallbacksAndMessages(null)
         Shizuku.removeRequestPermissionResultListener(tvManagerShizukuPermissionListener)
         TvManagerShizukuBridge.unbind(this, tvManagerShizukuConnection)
@@ -563,17 +552,6 @@ class MainActivity : Activity() {
         }
         cancelThumbnailTasks()
         homeWallpaperTasks.cancel()
-        sceneLoadTasks.cancel()
-        sceneLoadGeneration++
-        loadingHomeSceneId = null
-        // Detach every View/Shader reference before recycling scene bitmaps. This
-        // keeps the Activity teardown path symmetrical with releaseHomeScene().
-        homeSceneBackgroundView?.setImageDrawable(null)
-        homeSceneForegroundView?.setImageDrawable(null)
-        homeSceneBackgroundView = null
-        homeSceneForegroundView = null
-        loadedHomeScene?.recycle()
-        loadedHomeScene = null
         // Drop every ImageView's drawable reference before releasing its backing Bitmap.
         // The views may still be attached to the outgoing Activity window during onDestroy.
         activeGlassBackdropView?.setImageDrawable(null)
@@ -607,6 +585,13 @@ class MainActivity : Activity() {
         dockBackdropGeneration++
         dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
         dockGlassBackdropBitmap = null
+        otaCheckFuture?.cancel(true)
+        otaReleaseFuture?.cancel(true)
+        otaDownloadFuture?.cancel(true)
+        otaCheckFuture = null
+        otaReleaseFuture = null
+        otaDownloadFuture = null
+        otaConnection.getAndSet(null)?.disconnect()
         networkExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
         super.onDestroy()
@@ -736,9 +721,7 @@ class MainActivity : Activity() {
                         moveFocusWithin(controlCenter, direction)
                         return true
                     }
-                    when (event.keyCode) {
-                // Dock is a single row; vertical navigation no longer expands or collapses it.
-            }
+
                 } else if (page == "panel") {
                     moveFocusWithin(root, direction)
                     return true
@@ -1034,21 +1017,6 @@ class MainActivity : Activity() {
     private fun applyWallpaper() {
         if (!::wallpaperView.isInitialized) return
         val dark = isDarkTheme()
-        val selectedSceneId = when (homeSceneId) {
-            "auto" -> RftvHomeSceneSpec.automaticSceneId(dark)
-            "photos" -> null
-            else -> homeSceneId
-        }
-        val scene = selectedSceneId?.let(RftvHomeSceneSpec::find)
-        if (scene != null) {
-            applyHomeScene(scene)
-            return
-        }
-        if (homeSceneId != "photos") {
-            homeSceneId = "photos"
-            prefs.edit().putString("home_scene_id", homeSceneId).apply()
-        }
-        releaseHomeScene()
         val palette = if (dark) darkWallpapers else lightWallpapers
         val index = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, palette.lastIndex)
         val selectionKey = WallpaperImageUrls.selectionKey(dark, index)
@@ -1060,15 +1028,12 @@ class MainActivity : Activity() {
             refreshGlassBackdrop()
             return
         }
-
         invalidateDockGlassBackdrop()
         wallpaperBitmapSelectionKey = null
         lastAppliedWallpaperKey = selectionKey
         setActiveGlassBackdropKey(selectionKey)
         wallpaperView.visibility = View.VISIBLE
         wallpaperFallbackAttempted.remove(selectionKey)
-        // A neutral fallback is intentionally quiet; the packaged photograph is the
-        // actual Home surface, not a decorative blue gradient pretending to be wallpaper.
         wallpaperView.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             if (dark) intArrayOf(0xFF080B11.toInt(), 0xFF141923.toInt(), 0xFF090C12.toInt())
@@ -1076,128 +1041,6 @@ class MainActivity : Activity() {
         )
         loadPhoto(index, dark, wallpaperView)
         refreshGlassBackdrop()
-    }
-
-    private fun activatePhotoWallpapers() {
-        if (homeSceneId == "photos") return
-        homeSceneId = "photos"
-        prefs.edit().putString("home_scene_id", homeSceneId).apply()
-        lastAppliedWallpaperKey = null
-    }
-
-    private fun applyHomeScene(scene: SceneAsset) {
-        homeWallpaperTasks.cancel()
-        val selectionKey = "scene:${scene.id}"
-        if (selectionKey != lastAppliedWallpaperKey) invalidateDockGlassBackdrop()
-        if (loadedHomeScene?.id == scene.id) {
-            lastAppliedWallpaperKey = selectionKey
-            setActiveGlassBackdropKey(selectionKey)
-            activateLoadedHomeScene(loadedHomeScene!!)
-            refreshGlassBackdrop()
-            return
-        }
-        if (loadingHomeSceneId == scene.id) return
-
-        lastAppliedWallpaperKey = selectionKey
-        setActiveGlassBackdropKey(selectionKey)
-        loadingHomeSceneId = scene.id
-        val generation = ++sceneLoadGeneration
-        val targetWidth = resources.displayMetrics.widthPixels.coerceAtLeast(480)
-        val targetHeight = resources.displayMetrics.heightPixels.coerceAtLeast(270)
-        sceneLoadTasks.submit(onDiscardBeforeStart = {}) {
-            if (Thread.currentThread().isInterrupted) return@submit
-            val background = decodeSceneBitmap(scene.backgroundAsset, Bitmap.Config.RGB_565, targetWidth, targetHeight)
-            if (Thread.currentThread().isInterrupted) {
-                background?.takeIf { !it.isRecycled }?.recycle()
-                return@submit
-            }
-            val foreground = scene.foregroundAsset?.let {
-                decodeSceneBitmap(it, Bitmap.Config.ARGB_8888, targetWidth, targetHeight)
-            }
-            if (Thread.currentThread().isInterrupted) {
-                background?.takeIf { !it.isRecycled }?.recycle()
-                foreground?.takeIf { !it.isRecycled }?.recycle()
-                return@submit
-            }
-            postWallpaperBitmaps(listOfNotNull(background, foreground)) {
-                if (generation != sceneLoadGeneration || isFinishing) {
-                    background?.takeIf { !it.isRecycled }?.recycle()
-                    foreground?.takeIf { !it.isRecycled }?.recycle()
-                    return@postWallpaperBitmaps
-                }
-                loadingHomeSceneId = null
-                if (background == null ||
-                    (scene.foregroundAsset != null && foreground == null)
-                ) {
-                    background?.takeIf { !it.isRecycled }?.recycle()
-                    foreground?.takeIf { !it.isRecycled }?.recycle()
-                    homeSceneId = "photos"
-                    prefs.edit().putString("home_scene_id", homeSceneId).apply()
-                    lastAppliedWallpaperKey = null
-                    applyWallpaper()
-                    return@postWallpaperBitmaps
-                }
-                val previous = loadedHomeScene
-                val loaded = LoadedHomeScene(scene.id, background, foreground)
-                loadedHomeScene = loaded
-                activateLoadedHomeScene(loaded)
-                previous?.recycle()
-                refreshGlassBackdrop()
-            }
-        }
-    }
-
-    private fun activateLoadedHomeScene(scene: LoadedHomeScene) {
-        homeSceneBackgroundView?.setImageBitmap(scene.background)
-        homeSceneForegroundView?.setImageBitmap(scene.foreground)
-        homeSceneBackgroundView?.visibility = View.VISIBLE
-        homeSceneForegroundView?.visibility = if (scene.foreground != null) View.VISIBLE else View.GONE
-        wallpaperView.visibility = View.GONE
-        refreshDockGlassBackdrop(scene.background)
-    }
-
-    private fun releaseHomeScene() {
-        sceneLoadTasks.cancel()
-        sceneLoadGeneration++
-        loadingHomeSceneId = null
-        homeSceneBackgroundView?.setImageDrawable(null)
-        homeSceneForegroundView?.setImageDrawable(null)
-        homeSceneBackgroundView?.visibility = View.GONE
-        homeSceneForegroundView?.visibility = View.GONE
-        if (::wallpaperView.isInitialized) wallpaperView.visibility = View.VISIBLE
-        loadedHomeScene?.recycle()
-        loadedHomeScene = null
-        setActiveGlassBackdropKey(null)
-    }
-
-    private fun decodeSceneBitmap(
-        assetPath: String,
-        config: Bitmap.Config,
-        targetWidth: Int,
-        targetHeight: Int
-    ): Bitmap? {
-        return try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (Thread.currentThread().isInterrupted || bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            var sampleSize = 1
-            while (
-                bounds.outWidth / sampleSize > targetWidth * 1.25f ||
-                bounds.outHeight / sampleSize > targetHeight * 1.25f
-            ) sampleSize *= 2
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = config
-                inDither = config == Bitmap.Config.RGB_565
-            }
-            val bitmap = assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, options) }
-            if (Thread.currentThread().isInterrupted) {
-                bitmap?.takeIf { !it.isRecycled }?.recycle()
-                null
-            } else bitmap
-        } catch (_: Exception) {
-            null
-        }
     }
 
     private fun loadPhoto(index: Int, dark: Boolean, target: ImageView, thumbnail: Boolean = false) {
@@ -1299,7 +1142,7 @@ class MainActivity : Activity() {
             }
             postWallpaperBitmaps(listOfNotNull(bitmap)) {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
-                if (target.tag != tag || (isHomeTarget && (target !== wallpaperView || homeSceneId != "photos"))) {
+                if (target.tag != tag || (isHomeTarget && target !== wallpaperView)) {
                     bitmap?.recycle()
                     return@postWallpaperBitmaps
                 }
@@ -1474,6 +1317,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        clearSettingsViewReferences()
         panelBackStack.clear()
         cancelThumbnailTasks()
         homeWallpaperTasks.cancel()
@@ -1482,8 +1326,6 @@ class MainActivity : Activity() {
         homeHeroBackdropView = null
         invalidateDockGlassBackdrop()
         homeDockBackdropView = null
-        homeSceneBackgroundView = null
-        homeSceneForegroundView = null
         wallpaperBitmapSelectionKey = null
         dockTooltip = null
         screensaverModeStatusView = null
@@ -1512,15 +1354,6 @@ class MainActivity : Activity() {
         }
         lastAppliedWallpaperKey = null
         root.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
-        homeSceneBackgroundView = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            visibility = View.GONE
-            isFocusable = false
-            isClickable = false
-            contentDescription = "Фоновый слой многослойной сцены"
-        }
-        root.addView(homeSceneBackgroundView, FrameLayout.LayoutParams(-1, -1))
-
         // A restrained edge gradient keeps white tvOS-style typography readable without
         // tinting the photograph into a flat blue background.
         root.addView(View(this).apply {
@@ -1635,16 +1468,6 @@ class MainActivity : Activity() {
         // Clock/date share the weather pill's top alignment and 66-unit height.
         top.removeViewAt(0)
         top.addView(timeRow, 0, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT), 1f))
-        homeSceneForegroundView = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            visibility = View.GONE
-            isFocusable = false
-            isClickable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            contentDescription = "Прозрачный передний план сцены"
-        }
-        root.addView(homeSceneForegroundView, FrameLayout.LayoutParams(-1, -1))
-        // Keep the clock and weather controls above the transparent scene foreground.
         top.bringToFront()
         applyWallpaper()
 
@@ -2771,7 +2594,7 @@ class MainActivity : Activity() {
         settingsDetailScrollY = settingsContentColumnView
             ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
         settingsReturnFocusTag = "screensaver-mode-$screensaverMode"
-        showLauncherSettings()
+        refreshSettingsDetail()
         val instruction = if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) {
             "В системных настройках выбери «RFTV Экран ожидания». Если прошивка не позволяет выбрать его, отключи системную заставку, чтобы не было двух экранов ожидания."
         } else {
@@ -2873,7 +2696,7 @@ class MainActivity : Activity() {
         updateButton.isEnabled = false
         updateButton.alpha = 0.55f
         val installedVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
-        Thread {
+        otaCheckFuture = networkExecutor.submit {
             var connection: java.net.HttpURLConnection? = null
             try {
                 connection = (URL("https://api.github.com/repos/gonscharovd/rftv-launcher/releases/latest")
@@ -2883,6 +2706,7 @@ class MainActivity : Activity() {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "RFTV-Launcher")
                 }
+                otaConnection.set(connection)
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
@@ -2954,9 +2778,10 @@ class MainActivity : Activity() {
                     }
                 }
             } finally {
+                otaConnection.compareAndSet(connection, null)
                 connection?.disconnect()
             }
-        }.start()
+        }
     }
 
     private fun downloadLatestAndInstall(
@@ -2973,7 +2798,7 @@ class MainActivity : Activity() {
         statusView.text = otaStatus
         progressView.progress = 0
 
-        Thread {
+        otaReleaseFuture = networkExecutor.submit {
             var connection: java.net.HttpURLConnection? = null
             try {
                 connection = (URL("https://api.github.com/repos/gonscharovd/rftv-launcher/releases/latest")
@@ -2983,6 +2808,7 @@ class MainActivity : Activity() {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "RFTV-Launcher")
                 }
+                otaConnection.set(connection)
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
@@ -3045,9 +2871,10 @@ class MainActivity : Activity() {
                     statusView.text = otaStatus
                 }
             } finally {
+                otaConnection.compareAndSet(connection, null)
                 connection?.disconnect()
             }
-        }.start()
+        }
     }
 
     private fun sha256(file: File): String {
@@ -3123,9 +2950,13 @@ class MainActivity : Activity() {
     }
 
     private fun downloadOta(address: String, expectedSha256: String, update: (Int, String) -> Unit) {
+        if (otaDownloadFuture?.isDone == false) {
+            update(otaProgress, otaStatus)
+            return
+        }
         otaStatus = "Загрузка обновления…"
         otaProgress = 0
-        Thread {
+        otaDownloadFuture = networkExecutor.submit {
             var connection: java.net.HttpURLConnection? = null
             val apk = pendingOtaApk()
             val directory = apk.parentFile ?: filesDir
@@ -3139,6 +2970,7 @@ class MainActivity : Activity() {
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "RFTV-Launcher")
                 }
+                otaConnection.set(connection)
                 connection.connect()
                 if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
                 val total = connection.contentLength
@@ -3147,6 +2979,7 @@ class MainActivity : Activity() {
                         val buffer = ByteArray(32 * 1024)
                         var received = 0L
                         while (true) {
+                            if (Thread.currentThread().isInterrupted) throw InterruptedException("OTA download cancelled")
                             val count = input.read(buffer)
                             if (count < 0) break
                             if (count == 0) continue
@@ -3179,10 +3012,11 @@ class MainActivity : Activity() {
                     update(otaProgress, otaStatus)
                 }
             } finally {
+                otaConnection.compareAndSet(connection, null)
                 connection?.disconnect()
                 handler.post { otaInProgress = false }
             }
-        }.start()
+        }
     }
 
     private fun pendingOtaApk(): File =
@@ -3221,14 +3055,17 @@ class MainActivity : Activity() {
         }
         handler.post {
             if (!isFinishing && page == "panel" && settingsNavigationActive && settingsHubVisible) {
-                showLauncherSettings()
+                refreshSettingsDetail()
             }
         }
     }
 
     private fun showLauncherSettings() {
+        settingsDetailRefresh = null
+        settingsShellView = null
+        settingsHeaderTextView = null
         panelBackStack.clear()
-        // Hide Control Center before capture so the Settings backdrop contains the Home scene,
+        // Hide Control Center before capture so the Settings backdrop contains the Home wallpaper,
         // not a screenshot of the panel that is being replaced.
         root.findViewWithTag<View>("rftv-control-center")?.visibility = View.GONE
         val settingsBackdropSnapshot = captureBackdropSnapshot()
@@ -3253,6 +3090,7 @@ class MainActivity : Activity() {
             setPadding(dp(44), dp(28), dp(48), dp(22))
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
+        settingsShellView = shell
         val sidebar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
@@ -3295,10 +3133,12 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(TextView(this).apply {
+        val settingsHeaderTitle = TextView(this).apply {
             text = "Настройки"; textSize = sp(RftvDesignSystem.Size.SETTINGS_HEADER_TEXT_SP); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        settingsHeaderTextView = settingsHeaderTitle
+        header.addView(settingsHeaderTitle, LinearLayout.LayoutParams(0, -2, 1f))
         contentColumn.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
             leftMargin = dp(16); topMargin = dp(14); bottomMargin = dp(12)
         })
@@ -3436,6 +3276,7 @@ class MainActivity : Activity() {
                 firstRight.nextFocusUpId = firstRight.id
             }
         }
+        settingsDetailRefresh = { renderSection(settingsSelectedIndex) }
         sections.forEachIndexed { index, section ->
             val item = LinearLayout(this).apply {
                 id = View.generateViewId()
@@ -3519,6 +3360,39 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun refreshSettingsDetail() {
+        val render = settingsDetailRefresh
+        if (!settingsNavigationActive || !settingsHubVisible || render == null) {
+            showLauncherSettings()
+            return
+        }
+        val currentScroll = settingsContentColumnView
+            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")
+        settingsDetailScrollY = currentScroll?.scrollY ?: settingsDetailScrollY
+        if (settingsReturnFocusTag.isNullOrBlank()) {
+            settingsReturnFocusTag = currentScroll?.findFocus()?.tag as? String
+        }
+        render()
+        settingsShellView?.background = RftvDesignSystem.settingsShellSurface(this, isDarkTheme())
+        settingsSidebarView?.background = RftvDesignSystem.settingsSidebarSurface(this, isDarkTheme())
+        settingsHeaderTextView?.setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+        val updatedScroll = settingsContentColumnView
+            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")
+        updatedScroll?.post {
+            updatedScroll.scrollTo(0, settingsDetailScrollY)
+            val returnTarget = settingsReturnFocusTag?.let { updatedScroll.findViewWithTag<View>(it) }
+            if (returnTarget?.requestFocus() == true) settingsReturnFocusTag = null
+        }
+    }
+    private fun clearSettingsViewReferences() {
+        settingsDetailRefresh = null
+        settingsShellView = null
+        settingsHeaderTextView = null
+        settingsSidebarView = null
+        settingsContentColumnView = null
+        settingsEntryFocusView = null
+        settingsNavViews.clear()
+    }
     private fun showWallpaperQuickSettings() {
         showPanel("Обои") { body ->
             body.addView(infoCard(
@@ -3814,7 +3688,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "launcher-scale-$percent"
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             scaleRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -3836,6 +3710,7 @@ class MainActivity : Activity() {
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
+                tag = "theme-mode-$mode"
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(dp(12), 0, dp(12), 0)
                 isFocusable = true
@@ -3847,9 +3722,9 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     themeMode = mode
                     prefs.edit().putInt("theme_mode", themeMode).apply()
-                    activatePhotoWallpapers()
                     applyWallpaper()
-                    showLauncherSettings()
+                    settingsReturnFocusTag = "theme-mode-$mode"
+                    refreshSettingsDetail()
                 }
             }
             themeRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -3861,24 +3736,24 @@ class MainActivity : Activity() {
         body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size} · ${lightCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(false))
         body.addView(glassButton(if (lightCarousel) "Дневная карусель: ВКЛ" else "Дневная карусель: ВЫКЛ") {
-            activatePhotoWallpapers()
             lightCarousel = !lightCarousel
             prefs.edit().putBoolean("wallpaper_light_carousel", lightCarousel).apply()
             handler.removeCallbacks(carouselTask)
             handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
-            showLauncherSettings()
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
+            settingsReturnFocusTag = "wallpaper-light-carousel"
+            refreshSettingsDetail()
+        }.apply { tag = "wallpaper-light-carousel" }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
         body.addView(sectionLabel("НОЧНЫЕ ОБОИ · ${wallpaperDark + 1}/${darkWallpapers.size} · ${darkCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(true))
         body.addView(glassButton(if (darkCarousel) "Ночная карусель: ВКЛ" else "Ночная карусель: ВЫКЛ") {
-            activatePhotoWallpapers()
             darkCarousel = !darkCarousel
             prefs.edit().putBoolean("wallpaper_dark_carousel", darkCarousel).apply()
             handler.removeCallbacks(carouselTask)
             handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
-            showLauncherSettings()
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
+            settingsReturnFocusTag = "wallpaper-dark-carousel"
+            refreshSettingsDetail()
+        }.apply { tag = "wallpaper-dark-carousel" }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
         body.addView(sectionLabel("ИНТЕРВАЛ СМЕНЫ ОБОЕВ"))
         val intervalRow = LinearLayout(this).apply {
@@ -3894,6 +3769,7 @@ class MainActivity : Activity() {
                 textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
+                tag = "wallpaper-interval-$minutes"
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 isFocusable = true
                 isClickable = true
@@ -3906,7 +3782,8 @@ class MainActivity : Activity() {
                     prefs.edit().putInt("wallpaper_interval", minutes).apply()
                     handler.removeCallbacks(carouselTask)
                     handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
-                    showLauncherSettings()
+                    settingsReturnFocusTag = "wallpaper-interval-$minutes"
+                    refreshSettingsDetail()
                 }
             }
             intervalRow.addView(chip, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
@@ -3976,7 +3853,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "screensaver-brightness-$tagValue"
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             brightnessRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -4014,7 +3891,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "screensaver-timeout-$minutes"
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             screensaverIntervals.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -4047,7 +3924,7 @@ class MainActivity : Activity() {
         settingsDetailScrollY = settingsContentColumnView
             ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
         settingsReturnFocusTag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
-        showLauncherSettings()
+        refreshSettingsDetail()
     }
 
     private fun wallpaperPicker(dark: Boolean): HorizontalScrollView {
@@ -4140,7 +4017,6 @@ class MainActivity : Activity() {
                     )
                 }
                 setOnClickListener {
-                    activatePhotoWallpapers()
                     if (dark) {
                         wallpaperDark = index
                         prefs.edit().putInt("wallpaper_dark", index).apply()
@@ -4153,7 +4029,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
-                    showLauncherSettings()
+                    refreshSettingsDetail()
                 }
             }
             item.addView(selectLabel, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
@@ -4166,9 +4042,38 @@ class MainActivity : Activity() {
     }
 
     private fun showTvManager() {
-        val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { it.packageName != packageName }
-        val disabled = apps.count { isPackageDisabled(it.packageName, it.enabled) }
+        val generation = ++tvManagerInventoryGeneration
+        showPanel("TV Manager") { body ->
+            body.addView(infoCard("СКАНИРОВАНИЕ ПАКЕТОВ", "Получаем список приложений…",
+                "Запрос PackageManager выполняется в фоновом потоке."))
+        }
+        tvManagerExecutor.execute {
+            try {
+                val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .filter { it.packageName != packageName }
+                val disabled = apps.count { isPackageDisabled(it.packageName, it.enabled) }
+                runOnUiThread {
+                    if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" ||
+                        activePanelTitle != "TV Manager") return@runOnUiThread
+                    renderTvManager(apps, disabled)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel" &&
+                        activePanelTitle == "TV Manager") {
+                        showPanel("TV Manager") { body ->
+                            body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
+                                error.message ?: "Не удалось получить список пакетов"))
+                            body.addView(glassButton("Назад") { navigateBack() },
+                                LinearLayout.LayoutParams(-2, dp(48)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int) {
         showPanel("TV Manager") { body ->
             body.addView(infoCard(
                 "ЦЕНТР УПРАВЛЕНИЯ ТВ",
@@ -4212,6 +4117,37 @@ class MainActivity : Activity() {
     }
 
     private fun showTvDeviceInfo() {
+        val generation = ++tvManagerInventoryGeneration
+        showPanel("Данные по ТВ") { body ->
+            body.addView(infoCard("ПРИЛОЖЕНИЯ", "Сканирование…",
+                "Получаем системные и пользовательские пакеты в фоне."))
+        }
+        tvManagerExecutor.execute {
+            try {
+                val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .filter { it.packageName != packageName }
+                runOnUiThread {
+                    if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" ||
+                        activePanelTitle != "Данные по ТВ") return@runOnUiThread
+                    renderTvDeviceInfo(installedApps)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel" &&
+                        activePanelTitle == "Данные по ТВ") {
+                        showPanel("Данные по ТВ") { body ->
+                            body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
+                                error.message ?: "Не удалось получить список пакетов"))
+                            body.addView(glassButton("Назад") { navigateBack() },
+                                LinearLayout.LayoutParams(-2, dp(48)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderTvDeviceInfo(installedApps: List<ApplicationInfo>) {
         val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
         val stat = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
@@ -4222,8 +4158,6 @@ class MainActivity : Activity() {
         val uptime = android.os.SystemClock.elapsedRealtime() / 1000L
         val uptimeText = String.format(Locale.getDefault(), "%d дн. %02d:%02d",
             uptime / 86400, (uptime % 86400) / 3600, (uptime % 3600) / 60)
-        val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { it.packageName != packageName }
         val systemApps = installedApps.filter { it.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
         val userApps = installedApps.filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
         showPanel("Данные по ТВ") { body ->
@@ -4347,7 +4281,7 @@ class MainActivity : Activity() {
                     card.background = roundedGlass(
                         Color.argb(
                             RftvDesignSystem.GlassAlpha.RISK_CARD,
-                            item.riskColor.red(), item.riskColor.green(), item.riskColor.blue()
+                            android.graphics.Color.red(item.riskColor), android.graphics.Color.green(item.riskColor), android.graphics.Color.blue(item.riskColor)
                         ),
                         RftvDesignSystem.Radius.CONTROL
                     )
@@ -4432,6 +4366,13 @@ class MainActivity : Activity() {
     }
 
     private fun showTvPackageDetails(app: ApplicationInfo) {
+        val generation = ++tvManagerInventoryGeneration
+        showPanel("Пакет · ${app.packageName}") { body ->
+            body.addView(infoCard("АНАЛИЗ ПАКЕТА", "Получаем сведения…",
+                "Чтение деклараций и разрешений PackageManager выполняется в фоне."))
+        }
+        tvManagerExecutor.execute {
+            try {
         val packageInfo = try {
             packageManager.getPackageInfo(
                 app.packageName,
@@ -4439,8 +4380,8 @@ class MainActivity : Activity() {
                     PackageManager.GET_RECEIVERS or PackageManager.GET_ACTIVITIES
             )
         } catch (_: Exception) {
-            navigateBack()
-            return
+            runOnUiThread { if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel") navigateBack() }
+            return@execute
         }
         val requested = packageInfo.requestedPermissions ?: emptyArray()
         val permissions = requested.map { permission ->
@@ -4455,6 +4396,7 @@ class MainActivity : Activity() {
         val grantedCount = permissions.count { it.second }
         val deniedCount = permissions.size - grantedCount
         val appLabel = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
+        val isDisabled = isPackageDisabled(app.packageName, app.enabled)
         val installTime = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
             .format(Date(packageInfo.firstInstallTime))
         val updateTime = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
@@ -4468,7 +4410,7 @@ class MainActivity : Activity() {
                 packageName = app.packageName,
                 label = appLabel,
                 isSystemApp = app.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                enabled = !isPackageDisabled(app.packageName, app.enabled),
+                enabled = !isDisabled,
                 requestedPermissions = requested.toList(),
                 serviceCount = packageInfo.services?.size ?: 0,
                 receiverCount = packageInfo.receivers?.size ?: 0,
@@ -4499,7 +4441,9 @@ class MainActivity : Activity() {
             PackageAnalysisPolicy.Confidence.LOW -> "Низкая"
         }
 
-        showPanel("Пакет · $appLabel") { body ->
+        runOnUiThread {
+            if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
+            showPanel("Пакет · $appLabel") { body ->
             body.addView(infoCard(
                 "АНАЛИЗ RFTV · $analysisSeverity",
                 analysis.purpose,
@@ -4509,7 +4453,7 @@ class MainActivity : Activity() {
             body.addView(infoCard("ИДЕНТИФИКАЦИЯ", appLabel, app.packageName))
             body.addView(infoCard(
                 "СОСТОЯНИЕ",
-                if (isPackageDisabled(app.packageName, app.enabled)) "Отключено" else "Включено",
+                if (isDisabled) "Отключено" else "Включено",
                 (if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное приложение" else "Пользовательское приложение") +
                     "\nUID: ${app.uid}\nУстановлено: $installTime\nОбновлено: $updateTime"
             ))
@@ -4552,12 +4496,22 @@ class MainActivity : Activity() {
             body.addView(glassButton("Назад") {
                 navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
+            }
+            }
+        } catch (error: Exception) {
+            runOnUiThread {
+                if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel") {
+                    showPanel("Пакет · ${app.packageName}") { body ->
+                        body.addView(infoCard("ОШИБКА АНАЛИЗА", "Не удалось получить сведения",
+                            error.message ?: "PackageManager недоступен"))
+                        body.addView(glassButton("Назад") { navigateBack() },
+                            LinearLayout.LayoutParams(-2, dp(48)))
+                    }
+                }
+            }
+        }
         }
     }
-
-    private fun Int.red(): Int = android.graphics.Color.red(this)
-    private fun Int.green(): Int = android.graphics.Color.green(this)
-    private fun Int.blue(): Int = android.graphics.Color.blue(this)
 
     private fun refreshTvManagerScreen() {
         if (page != "panel") return
@@ -5157,6 +5111,7 @@ class MainActivity : Activity() {
         showHeader: Boolean = true,
         content: (LinearLayout) -> Unit
     ) {
+        clearSettingsViewReferences()
         val isCatalog = title == "Каталог приложений"
         val perf = if (isCatalog) beginOverlayPerf("app_catalog") else null
         val backdropSnapshot = perf?.let { captureBackdropSnapshot(it) }
@@ -5312,9 +5267,7 @@ class MainActivity : Activity() {
     // bakes the clock, weather controls and Dock into the blur, creating visible ghosting
     // underneath Control Center, catalog and Settings.
     private fun captureBackdropSnapshot(metrics: OverlayPerfMetrics? = null): Bitmap? {
-        val backdropSource = homeSceneBackgroundView?.takeIf {
-            it.visibility == View.VISIBLE && it.drawable != null
-        } ?: if (::wallpaperView.isInitialized) wallpaperView else null
+        val backdropSource = if (::wallpaperView.isInitialized) wallpaperView else null
         if (!::root.isInitialized || root.width <= 0 || root.height <= 0 ||
             backdropSource == null || backdropSource.width <= 0 || backdropSource.height <= 0
         ) return null
@@ -5475,9 +5428,6 @@ class MainActivity : Activity() {
      */
     private fun currentHomeBackdropBitmap(): Bitmap? {
         val selectionKey = activeGlassBackdropKey ?: lastAppliedWallpaperKey ?: return null
-        if (selectionKey.startsWith("scene:")) {
-            return loadedHomeScene?.takeIf { selectionKey == "scene:${it.id}" }?.background
-        }
         if (wallpaperBitmapSelectionKey != selectionKey) return null
         return (wallpaperView.drawable as? BitmapDrawable)?.bitmap
     }
@@ -5592,14 +5542,10 @@ class MainActivity : Activity() {
             return
         }
         if (glassBackdropLoadingKey == selectionKey) return
-        val backdropView = homeSceneBackgroundView?.takeIf {
-            it.visibility == View.VISIBLE && it.drawable != null
-        } ?: wallpaperView
-        val source = (backdropView.drawable as? BitmapDrawable)?.bitmap ?: return
+        val source = (wallpaperView.drawable as? BitmapDrawable)?.bitmap ?: return
         if (source.isRecycled) return
         // Dock crop is rendered synchronously into its own small bitmap before its
-        // blur task is queued. Never let a worker retain the scene/wallpaper bitmap:
-        // releaseHomeScene() may recycle it as soon as the user switches scenes.
+        // blur task is queued. Never let a worker retain the wallpaper bitmap:
         refreshDockGlassBackdrop(source)
         val width = min(480, (resources.displayMetrics.widthPixels / 2).coerceAtLeast(240))
         val height = (width * 9f / 16f).toInt().coerceAtLeast(135)

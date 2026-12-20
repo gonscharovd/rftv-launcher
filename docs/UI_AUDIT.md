@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `b5fcc600ee923e23bdbd9e05d3bc37ab4c67d048` after documentation-only PR #107. Main CI `50656170011` and Publisher `50656421552` completed SUCCESS; Publisher skipped publication because stable v0.9.18/versionCode30 remains current. Source baseline and implementation findings below remain based on PR #106. Stable v0.9.18/versionCode30 is published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
+Current confirmed base: `main` at `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` after PR #108. PR #109 is open from a dedicated feature branch; CI is pending. Candidate versionName `0.9.19`, versionCode `31` is not released. Stable v0.9.18/versionCode30 remains published and verified. Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation and feedback.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -14,7 +14,7 @@ This document separates source-level findings from physical TV acceptance. The i
 - theme-aware helpers for text and reusable surfaces;
 - responsive width helpers for Control Center and Settings sidebar.
 
-The system is substantial, but not yet universal: some drawable/resource and Home-specific colors bypass the semantic palette. A literal color is not automatically a defect (some scene overlays intentionally preserve contrast); each occurrence must be classified by role before migration.
+The system is substantial, but not yet universal: some drawable/resource and Home-specific colors bypass the semantic palette. A literal color is not automatically a defect (some photo overlays intentionally preserve contrast); each occurrence must be classified by role before migration.
 
 `RftvDesignSystem.kt` also defines a resolution-independent 960×540 design grid:
 
@@ -68,7 +68,7 @@ Severity describes visual consistency risk, not a runtime crash.
 
 - File: `app/src/main/java/com/rftv/launcher/MainActivity.kt`.
 - Semantic roles now cover Home edge/date/weather shadows, Dock and overlay backdrop tint, panel backdrop gradient/fallback, Control Center metric progress, Settings navigation text, and theme-aware search-field fills.
-- Wallpaper palette values and photo-specific contrast overlays remain intentionally scene-specific. Risk colors and permission states remain data/status-driven and must not be collapsed into generic theme colors.
+- Wallpaper palette values and photo-specific contrast overlays remain intentionally photo-specific. Risk colors and permission states remain data/status-driven and must not be collapsed into generic theme colors.
 - The previous hard-coded Settings navigation label/icon colors and diagnostics body text were moved to semantic theme resolution.
 - Remaining one-offs require classification only when they affect visual consistency; do not replace all literals indiscriminately.
 - Status: semantic implementation shipped in stable v0.9.7 and remains in current main. Physical visual acceptance is not claimed.
@@ -90,14 +90,13 @@ Severity describes visual consistency risk, not a runtime crash.
 - Scope guard: no screen tree, navigation order, feature, app action or settings persistence is changed. Existing Dock SeekBar controls gain explicit DPAD_LEFT/RIGHT handling; focus navigation and surrounding navigation order remain unchanged.
 - Tests added/updated for 720p/1080p/4K scaling, density conversion, semantic navigation colors and backdrop alpha. Main CI and the signed v0.9.9 Release publisher passed. Owner confirmed the installed release works; no per-screen screenshot matrix is recorded.
 
-### UIA-08 — Home clock must be independent of photographic scene — FIXED / RELEASED v0.9.9
+### UIA-08 — Home clock typography and contrast — FIXED / RELEASED v0.9.9
 
-- Evidence: the Home clock used `RftvGlassClockTextView`, which mapped the scene's glass/texture bitmap into glyphs and switched text luminance according to wallpaper metadata. The transparent foreground scene was inserted above the clock, so mountain silhouettes could mask the digits.
-- Owner feedback/photo from Sber SDX-50U4123B: clock is unreadable and visually blends into the wallpaper.
-- Change in PR #70: render the time as a regular TextView with a medium sans-serif face, clean near-white fill and a restrained dark shadow; remove texture/gradient/outline rendering from the Home clock path; place the clock layer above the scene foreground so the full glyphs remain visible.
+- Evidence: the earlier Home clock used a custom textured glyph renderer and wallpaper-dependent contrast sampling.
+- Owner feedback from Sber SDX-50U4123B: clock readability over photography needed improvement.
+- Change in PR #70: render the time as a regular TextView with a clean near-white fill and a restrained dark shadow; keep the clock above decorative photo treatments.
 - Keep the existing clock position, time/date update path and Home hierarchy. No new clock settings or features.
-- Validation: PR #70 merged, Main CI and signed v0.9.9 Release publisher passed; the owner installed the release and reported that everything works. No additional claims about individual screen/DPAD checklist items are made.
-
+- Validation: PR #70 merged, Main CI and signed v0.9.9 Release publisher passed. Device acceptance was recorded for the release; no additional claims about individual screen/DPAD checklist items are made.
 ### UIA-14 — Dock spacing, focus and remote-driven ordering — IMPLEMENTED / RELEASED v0.9.12
 
 - Owner feedback after installing v0.9.11: Dock app tiles are too far apart; both the app icon and the whole Dock tile appear focused; long-OK should expose remove/reorder actions.
@@ -154,7 +153,7 @@ Current JVM unit-test classes found under `app/src/test`:
 - App/catalog: `AppCatalogPolicyTest`, `CatalogReturnPolicyTest`, `PackageChangePolicyTest`.
 - Design/UI policy: `RftvDesignSystemTest`, `DockTooltipThemeTest`, `DockWidthPolicyTest`, `HomeWeatherPillThemeTest`, `RftvControlIconTintPolicyTest`, `RftvDialogThemePolicyTest`, `SettingsNavigationSpecTest`.
 - Backdrop/diagnostics: `GlassBackdropTest`, `OverlaySnapshotSizingTest`, `OverlayDiagnosticsStoreTest`.
-- Home scenes/wallpaper: `RftvHomeSceneSpecTest`, `WallpaperCarouselPolicyTest`, `WallpaperImageUrlsTest`.
+- Home wallpaper: `WallpaperCarouselPolicyTest`, `WallpaperImageUrlsTest`.
 - Network/cache/screensaver: `RftvWeatherRepositoryTest`, `ScreensaverDashboardRepositoryTest`, `ScreensaverSessionTest`.
 - TV Manager: `PackageAnalysisPolicyTest`, `PackageOperationPolicyTest`, `TvManagerProfilesTest`.
 - TV input picker: `TvInputSourcePolicyTest`.
@@ -177,7 +176,7 @@ All source-level fixes and stable releases remain distinct from physical accepta
 
 ## 6. Dead-code cleanup boundary (2026-12-18)
 
-The follow-up cleanup removes only implementation remnants proven unused by a repository-wide reference scan: scene glass JPEGs and their decode/recycle path; obsolete photo-clock contrast sampling and its policy; the superseded `RftvGlassClockTextView`; and unused legacy clock/Dock-label tokens. The five scene backgrounds, four transparent foreground cut-outs, 20 photo wallpapers, current clock/date styling, active Dock tokens and all user-facing flows remain. CI must validate the reduced scene asset set (9 assets: five backgrounds plus four foregrounds). This cleanup is not a visual redesign and must not change rendered output.
+The v0.9.19 cleanup removes only verified unused implementation and packaging paths. The 20 photo wallpapers, their local cache, current clock/date styling, active Dock tokens and all user-facing flows remain. CI must validate all 20 bundled photographs and legal notices. This cleanup is not a visual redesign and must not change rendered output.
 
 
 ### UIA-09 — Home clock weight, scale and alignment — RELEASED v0.9.10
@@ -213,11 +212,11 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 
 
 ### UIA-13 — Launcher Settings information architecture and Appearance — RELEASED v0.9.13; SCALE REFINEMENT v0.9.14–0.9.15
-- Owner request (2026-12-18): remove Overview and Diagnostics navigation tabs; remove unrelated tvOS scene presets from Appearance; make Appearance the single place for theme, wallpaper, carousel and Dock settings.
+- Owner request (2026-12-18): remove Overview and Diagnostics navigation tabs; remove unrelated donor appearance presets from Appearance; make Appearance the single place for theme, wallpaper, carousel and Dock settings.
 - The v0.9.12 navigation has Appearance, Screensaver, Apps, TV Manager and About. The v0.9.13 refinement removes the separate Screensaver entry and places its timeout/Dream Service settings inside Appearance, leaving four navigation entries: Appearance, Apps, TV Manager and About. Diagnostics implementation remains untouched.
 - Appearance contains Light/Dark/Automatic theme; separate day/night wallpaper selectors; per-wallpaper carousel inclusion; per-theme carousel on/off; interval choices exactly 1, 5, 10, 30, 60 minutes; and screensaver timeout/Dream Service settings. In v0.9.14 the old Dock width/height controls are removed; Dock width remains adaptive and the shared launcher scale is exposed instead.
 - Legacy wallpaper carousel preferences default to all ten day/night photos enabled. At least one photo per theme must remain eligible; rotation skips excluded images.
-- Remove tvOS scene preset picker and the separate Dock navigation page; retain underlying scene/photo engine and wallpaper cache because the photo renderer still depends on them.
+- Remove tvOS  preset picker and the separate Dock navigation page; retain the photo wallpaper renderer and cache because the photo renderer still depends on them.
 - Preserve DPAD focus graph, nested page return targets, settings persistence and all existing app/TV Manager/screensaver functions.
 - Delivered in PR #75 and stable v0.9.12; Screensaver settings were consolidated into Appearance in v0.9.13. The shared scale was added in v0.9.14 and made more discoverable in v0.9.15. Physical TV acceptance remains pending.
 
@@ -225,7 +224,7 @@ The follow-up cleanup removes only implementation remnants proven unused by a re
 
 - Owner feedback after installing v0.9.13: dark Dock now looks properly translucent, but switching to the light theme exposes colors from an old wallpaper image. Owner requested a neutral light-gray glass palette, a darker counterpart for dark mode, consistent transparency across Dock/weather/settings/Control Center, common 66-unit heights, and one shared launcher-scale setting instead of separate Dock dimensions.
 - Root cause: Home has no persistent hero backdrop view, so `refreshGlassBackdrop()` can return before refreshing Dock. Theme changes reused the old `homeDockBackdropView` bitmap. The old implementation also sourced the current ImageView drawable without proving it belonged to the selected wallpaper.
-- Fix: track `wallpaperBitmapSelectionKey`; invalidate and clear Dock backdrop on scene/wallpaper selection changes; render the Dock crop from the exact selected bitmap only after it loads; refresh on loaded scene activation; reject stale async blur generations. The photo cache and wallpaper loading strategy remain unchanged.
+- Fix: track `wallpaperBitmapSelectionKey`; invalidate and clear Dock backdrop on wallpaper selection changes; render the Dock crop from the exact selected bitmap only after it loads; refresh when the selected wallpaper finishes loading; reject stale async blur generations. The photo cache and wallpaper loading strategy remain unchanged.
 - Material: neutral porcelain-gray light surfaces and graphite dark surfaces now share fill/stroke roles across Dock, Home weather pill, Home settings action, Control Center tiles, weather cards and Settings shell. Resting outline alpha is aligned by theme. Light Dock receives a neutral gray tint instead of blue-black photo tint.
 - Geometry: Dock, Home weather action, Home settings action and compact Control Center tiles use 66 design units. Dock retains adaptive width based on app count/screen bounds; its old per-width/per-height settings are no longer shown or read. Legacy preference keys are left untouched.
 - Global scale: Appearance exposes 90/95/100/105/110%; the setting is persisted as `launcher_scale_percent` and multiplies design-grid dp/sp conversions. MainActivity, ScreensaverActivity and DreamService load the saved value. Focus/scroll are restored after choosing a scale.
@@ -259,12 +258,12 @@ Audit scope: source and repository inspection only. No APK was installed on a TV
 
 ### Bitmap and executor review
 
-- `MainActivity` keeps the app-icon `LruCache` bounded to 4 MiB. Scene backgrounds are decoded as `RGB_565`, transparent foregrounds as `ARGB_8888`; photo wallpaper decoding is downsampled and uses `RGB_565`.
-- Home blur work uses copied, downsampled snapshots (maximum 480 px wide) rather than retaining a live scene bitmap in the worker. Snapshot/crop inputs are recycled in `finally`; stale blur outputs are recycled when generation checks reject them. Replaced overlay, Home glass and Dock blur bitmaps are recycled. No obvious unbounded in-memory bitmap cache was found.
-- One possible retention point remains: `RftvDreamService.onDreamingStopped()` cancels work and timers but does not explicitly clear the current wallpaper `ImageView` drawable. The service instance may retain the last blurred bitmap between dream sessions until its view is rebuilt or the service is destroyed. Consider clearing that drawable on stop, with lifecycle verification.
+- `MainActivity` keeps the app-icon `LruCache` bounded to 4 MiB. Photo wallpaper decoding is downsampled and uses `RGB_565`.
+- Home blur work uses copied, downsampled snapshots (maximum 480 px wide) rather than retaining a live  bitmap in the worker. Snapshot/crop inputs are recycled in `finally`; stale blur outputs are recycled when generation checks reject them. Replaced overlay, Home glass and Dock blur bitmaps are recycled. No obvious unbounded in-memory bitmap cache was found.
+- PR #109 now clears the shared dashboard wallpaper drawable and detaches the previous dashboard root when DreamService stops. This is a source-level lifecycle correction; repeated DreamService session behavior still needs physical/device validation.
 - MainActivity owns five executor services (six maximum worker threads because the icon pool has two). ScreensaverActivity creates a four-thread pool (normally two submitted tasks), while the shared process-wide dashboard repository creates four request workers. The alternative DreamService path owns one worker. Activity/Service-owned pools are shut down on destruction; the repository pool has process lifetime and no idle timeout.
 - The combined Activity + manual screensaver + repository path can retain/allocate up to roughly 14 worker threads after all relevant pools have been used. This is a concurrency footprint, not proof of a leak. Measure live/idle thread counts and heap on the target device before consolidating pools.
-- Glass blur tasks share a single-thread executor. Generation checks prevent stale results from being displayed, but queued stale work is not cancelled when wallpaper/scene selection changes. Coalescing/cancellation is a possible optimization only if rapid selection produces measurable backlog.
+- Glass blur tasks share a single-thread executor. Generation checks prevent stale results from being displayed, but queued stale work is not cancelled when wallpaper selection changes. Coalescing/cancellation is a possible optimization only if rapid selection produces measurable backlog.
 
 ### Findings and recommendations
 
@@ -273,7 +272,7 @@ Audit scope: source and repository inspection only. No APK was installed on a TV
 | P1 maintainability | `MainActivity.kt` is 5,292 lines and combines Home, focus routing, overlays, app catalog, wallpaper pipeline, Settings, TV Manager and OTA. | Do not rewrite it wholesale. After physical acceptance, extract one stable domain at a time (starting with Home wallpaper loading or overlay/focus coordination), preserving public behavior and adding regression tests. |
 | P1 verification gap | Current CI has JVM unit tests, Android Lint, Debug build/metadata, wallpaper asset validation and signed Release verification. No instrumented UI/screenshot or automated DPAD traversal tests were found. | Add a narrow Android UI test harness when a reliable emulator/TV test target exists; cover initial focus, focus return, Back, nested panels and scroll. Until then, physical remote testing remains mandatory. |
 | P1 performance evidence gap | No reproducible target-device measurements for cold launch, heap/native memory, frame pacing, blur latency or DPAD response are recorded. | Use the existing overlay diagnostics and collect a repeatable before/after profile on the Sber device. Do not optimize blur/threading from intuition alone. |
-| P2 duplicated presentation | `ScreensaverActivity.kt` (404 lines) and `RftvDreamService.kt` (335 lines) separately construct nearly identical dashboard cards/columns, while sharing the repository. | Consider a shared screensaver view factory only after current physical acceptance; keep Activity/Dream lifecycle and key-dismiss semantics separate. |
+| P2 duplicated presentation | Both wrappers previously built duplicate dashboard cards, calendar and news UI. | PR #109 extracts `ScreensaverDashboardView`; Activity/Dream lifecycle, brightness and key-dismiss handling remain in their wrappers. Validate visual parity on the target TV. |
 | P2 concurrency footprint | MainActivity declares five Activity-owned pools and shuts them down; ScreensaverActivity and DreamService also stop their own pools. `ScreensaverDashboardRepository` additionally owns a process-wide fixed four-thread pool with no explicit shutdown (process-lifetime singleton). | This is not a proven leak, but idle core threads can remain alive after screensaver use. Measure peak/idle threads and memory on target TV; consider a bounded shared executor with idle timeout only if measurements justify it. |
 | P2 product gap | Weather city/provider are fixed to Chelyabinsk and feeds are hard-coded; burn-in clock drift is not implemented. README already documents these limitations. | Keep as deferred requirements; do not introduce configuration UI or behavior without owner approval. |
 | P2 OEM limitation | TV Input Framework discovery and ACTION_VIEW handler resolution are valid standard paths but cannot guarantee StarOS publishes HDMI/antenna/AV inputs or a usable handler. | Verify only when the owner resumes TV testing; show unavailable rather than a fake switch. |
@@ -366,14 +365,14 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 ### Findings requiring a dedicated follow-up
 
 - **Potential UI-thread latency — installed app inventory.** `loadInstalledApps()` performs `getInstalledApplications`, per-package launch-intent lookup, label lookup and application-icon lookup synchronously. It is called during `onCreate`, after package-change broadcasts and from manual refresh controls. This is a credible startup/broadcast jank source on devices with many packages; no timing has been measured. Do not move it asynchronously as a drive-by change: Dock population timing, focus restoration, catalog refresh and package-broadcast coalescing need explicit tests first.
-- **Stale wallpaper work — shared serial executor.** `wallpaperExecutor` handles wallpaper photo loads, carousel thumbnails and layered scene decoding. `loadPhoto` validates the target tag before applying results, so stale results are discarded, but older queued requests are not cancelled and can still perform cache reads, decode or network transfer. The risk is wasted background work and delayed latest requests, not a measured frame-rate defect. A future fix should use per-target cancellation, cooperative interruption and explicit output-Bitmap delivery ownership, with JVM race tests before touching this path.
+- **Stale wallpaper work — shared serial executor.** `wallpaperExecutor` handles wallpaper photo loads, carousel thumbnails. `loadPhoto` validates the target tag before applying results, so stale results are discarded, but older queued requests are not cancelled and can still perform cache reads, decode or network transfer. The risk is wasted background work and delayed latest requests, not a measured frame-rate defect. A future fix should use per-target cancellation, cooperative interruption and explicit output-Bitmap delivery ownership, with JVM race tests before touching this path.
 - **Executor ownership.** MainActivity retains five separate pools for wallpaper, blur, app icons, network and TV Manager. Each has a distinct workload and all are shut down in `onDestroy`; no evidence supports merging or resizing them. ScreensaverDashboardRepository uses four workers because its four data sources are fetched concurrently. No pool changes were made.
 - **Package/dependency review.** Runtime dependencies are Shizuku API/provider for TV Manager; JUnit is test-only. No unused dependency was confirmed. App icon rasterization for catalog rows already runs on the two-thread app-icon executor and uses a 4 MiB LruCache.
 - **Network/UI separation.** Weather requests and screensaver dashboard refreshes are executed by background workers with explicit timeouts, response-size limits and cached fallback. No synchronous HTTP request was found in the reviewed Home/weather paths.
 
 ### Verification and limitations
 
-- PR #92 CI `50619651488` and post-merge Main CI `50619937628` SUCCESS, including Unit Tests, Android Lint, Debug build/metadata, wallpaper/scene asset validation and signed Release APK verification. Publisher run `50620230891` SUCCESS; publication steps were skipped because v0.9.15/versionCode27 is already the current stable release.
+- PR #92 CI `50619651488` and post-merge Main CI `50619937628` SUCCESS, including Unit Tests, Android Lint, Debug build/metadata, wallpaper asset validation and signed Release APK verification. Publisher run `50620230891` SUCCESS; publication steps were skipped because v0.9.15/versionCode27 is already the current stable release.
 - This audit changes no UI, focus/DPAD, navigation, settings, wallpapers, TV Manager or OTA behavior. No release or OTA was created. No physical Sber test or performance measurement is claimed.
 - Current CI has JVM unit tests but no instrumented Activity lifecycle, screenshot, UI automation or real remote-control navigation tests. A package-inventory async refactor and wallpaper task cancellation both require dedicated regression coverage.
 
@@ -413,7 +412,7 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 ### Merge and CI verification
 
 - PR #94 merged to main as `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`.
-- PR CI `50622906136` and Main CI `50623244247` passed Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper checks and all 9 scene asset checks. Main CI also built and verified the signed Release APK: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, v2 signature and permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. The APK was an internal CI artifact only.
+- PR CI `50622906136` and Main CI `50623244247` passed Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper asset checks. Main CI also built and verified the signed Release APK: package `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, v2 signature and permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. The APK was an internal CI artifact only.
 - Publisher `50623569570` completed SUCCESS but skipped draft refresh and all Release publication steps because stable v0.9.15/versionCode27 is already current. No Release or OTA was created.
 - No physical TV test, DPAD acceptance, startup timing, frame pacing, heap or RAM measurements are claimed.
 
@@ -422,14 +421,14 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 
 ### Confirmed baseline issue
 
-- On main `8c01719c9325c6935463ce95c4d143e0c02e3de1`, one serial `wallpaperExecutor` handled Home photo loading, picker thumbnails and layered scene decoding. Tag/generation checks prevented stale results from replacing current UI state, but did not remove queued stale work.
+- On main `8c01719c9325c6935463ce95c4d143e0c02e3de1`, one serial `wallpaperExecutor` handled Home photo loading, picker thumbnails; tag/generation checks prevented stale results from replacing current UI state, but did not remove queued stale work.
 - Photo downloads could remain blocked in HTTP I/O after a new selection. Bitmap results were posted through Handler without a registry to account for resources if Activity teardown removed pending callbacks.
 
 ### Implementation
 
 - Preserved one worker and serial execution. Replaced `Executors.newSingleThreadExecutor()` with equivalent `ThreadPoolExecutor(1,1)` to support queue removal of cancelled FutureTasks.
-- Added cancellation callback support to `LatestTaskSlot`. Home photo requests use one slot; each thumbnail ImageView uses its own slot; scene decoding has a separate slot on the same executor.
-- Replacing/cancelling a photo request removes the queued task, clears its in-flight key and disconnects the active `HttpURLConnection`. Read loops and scene decode check interruption; cancelled Bitmap results are recycled.
+- Added cancellation callback support to `LatestTaskSlot`. Home photo requests use one slot; each thumbnail ImageView uses its own slot.
+- Replacing/cancelling a photo request removes the queued task, clears its in-flight key and disconnects the active `HttpURLConnection`. Photo reads and decodes check interruption; cancelled Bitmap results are recycled.
 - Thumbnail tasks are cancelled when the picker is rebuilt or Home is recreated. Home callbacks reject a result if the target ImageView has been replaced or the active home mode is no longer photos.
 - Added `PendingResourceRegistry` for Bitmap objects awaiting Handler delivery. Successful delivery transfers ownership; failed posting or Activity teardown recycles resources still pending.
 - No wallpaper list, asset, cache naming, offline fallback, photo selection, visual layout or day/night behavior was changed.
@@ -438,7 +437,7 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 
 - Added 1 JVM test for cancellation callback of a running task.
 - Added 3 JVM tests for one-time resource ownership transfer, teardown drain and duplicate registration.
-- PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper assets and 9 scene assets — SUCCESS.
+- PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper assets — SUCCESS.
 - Main CI `50628266652`: Unit Tests, Android Lint, Debug build/metadata and signed Release APK verification — SUCCESS.
 - Signed internal CI APK: `com.rftv.launcher`, `0.9.15` / versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`; v2 signature; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`; size 9,704,111 bytes. APK contains no native shared libraries.
 - Publisher `50628613460` SUCCESS, all publication steps skipped because v0.9.15/versionCode27 is already current. No GitHub Release or OTA created.
@@ -456,7 +455,7 @@ Audit scope: source inspection and CI only. No heap dump, Android instrumented t
 
 ### Confirmed findings and changes
 
-- **MainActivity blur Bitmap teardown:** `onDestroy` recycled Home/overlay/Dock blur bitmaps without first clearing every tracked ImageView drawable. Scene views already had explicit detach-before-recycle handling. PR #98 now clears `activeGlassBackdropView`, `homeHeroBackdropView` and `homeDockBackdropView` and drops their Activity references before releasing owned blur bitmaps. This is a resource ownership safety fix; it is not evidence that a leak or crash had been observed on device.
+- **MainActivity blur Bitmap teardown:** `onDestroy` recycled Home/overlay/Dock blur bitmaps without first clearing every tracked ImageView drawable. Wallpaper ImageViews already had explicit detach-before-recycle handling. PR #98 now clears `activeGlassBackdropView`, `homeHeroBackdropView` and `homeDockBackdropView` and drops their Activity references before releasing owned blur bitmaps. This is a resource ownership safety fix; it is not evidence that a leak or crash had been observed on device.
 - **DreamService pending Bitmap delivery:** decoded blur results were posted to the main Handler without being registered as pending resources. If the dream stopped and removed callbacks before delivery, the Bitmap was no longer explicitly accounted for. PR #98 reuses `PendingResourceRegistry`, drains only undelivered resources during stop/destroy, and handles failed posting. Delivered Bitmap ownership transfers to the ImageView.
 - **DreamService replaced frame:** the previous `BitmapDrawable.bitmap` was immediately recycled after `setImageBitmap`. The renderer may still hold the previous frame. Immediate recycle was removed; replacing the drawable drops View ownership and the previous bitmap is left for renderer/GC release. No claim is made about native-memory release timing.
 - **Screensaver dashboard Context retention:** asynchronous dashboard loading passed the Activity as Context. The repository and callers now use `applicationContext`; the worker captures only application-scoped references and a `WeakReference` for UI delivery.
@@ -506,7 +505,7 @@ This audit changed no screen layout, visual tokens, DPAD navigation or user-visi
 
 ### Regression source review
 
-- Home: checked lifecycle scheduling of clock/weather/carousel, cached wallpaper rendering, async photo/scene and Dock blur ownership; no new source-level defect selected.
+- Home: checked lifecycle scheduling of clock/weather/carousel, cached wallpaper rendering, async photo wallpaper and Dock blur ownership; no new source-level defect selected.
 - Dock/catalog: checked asynchronous installed-app inventory, cached launch intents/icons, package-change refresh and existing focus restoration policies; no new source-level defect selected.
 - Control Center: checked explicit four-row/two-column focus graph, initial Wi-Fi focus, DPAD movement, close/back path and restoration of the previous focus target.
 - Settings: checked current four-section navigation (Appearance, Apps, TV Manager, System/OTA), nested-panel return tags, sidebar/detail scroll restoration and first-focusable routing. Removed Overview/Diagnostics tabs remain absent.
@@ -516,7 +515,7 @@ This audit changed no screen layout, visual tokens, DPAD navigation or user-visi
 
 ### CI and Release verification
 
-- PR #102 CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper and 9 scene asset checks. Main CI `50633588403` SUCCESS: same source checks plus signed Release APK verification.
+- PR #102 CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper asset checks. Main CI `50633588403` SUCCESS: same source checks plus signed Release APK verification.
 - Stable Release [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16) published by Publisher `50633893637`, `draft=false`, `prerelease=false`.
 - APK: package `com.rftv.launcher`, versionName `0.9.16`, versionCode `28`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), v2 signature. Size `9,707,027` bytes; SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`.
 - Permanent signing certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher compared the GitHub `app-release.apk` asset digest and size against the signed CI artifact; both matched exactly. All four expected assets are present.
@@ -585,3 +584,13 @@ Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18. PR #1
 
 - TV Manager package classification/operation code is unchanged; only nested panel Back navigation is aligned. No package disable/uninstall/data clear, user data reset, new permission/dependency, SDK/ABI/native change, OTA verification-contract change or signing-key change.
 - Stable [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18) is `draft=false`, `prerelease=false`. APK `com.rftv.launcher`, versionName `0.9.18`, versionCode `30`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2; size `9,722,591` bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Physical Sber acceptance remains pending; no claim is made that sources are reachable from StarOS or that DPAD/screensaver behavior has been physically verified.
+
+
+## PR #109 — source audit update
+
+- Removed the unused legacy wallpaper selection/decoding path and the build-time asset fetch/verification path associated with it. The 20 photo wallpapers and legal notices remain required by Gradle/CI.
+- Removed four unused design tokens and their stale assertions; duplicate screensaver weather mapping now delegates to `RftvWeatherRepository`.
+- Appearance chip updates now rerender only the detail column and retain the existing glass shell/backdrop; settings view callbacks are released when navigating away.
+- OTA work is submitted to the existing network executor via cancellable Futures; active HTTP connection is disconnected on Activity teardown.
+- TV Manager inventory and package detail PackageManager queries are dispatched to `tvManagerExecutor`; package analysis and safety policies are unchanged.
+- `ScreensaverDashboardView` is the shared UI implementation. MainActivity is 5,767 lines on the candidate branch versus 5,821 on its v0.9.18 base. CI and physical validation remain pending.

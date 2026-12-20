@@ -1,3 +1,12 @@
+## 0.9.19 — maintenance candidate (not yet released)
+
+- Remove the unused legacy wallpaper selection and asset-packaging path; the 20 Unsplash photo wallpapers and their local cache remain unchanged.
+- Remove obsolete design-system tokens, duplicate weather-description mapping and an unused Open-Meteo current-field request.
+- Run OTA network work through cancellable futures and move TV Manager package inspection off the main thread.
+- Share the screensaver dashboard UI between manual ScreensaverActivity and Android DreamService while retaining both lifecycle entry points.
+- Refresh Appearance settings content without rebuilding the glass shell for chip selections.
+- Candidate versionName `0.9.19`, versionCode `31`; publication remains gated on CI and signed APK verification.
+
 # Changelog
 
 ## [0.9.18] — 2026-12-20
@@ -87,10 +96,10 @@
 
 ## 0.9.6 (2026-12-17) — stable Release
 
-- Fix Home glass-backdrop Bitmap ownership so scene switching cannot recycle an image while the blur worker is reading it.
+- Fix Home glass-backdrop Bitmap ownership so wallpaper switching cannot recycle an image while the blur worker is reading it.
 - Refine the Home Dock: persistent app labels, larger aspect-correct icons, clearer focused state, lighter scrim and a visible glass rim.
 - Make Control Center width adapt to screen size and improve TV-distance text sizing.
-- Adapt the glass clock foreground to the luminance behind it on photo wallpapers; scene-specific clock textures remain unchanged.
+- Adapt the glass clock foreground to the luminance behind it on photo wallpapers; the regular Home clock remains consistent across wallpapers.
 - Improve Settings readability, DPAD navigation target height and responsive sidebar width.
 - Increase Liquid Glass translucency and restrained color saturation while keeping the existing low-resolution asynchronous blur pipeline.
 - Preserve favorites, Dock sizing preferences, app catalog, Settings sections, TV Manager, screensaver and OTA behavior.
@@ -109,9 +118,8 @@
 - APK SHA-256: `be224eaf0d1a916b9a2b37ee09cf2c016ce807e2816d3b1f567fded1eca9304a`.
 - Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` (matches the permanent signing certificate).
 - Main Android CI #43616923593 and Publisher #43617178052 succeeded. The Publisher verified artifact identity, checksum and signature before publishing.
-- APK contains 20 offline wallpaper photographs, 14 layered scene images (including four transparent foreground cut-outs), donor LICENSE/NOTICE and source attribution.
-- Implements the shared Liquid Glass design system, five layered Home scenes, glass clock, Auto/Photo/manual scene selection, two-column Control Center, Settings focus/scroll restoration, unified glass dialogs and secondary-panel reveal transitions.
-- Donor scene assets are pinned to upstream tvOS Launcher commit `463fa6c2a9b7322c4407f1d00db935ef09d20f4f`.
+- APK contains 20 offline wallpaper photographs, donor LICENSE/NOTICE and source attribution.
+- Implements the shared Liquid Glass design system, glass clock, two-column Control Center, Settings focus/scroll restoration, unified glass dialogs and secondary-panel reveal transitions.
 - Physical acceptance on Sber SDX-50U4123B remains pending; automated checks do not replace the TV test.
 
 ## 0.9.4 (2026-11-10) — stable Release

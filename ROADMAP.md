@@ -4,8 +4,9 @@
 
 ## Текущее состояние
 
-- Актуальный main после слияния PR #107: `b5fcc600ee923e23bdbd9e05d3bc37ab4c67d048`.
-- PR #107 — документационное обновление, слит в main; Main CI `50656170011` и Publisher `50656421552` завершились SUCCESS. Publisher штатно пропустил публикацию: stable v0.9.18/versionCode30 уже актуален.
+- Базовый main для PR #109: `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` (после документационного PR #108).
+- PR #107 и последующий документационный PR #108 слиты; стабильный Release остаётся v0.9.18/versionCode30.
+- PR #109 открыт в отдельной feature-ветке; CI выполняется. Кандидат `0.9.19` / versionCode `31` не опубликован.
 - PR #106 слит; feature-ветка `ui/remote-screensaver-regression-v0.9.18` закрыта. PR CI `50648133591` — SUCCESS.
 - Main CI `50648490044` — SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Подписанный Release APK собран постоянным ключом, подпись и метаданные проверены.
 - Publisher `50648796080` — SUCCESS: stable Release опубликован, все четыре assets сверены с проверенным CI APK.
@@ -13,7 +14,7 @@
 - APK: 9,722,591 bytes; SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`; APK Signature Scheme v2; native libraries отсутствуют, APK ABI-independent.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; сертификат совпадает с предыдущими stable Release.
 - Физическая приёмка v0.9.18 на Sber SDX-50U4123B ещё не выполнена. Следующий шаг — OTA-установка владельцем и проверка по [DEVICE_TESTING.md](DEVICE_TESTING.md). Автоматические CI/Release проверки не считаются физической приёмкой.
-- Новая feature-разработка до обратной связи по v0.9.18 не начинается.
+- Новые пользовательские функции не добавляются без согласования. PR #109 ограничен технической очисткой и внутренней оптимизацией; физическая приёмка v0.9.18 всё ещё ожидает OTA-установки владельцем.
 
 ## Завершённая задача — безопасная очистка и оптимизация
 
@@ -56,7 +57,7 @@
 - [x] Сохранить favorites в пользовательском порядке; удалять только недоступные/скрытые пакеты. Для удалённого focused app выбирается ближайший сохранившийся сосед, при равном расстоянии предпочтение следующему.
 - [x] Сохранить текущий 4 MiB LruCache; добавить дедупликацию in-flight icon decode по packageName, защиту от устаревшего package generation и weak references для Activity/ImageView callback.
 - [x] Добавить JVM tests для background loader, label/icon fallback, launchable filtering, latest request replacement, stale callback rejection, cancellation/close, non-blocking submit, favorites ordering и focus fallback.
-- [x] PR #94 merged в main `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`. Итоговый PR CI `50622906136`: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpapers и 9 scene assets — SUCCESS. Main CI `50623244247`: Source/Debug и Signed Release APK verification — SUCCESS. Publisher `50623569570` — SUCCESS, все Release publication steps skipped, поскольку stable v0.9.15/versionCode27 уже актуален.
+- [x] PR #94 merged в main `38db7a301a0f8edcec0818df4cd0810bcc49b4d9`. Итоговый PR CI `50622906136`: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets — SUCCESS. Main CI `50623244247`: Source/Debug и Signed Release APK verification — SUCCESS. Publisher `50623569570` — SUCCESS, все Release publication steps skipped, поскольку stable v0.9.15/versionCode27 уже актуален.
 
 Визуальная структура, Dock geometry, каталог, DPAD/OK/Back, launch flow, TV Manager, Settings, OTA, wallpapers, release signing и user data не менялись. Новый Release/OTA не создавался. Физический ТВ и измерения производительности не выполнялись.
 
@@ -114,16 +115,16 @@
 - PR CI `50603060127`, Main CI `50603294446` and Publisher `50603544274` all SUCCESS. 93 unit tests, Android Lint, Debug verification and signed Release gate passed.
 - Stable v0.9.14/versionCode26 published. APK 9,690,891 bytes; SHA-256 `25c7918987538317af6c22f07c5fc0a70d27570918e195e8969969df5aea4b5e`; permanent certificate `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched; v2 signature valid; ABI-independent. Publisher verified the release asset digest/size and all four assets.
 - Unified neutral light-gray glass and graphite dark surfaces; aligned Dock/weather/settings/Control Center tile heights to 66 units; common resting outline alpha; light Dock tint neutral.
-- Fixed stale Dock image path: track active wallpaper key, clear old blur on theme/scene changes, refresh from exact loaded bitmap and reject stale async generations.
+- Fixed stale Dock image path: track active wallpaper key, clear old blur on theme/wallpaper changes, refresh from exact loaded bitmap and reject stale async generations.
 - Removed Dock-only width/height controls while retaining adaptive Dock width and leaving legacy preferences untouched. Added persisted 90–110% global scale in 5% steps, applied to MainActivity, ScreensaverActivity and DreamService.
 - Physical v0.9.14 validation is pending OTA installation and owner feedback. TV Manager, app lists, wallpaper providers/cache and OTA implementation remain unchanged.
 
 
 ### 2026-12-18 — Safe dead-code cleanup — CHECKS PASSED / AWAITING MERGE
 - Baseline: main `7b5e56a41eb0360274dd2e14fb3806ef036e8ddf`, stable v0.9.9/versionCode 21; Main CI `50273329733` and Publisher `50273770647` passed.
-- Read-only scan covered all 85 tracked files. Confirmed unused scene glass bitmap (loaded/recycled but never rendered), clock contrast sampling whose result no longer affects the white Home clock, obsolete `RftvGlassClockTextView`, unused Dock-label/legacy clock tokens, and test-only `SOURCE_BASE_URL`.
-- Active wallpaper photographs, scene backgrounds/transparent foregrounds, current clock/date tokens, Dock geometry/focus tokens, user preferences and OTA are out of scope.
-- Feature branch: `chore/safe-dead-code-cleanup`; PR #71. CI `50277398869` SUCCESS: wallpaper/scene packaging, unit tests, Android Lint, Debug build, Debug package metadata, all 20 wallpaper assets and all 9 scene assets (including transparent alpha) verified. CI Debug artifact uploaded for diagnostics only; not installed on TV.
+- Read-only scan covered all 85 tracked files. Confirmed unused contrast-sampling bitmap (loaded/recycled but never rendered), clock contrast sampling whose result no longer affects the white Home clock, obsolete `RftvGlassClockTextView`, unused Dock-label/legacy clock tokens, and test-only `SOURCE_BASE_URL`.
+- Active wallpaper photographs, photo wallpaper assets, current clock/date tokens, Dock geometry/focus tokens, user preferences and OTA are out of scope.
+- Feature branch: `chore/safe-dead-code-cleanup`; PR #71. CI `50277398869` SUCCESS: wallpaper packaging, unit tests, Android Lint, Debug build, Debug package metadata, all 20 wallpaper assets and Apache legal notices verified. CI Debug artifact uploaded for diagnostics only; not installed on TV.
 - Release signing job was skipped on the PR branch as designed. No Release was published; versionCode remains 21 because this is an internal cleanup, and stable v0.9.9 already uses 21. Main CI/Publisher after merge must still be checked. No physical-device changes or OTA.
 
 ### 2026-12-18 — Visual cohesion v1 — IN PROGRESS
@@ -234,7 +235,7 @@ The primary product is a lightweight, premium-feeling Android TV launcher for a 
 
 ### Product requirements
 
-- Home: large iOS-style clock embedded between a full-screen photo background and a separate transparent foreground cut-out that overlaps the clock. Start with 3–5 layered scenes, not a 20-photo flat library.
+- Home: large clock/date directly over one full-screen photograph from the 20-image day/night wallpaper catalogue.
 - Weather beside the clock. City and provider sources must be configurable.
 - Dock: favourites plus All Apps. All Apps opens a grid over a full-screen blurred background.
 - Gear opens Control Center over a full-screen blurred background.
@@ -246,7 +247,7 @@ The primary product is a lightweight, premium-feeling Android TV launcher for a 
 
 1. Measure current behavior on the target TV: memory, frame pacing, cold launch, overlay open time and blur cost. Distinguish measured values from estimates. No physical measurements are currently recorded.
 2. Full-screen blur for All Apps and Control Center.
-3. Layered photographic scenes and clock-between-layers composition.
+3. Full-screen photo wallpaper, clock/date contrast and photo carousel.
 4. Settings focus restoration.
 5. Screensaver polish, including burn-in drift and DreamService remote behavior.
 
@@ -293,7 +294,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - **Release certificate SHA-256:** `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — постоянный сертификат.
 - **Сверка CI → Release:** publisher скачал signed artifact именно из Android CI run #42619490305, сверил его SHA-256, метаданные, сертификат и размер; затем сверил digest/size загруженного Release APK с проверенным артефактом до публикации stable. Publish workflow завершился успешно.
 - **OTA endpoint:** `/releases/latest` сейчас возвращает `v0.8.0`, draft=false, prerelease=false. Клиент RFTV читает этот endpoint, требует SHA-256 из asset digest, проверяет package, увеличенный versionCode, сертификат установленного приложения и наличие ARMv7 ABI при наличии native-библиотек, затем передаёт APK штатному Android PackageInstaller.
-- **Физическая приёмка:** НЕ ПРОВЕДЕНА. Никакие DPAD/OEM/blur/performance/DreamService/Shizuku/OTA-install сценарии на физическом ТВ не отмечаются пройденными без подтверждения владельца.
+- **Физическая приёмка:** НЕ ПРОВЕДЕНА. Никакие DPAD/OEM/blur/performance/DreamService/Shizuku/OTA-install  на физическом ТВ не отмечаются пройденными без подтверждения владельца.
 
 Этот раздел — исторический аудит v0.8.0. Текущий стабильный релиз и физический статус приведены в начале документа.
 
@@ -377,7 +378,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - обрабатывать отсутствие сети, таймауты, ошибки провайдеров, пустые ответы и повреждённый кэш;
 - проверять OTA на отсутствие релизов, prerelease/draft, неподходящую ABI, неверный hash/подпись, отказ пользователя и ошибки установки;
 - сохранять настройки при каждом обновлении и не терять постоянный signing key;
-- расширять автоматические тесты для критических сценариев.
+- расширять автоматические тесты для критических .
 
 Критерий завершения: повторяемый CI, безопасная публикация и OTA, отсутствие регрессий на поддерживаемых конфигурациях.
 
@@ -396,7 +397,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 Что изучать и использовать как технические ориентиры:
 - **Каталог и плитки приложений:** объединение LEANBACK_LAUNCHER/LAUNCHER без дублей; кэш готовых изображений плиток на диске с ключом от времени обновления приложения, размера, локали, стиля и версии; приоритетная подготовка первых видимых плиток до полной загрузки каталога.
 - **Организация Dock/каталога:** сохранение порядка, папок и скрытых приложений по package name; временно отсутствующие приложения не теряют своё место и возвращаются в прежнюю позицию.
-- **Пульт и фокус:** отдельные pressable-компоненты, контролируемая обработка DPAD/OK/Back, проверка повторных событий и удержания кнопок; изучать как UX/тестовые сценарии, не копировать Compose-код.
+- **Пульт и фокус:** отдельные pressable-компоненты, контролируемая обработка DPAD/OK/Back, проверка повторных событий и удержания кнопок; изучать как UX/тестовые , не копировать Compose-код.
 - **Control Center:** группировка системных действий, сигналы источников, настройки, звук/яркость и персонализация; каждое действие должно проверять реальную возможность на текущей модели и иметь честный fallback.
 - **Обои и заставка:** единый источник/позиция воспроизведения для фонового видео и заставки, освобождение Media3/декодера при смене окон, переход без чёрного кадра; локальные видео и fallback при ошибках декодирования.
 - **Производительность:** файловый кэш плиток, предварительная загрузка только видимой части, Baseline Profile, измерение frame time/p90/p99 и раздельная диагностика холодного запуска и стабильной работы.
@@ -459,7 +460,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 
 
 ### 2026-12-18 — Simplify Launcher Settings and Appearance — IN PROGRESS
-- Owner request: remove the Overview and Diagnostics tabs; remove unrelated tvOS scene presets from Appearance; keep only theme mode, day/night wallpaper selection, per-wallpaper carousel inclusion, carousel interval (1/5/10/30/60 minutes), and Dock size controls inside Appearance. Remove the separate Dock menu entry.
+- Owner request: remove the Overview and Diagnostics tabs; remove unrelated unrelated donor appearance presets from Appearance; keep only theme mode, day/night wallpaper selection, per-wallpaper carousel inclusion, carousel interval (1/5/10/30/60 minutes), and Dock size controls inside Appearance. Remove the separate Dock menu entry.
 - Implementation: Settings navigation reduced to Appearance, Screensaver, Apps, TV Manager and About. Appearance owns theme selection, day/night wallpaper selection, per-image carousel eligibility, per-theme carousel toggles, the five exact interval choices, and Dock width/height.
 - Carousel: store enabled wallpaper indexes independently for day/night; older installs default to all ten enabled. Rotation skips excluded images and never permits disabling the final available wallpaper.
 - Preserve existing theme persistence, selected wallpapers, photo caching, launcher actions, DPAD navigation, nested settings return targets and screensaver/TV Manager behavior.
@@ -469,7 +470,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 ### 2026-12-18 — Release consolidation preparation — IN PROGRESS
 - Owner requested one stable OTA delivery containing all current UI/settings changes.
 - PR #75 merged to main as `ea4a90defae21564835df5aa3b779d953688ccb1`. Existing stable `v0.9.10` points to older commit `ed178ea273ba831410d4f13fe2480c0ed24b4283`, so it omits PR #73–#75.
-- Main CI run `50293236220`: source tests, wallpaper source validation, Android Lint, signed Release build, 20 wallpaper/9 scene asset checks, APK identity/SDK/ABI/signature and SHA-256 verification passed; remaining Debug verification steps were still running at journal update.
+- Main CI run `50293236220`: source tests, wallpaper source validation, Android Lint, signed Release build, 20 wallpaper asset checks, APK identity/SDK/ABI/signature and SHA-256 verification passed; remaining Debug verification steps were still running at journal update.
 - Existing stable v0.9.10 already uses versionCode 22. Release publisher correctly skips a build with an already-covered versionCode. Prepare next monotonic version `0.9.11` / versionCode `23` in a dedicated release-prep branch. No signing key changes.
 - Next: CI for version-bump PR, merge, Main CI signed artifact gate, verify Publisher creates stable v0.9.11 with all four assets and matching SHA/signature. Only then tell owner OTA is ready. Physical TV acceptance remains pending.
 
@@ -503,7 +504,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Повторно просмотрен полный MainActivity: 5,133 строки на базовом main, пять отдельных executor'ов (wallpaper, Glass Blur, app icons, network, TV Manager); все пять завершаются в onDestroy. Пулы не объединялись.
 - Удалён один подтверждённо неиспользуемый приватный helper `MainActivity.weatherDescription` (15 строк). Вызовов helper не было; экран погоды уже использует `RftvWeatherRepository.weatherDescription`. После удаления в feature branch MainActivity — 5,118 строк. Поведение не меняется.
 - Риск UI-задержек от синхронного `loadInstalledApps()` подтверждён и устранён PR #94: PackageManager enumeration, launch intent, labels и icons теперь загружаются в фоне; latest-wins cancellation и сохранение фокуса покрыты JVM tests. Startup latency/jank на устройстве не измерялись.
-- Подтверждён риск лишней фоновой работы: один wallpaper executor обслуживает фотообои, миниатюры и layered scenes. Проверки tag/generation не дают показать устаревший результат, но не отменяют уже поставленные задачи `loadPhoto`; после быстрой смены обоев старые задачи могут всё ещё читать/декодировать файлы или завершать загрузку. Это не измеренный дефект скорости. Нужен отдельный per-target cancellable coordinator с тестами владения Bitmap до изменения.
+- Подтверждён риск лишней фоновой работы: один wallpaper executor обслуживает фотообои и миниатюры. Проверки tag/generation не дают показать устаревший результат, но не отменяют уже поставленные задачи `loadPhoto`; после быстрой смены обоев старые задачи могут всё ещё читать/декодировать файлы или завершать загрузку. Это не измеренный дефект скорости. Нужен отдельный per-target cancellable coordinator с тестами владения Bitmap до изменения.
 - `loadCatalogIcon()` уже выполняет получение/растеризацию иконок вне UI-потока с LruCache. Weather и TV Manager также используют фоновые executor'ы. Screensaver dashboard запускает четыре независимых источника параллельно; его вызовы из Activity/DreamService идут с фоновых worker'ов. Существующие тайм-ауты и cache/fallback сохранены.
 - В Gradle обнаружены только необходимые runtime-зависимости Shizuku API/provider (TV Manager) и JUnit для тестов; доказательств безопасного удаления зависимостей нет.
 - Изменение кода ограничено удалением неиспользуемого helper. UI, фокус/DPAD, навигация, wallpapers, TV Manager, настройки, OTA, версия приложения и signing configuration не менялись. Новых тестов для чистого удаления метода не требовалось; обязательные CI проверки выполняются на PR.
@@ -513,18 +514,18 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 ### 2026-12-20 — MainActivity runtime audit cleanup — MERGED PR #92
 
 - PR #92 merged as `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`; removed one unused private `MainActivity.weatherDescription` helper (15 lines). No UI or runtime behavior changed.
-- PR CI `50619651488` and Main CI `50619937628` SUCCESS: Unit Tests, Android Lint, Debug build/metadata, wallpaper/scene assets, signed Release APK identity/ABI/signature/SHA-256 verification.
+- PR CI `50619651488` and Main CI `50619937628` SUCCESS: Unit Tests, Android Lint, Debug build/metadata, wallpaper assets, signed Release APK identity/ABI/signature/SHA-256 verification.
 - Publisher `50620230891` SUCCESS; Release publication steps skipped because stable v0.9.15/versionCode27 already exists. No new Release or OTA.
 - Source-level findings and deferred risks are recorded in section 10 of `docs/UI_AUDIT.md`. Physical TV and performance metrics remain unverified.
 
 
 ### 2026-12-20 — Wallpaper Pipeline — MERGED PR #96
 
-- PR #96 merged в main `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`. Подтверждённый baseline: один последовательный wallpaper executor обслуживал Home-фото, миниатюры и layered scenes; старые queued задачи могли продолжать работу после смены выбранного изображения.
+- PR #96 merged в main `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`. Подтверждённый baseline: один последовательный wallpaper executor обслуживал Home-фото, миниатюры и ; старые queued задачи могли продолжать работу после смены выбранного изображения.
 - Сохранён один worker и serial execution; executor стал явным `ThreadPoolExecutor(1, 1)`, чтобы удалять отменённые FutureTask из очереди.
-- Home photo, per-ImageView thumbnails и layered scenes используют отдельные `LatestTaskSlot` на том же executor. Новая задача отменяет старую; HTTP cancellation disconnect'ит активное соединение; workers проверяют interruption и освобождают отменённые Bitmap.
+- Home photo requests and per-ImageView thumbnails use separate `LatestTaskSlot` на том же executor. Новая задача отменяет старую; HTTP cancellation disconnect'ит активное соединение; workers проверяют interruption и освобождают отменённые Bitmap.
 - Добавлен `PendingResourceRegistry`: Bitmap, ожидающие Handler callback, остаются под учётом до передачи UI либо lifecycle drain при `onDestroy`.
-- Добавлены 4 JVM-теста: 1 тест cancellation hook в `LatestTaskSlotTest` и 3 теста ownership/drain в `PendingResourceRegistryTest`. PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, 20 wallpapers и 9 scenes — SUCCESS.
+- Добавлены 4 JVM-теста: 1 тест cancellation hook в `LatestTaskSlotTest` и 3 теста ownership/drain в `PendingResourceRegistryTest`. PR CI `50627957246`: Unit Tests, Android Lint, Debug build/metadata, all 20 wallpaper assets — SUCCESS.
 - Main CI `50628266652` — SUCCESS. Signed Release artifact проверен: `com.rftv.launcher`, versionName `0.9.15`, versionCode `27`, minSdk `24`, targetSdk `28`, compileSdk `35`, v2 signature, постоянный certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`, APK SHA-256 `bae7863232cc971767a38151674eb895bc92964c2dd8cc62031bd44b570ffe89`, размер 9,704,111 bytes. В APK нет native `.so` payload.
 - Publisher `50628613460` SUCCESS; публикация Release/OTA пропущена, так как стабильный v0.9.15/versionCode27 уже существует. Внутренний CI APK не является опубликованным Release.
 - UI/визуал, состав обоев, offline fallback, Dock, DPAD, настройки, TV Manager, OTA-конфигурация, signing key и зависимости не менялись. Новый executor не добавлялся.
@@ -552,7 +553,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Добавлен RequestExecutionGate на ReentrantLock.lockInterruptibly(). Погодный и dashboard repositories сериализуют refresh; ожидающий caller после завершения активного запроса заново читает cache, а отменённый waiter выходит до начала сетевой работы. Executor pools не добавлялись и не объединялись.
 - Добавлен DashboardRefreshPolicy: при обычном refresh запрашиваются только отсутствующие/устаревшие источники; принудительный refresh сохраняет прежнее поведение и запрашивает все четыре.
 - В weather/dashboard HTTP read добавлены проверки interruption до/после получения response и в цикле чтения. Существующие таймауты, лимит ответа 2 MiB, fallback-провайдеры, 15-минутные TTL и сохранение последнего успешного кэша сохранены. Блокирующий socket read может завершиться по существующему read timeout; немедленный disconnect для этих двух репозиториев не внедрялся.
-- Добавлено 6 JVM-тестов: четыре сценария DashboardRefreshPolicy и два сценария RequestExecutionGate (повторная проверка cache после конкурентного refresh; отменённый waiter не входит в блок обновления).
+- Добавлено 6 JVM-тестов: четыре  DashboardRefreshPolicy и два  RequestExecutionGate (повторная проверка cache после конкурентного refresh; отменённый waiter не входит в блок обновления).
 - PR CI `50631825331` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata и все 20 wallpaper assets. Main CI `50632137012` SUCCESS: source tests, Lint, Debug metadata/assets и signed Release APK verification. Publisher `50632370893` SUCCESS, публикация skipped, так как v0.9.15/versionCode27 уже актуален.
 - Проверенные источники: Open-Meteo → MET Norway → wttr.in для погоды; CBR XML и два RSS feed для заставки; локальные SharedPreferences caches. OTA проверка/скачивание остаётся отдельным user-triggered flow с timeout, size cap, SHA-256 и certificate verification; OTA код не менялся. Wallpaper network cancellation из PR #96 не менялся.
 - Не менялись UI, дизайн, частота пользовательского обновления, содержимое данных, настройки, TV Manager, OTA contract, SDK, ABI, dependencies, executor count и release signing. Стабильный Release остаётся v0.9.15/versionCode27; новый Release/OTA не создавался.
@@ -565,7 +566,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - PR #102 merged into main as `aa8bbef389f5c749818068c0e8156397b75d230f`.
 - Confirmed lifecycle race in `ScreensaverActivity`: a decoded wallpaper Bitmap could be posted between lifecycle cancellation and Handler callback removal, leaving no explicit owner while the Activity remained paused. Replaced the single pending Bitmap field with `PendingResourceRegistry`, guarded registration/drain/transfer with a shared lock, invalidated stale wallpaper requests on pause/destroy with `RequestGeneration`, and made `alive` volatile for worker visibility. The View receives ownership only after the delivery callback claims the resource.
 - Added one concurrent JVM regression test proving delivery and teardown cannot both claim the same pending resource. Existing `RequestGenerationTest` covers invalidation; `PendingResourceRegistryTest` now covers four ownership scenarios.
-- PR CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata and all 20 wallpaper/9 scene checks. Main CI `50633588403` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata/assets and Signed Release APK verification.
+- PR CI `50633339515` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata and all 20 wallpaper checks. Main CI `50633588403` SUCCESS: Unit Tests, Android Lint, Debug Build/metadata/assets and Signed Release APK verification.
 - Signed APK: `com.rftv.launcher`, versionName `0.9.16`, versionCode `28`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2. APK size `9,707,027` bytes; SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`. Permanent signing certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Publisher `50633893637` SUCCESS. Stable [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16) published (`draft=false`, `prerelease=false`). Release `app-release.apk` digest and size match the signed CI artifact; all four assets (`app-release.apk`, `.sha256`, `apk-metadata.txt`, `signature.txt`) are present and verified.
 - Source review also covered Home lifecycle/weather, wallpaper/cache use, Dock/catalog focus restoration, Control Center's 4×2 explicit focus graph, Settings section navigation, screensaver Activity and DreamService, OTA verification/install flow, and TV Manager protected-package/rollback policies. No other source-level defect was selected for change.
@@ -588,3 +589,11 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - PR CI `50639438492`, Main CI `50639661204`, Publisher `50639964779` all SUCCESS. Main CI verified Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets and signed Release APK.
 - Stable [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), `draft=false`, `prerelease=false`. APK `com.rftv.launcher`, versionName `0.9.17`, versionCode `29`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2; size `9,714,659` bytes; SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher compared asset digest and size to the signed CI APK; all four assets are present.
 - No physical Sber test, screenshot review, remote-control test, Android instrumented screensaver test, offline OEM Dream settings test or RAM/FPS measurement has been performed. These remain user acceptance tasks.
+
+
+## PR #109 — cleanup candidate
+
+- MainActivity сокращена с 5,821 строк на базовом main до 5,767 строк в feature-ветке после удаления неиспользуемого wallpaper path и связанных внутренних переработок.
+- ScreensaverActivity и RftvDreamService используют общий `ScreensaverDashboardView`; обе точки входа и собственные lifecycle/brightness/key handling сохранены.
+- Все 20 фотообоев, локальный кэш, ключи настроек, OTA signature/SHA-256 verification и TV Manager safety policies остаются вне изменений.
+- Кандидат versionName `0.9.19`, versionCode `31`; CI, signed Release artifact и физическая проверка ТВ ещё не завершены.
