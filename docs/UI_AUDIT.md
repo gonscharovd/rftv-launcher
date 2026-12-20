@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `9b8b12e1f2341c919551b8ebf1ea8144f928858d` after docs PR #87. PR #87 CI `50611486101` and Main CI `50612898179` both succeeded; Main CI included signed Release APK verification. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `93a9bee844bebc04b994438d174e318587c7a091` after cleanup PR #88. PR #88 CI `50614154687` and Main CI `50614385132` both succeeded; Main CI included signed Release APK build, 20 wallpaper validation, package/SDK/ABI/signature/SHA-256 checks. No GitHub Release was published. Stable Release `v0.9.15` / versionCode 27 remains unchanged. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -298,9 +298,9 @@ The scan is deliberately conservative: no source code was removed in this audit.
 - No new feature proposal is being treated as approved.
 
 
-## 8. Follow-up technical cleanup — feature branch `chore/safe-code-cleanup-v0.9.15`
+## 8. Follow-up technical cleanup — merged PR #88
 
-Base: main `9b8b12e1f2341c919551b8ebf1ea8144f928858d`; PR #88 CI `50613573646` passed on source/test checkpoint `f75edccc44c71ca7b0c575796c48c3cd3ba2beb3`. A docs-only follow-up is being validated on the updated PR head. Stable v0.9.15 remains the latest Release.
+Merged into main as `93a9bee844bebc04b994438d174e318587c7a091`. PR CI `50614154687` and Main CI `50614385132` both completed SUCCESS. Main CI built and verified the signed Release APK, but no GitHub Release was published. Stable v0.9.15 remains the latest Release.
 
 ### MainActivity dead code
 
@@ -326,4 +326,4 @@ Base: main `9b8b12e1f2341c919551b8ebf1ea8144f928858d`; PR #88 CI `50613573646` p
 
 - Added a concurrent acquisition test: eight threads race for `ScreensaverSession`; exactly one must acquire it. Existing sequential manual/system exclusion test remains.
 - Existing `ScreensaverDashboardRepositoryTest` covers source freshness and weather mapping. Existing JVM tests do not exercise Android Service/Activity lifecycle or real DPAD.
-- PR CI `50613573646` passed all source/Debug steps; final documentation sync requires one last PR CI run. Main CI after PR #87 (`50612898179`) passed. Physical TV acceptance remains paused.
+- PR CI `50614154687`: unit tests, Android Lint, Debug build/metadata and wallpaper checks — SUCCESS. Main CI `50614385132`: source/Debug and signed Release APK verification — SUCCESS. No APK was published to GitHub Releases and no OTA was triggered. Physical TV acceptance remains paused.

@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Подтверждённая база main после docs PR #87: `9b8b12e1f2341c919551b8ebf1ea8144f928858d`. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после технического cleanup PR #88: `93a9bee844bebc04b994438d174e318587c7a091`. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -15,7 +15,7 @@
 - [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionName `0.9.15`, versionCode `27`, stable (not draft/prerelease).
 - APK size: 9,695,883 bytes; APK SHA-256: `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; v2 signature valid; no native libraries (ABI-independent).
-- PR #85 CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50607167693`, docs PR #86 CI `50606696857`, docs PR #87 CI `50611486101` and Main CI after PR #87 `50612898179` succeeded.
+- PR #85 CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50607167693`, docs PR #86 CI `50606696857`, docs PR #87 CI `50611486101` and Main CI after PR #87 `50612898179`, PR #88 CI `50614154687` and Main CI after PR #88 `50614385132` succeeded.
 - Physical acceptance on Sber SDX-50U4123B is pending; owner has paused OTA installation/testing.
 
 ## Merged design improvements through v0.9.15
@@ -40,8 +40,8 @@
 
 ## Current independent audit and cleanup
 
-- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Follow-up feature branch `chore/safe-code-cleanup-v0.9.15` removes 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing (212 lines), clears DreamService wallpaper/view references on stop/destroy, and adds a concurrent ScreensaverSession test.
-- MainActivity is 5,080 lines after the cleanup; no wholesale extraction or UI changes were made.
+- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Cleanup PR #88 is merged into main `93a9bee844bebc04b994438d174e318587c7a091`: 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing removed (212 lines), DreamService wallpaper/view references cleared on stop/destroy, and concurrent ScreensaverSession test added.
+- MainActivity is 5,080 lines after the cleanup; no wholesale extraction or UI changes were made. PR CI `50614154687` and Main CI `50614385132` passed; Main CI verified a signed Release APK, but no GitHub Release or OTA update was published.
 - Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
 - Risks: duplicate screensaver presentation code, stale queued blur jobs, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. No thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
