@@ -3828,6 +3828,13 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
 
         body.addView(sectionLabel("ЯРКОСТЬ ЗАСТАВКИ"))
+        body.addView(TextView(this).apply {
+            text = "Для заставки RFTV. Системная заставка использует настройки яркости телевизора."
+            textSize = sp(12f)
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+            setPadding(dp(2), 0, dp(2), dp(8))
+            isFocusable = false
+        }, LinearLayout.LayoutParams(-1, -2))
         val brightnessRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
