@@ -51,6 +51,7 @@ import java.io.BufferedInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -208,6 +209,10 @@ class MainActivity : Activity() {
     private var dockGlassBackdropBitmap: Bitmap? = null
     private var dockBackdropGeneration = 0
     private val networkExecutor = Executors.newSingleThreadExecutor()
+    private var otaCheckFuture: Future<*>? = null
+    private var otaReleaseFuture: Future<*>? = null
+    private var otaDownloadFuture: Future<*>? = null
+    private val otaConnection = AtomicReference<HttpURLConnection?>()
     private val tvManagerExecutor = Executors.newSingleThreadExecutor()
     private val tvManagerController by lazy {
         TvManagerPackageController(
@@ -543,6 +548,13 @@ class MainActivity : Activity() {
         dockBackdropGeneration++
         dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
         dockGlassBackdropBitmap = null
+        otaCheckFuture?.cancel(true)
+        otaReleaseFuture?.cancel(true)
+        otaDownloadFuture?.cancel(true)
+        otaCheckFuture = null
+        otaReleaseFuture = null
+        otaDownloadFuture = null
+        otaConnection.getAndSet(null)?.disconnect()
         networkExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
         super.onDestroy()
@@ -2646,7 +2658,7 @@ class MainActivity : Activity() {
         updateButton.isEnabled = false
         updateButton.alpha = 0.55f
         val installedVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
-        Thread {
+        otaCheckFuture = networkExecutor.submit {
             var connection: java.net.HttpURLConnection? = null
             try {
                 connection = (URL("https://api.github.com/repos/gonscharovd/rftv-launcher/releases/latest")
@@ -2656,6 +2668,7 @@ class MainActivity : Activity() {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "RFTV-Launcher")
                 }
+                otaConnection.set(connection)
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
@@ -2727,9 +2740,10 @@ class MainActivity : Activity() {
                     }
                 }
             } finally {
+                otaConnection.compareAndSet(connection, null)
                 connection?.disconnect()
             }
-        }.start()
+        }
     }
 
     private fun downloadLatestAndInstall(
@@ -2746,7 +2760,7 @@ class MainActivity : Activity() {
         statusView.text = otaStatus
         progressView.progress = 0
 
-        Thread {
+        otaReleaseFuture = networkExecutor.submit {
             var connection: java.net.HttpURLConnection? = null
             try {
                 connection = (URL("https://api.github.com/repos/gonscharovd/rftv-launcher/releases/latest")
@@ -2756,6 +2770,7 @@ class MainActivity : Activity() {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "RFTV-Launcher")
                 }
+                otaConnection.set(connection)
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
@@ -2818,9 +2833,10 @@ class MainActivity : Activity() {
                     statusView.text = otaStatus
                 }
             } finally {
+                otaConnection.compareAndSet(connection, null)
                 connection?.disconnect()
             }
-        }.start()
+        }
     }
 
     private fun sha256(file: File): String {
@@ -2896,9 +2912,13 @@ class MainActivity : Activity() {
     }
 
     private fun downloadOta(address: String, expectedSha256: String, update: (Int, String) -> Unit) {
+        if (otaDownloadFuture?.isDone == false) {
+            update(otaProgress, otaStatus)
+            return
+        }
         otaStatus = "Загрузка обновления…"
         otaProgress = 0
-        Thread {
+        otaDownloadFuture = networkExecutor.submit {
             var connection: java.net.HttpURLConnection? = null
             val apk = pendingOtaApk()
             val directory = apk.parentFile ?: filesDir
@@ -2912,6 +2932,7 @@ class MainActivity : Activity() {
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "RFTV-Launcher")
                 }
+                otaConnection.set(connection)
                 connection.connect()
                 if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
                 val total = connection.contentLength
@@ -2920,6 +2941,7 @@ class MainActivity : Activity() {
                         val buffer = ByteArray(32 * 1024)
                         var received = 0L
                         while (true) {
+                            if (Thread.currentThread().isInterrupted) throw InterruptedException("OTA download cancelled")
                             val count = input.read(buffer)
                             if (count < 0) break
                             if (count == 0) continue
@@ -2952,10 +2974,11 @@ class MainActivity : Activity() {
                     update(otaProgress, otaStatus)
                 }
             } finally {
+                otaConnection.compareAndSet(connection, null)
                 connection?.disconnect()
                 handler.post { otaInProgress = false }
             }
-        }.start()
+        }
     }
 
     private fun pendingOtaApk(): File =
