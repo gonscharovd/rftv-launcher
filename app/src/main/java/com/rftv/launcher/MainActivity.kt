@@ -231,9 +231,11 @@ class MainActivity : Activity() {
     private var lightCarouselEnabledWallpapers: MutableSet<Int> = (0 until 10).toMutableSet()
     private var darkCarouselEnabledWallpapers: MutableSet<Int> = (0 until 10).toMutableSet()
     private var carouselIntervalMinutes = 5
-    private var dockWidthPercent = 76
+    private var launcherScalePercent = 100
+    private val dockWidthPercent = 76
     private var dockTileCount = 3
-    private var dockHeightDp = 74
+    private val dockHeightDp = RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT
+    private var wallpaperBitmapSelectionKey: String? = null
     private var dockReorderPackage: String? = null
     private var dockReorderOriginalOrder: List<String> = emptyList()
     private var dockReorderHint: TextView? = null
@@ -386,8 +388,10 @@ class MainActivity : Activity() {
         carouselIntervalMinutes = prefs.getInt("wallpaper_interval", 5).let { saved ->
             WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES.minByOrNull { kotlin.math.abs(it - saved) } ?: 5
         }
-        dockWidthPercent = prefs.getInt("dock_width", 76).coerceIn(65, 100)
-        dockHeightDp = prefs.getInt("dock_height", 74).coerceIn(70, 110)
+        // Legacy per-Dock dimensions remain stored for backward compatibility but are
+        // no longer read: Dock geometry is adaptive and follows the shared widget height.
+        launcherScalePercent = prefs.getInt("launcher_scale_percent", 100).coerceIn(90, 110)
+        RftvDesignSystem.setLauncherScalePercent(launcherScalePercent)
         screensaverTimeoutMinutes = prefs.getInt("screensaver_timeout_minutes", 15).coerceIn(0, 60)
         favoritePackages.addAll(prefs.getString("favorite_packages_order", "")!!.split("|").filter { it.isNotBlank() })
         hiddenPackages.addAll(prefs.getStringSet("hidden_packages", emptySet()) ?: emptySet())
@@ -707,12 +711,17 @@ class MainActivity : Activity() {
         val palette = if (dark) darkWallpapers else lightWallpapers
         val index = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, palette.lastIndex)
         val selectionKey = WallpaperImageUrls.selectionKey(dark, index)
-        if (selectionKey == lastAppliedWallpaperKey && wallpaperView.drawable != null) {
+        if (selectionKey == lastAppliedWallpaperKey &&
+            wallpaperBitmapSelectionKey == selectionKey && wallpaperView.drawable != null
+        ) {
             wallpaperView.visibility = View.VISIBLE
+            (wallpaperView.drawable as? BitmapDrawable)?.bitmap?.let(::refreshDockGlassBackdrop)
             refreshGlassBackdrop()
             return
         }
 
+        invalidateDockGlassBackdrop()
+        wallpaperBitmapSelectionKey = null
         lastAppliedWallpaperKey = selectionKey
         activeGlassBackdropKey = selectionKey
         wallpaperView.visibility = View.VISIBLE
@@ -737,6 +746,7 @@ class MainActivity : Activity() {
 
     private fun applyHomeScene(scene: SceneAsset) {
         val selectionKey = "scene:${scene.id}"
+        if (selectionKey != lastAppliedWallpaperKey) invalidateDockGlassBackdrop()
         if (loadedHomeScene?.id == scene.id) {
             lastAppliedWallpaperKey = selectionKey
             activeGlassBackdropKey = selectionKey
@@ -791,6 +801,7 @@ class MainActivity : Activity() {
         homeSceneBackgroundView?.visibility = View.VISIBLE
         homeSceneForegroundView?.visibility = if (scene.foreground != null) View.VISIBLE else View.GONE
         wallpaperView.visibility = View.GONE
+        refreshDockGlassBackdrop(scene.background)
     }
 
     private fun releaseHomeScene() {
@@ -801,6 +812,7 @@ class MainActivity : Activity() {
         homeSceneBackgroundView?.visibility = View.GONE
         homeSceneForegroundView?.visibility = View.GONE
         if (::wallpaperView.isInitialized) wallpaperView.visibility = View.VISIBLE
+        wallpaperBitmapSelectionKey = null
         loadedHomeScene?.recycle()
         loadedHomeScene = null
         activeGlassBackdropKey = null
