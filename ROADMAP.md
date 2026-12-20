@@ -1,28 +1,32 @@
 # RFTV Launcher — рабочая дорожная карта и журнал выполнения
 
-Последняя актуализация: 2026-12-18. Источник истины: GitHub, PR, CI и Releases.
+Последняя актуализация: 2026-12-20. Источник истины: GitHub, PR, CI и Releases.
 
 ## Текущее состояние
 
-- Актуальный `main`: `2023be149089ddd00194ebc6df708930bfac2e61`; PR #78 merged.
-- Последний stable Release: `v0.9.12` / versionCode 24. Владелец установил обновление 2026-12-20 и подтвердил, что интерфейс стал заметно ближе к ожидаемому. Это подтверждает установку/запуск, но не является полной физической приёмкой всех экранов и сценариев.
-- Main CI `50301676774` и Publisher `50302193681` завершились SUCCESS. Подписанный APK и все четыре Release assets сверены. APK: 9,689,327 bytes; SHA-256 `4658f6f122a64a5835cb24d4ffab4f8ba4f39e3297ae69ec439e93b2ce3e408f`. Постоянный сертификат SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Текущая feature-ветка: `ui/tv-ui-polish-v0.9.13`, создана от main. Последний source checkpoint перед синхронизацией документов: `693e0f41d579789e17120bce62241b3021fc859f`. В Home используются отдельные токены 42/16sp, исходные 88/18sp сохранены для заставки. После изменения обоев/карусели и интервала заставки восстановление Settings возвращает фокус на исходный пункт и сохраняет вертикальную позицию. PR создаётся после этой документационной синхронизации; актуальные PR number/head/CI сверять в GitHub по имени ветки. CI runs `50598476406`, `50598765508` и `50598956003` относятся к более ранним SHA и не проверяют последний focus-restore change; требуется новый CI.
-- Release target: `v0.9.13` / versionCode 25. Использовать только постоянный Release signing key.
-- Текущая задача: точечная полировка после установки v0.9.12. Владелец указал: убрать квадратные полупрозрачные углы Dock; выровнять часы/дату по верхней линии погоды и привести блок к высоте виджета; убрать заголовок и экранную кнопку Back у погоды, улучшить карточки и нижнюю границу; упростить подписи Control Center и заменить sun-like glyph на шестерёнку; исправить начальную/сброшенную обводку; восстановить управление ползунками Dock с пульта и не обрезать масштабируемые пункты настроек; заменить текстовый переключатель карусели кружком поверх обоев; перенести настройки заставки в «Внешний вид».
+- Актуальный `main`: `ae41851ab2aa72827e0cf6790b8f04c07000056a`; PR #82 merged.
+- Последний stable Release: `v0.9.13` / versionCode 25. Владелец установил обновление и подтвердил: тёмный Dock теперь выглядит правильно и прозрачно; при переходе в светлую тему проявляется цвет старого изображения. Это подтверждает физическую проверку темы/Dock, но не полную приёмку всех экранов и сценариев.
+- Main CI `50599473468` и Publisher `50599684601` завершились SUCCESS. Подписанный APK и все четыре Release assets сверены. APK: 9,689,575 bytes; SHA-256 `09e5bcc3c090bfa01d85af9c20c6ccc1012a38fd672b52afdad74a35eba7a087`. Постоянный сертификат SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Текущая feature-ветка: `design/unified-glass-scale-v0.9.14`, создана от main. Последний source checkpoint перед синхронизацией документов: `60892548a0911686e3a952550485dd030f75333c`.
+- Release target: `v0.9.14` / versionCode 26. Использовать только постоянный Release signing key.
+- Текущая задача: унифицировать стеклянные поверхности Home/Dock/Control Center/Settings. Светлая тема — нейтральное светло-серое стекло; тёмная — тот же материал в тёмно-графитовом оттенке. Исправить устаревший bitmap Dock при переключении темы. Выровнять Dock, погоду, кнопку настроек и плитки Control Center по высоте 66 design units. Удалить отдельные Dock width/height controls, сохранив адаптивную ширину; вместо них добавить общий масштаб элементов лаунчера 90–110% с шагом 5%.
+- В v0.9.14 source уже изменены палитры и обводки, идентификация активного wallpaper bitmap и обновление Dock backdrop, размеры 66 units, общий scale в design system/MainActivity/screensaver renderers, а также unit tests. Требуются source review, unit tests, Android Lint, Debug build и CI на финальном SHA.
 - TV Manager не расширять и не менять. Существующую архитектуру, пользовательские настройки, Dock/app lists, погодные источники/кэш и OTA не переписывать.
-- Не устанавливать Debug APK на ТВ. Физическую приёмку v0.9.13 фиксировать только после OTA и подтверждения владельца.
+- Не устанавливать Debug APK на ТВ. Физическую приёмку v0.9.14 фиксировать только после OTA и подтверждения владельца.
 
-## Текущая задача — UI polish v0.9.13
+## Текущая задача — unified glass and launcher scale v0.9.14
 
-1. [x] Прочитать ROADMAP.md и docs/UI_AUDIT.md полностью; сверить main, Release v0.9.12, CI и Publisher.
-2. [x] Создать feature-ветку от актуального main; подготовить versionName `0.9.13` / versionCode 25.
-3. [x] Исправить Dock clipping, верхнюю строку Home clock/weather, заголовок fullscreen weather, Control Center captions/gear, resting outlines, DPAD Dock sliders, wallpaper carousel marker и размещение настроек заставки.
-4. [x] Добавить/обновить unit tests для новых focus-outline tokens, Home clock geometry и четырёх Settings navigation glyphs.
-5. [ ] Завершить source review, исправить замечания, выполнить unit tests, Android Lint и Debug build.
-6. [ ] Открыть один PR и пройти CI на итоговом SHA; merge только при полном успехе.
-7. [ ] Проверить Main CI signed Release APK: package/versionCode/SDK/ABI/size/SHA-256/постоянный сертификат; проверить Publisher и все Release assets.
-8. [ ] После публикации владелец устанавливает v0.9.13 через OTA; затем провести физическую приёмку только перечисленных исправлений.
+1. [x] Прочитать ROADMAP.md и docs/UI_AUDIT.md полностью; сверить main, Release v0.9.13, CI и Publisher.
+2. [x] Создать feature-ветку от актуального main; подготовить versionName `0.9.14` / versionCode 26.
+3. [x] Унифицировать light/dark glass palette и resting outline opacity для Dock, Home weather, Home settings, Control Center и Settings surfaces.
+4. [x] Исправить stale Dock bitmap: очищать старую подложку при смене темы/обоев и обновлять её только bitmap активной сцены/обоев после загрузки.
+5. [x] Привести Dock, Home weather, Home settings и Control Center tiles к общей высоте 66 design units.
+6. [x] Удалить отдельные Dock width/height controls; сохранить adaptive width policy и не удалять legacy preferences. Добавить общую настройку масштаба 90/95/100/105/110%, применяемую также к заставке.
+7. [x] Добавить unit tests для glass palette, геометрии и границ масштаба.
+8. [ ] Выполнить source review, unit tests, Android Lint и Debug build; исправить найденные ошибки.
+9. [ ] Открыть один PR и пройти CI на итоговом SHA; merge только при полном успехе.
+10. [ ] Проверить Main CI signed Release APK: package/versionCode/SDK/ABI/size/SHA-256/постоянный сертификат; проверить Publisher и все Release assets.
+11. [ ] После публикации владелец устанавливает v0.9.14 через OTA; затем провести физическую приёмку темы, стекла, размеров, общего масштаба и сохранности настроек.
 
 ## Ограничения
 
@@ -45,35 +49,36 @@
 
 ## Цель текущего цикла
 
-После установки v0.9.12 владелец подтвердил улучшение общего вида и передал конкретные замечания. Текущий цикл ограничен исправлением этих пунктов в v0.9.13. Не начинать следующие продуктовые этапы до проверки этого блока на ТВ.
+Владелец установил v0.9.13 и подтвердил, что тёмный Dock выглядит правильно; в светлой теме обнаружен stale-image цвет. Текущий цикл ограничен унификацией glass palette, исправлением смены темы, общими размерами и масштабом в v0.9.14. Не начинать следующие продуктовые этапы до проверки этого блока на ТВ.
 
 ## План работ — актуальная очередь
 
 Статусы: `TODO` — не начато; `IN PROGRESS` — выполняется; `BLOCKED` — нужен внешний ввод/физический тест; `DONE` — завершено с доказательством.
 
-### 1. UI polish v0.9.13 — IN PROGRESS
+### 1. Unified glass and launcher scale v0.9.14 — IN PROGRESS
 
-1. [x] Убрать прямоугольные translucent углы Dock через clipping к округлому outline.
-2. [x] Перенести часы/дату в верхний ряд с погодой; согласовать высоту 66 units и типографику 42/16sp.
-3. [x] Убрать header и экранный Back у fullscreen weather; оставить пультовый Back, улучшить высоту карточек и нижний inset.
-4. [x] Упростить Control Center: Screensaver без subtitle, Settings с шестерёнкой и двухстрочным названием; выровнять resting/focused stroke.
-5. [x] Исправить DPAD_LEFT/RIGHT у SeekBar Dock, показывать текущее значение при изменении.
-6. [x] Убрать обрезание focus scale в Settings scroll containers.
-7. [x] Заменить текстовый carousel toggle на круглый индикатор на фото; сохранить отдельное действие выбора активных обоев.
-8. [x] Перенести timeout/Dream Service настройки заставки в Appearance; оставить четыре раздела настроек и обновить glyph mapping.
-9. [ ] Завершить source tests, lint, Debug build, source review и CI; затем merge и Release gate v0.9.13.
+1. [x] Унифицировать light/dark glass surfaces для Dock, Home weather/settings, Control Center, weather cards и Settings shell.
+2. [x] Выровнять resting outline opacity и сделать светлую палитру нейтрально-серой, тёмную — графитовой.
+3. [x] Исправить stale Dock bitmap при смене темы/обоев; использовать только bitmap текущей сцены или выбранных обоев после загрузки.
+4. [x] Согласовать высоту Dock, Home weather, Home settings и Control Center tiles на 66 design units.
+5. [x] Убрать отдельные Dock width/height controls; сохранить адаптивную ширину и старые preference keys без удаления.
+6. [x] Добавить общий persisted launcher scale 90/95/100/105/110%, применяемый к MainActivity и обоим рендерам заставки.
+7. [x] Добавить unit tests для glass palette, геометрии и границ масштаба.
+8. [ ] Завершить source review, unit tests, Android Lint и Debug build; исправить найденные ошибки.
+9. [ ] Открыть один PR и пройти CI на итоговом SHA; merge только при полном успехе.
+10. [ ] Выполнить Release gate v0.9.14: signed APK, постоянный сертификат, Publisher и все четыре assets.
 
-### 2. Физическая приёмка v0.9.13 — BLOCKED до OTA
+### 2. Физическая приёмка v0.9.14 — BLOCKED до OTA
 
-После стабильного Release проверить на ТВ: Dock углы; положение/высоту часов и погоды; fullscreen weather без header/Back button и с полной нижней границей; Control Center glyphs/подписи/обводки; ползунки Dock влево/вправо с пульта; focus scale в настройках; кружок карусели и выбор обоев; настройки заставки внутри Appearance; DPAD/OK/Back и сохранность настроек.
+После стабильного Release проверить на ТВ: светлую/тёмную тему и отсутствие старого изображения в Dock; единый стеклянный материал у Dock, погоды, кнопки/плитки настроек и weather cards; одинаковую высоту 66; масштаб 90–110% и сохранность выбора; DPAD/OK/Back и заставку. v0.9.13 установлен, но его полная приёмка также не заявляется.
 
 ### 3. Дальнейшие этапы — TODO, строго после приёмки
 
-После подтверждения предыдущего этапа отдельно провести полный визуальный аудит всех экранов, затем аудит DPAD/OK/Back с картой переходов, отдельную приёмку заставки и проверку меню/функций. TV Manager не расширять до завершения этих этапов. Не переходить дальше до завершения текущего.
+После подтверждения v0.9.14 отдельно провести полный визуальный аудит всех экранов, затем аудит DPAD/OK/Back с картой переходов, отдельную приёмку заставки и проверку меню/функций. TV Manager не расширять до завершения этих этапов. Не переходить дальше до завершения текущего.
 
 ### 4. Минимальный Release gate
 
-- Следующий versionCode — строго выше 24; целевой versionCode v0.9.13 — 25.
+- Следующий versionCode — строго выше 25; целевой versionCode v0.9.14 — 26.
 - Использовать только постоянный Release signing key; ожидаемый сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Проверить package, versionName/versionCode, min/target SDK, ABI, размер, SHA-256, подпись и соответствие GitHub Release asset проверенному APK.
 - Один раз выполнить обязательные CI jobs для конкретного SHA; при успехе не повторять их без изменения исходников или конкретной причины.
@@ -111,13 +116,23 @@
 
 ## Журнал выполнения
 
-### 2026-12-20 — Post-v0.9.12 UI polish — IMPLEMENTATION IN PROGRESS
-- Owner installed stable v0.9.12 and reported the overall appearance is substantially closer to usable. This is installation/initial feedback, not full physical acceptance of every feature.
+### 2026-12-20 — Post-v0.9.12 UI polish — RELEASED v0.9.13
+- Owner installed stable v0.9.12 and reported the overall appearance was substantially closer to usable.
 - Baseline main `2023be149089ddd00194ebc6df708930bfac2e61`; stable v0.9.12/versionCode 24. Main CI `50301676774` SUCCESS; Publisher `50302193681` SUCCESS; APK/4 assets/persistent signing certificate verified.
-- Created feature branch `ui/tv-ui-polish-v0.9.13` from main. Initial Android CI `50598476406` passed on earlier head `2cda1dcb68b379b1393ca86f60d7a1f1e48a4705`; run `50598765508` was started on a later pre-token-split head. A source review separated Home clock/date tokens from the screensaver's original 88/18sp tokens and added explicit independence assertions. A final navigation polish preserves focus and vertical scroll position after wallpaper carousel/selection and screensaver interval changes. Latest source checkpoint before this docs sync: `693e0f41d579789e17120bce62241b3021fc859f`; final CI is still required.
-- Implemented: rounded Dock outline clipping; Home clock/date in shared 66-unit top row with weather (42sp/16sp); weather header hidden and bottom scroll inset improved; Control Center Screensaver subtitle removed, Settings title split over two lines and gear glyph redrawn; resting outlines made consistent before/after focus; SeekBar LEFT/RIGHT routed before Settings navigation shortcuts with live value labels; settings scroll containers made focus-scale tolerant; carousel membership represented by a circle on the wallpaper image; Screensaver timeout/Dream Service settings moved into Appearance; Settings nav reduced to four entries with updated glyph mapping.
-- Unit tests updated for outline alpha/clock geometry and four navigation glyphs. Source tests, lint, build and CI are not yet reported as passed. Physical v0.9.13 acceptance is pending a future stable OTA and owner feedback.
+- Created feature branch `ui/tv-ui-polish-v0.9.13`. PR #82 merged; main HEAD `ae41851ab2aa72827e0cf6790b8f04c07000056a`. PR CI passed; Main CI `50599473468` SUCCESS and Publisher `50599684601` SUCCESS.
+- Stable v0.9.13/versionCode 25: APK 9,689,575 bytes; SHA-256 `09e5bcc3c090bfa01d85af9c20c6ccc1012a38fd672b52afdad74a35eba7a087`; permanent signing certificate matched; all four assets verified.
+- Implemented: rounded Dock outline clipping; Home clock/date in shared 66-unit top row with weather (42sp/16sp); weather header hidden and bottom scroll inset improved; Control Center Screensaver subtitle removed, Settings title split over two lines and gear glyph redrawn; resting outlines made consistent before/after focus; SeekBar LEFT/RIGHT routed before Settings navigation shortcuts; settings scroll containers made focus-scale tolerant; carousel membership represented by a circle on the wallpaper image; Screensaver timeout/Dream Service settings moved into Appearance; Settings nav reduced to four entries with updated glyph mapping.
+- Owner installed v0.9.13 and confirmed dark Dock appearance; switching to light theme showed stale wallpaper image colors. This is partial physical feedback, not full acceptance.
 - TV Manager and user data/settings outside the named UI controls were not changed.
+
+### 2026-12-20 — Unified glass and launcher scale — SOURCE IMPLEMENTATION IN PROGRESS
+- Feature branch `design/unified-glass-scale-v0.9.14` created from main `ae41851ab2aa72827e0cf6790b8f04c07000056a`.
+- Last source checkpoint before docs sync: `60892548a0911686e3a952550485dd030f75333c`; target v0.9.14/versionCode 26.
+- Unified neutral light-gray glass and graphite dark surfaces; aligned Dock/weather/settings/Control Center tile heights to 66 units; common resting outline alpha; light Dock tint is neutral.
+- Fixed stale Dock image path: track active wallpaper key, clear old blur on theme/scene changes, refresh from exact loaded bitmap and reject stale async generations.
+- Removed Dock-only width/height controls while retaining adaptive Dock width and leaving legacy preferences untouched. Added persisted 90–110% global scale in 5% steps, applied to MainActivity, ScreensaverActivity and DreamService.
+- Unit tests added for glass palette, shared geometry and scale bounds. Source review, unit tests, lint, Debug build and CI remain pending. No Release published; no physical v0.9.14 validation.
+- TV Manager, app lists, wallpaper providers/cache and OTA implementation remain unchanged.
 
 
 ### 2026-12-18 — Safe dead-code cleanup — CHECKS PASSED / AWAITING MERGE

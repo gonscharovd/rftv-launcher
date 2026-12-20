@@ -95,7 +95,7 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_TILE_HEIGHT in 64..88)
         assertEquals(293, RftvDesignSystem.Size.CONTROL_CENTER_PANEL_WIDTH)
         assertEquals(11, RftvDesignSystem.Spacing.CONTROL_CENTER_COLUMN_GAP)
-        assertEquals(64, RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)
+        assertEquals(66, RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT)
         assertEquals(28, RftvDesignSystem.Size.CONTROL_CENTER_TILE_ICON_SIZE)
         assertEquals(8, RftvDesignSystem.Size.CONTROL_CENTER_TILE_BOTTOM_GAP)
         assertTrue(RftvDesignSystem.Size.CONTROL_CENTER_FOCUS_SCALE > 1f)
@@ -113,17 +113,17 @@ class RftvDesignSystemTest {
         val restingInteractive = RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_TOP
         val focusedInteractive = RftvDesignSystem.ColorTokens.INTERACTIVE_FOCUSED_TOP
 
-        assertEquals(0x3A, restingDock ushr 24 and 0xFF)
+        assertEquals(0xAA, restingDock ushr 24 and 0xFF)
         assertTrue((focusedDock ushr 24 and 0xFF) > (restingDock ushr 24 and 0xFF))
         assertTrue((restingInteractive ushr 24 and 0xFF) < (focusedInteractive ushr 24 and 0xFF))
         assertEquals(23, RftvDesignSystem.Radius.DOCK_SURFACE)
         assertEquals(12, RftvDesignSystem.Radius.SETTINGS_HINT)
         assertEquals(7, RftvDesignSystem.Radius.SETTINGS_NAV_ICON)
-        assertEquals(0x66, RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF)
-        assertEquals(0x8A, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_DARK ushr 24 and 0xFF)
-        assertEquals(0x9A, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
+        assertEquals(0x86, RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF)
+        assertEquals(0x86, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_DARK ushr 24 and 0xFF)
+        assertEquals(0x80, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
         assertEquals(0x86, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK ushr 24 and 0xFF)
-        assertEquals(0x88, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
+        assertEquals(0x80, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
         assertEquals(0x42, RftvDesignSystem.ColorTokens.SETTINGS_HINT_STROKE ushr 24 and 0xFF)
         assertEquals(0x48, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP ushr 24 and 0xFF)
         assertEquals(0x20, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE ushr 24 and 0xFF)
@@ -189,12 +189,64 @@ class RftvDesignSystemTest {
     }
 
     @Test
+    fun sharedGlassPaletteAndWidgetGeometryStayConsistentAcrossThemes() {
+        assertEquals(
+            RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_DARK_RESTING_FILL ushr 24 and 0xFF
+        )
+        assertEquals(
+            RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_LIGHT_RESTING_FILL ushr 24 and 0xFF
+        )
+        assertEquals(
+            RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_START ushr 24 and 0xFF
+        )
+        assertEquals(
+            RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START ushr 24 and 0xFF
+        )
+        assertEquals(
+            RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_DARK_RESTING_STROKE_ALPHA
+        )
+        assertEquals(
+            RftvDesignSystem.ColorTokens.LIGHT_DOCK_STROKE ushr 24 and 0xFF,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_LIGHT_RESTING_STROKE_ALPHA
+        )
+        assertEquals(
+            RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT,
+            RftvDesignSystem.Size.CONTROL_CENTER_COMPACT_TILE_HEIGHT
+        )
+        assertEquals(66, RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)
+        assertEquals(0xA8, RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF)
+        assertTrue(
+            (RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF) in 150..190
+        )
+    }
+
+    @Test
+    fun launcherScaleIsBoundedAndUsesPercentageSteps() {
+        assertEquals(0.9f, RftvDesignSystem.launcherScaleFactor(90), 0.001f)
+        assertEquals(1f, RftvDesignSystem.launcherScaleFactor(100), 0.001f)
+        assertEquals(1.1f, RftvDesignSystem.launcherScaleFactor(110), 0.001f)
+        assertEquals(0.9f, RftvDesignSystem.launcherScaleFactor(0), 0.001f)
+        assertEquals(1.1f, RftvDesignSystem.launcherScaleFactor(200), 0.001f)
+
+        RftvDesignSystem.setLauncherScalePercent(200)
+        assertEquals(110, RftvDesignSystem.launcherScalePercent())
+        RftvDesignSystem.setLauncherScalePercent(0)
+        assertEquals(90, RftvDesignSystem.launcherScalePercent())
+        RftvDesignSystem.setLauncherScalePercent(100)
+    }
+
+    @Test
     fun lightPaletteProvidesInkTypographyAndPorcelainGlassSurfaces() {
         assertEquals(0xFF182330.toInt(), RftvDesignSystem.primaryText(false))
         assertEquals(0xFF526171.toInt(), RftvDesignSystem.secondaryText(false))
         assertEquals(0xFF526171.toInt(), RftvDesignSystem.labelOnGlass(false))
         assertNotEquals(RftvDesignSystem.ColorTokens.LIGHT_TEXT_PRIMARY, RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE)
-        assertTrue((RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE ushr 24 and 0xFF) >= 220)
+        assertTrue((RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE ushr 24 and 0xFF) >= 210)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF) >= 150)
         assertTrue(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED != RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_GLASS_STROKE ushr 24 and 0xFF) >= 80)

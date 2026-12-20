@@ -231,9 +231,11 @@ class MainActivity : Activity() {
     private var lightCarouselEnabledWallpapers: MutableSet<Int> = (0 until 10).toMutableSet()
     private var darkCarouselEnabledWallpapers: MutableSet<Int> = (0 until 10).toMutableSet()
     private var carouselIntervalMinutes = 5
-    private var dockWidthPercent = 76
+    private var launcherScalePercent = 100
+    private val dockWidthPercent = 76
     private var dockTileCount = 3
-    private var dockHeightDp = 74
+    private val dockHeightDp = RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT
+    private var wallpaperBitmapSelectionKey: String? = null
     private var dockReorderPackage: String? = null
     private var dockReorderOriginalOrder: List<String> = emptyList()
     private var dockReorderHint: TextView? = null
@@ -386,8 +388,10 @@ class MainActivity : Activity() {
         carouselIntervalMinutes = prefs.getInt("wallpaper_interval", 5).let { saved ->
             WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES.minByOrNull { kotlin.math.abs(it - saved) } ?: 5
         }
-        dockWidthPercent = prefs.getInt("dock_width", 76).coerceIn(65, 100)
-        dockHeightDp = prefs.getInt("dock_height", 74).coerceIn(70, 110)
+        // Legacy per-Dock dimensions remain stored for backward compatibility but are
+        // no longer read: Dock geometry is adaptive and follows the shared widget height.
+        launcherScalePercent = prefs.getInt("launcher_scale_percent", 100).coerceIn(90, 110)
+        RftvDesignSystem.setLauncherScalePercent(launcherScalePercent)
         screensaverTimeoutMinutes = prefs.getInt("screensaver_timeout_minutes", 15).coerceIn(0, 60)
         favoritePackages.addAll(prefs.getString("favorite_packages_order", "")!!.split("|").filter { it.isNotBlank() })
         hiddenPackages.addAll(prefs.getStringSet("hidden_packages", emptySet()) ?: emptySet())
@@ -680,6 +684,35 @@ class MainActivity : Activity() {
         return hour >= 19 || hour < 7
     }
 
+    private fun refreshHomeThemeSurfaces() {
+        val dark = isDarkTheme()
+        if (::dock.isInitialized) {
+            val dockMaterial = RftvDesignSystem.dockSurface(this, dark)
+            dock.background = dockMaterial
+            if (dock.childCount > 1) {
+                dock.getChildAt(1).setBackgroundColor(
+                    if (dark) RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT
+                    else RftvDesignSystem.ColorTokens.LIGHT_DOCK_BACKDROP_TINT
+                )
+            }
+            if (dock.childCount > 2) dock.getChildAt(2).background = dockMaterial
+        }
+        val colors = RftvDesignSystem.homeWeatherPillColors(dark)
+        root.findViewWithTag<View>("rftv-home-weather-pill")?.background =
+            RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
+        if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(colors.restingText)
+        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(colors.restingText)
+        root.findViewWithTag<TextView>("rftv-control-center-trigger")?.let { button ->
+            button.background = RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
+            button.setTextColor(colors.restingText)
+        }
+        dockTooltip?.let { tooltip ->
+            val tooltipColors = RftvDesignSystem.dockTooltipColors(dark)
+            tooltip.background = DockTooltipDrawable(this, 0f, tooltipColors)
+            tooltip.setTextColor(tooltipColors.text)
+        }
+    }
+
     private fun currentWallpaper(): IntArray {
         val list = if (isDarkTheme()) darkWallpapers else lightWallpapers
         val index = if (isDarkTheme()) wallpaperDark else wallpaperLight
@@ -707,12 +740,17 @@ class MainActivity : Activity() {
         val palette = if (dark) darkWallpapers else lightWallpapers
         val index = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, palette.lastIndex)
         val selectionKey = WallpaperImageUrls.selectionKey(dark, index)
-        if (selectionKey == lastAppliedWallpaperKey && wallpaperView.drawable != null) {
+        if (wallpaperBitmapSelectionKey == selectionKey && wallpaperView.drawable != null) {
+            lastAppliedWallpaperKey = selectionKey
+            activeGlassBackdropKey = selectionKey
             wallpaperView.visibility = View.VISIBLE
+            (wallpaperView.drawable as? BitmapDrawable)?.bitmap?.let(::refreshDockGlassBackdrop)
             refreshGlassBackdrop()
             return
         }
 
+        invalidateDockGlassBackdrop()
+        wallpaperBitmapSelectionKey = null
         lastAppliedWallpaperKey = selectionKey
         activeGlassBackdropKey = selectionKey
         wallpaperView.visibility = View.VISIBLE
@@ -737,6 +775,7 @@ class MainActivity : Activity() {
 
     private fun applyHomeScene(scene: SceneAsset) {
         val selectionKey = "scene:${scene.id}"
+        if (selectionKey != lastAppliedWallpaperKey) invalidateDockGlassBackdrop()
         if (loadedHomeScene?.id == scene.id) {
             lastAppliedWallpaperKey = selectionKey
             activeGlassBackdropKey = selectionKey
@@ -791,6 +830,7 @@ class MainActivity : Activity() {
         homeSceneBackgroundView?.visibility = View.VISIBLE
         homeSceneForegroundView?.visibility = if (scene.foreground != null) View.VISIBLE else View.GONE
         wallpaperView.visibility = View.GONE
+        refreshDockGlassBackdrop(scene.background)
     }
 
     private fun releaseHomeScene() {
@@ -837,7 +877,9 @@ class MainActivity : Activity() {
         val safeIndex = index.coerceIn(0, photos.lastIndex)
         val photo = photos[safeIndex]
         val tag = WallpaperImageUrls.cacheKey(dark, safeIndex, thumbnail)
-        if (target.tag == tag && target.drawable != null) return
+        if (target.tag == tag && target.drawable != null &&
+            (target !== wallpaperView || wallpaperBitmapSelectionKey == WallpaperImageUrls.selectionKey(dark, safeIndex))
+        ) return
         // Keep the currently visible wallpaper until the next cached/downloaded
         // image is ready. This avoids a blank frame when the user changes photos.
         target.tag = tag
@@ -945,7 +987,11 @@ class MainActivity : Activity() {
                         target.setImageBitmap(bitmap)
                     }
                     target.contentDescription = "${photo.title} — ${photo.author}"
-                    if (target === wallpaperView) refreshGlassBackdrop()
+                    if (target === wallpaperView) {
+                        wallpaperBitmapSelectionKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
+                        if (page == "home") refreshDockGlassBackdrop(bitmap)
+                        refreshGlassBackdrop()
+                    }
                 } else if (failure) {
                     wallpaperFailedKeys.add(tag)
                     target.contentDescription = "Не удалось загрузить обои: ${photo.title}"
@@ -1061,12 +1107,11 @@ class MainActivity : Activity() {
         activeGlassBackdropView = null
         activeGlassBackdropKey = null
         homeHeroBackdropView = null
+        invalidateDockGlassBackdrop()
         homeDockBackdropView = null
         homeSceneBackgroundView = null
         homeSceneForegroundView = null
-        dockBackdropGeneration++
-        dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
-        dockGlassBackdropBitmap = null
+        wallpaperBitmapSelectionKey = null
         dockTooltip = null
         settingsNavigationActive = false
         settingsHubVisible = false
@@ -1120,16 +1165,15 @@ class MainActivity : Activity() {
 
         val weatherPillColors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
         val weatherIcon = RftvControlIconView(this, "weather").apply {
+            tag = "rftv-home-weather-icon"
             setTint(weatherPillColors.restingText)
         }
         val weatherPill = LinearLayout(this).apply {
+            tag = "rftv-home-weather-pill"
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = RftvDesignSystem.surface(
-                this@MainActivity,
-                weatherPillColors.restingFill,
-                RftvDesignSystem.Radius.BUTTON,
-                weatherPillColors.restingStrokeAlpha
+            background = RftvDesignSystem.homeActionSurface(
+                this@MainActivity, focused = false, dark = isDarkTheme()
             )
             setPadding(dp(18), dp(8), dp(22), dp(8))
             isFocusable = true
@@ -1139,11 +1183,8 @@ class MainActivity : Activity() {
             setOnClickListener { showWeather() }
             setOnFocusChangeListener { view, focused ->
                 val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
-                view.background = RftvDesignSystem.surface(
-                    this@MainActivity,
-                    if (focused) colors.focusedFill else colors.restingFill,
-                    RftvDesignSystem.Radius.BUTTON,
-                    if (focused) colors.focusedStrokeAlpha else colors.restingStrokeAlpha
+                view.background = RftvDesignSystem.homeActionSurface(
+                    this@MainActivity, focused, isDarkTheme()
                 )
                 val textColor = if (focused) colors.focusedText else colors.restingText
                 homeWeatherText.setTextColor(textColor)
@@ -1168,9 +1209,10 @@ class MainActivity : Activity() {
         top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)).apply {
             rightMargin = dp(12)
         })
-        top.addView(glassButton("⚙") { showControlCenter() }.apply {
+        top.addView(homeGlassActionButton("⚙") { showControlCenter() }.apply {
             tag = "rftv-control-center-trigger"
-        }, LinearLayout.LayoutParams(dp(60), dp(60)))
+        }, LinearLayout.LayoutParams(dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT),
+            dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)))
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         // Compact iOS-inspired clock lockup: light system sans-serif, with weekday/date
@@ -1241,7 +1283,10 @@ class MainActivity : Activity() {
         dock.addView(homeDockBackdropView, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
             // Keep the photographic blur visible; the final glass layer supplies tint and rim.
-            setBackgroundColor(RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT)
+            setBackgroundColor(
+                if (isDarkTheme()) RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT
+                else RftvDesignSystem.ColorTokens.LIGHT_DOCK_BACKDROP_TINT
+            )
             isFocusable = false
         }, FrameLayout.LayoutParams(-1, -1))
         dock.addView(View(this).apply {
@@ -1346,8 +1391,8 @@ class MainActivity : Activity() {
         val tileWidth = dp(RftvDesignSystem.Size.DOCK_TILE_WIDTH)
         val tileHeight = dp(dockHeightDp)
         val iconSizeDp = minOf(
-            RftvDesignSystem.Size.DOCK_TILE_SIZE,
-            (dockHeightDp - 28).coerceAtLeast(36)
+            48,
+            (dockHeightDp - 18).coerceAtLeast(36)
         )
         val iconSize = dp(iconSizeDp)
         val tileGap = dp(RftvDesignSystem.Spacing.DOCK_TILE_GAP)
@@ -2072,6 +2117,7 @@ class MainActivity : Activity() {
             themeMode = (themeMode + 1) % 3
             prefs.edit().putInt("theme_mode", themeMode).apply()
             applyWallpaper()
+            refreshHomeThemeSurfaces()
             showControlCenter()
         }
         val ramInfo = readRamUsage()
@@ -3153,6 +3199,49 @@ class MainActivity : Activity() {
         }
         body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
 
+        body.addView(sectionLabel("МАСШТАБ ЭЛЕМЕНТОВ ЛАУНЧЕРА"))
+        val scaleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+        }
+        listOf(90, 95, 100, 105, 110).forEach { percent ->
+            val selected = launcherScalePercent == percent
+            val chip = TextView(this).apply {
+                text = if (selected) "✓ $percent%" else "$percent%"
+                textSize = sp(RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                tag = "launcher-scale-$percent"
+                background = RftvDesignSystem.interactiveSurface(
+                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                )
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused || launcherScalePercent == percent,
+                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                    )
+                }
+                setOnClickListener {
+                    launcherScalePercent = percent
+                    RftvDesignSystem.setLauncherScalePercent(percent)
+                    prefs.edit().putInt("launcher_scale_percent", percent).apply()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "launcher-scale-$percent"
+                    showLauncherSettings()
+                }
+            }
+            scaleRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (percent > 90) leftMargin = dp(6)
+            })
+        }
+        body.addView(scaleRow, LinearLayout.LayoutParams(-1, dp(54)))
+
         body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size} · ${lightCarouselEnabledWallpapers.size} в карусели"))
         body.addView(wallpaperPicker(false))
         body.addView(glassButton(if (lightCarousel) "Дневная карусель: ВКЛ" else "Дневная карусель: ВЫКЛ") {
@@ -3212,24 +3301,6 @@ class MainActivity : Activity() {
             })
         }
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
-
-        body.addView(sectionLabel("ПАНЕЛЬ DOCK"))
-        val dockWidthLabel = sectionLabel("ШИРИНА DOCK · $dockWidthPercent%")
-        body.addView(dockWidthLabel)
-        body.addView(settingSlider(65, 100, dockWidthPercent) { value ->
-            dockWidthPercent = value
-            dockWidthLabel.text = "ШИРИНА DOCK · $value%"
-            prefs.edit().putInt("dock_width", value).apply()
-            updateDockSize()
-        })
-        val dockHeightLabel = sectionLabel("ВЫСОТА DOCK · $dockHeightDp dp")
-        body.addView(dockHeightLabel)
-        body.addView(settingSlider(70, 110, dockHeightDp) { value ->
-            dockHeightDp = value
-            dockHeightLabel.text = "ВЫСОТА DOCK · $value dp"
-            prefs.edit().putInt("dock_height", value).apply()
-            updateDockSize()
-        })
 
         body.addView(sectionLabel("ЗАСТАВКА"))
         body.addView(sectionLabel("АВТОЗАПУСК ПОСЛЕ БЕЗДЕЙСТВИЯ"))
@@ -3422,21 +3493,6 @@ class MainActivity : Activity() {
         }
         picker.addView(row)
         return picker
-    }
-
-    private fun updateDockSize() {
-        if (!::dock.isInitialized) return
-        val params = dock.layoutParams as FrameLayout.LayoutParams
-        params.width = calculateDockWidthPx(dockTileCount)
-        params.height = dp(dockHeightDp)
-        dock.layoutParams = params
-        dock.post { refreshDockGlassBackdrop() }
-        dockTooltip?.let { tooltip ->
-            (tooltip.layoutParams as? FrameLayout.LayoutParams)?.let { tooltipParams ->
-                tooltipParams.bottomMargin = dp(dockHeightDp + RftvDesignSystem.Spacing.DOCK_BOTTOM_INSET + 5)
-                tooltip.layoutParams = tooltipParams
-            }
-        }
     }
 
     private fun showTvManager() {
@@ -4778,13 +4834,30 @@ class MainActivity : Activity() {
      * Crops the exact wallpaper region behind the Dock, downsamples it before blur,
      * and reuses the same GlassBackdrop radius/passes as the other frosted surfaces.
      */
-    private fun refreshDockGlassBackdrop(
-        source: Bitmap? = (wallpaperView.drawable as? BitmapDrawable)?.bitmap
-    ) {
+    private fun currentHomeBackdropBitmap(): Bitmap? {
+        val selectionKey = activeGlassBackdropKey ?: lastAppliedWallpaperKey ?: return null
+        if (selectionKey.startsWith("scene:")) {
+            return loadedHomeScene?.takeIf { selectionKey == "scene:${it.id}" }?.background
+        }
+        if (wallpaperBitmapSelectionKey != selectionKey) return null
+        return (wallpaperView.drawable as? BitmapDrawable)?.bitmap
+    }
+
+    private fun invalidateDockGlassBackdrop() {
+        dockBackdropGeneration++
+        homeDockBackdropView?.setImageDrawable(null)
+        dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
+        dockGlassBackdropBitmap = null
+    }
+
+    private fun refreshDockGlassBackdrop(source: Bitmap? = currentHomeBackdropBitmap()) {
         val target = homeDockBackdropView ?: return
-        if (source == null || source.isRecycled || !::dock.isInitialized) return
+        if (source == null || source.isRecycled || !::dock.isInitialized) {
+            invalidateDockGlassBackdrop()
+            return
+        }
         if (dock.width <= 0 || dock.height <= 0 || root.width <= 0 || root.height <= 0) {
-            dock.post { refreshDockGlassBackdrop() }
+            dock.post { refreshDockGlassBackdrop(source) }
             return
         }
         val dockLocation = IntArray(2)
@@ -5011,6 +5084,32 @@ class MainActivity : Activity() {
             maxLines = 1
         })
         return tile
+    }
+
+    private fun homeGlassActionButton(label: String, action: () -> Unit): TextView {
+        val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
+        return TextView(this).apply {
+            text = label
+            textSize = sp(21f)
+            gravity = Gravity.CENTER
+            setTextColor(colors.restingText)
+            background = RftvDesignSystem.homeActionSurface(
+                this@MainActivity, focused = false, dark = isDarkTheme()
+            )
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { action() }
+            setOnFocusChangeListener { view, focused ->
+                val state = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
+                view.background = RftvDesignSystem.homeActionSurface(
+                    this@MainActivity, focused, isDarkTheme()
+                )
+                (view as TextView).setTextColor(if (focused) state.focusedText else state.restingText)
+                RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+            }
+        }
     }
 
     private fun glassButton(label: String, action: () -> Unit): TextView {

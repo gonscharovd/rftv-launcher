@@ -61,6 +61,9 @@ class RftvDreamService : DreamService() {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        RftvDesignSystem.setLauncherScalePercent(
+            getSharedPreferences("rftv_preferences", MODE_PRIVATE).getInt("launcher_scale_percent", 100)
+        )
         sessionAcquired = ScreensaverSession.tryAcquire()
         if (!sessionAcquired) {
             finish()
