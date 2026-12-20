@@ -37,6 +37,7 @@ class ScreensaverActivity : Activity() {
     private var wallpaperFuture: Future<*>? = null
     private val pendingWallpaperLock = Any()
     private val pendingWallpaperBitmaps = PendingResourceRegistry<Bitmap>()
+    private val wallpaperRequestGeneration = RequestGeneration()
     private lateinit var clock: TextView
     private lateinit var date: TextView
     private lateinit var rates: TextView
@@ -44,7 +45,7 @@ class ScreensaverActivity : Activity() {
     private lateinit var russiaList: LinearLayout
     private lateinit var worldList: LinearLayout
     private lateinit var wallpaper: ImageView
-    private var alive = false
+    @Volatile private var alive = false
     private var sessionAcquired = false
 
     private val tick = object : Runnable {
@@ -98,6 +99,7 @@ class ScreensaverActivity : Activity() {
     override fun onPause() {
         alive = false
         dashboardRequestGeneration.invalidate()
+        wallpaperRequestGeneration.invalidate()
         dashboardFuture?.cancel(true)
         dashboardFuture = null
         wallpaperFuture?.cancel(true)
@@ -111,6 +113,7 @@ class ScreensaverActivity : Activity() {
     override fun onDestroy() {
         alive = false
         dashboardRequestGeneration.invalidate()
+        wallpaperRequestGeneration.invalidate()
         handler.removeCallbacksAndMessages(null)
         dashboardFuture?.cancel(true)
         wallpaperFuture?.cancel(true)
@@ -330,6 +333,7 @@ class ScreensaverActivity : Activity() {
             else -> null
         } ?: return
 
+        val generation = wallpaperRequestGeneration.next()
         wallpaperFuture = io.submit {
             val source = try {
                 BitmapFactory.decodeFile(selected.absolutePath, BitmapFactory.Options().apply {
@@ -343,13 +347,13 @@ class ScreensaverActivity : Activity() {
                 } catch (_: Exception) { null }
             }
             source?.recycle()
-            if (Thread.currentThread().isInterrupted) {
+            if (Thread.currentThread().isInterrupted || !wallpaperRequestGeneration.isCurrent(generation)) {
                 blurred?.takeIf { !it.isRecycled }?.recycle()
                 return@submit
             }
             val resources = listOfNotNull(blurred)
             synchronized(pendingWallpaperLock) {
-                if (!alive || isFinishing) {
+                if (!alive || isFinishing || !wallpaperRequestGeneration.isCurrent(generation)) {
                     resources.forEach { if (!it.isRecycled) it.recycle() }
                     return@submit
                 }
@@ -365,7 +369,7 @@ class ScreensaverActivity : Activity() {
                         pendingWallpaperBitmaps.takeAll(resources)
                     }
                     if (!ownsBitmap) return@post
-                    if (alive && !isFinishing && blurred != null) wallpaper.setImageBitmap(blurred)
+                    if (alive && !isFinishing && wallpaperRequestGeneration.isCurrent(generation) && blurred != null) wallpaper.setImageBitmap(blurred)
                     else resources.forEach { if (!it.isRecycled) it.recycle() }
                 }
                 if (!posted && resources.isNotEmpty() &&
