@@ -339,10 +339,9 @@ class RftvDreamService : DreamService() {
                 return
             }
             val resources = listOfNotNull(bitmap)
-            if (resources.isNotEmpty() && !pendingWallpaperBitmaps.registerAll(resources)) {
-                resources.forEach { if (!it.isRecycled) it.recycle() }
-                return
-            }
+            // A failed registration means another delivery already owns this identity.
+            // Leave it to that owner rather than recycling a resource it may still use.
+            if (resources.isNotEmpty() && !pendingWallpaperBitmaps.registerAll(resources)) return
             val posted = handler.post {
                 val ownsBitmap = resources.isEmpty() || synchronized(pendingWallpaperLock) {
                     pendingWallpaperBitmaps.takeAll(resources)
