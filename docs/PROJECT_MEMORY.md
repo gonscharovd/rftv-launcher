@@ -15,7 +15,7 @@
 - [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionName `0.9.15`, versionCode `27`, stable (not draft/prerelease).
 - APK size: 9,695,883 bytes; APK SHA-256: `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; v2 signature valid; no native libraries (ABI-independent).
-- PR #85 CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50607167693` and docs PR #86 CI `50606696857` succeeded.
+- PR #85 CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735`, Publisher `50607167693`, docs PR #86 CI `50606696857`, docs PR #87 CI `50611486101` and Main CI after PR #87 `50612898179` succeeded.
 - Physical acceptance on Sber SDX-50U4123B is pending; owner has paused OTA installation/testing.
 
 ## Merged design improvements through v0.9.15
