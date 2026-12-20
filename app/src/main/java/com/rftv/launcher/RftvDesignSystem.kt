@@ -62,8 +62,6 @@ internal object RftvDesignSystem {
         const val LIGHT_SETTINGS_SHELL_END = 0xDCE2E7ED.toInt()
         const val LIGHT_SETTINGS_SIDEBAR_START = 0xD0E3E8ED.toInt()
         const val LIGHT_SETTINGS_SIDEBAR_END = 0xC2D9E0E7.toInt()
-        const val LIGHT_SETTINGS_HINT_SURFACE = 0xC8E5E9EE.toInt()
-        const val LIGHT_SETTINGS_HINT_STROKE = 0x668294A6
         const val LIGHT_CARD_SURFACE_START = 0xD4E7ECF1.toInt()
         const val LIGHT_CARD_SURFACE_END = 0xC8DDE4EB.toInt()
         const val LIGHT_CARD_SURFACE_STROKE = 0x668294A6
@@ -104,8 +102,6 @@ internal object RftvDesignSystem {
         const val SETTINGS_SHELL_END = 0xA5161924.toInt()
         const val SETTINGS_SIDEBAR_START = 0x8012141E.toInt()
         const val SETTINGS_SIDEBAR_END = 0x6C0E1018.toInt()
-        const val SETTINGS_HINT_SURFACE = 0xA816161F.toInt()
-        const val SETTINGS_HINT_STROKE = 0x42FFFFFF
         const val SETTINGS_ICON_FOCUSED = 0x14000000
         const val SETTINGS_ICON_RESTING = 0x1AFFFFFF
         const val CARD_SURFACE_START = 0x9C2B3038.toInt()
@@ -154,8 +150,6 @@ internal object RftvDesignSystem {
         const val HOME_WEATHER_SHADOW = 0x66000000
         const val HOME_DATE_TEXT = 0xE8FFFFFF.toInt()
         const val HOME_DATE_SHADOW = 0x99000000.toInt()
-        const val DOCK_BACKDROP_TINT = 0x16070B10
-        const val LIGHT_DOCK_BACKDROP_TINT = 0x60D5DCE4
         const val PANEL_BACKDROP_TINT = 0x38050B16
         const val OVERLAY_BACKDROP_TINT = 0x48050B16
         const val PANEL_BACKDROP_GRADIENT_START = 0x2008101E
@@ -243,7 +237,7 @@ internal object RftvDesignSystem {
         const val HOME_WALLPAPER_RIGHT_INSET = 56
         const val HOME_WALLPAPER_DOCK_GAP = 38
         const val DOCK_CONTENT_PADDING = 10
-        const val DOCK_TILE_GAP = 4
+        const val DOCK_TILE_GAP = 2
         const val DOCK_EDGE_INSET = 13
         const val DOCK_CONTENT_HORIZONTAL_PADDING = 13
         const val DOCK_BOTTOM_INSET = 14
@@ -323,7 +317,6 @@ internal object RftvDesignSystem {
         const val SETTINGS_SHELL = 26
         const val SETTINGS_SIDEBAR = 18
         const val SETTINGS_NAV = 12
-        const val SETTINGS_HINT = 12
         const val SETTINGS_NAV_ICON = 7
     }
 
@@ -335,7 +328,7 @@ internal object RftvDesignSystem {
     }
 
     object Grid {
-        const val APP_CATALOG_COLUMNS = 6
+        const val APP_CATALOG_COLUMNS = 4
     }
 
     object Size {
@@ -361,12 +354,12 @@ internal object RftvDesignSystem {
         const val DIAGNOSTICS_RECORD_TITLE_SP = 22f
         const val DIAGNOSTICS_BODY_SP = 18f
         const val OTA_STATUS_SP = 14f
-        const val SETTINGS_NAV_GLYPH_SP = 17f
-        const val SETTINGS_NAV_LABEL_SP = 17f
+        const val SETTINGS_NAV_LABEL_SP = 19f
         const val CATALOG_APP_LABEL_SP = 12f
         const val CATALOG_APP_ICON = 56
         const val CATALOG_APP_TILE_HEIGHT = 100
         const val CATALOG_PANEL_HEIGHT_FRACTION = 0.94f
+        const val CATALOG_PANEL_WIDTH_FRACTION = 0.52f
         const val WALLPAPER_CHIP_LABEL_SP = 12f
         const val WALLPAPER_INDEX_SP = 12f
         const val APP_SEARCH_TEXT_SP = 16f
@@ -394,10 +387,10 @@ internal object RftvDesignSystem {
         const val PANEL_HEADER_HEIGHT = 56
         const val PANEL_CLOSE_HEIGHT = 48
         const val PANEL_WIDTH_FRACTION = 0.88f
-        const val SETTINGS_NAV_ITEM_HEIGHT = 48
-        const val SETTINGS_SIDEBAR_MIN_WIDTH = 280
-        const val SETTINGS_SIDEBAR_MAX_WIDTH = 340
-        const val SETTINGS_SIDEBAR_WIDTH_FRACTION = 0.27f
+        const val SETTINGS_NAV_ITEM_HEIGHT = 62
+        const val SETTINGS_SIDEBAR_MIN_WIDTH = 300
+        const val SETTINGS_SIDEBAR_MAX_WIDTH = 360
+        const val SETTINGS_SIDEBAR_WIDTH_FRACTION = 0.30f
         const val SETTINGS_PANEL_WIDTH_FRACTION = 0.92f
         const val SETTINGS_PANEL_HEIGHT_FRACTION = 0.88f
         const val CONTROL_CENTER_WIDTH_FRACTION = 0.36f
@@ -577,6 +570,12 @@ internal object RftvDesignSystem {
         if (focused) Size.FOCUS_OUTLINE_STROKE else 1
     )
 
+    /** Transparent shape supplies clipping geometry; the single glass child draws the rim. */
+    fun dockOutlineSurface(context: Context): GradientDrawable = GradientDrawable().apply {
+        setColor(Color.TRANSPARENT)
+        cornerRadius = dp(context, Radius.DOCK_SURFACE).toFloat()
+    }
+
     fun dockSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
         if (dark) intArrayOf(ColorTokens.DOCK_SURFACE, ColorTokens.DOCK_SURFACE)
@@ -624,16 +623,12 @@ internal object RftvDesignSystem {
         )
     }
 
-    fun settingsHintSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
-        context,
-        if (dark) intArrayOf(ColorTokens.SETTINGS_HINT_SURFACE, ColorTokens.SETTINGS_HINT_SURFACE) else intArrayOf(ColorTokens.LIGHT_SETTINGS_HINT_SURFACE, ColorTokens.LIGHT_SETTINGS_HINT_SURFACE),
-        Radius.SETTINGS_HINT,
-        if (dark) ColorTokens.SETTINGS_HINT_STROKE else ColorTokens.LIGHT_SETTINGS_HINT_STROKE
-    )
 
     fun settingsNavIconSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable = GradientDrawable().apply {
         cornerRadius = dp(context, Radius.SETTINGS_NAV_ICON).toFloat()
-        setColor(if (dark) { if (focused) ColorTokens.SETTINGS_ICON_FOCUSED else ColorTokens.SETTINGS_ICON_RESTING } else if (focused) 0x18334B63 else 0x14334B63)
+        setColor(if (dark) {
+            if (focused) ColorTokens.SETTINGS_ICON_FOCUSED else ColorTokens.SETTINGS_ICON_RESTING
+        } else if (focused) 0x18334B63 else 0x14334B63)
     }
 
     fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =

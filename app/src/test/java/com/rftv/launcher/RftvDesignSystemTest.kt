@@ -20,7 +20,7 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.DATE_TEXT_SP in 16f..20f)
         assertNotEquals(RftvDesignSystem.Size.CLOCK_TEXT_SP, RftvDesignSystem.Size.HOME_CLOCK_TEXT_SP, 0f)
         assertNotEquals(RftvDesignSystem.Size.DATE_TEXT_SP, RftvDesignSystem.Size.HOME_DATE_TEXT_SP, 0f)
-        assertEquals(6, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
+        assertEquals(4, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
         assertEquals(56, RftvDesignSystem.Size.CATALOG_APP_ICON)
         assertEquals(RftvDesignSystem.Radius.DOCK_TILE, RftvDesignSystem.Radius.APP_ICON)
         assertEquals(3, RftvDesignSystem.Size.APP_ICON_FRAME_INSET)
@@ -32,6 +32,8 @@ class RftvDesignSystemTest {
         assertEquals(100, RftvDesignSystem.Size.CATALOG_APP_TILE_HEIGHT)
         assertEquals(12f, RftvDesignSystem.Size.CATALOG_APP_LABEL_SP, 0f)
         assertTrue(RftvDesignSystem.Size.CATALOG_PANEL_HEIGHT_FRACTION in 0.92f..0.96f)
+        assertTrue(RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION in 0.48f..0.56f)
+        assertEquals(2, RftvDesignSystem.Spacing.DOCK_TILE_GAP)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_LEFT_INSET in 48..80)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_TOP_INSET in 88..120)
         assertTrue(RftvDesignSystem.Spacing.HOME_CLOCK_DATE_GAP in 12..24)
@@ -49,10 +51,10 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.SETTINGS_SIDEBAR_WIDTH_FRACTION in 0.20f..0.32f)
         assertTrue(RftvDesignSystem.Size.SETTINGS_PANEL_WIDTH_FRACTION in 0.88f..0.96f)
         assertTrue(RftvDesignSystem.Size.SETTINGS_PANEL_HEIGHT_FRACTION in 0.82f..0.94f)
-        assertEquals(48, RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
-        assertEquals(280, RftvDesignSystem.settingsSidebarWidthDp(853))
-        assertEquals(317, RftvDesignSystem.settingsSidebarWidthDp(1177))
-        assertEquals(340, RftvDesignSystem.settingsSidebarWidthDp(1920))
+        assertEquals(62, RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
+        assertEquals(300, RftvDesignSystem.settingsSidebarWidthDp(853))
+        assertEquals(353, RftvDesignSystem.settingsSidebarWidthDp(1177))
+        assertEquals(360, RftvDesignSystem.settingsSidebarWidthDp(1920))
     }
 
     @Test
@@ -117,14 +119,12 @@ class RftvDesignSystemTest {
         assertTrue((focusedDock ushr 24 and 0xFF) > (restingDock ushr 24 and 0xFF))
         assertTrue((restingInteractive ushr 24 and 0xFF) < (focusedInteractive ushr 24 and 0xFF))
         assertEquals(23, RftvDesignSystem.Radius.DOCK_SURFACE)
-        assertEquals(12, RftvDesignSystem.Radius.SETTINGS_HINT)
         assertEquals(7, RftvDesignSystem.Radius.SETTINGS_NAV_ICON)
         assertEquals(0x86, RftvDesignSystem.ColorTokens.DOCK_SURFACE_STROKE ushr 24 and 0xFF)
         assertEquals(0x86, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_DARK ushr 24 and 0xFF)
         assertEquals(0x80, RftvDesignSystem.ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
         assertEquals(0x86, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK ushr 24 and 0xFF)
         assertEquals(0x80, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
-        assertEquals(0x42, RftvDesignSystem.ColorTokens.SETTINGS_HINT_STROKE ushr 24 and 0xFF)
         assertEquals(0x48, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP ushr 24 and 0xFF)
         assertEquals(0x20, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE ushr 24 and 0xFF)
         assertTrue((RftvDesignSystem.ColorTokens.PANEL_SURFACE ushr 24 and 0xFF) in 150..184)
@@ -156,8 +156,6 @@ class RftvDesignSystemTest {
             RftvDesignSystem.settingsNavigationTextColor(false, false, false, icon = true))
         assertTrue((RftvDesignSystem.searchFieldFill(true) ushr 24 and 0xFF) <
             (RftvDesignSystem.searchFieldFill(false) ushr 24 and 0xFF))
-        assertTrue((RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT ushr 24 and 0xFF) <
-            (RftvDesignSystem.ColorTokens.OVERLAY_BACKDROP_TINT ushr 24 and 0xFF))
     }
 
     @Test
@@ -174,7 +172,6 @@ class RftvDesignSystemTest {
             RftvDesignSystem.Size.DIAGNOSTICS_RECORD_TITLE_SP,
             RftvDesignSystem.Size.DIAGNOSTICS_BODY_SP,
             RftvDesignSystem.Size.OTA_STATUS_SP,
-            RftvDesignSystem.Size.SETTINGS_NAV_GLYPH_SP,
             RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP,
             RftvDesignSystem.Size.CATALOG_APP_LABEL_SP,
             RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP,
@@ -191,12 +188,12 @@ class RftvDesignSystemTest {
     @Test
     fun sharedGlassPaletteAndWidgetGeometryStayConsistentAcrossThemes() {
         assertEquals(
-            RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF,
-            RftvDesignSystem.ColorTokens.HOME_WEATHER_DARK_RESTING_FILL ushr 24 and 0xFF
+            RftvDesignSystem.ColorTokens.DOCK_SURFACE,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_DARK_RESTING_FILL
         )
         assertEquals(
-            RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF,
-            RftvDesignSystem.ColorTokens.HOME_WEATHER_LIGHT_RESTING_FILL ushr 24 and 0xFF
+            RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE,
+            RftvDesignSystem.ColorTokens.HOME_WEATHER_LIGHT_RESTING_FILL
         )
         assertEquals(
             RftvDesignSystem.ColorTokens.DOCK_SURFACE ushr 24 and 0xFF,

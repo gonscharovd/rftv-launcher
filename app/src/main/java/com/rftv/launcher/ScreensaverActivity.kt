@@ -81,6 +81,7 @@ class ScreensaverActivity : Activity() {
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
+        applyScreensaverBrightness()
         buildScreen()
         loadCurrentWallpaper()
         renderDashboard(readCachedDashboard())
@@ -435,6 +436,14 @@ class ScreensaverActivity : Activity() {
                 if (requestGeneration.isCurrent(generation)) refreshState.set(false)
             }
         }
+    }
+
+    private fun applyScreensaverBrightness() {
+        val percent = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
+            .getInt("screensaver_brightness_percent", ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV)
+        val params = window.attributes
+        params.screenBrightness = ScreensaverDisplayPolicy.windowBrightness(percent)
+        window.attributes = params
     }
 
     private fun dp(value: Int) = RftvDesignSystem.px(this, value)

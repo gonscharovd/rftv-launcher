@@ -77,6 +77,7 @@ class RftvDreamService : DreamService() {
         lastHourKey = -1L
         isFullscreen = true
         isInteractive = false
+        applyScreensaverBrightness()
         window?.decorView?.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
@@ -133,6 +134,15 @@ class RftvDreamService : DreamService() {
         weatherText = null
         russiaText = null
         worldText = null
+    }
+
+    private fun applyScreensaverBrightness() {
+        val percent = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
+            .getInt("screensaver_brightness_percent", ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV)
+        val dreamWindow = window ?: return
+        val params = dreamWindow.attributes
+        params.screenBrightness = ScreensaverDisplayPolicy.windowBrightness(percent)
+        dreamWindow.attributes = params
     }
 
     private fun buildScreen() {

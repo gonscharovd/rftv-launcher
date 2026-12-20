@@ -7,30 +7,30 @@ import org.junit.Test
 class SettingsNavigationSpecTest {
     @Test
     fun everySettingsSectionHasAnIcon() {
-        assertEquals(4, SettingsNavigationSpec.SECTION_GLYPHS.size)
+        assertEquals(4, SettingsNavigationSpec.SECTION_ICONS.size)
     }
 
     @Test
-    fun missingFutureGlyphUsesSafeFallbackInsteadOfThrowing() {
-        assertEquals("•", SettingsNavigationSpec.glyphFor(5))
+    fun missingFutureIconUsesSafeFallbackInsteadOfThrowing() {
+        assertEquals("info", SettingsNavigationSpec.iconFor(5))
     }
 
     @Test
-    fun visibleSectionsKeepTheirExpectedGlyphs() {
-        assertEquals("◉", SettingsNavigationSpec.glyphFor(0))
-        assertEquals("▦", SettingsNavigationSpec.glyphFor(1))
-        assertEquals("▤", SettingsNavigationSpec.glyphFor(2))
-        assertEquals("ⓘ", SettingsNavigationSpec.glyphFor(3))
+    fun visibleSectionsKeepTheirExpectedIcons() {
+        assertEquals("theme", SettingsNavigationSpec.iconFor(0))
+        assertEquals("apps", SettingsNavigationSpec.iconFor(1))
+        assertEquals("tv", SettingsNavigationSpec.iconFor(2))
+        assertEquals("info", SettingsNavigationSpec.iconFor(3))
     }
 
     @Test
-    fun settingsGlyphsAreNotBlank() {
-        assertFalse(SettingsNavigationSpec.SECTION_GLYPHS.any { it.isBlank() })
+    fun settingsIconsAreNotBlank() {
+        assertFalse(SettingsNavigationSpec.SECTION_ICONS.any { it.isBlank() })
     }
 
     @Test
     fun nestedSettingsReturnTargetsAreStableAndUnique() {
-        assertEquals(7, SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size)
+        assertEquals(6, SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size)
         assertEquals(
             SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size,
             SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.toSet().size

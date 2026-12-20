@@ -282,14 +282,25 @@ class MainActivity : Activity() {
     private var dockReorderOriginalOrder: List<String> = emptyList()
     private var dockReorderHint: TextView? = null
     private var screensaverTimeoutMinutes = 15
+    private var screensaverMode = ScreensaverDisplayPolicy.DEFAULT_MODE
+    private var screensaverBrightnessPercent = ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV
+    private var screensaverModeStatusView: TextView? = null
+    private var appDetailsPendingRefresh = false
+    private var appDetailsReturnFocusPackage: String? = null
+    private var otaStatusView: TextView? = null
+    private var otaUpdateButtonView: TextView? = null
     private val idleScreensaverTask = object : Runnable {
         override fun run() {
-            if (page == "home" && screensaverTimeoutMinutes > 0 && root.findViewWithTag<View>("rftv-control-center") == null) showScreensaver()
+            if (page == "home" && screensaverTimeoutMinutes > 0 &&
+                ScreensaverDisplayPolicy.shouldLaunchManualActivity(screensaverMode, isRftvDreamSelected()) &&
+                root.findViewWithTag<View>("rftv-control-center") == null
+            ) showScreensaver()
         }
     }
     private var otaStatus = "Обновления ещё не проверялись"
     private var otaProgress = 0
     private var otaInProgress = false
+    private var otaCheckInProgress = false
     private val favoritePackages = mutableListOf<String>()
     private val hiddenPackages = mutableSetOf<String>()
 
@@ -435,6 +446,12 @@ class MainActivity : Activity() {
         launcherScalePercent = prefs.getInt("launcher_scale_percent", 100).coerceIn(90, 110)
         RftvDesignSystem.setLauncherScalePercent(launcherScalePercent)
         screensaverTimeoutMinutes = prefs.getInt("screensaver_timeout_minutes", 15).coerceIn(0, 60)
+        screensaverMode = ScreensaverDisplayPolicy.normalizeMode(
+            prefs.getString("screensaver_mode", ScreensaverDisplayPolicy.DEFAULT_MODE)
+        )
+        screensaverBrightnessPercent = prefs.getInt(
+            "screensaver_brightness_percent", ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV
+        ).let { saved -> ScreensaverDisplayPolicy.BRIGHTNESS_OPTIONS.minByOrNull { kotlin.math.abs(it - saved) } ?: -1 }
         favoritePackages.addAll(prefs.getString("favorite_packages_order", "")!!.split("|").filter { it.isNotBlank() })
         hiddenPackages.addAll(prefs.getStringSet("hidden_packages", emptySet()) ?: emptySet())
 
@@ -482,6 +499,20 @@ class MainActivity : Activity() {
             showHome()
             return
         }
+        if (appDetailsPendingRefresh) {
+            appDetailsPendingRefresh = false
+            loadInstalledApps {
+                val returnPackage = appDetailsReturnFocusPackage
+                appDetailsReturnFocusPackage = null
+                if (page == "home" && ::dockContent.isInitialized) {
+                    dockContent.post {
+                        val target = returnPackage?.let { dockContent.findViewWithTag<View>(it) }
+                        if (target?.requestFocus() != true) focusFirstApp()
+                    }
+                }
+            }
+        }
+        screensaverModeStatusView?.text = currentScreensaverSummary()
         if (page == "home") {
             startClock()
             resetIdleScreensaverTimer()
@@ -580,7 +611,9 @@ class MainActivity : Activity() {
 
     private fun resetIdleScreensaverTimer() {
         handler.removeCallbacks(idleScreensaverTask)
-        if (screensaverTimeoutMinutes > 0 && page == "home" && !isFinishing) handler.postDelayed(idleScreensaverTask, screensaverTimeoutMinutes * 60_000L)
+        if (screensaverTimeoutMinutes > 0 && page == "home" && !isFinishing &&
+            ScreensaverDisplayPolicy.shouldLaunchManualActivity(screensaverMode, isRftvDreamSelected())
+        ) handler.postDelayed(idleScreensaverTask, screensaverTimeoutMinutes * 60_000L)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -627,11 +660,23 @@ class MainActivity : Activity() {
                     }
                     return true
                 }
-                if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT &&
-                    focused != null && settingsContentColumnView?.let { isDescendantOf(focused, it) } == true
+                if (focused != null &&
+                    settingsContentColumnView?.let { isDescendantOf(focused, it) } == true
                 ) {
-                    settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
-                    return true
+                    val focusDirection = when (event.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> SettingsFocusDirection.LEFT
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> SettingsFocusDirection.RIGHT
+                        KeyEvent.KEYCODE_DPAD_UP -> SettingsFocusDirection.UP
+                        KeyEvent.KEYCODE_DPAD_DOWN -> SettingsFocusDirection.DOWN
+                        else -> null
+                    }
+                    if (focusDirection != null) {
+                        val moved = moveSettingsFocusWithinDetail(focused, focusDirection)
+                        if (!moved && focusDirection == SettingsFocusDirection.LEFT) {
+                            settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
+                        }
+                        return true
+                    }
                 }
             }
 
@@ -671,6 +716,41 @@ class MainActivity : Activity() {
         val next = focused.focusSearch(direction)
         if (next != null && isDescendantOf(next, container)) next.requestFocus()
         // Consume boundary movement so focus cannot escape the active surface.
+    }
+
+    private fun moveSettingsFocusWithinDetail(
+        focused: View,
+        direction: SettingsFocusDirection
+    ): Boolean {
+        val container = settingsContentColumnView ?: return false
+        val targets = mutableListOf<View>()
+        fun collect(view: View) {
+            if (view !== container && view.isFocusable && view.isEnabled &&
+                view.visibility == View.VISIBLE && view.isShown
+            ) targets += view
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) collect(view.getChildAt(index))
+            }
+        }
+        collect(container)
+        val currentIndex = targets.indexOf(focused)
+        if (currentIndex < 0) return false
+        val bounds = targets.map { view ->
+            val location = IntArray(2)
+            view.getLocationOnScreen(location)
+            FocusBounds(
+                location[0],
+                location[1],
+                location[0] + view.width,
+                location[1] + view.height
+            )
+        }
+        val nextIndex = SettingsFocusNavigationPolicy.nearestIndex(currentIndex, bounds, direction)
+            ?: return false
+        val target = targets.getOrNull(nextIndex) ?: return false
+        if (!target.requestFocus()) return false
+        target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), false)
+        return true
     }
 
     private fun isDescendantOf(view: View, container: View): Boolean {
@@ -833,14 +913,8 @@ class MainActivity : Activity() {
         val dark = isDarkTheme()
         if (::dock.isInitialized) {
             val dockMaterial = RftvDesignSystem.dockSurface(this, dark)
-            dock.background = dockMaterial
-            if (dock.childCount > 1) {
-                dock.getChildAt(1).setBackgroundColor(
-                    if (dark) RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT
-                    else RftvDesignSystem.ColorTokens.LIGHT_DOCK_BACKDROP_TINT
-                )
-            }
-            if (dock.childCount > 2) dock.getChildAt(2).background = dockMaterial
+            dock.background = RftvDesignSystem.dockOutlineSurface(this)
+            if (dock.childCount > 1) dock.getChildAt(1).background = dockMaterial
         }
         val colors = RftvDesignSystem.homeWeatherPillColors(dark)
         root.findViewWithTag<View>("rftv-home-weather-pill")?.background =
@@ -1312,6 +1386,9 @@ class MainActivity : Activity() {
         homeSceneForegroundView = null
         wallpaperBitmapSelectionKey = null
         dockTooltip = null
+        screensaverModeStatusView = null
+        otaStatusView = null
+        otaUpdateButtonView = null
         settingsNavigationActive = false
         settingsHubVisible = false
         settingsSelectedIndex = 0
@@ -1472,7 +1549,7 @@ class MainActivity : Activity() {
         applyWallpaper()
 
         dock = FrameLayout(this).apply {
-            background = RftvDesignSystem.dockSurface(this@MainActivity, isDarkTheme())
+            background = RftvDesignSystem.dockOutlineSurface(this@MainActivity)
             clipChildren = false
             clipToPadding = false
             // Clip the full-size translucent backdrop layers to the shared rounded outline.
@@ -1486,14 +1563,8 @@ class MainActivity : Activity() {
             contentDescription = "Размытое стекло Dock"
         }
         dock.addView(homeDockBackdropView, FrameLayout.LayoutParams(-1, -1))
-        dock.addView(View(this).apply {
-            // Keep the photographic blur visible; the final glass layer supplies tint and rim.
-            setBackgroundColor(
-                if (isDarkTheme()) RftvDesignSystem.ColorTokens.DOCK_BACKDROP_TINT
-                else RftvDesignSystem.ColorTokens.LIGHT_DOCK_BACKDROP_TINT
-            )
-            isFocusable = false
-        }, FrameLayout.LayoutParams(-1, -1))
+        // One translucent surface sits over the blurred photo. A second tint layer made
+        // the Dock visually denser than the Home weather/settings pills despite matching alpha.
         dock.addView(View(this).apply {
             background = RftvDesignSystem.dockSurface(this@MainActivity, isDarkTheme())
             isFocusable = false
@@ -1731,13 +1802,14 @@ class MainActivity : Activity() {
     }
 
     private fun showDockAppActions(app: TvApp) {
-        val actions = arrayOf("Переместить", "Убрать из Dock")
+        val actions = arrayOf("Настройки приложения", "Переместить", "Убрать из Dock")
         AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
             .setItems(actions) { _, which ->
                 when (which) {
-                    0 -> startDockReorder(app)
-                    1 -> {
+                    0 -> openAppDetails(app)
+                    1 -> startDockReorder(app)
+                    2 -> {
                         favoritePackages.remove(app.packageName)
                         persistAppLists()
                         buildDockContent()
@@ -2022,52 +2094,79 @@ class MainActivity : Activity() {
             .apply()
     }
 
+    private fun openAppDetails(app: TvApp) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", app.packageName, null)
+        }
+        try {
+            appDetailsReturnFocusPackage = currentFocus?.tag as? String
+            appDetailsPendingRefresh = true
+            startActivity(intent)
+        } catch (detailsError: Exception) {
+            try {
+                appDetailsPendingRefresh = true
+                startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
+            } catch (fallbackError: Exception) {
+                appDetailsPendingRefresh = false
+                appDetailsReturnFocusPackage = null
+                Toast.makeText(this, "Настройки приложений недоступны", Toast.LENGTH_SHORT).show()
+                Log.w("RFTVApps", "Unable to open app details for ${app.packageName}", detailsError)
+                Log.w("RFTVApps", "Unable to open application settings fallback", fallbackError)
+            }
+        }
+    }
+
     private fun showAppActions(app: TvApp) {
         val returnToPanel = page == "panel"
         val previouslyFocusedPackage = currentFocus?.tag as? String
         val isFavorite = app.packageName in favoritePackages
         val actions = if (isFavorite) {
-            arrayOf("Переместить левее", "Переместить правее", "Убрать из избранного", "Скрыть приложение")
+            arrayOf("Настройки приложения", "Переместить левее", "Переместить правее", "Убрать из избранного", "Скрыть приложение")
         } else {
-            arrayOf("Добавить в избранное", "Скрыть приложение")
+            arrayOf("Настройки приложения", "Добавить в избранное", "Скрыть приложение")
         }
         AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
             .setItems(actions) { _, which ->
-                if (isFavorite) {
-                    val position = favoritePackages.indexOf(app.packageName)
-                    when (which) {
-                        0 -> if (position > 0) {
-                            favoritePackages.removeAt(position)
-                            favoritePackages.add(position - 1, app.packageName)
+                if (which == 0) {
+                    openAppDetails(app)
+                } else {
+                    val actionIndex = which - 1
+                    if (isFavorite) {
+                        val position = favoritePackages.indexOf(app.packageName)
+                        when (actionIndex) {
+                            0 -> if (position > 0) {
+                                favoritePackages.removeAt(position)
+                                favoritePackages.add(position - 1, app.packageName)
+                            }
+                            1 -> if (position >= 0 && position < favoritePackages.lastIndex) {
+                                favoritePackages.removeAt(position)
+                                favoritePackages.add(position + 1, app.packageName)
+                            }
+                            2 -> favoritePackages.remove(app.packageName)
+                            3 -> {
+                                favoritePackages.remove(app.packageName)
+                                hiddenPackages.add(app.packageName)
+                            }
                         }
-                        1 -> if (position >= 0 && position < favoritePackages.lastIndex) {
-                            favoritePackages.removeAt(position)
-                            favoritePackages.add(position + 1, app.packageName)
-                        }
-                        2 -> favoritePackages.remove(app.packageName)
-                        3 -> {
-                            favoritePackages.remove(app.packageName)
-                            hiddenPackages.add(app.packageName)
+                    } else {
+                        when (actionIndex) {
+                            0 -> favoritePackages.add(app.packageName)
+                            1 -> hiddenPackages.add(app.packageName)
                         }
                     }
-                } else {
-                    when (which) {
-                        0 -> favoritePackages.add(app.packageName)
-                        1 -> hiddenPackages.add(app.packageName)
-                    }
-                }
-                persistAppLists()
-                if (returnToPanel) {
-                    // Refresh the catalog so hidden/favorite state is immediately visible.
-                    showAppCatalog()
-                } else {
-                    buildDockContent()
-                    dockContent.post {
-                        val target = previouslyFocusedPackage?.let {
-                            dockContent.findViewWithTag<View>(it)
-                        } ?: dockContent.findViewWithTag<View>(app.packageName)
-                        if (target?.requestFocus() != true) focusFirstApp()
+                    persistAppLists()
+                    if (returnToPanel) {
+                        // Refresh the catalog so hidden/favorite state is immediately visible.
+                        showAppCatalog()
+                    } else {
+                        buildDockContent()
+                        dockContent.post {
+                            val target = previouslyFocusedPackage?.let {
+                                dockContent.findViewWithTag<View>(it)
+                            } ?: dockContent.findViewWithTag<View>(app.packageName)
+                            if (target?.requestFocus() != true) focusFirstApp()
+                        }
                     }
                 }
             }
@@ -2078,20 +2177,79 @@ class MainActivity : Activity() {
     private fun showHiddenApps(body: LinearLayout) {
         val hidden = installedApps.filter { it.packageName in hiddenPackages }
         if (hidden.isEmpty()) {
-            body.addView(infoCard("Скрытых приложений нет", "Список пуст", "Скрытые приложения можно будет восстановить здесь."))
+            body.addView(infoCard("Скрытых приложений нет", "Список пуст", "Нажми на значок, чтобы вернуть приложение в каталог."))
             return
         }
-        hidden.forEach { app ->
-            body.addView(controlTile(app.label, "Нажми, чтобы вернуть приложение") {
-                hiddenPackages.remove(app.packageName)
-                persistAppLists()
-                showHiddenAppsPage()
-            }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+        val columns = minOf(6, hidden.size)
+        val grid = GridLayout(this).apply {
+            columnCount = columns
+            orientation = GridLayout.HORIZONTAL
+            useDefaultMargins = false
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
+        val tiles = mutableListOf<View>()
+        hidden.forEachIndexed { index, app ->
+            val icon = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = app.label
+                isFocusable = false
+                background = appIconImageMask()
+                clipToOutline = true
+            }
+            val iconFrame = createAppIconFrame(icon)
+            val tile = FrameLayout(this).apply {
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                tag = app.packageName
+                contentDescription = "Вернуть приложение: ${app.label}"
+                setBackgroundColor(Color.TRANSPARENT)
+                setOnFocusChangeListener { view, focused ->
+                    setAppIconFocused(iconFrame, focused)
+                    RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                }
+                setOnClickListener {
+                    hiddenPackages.remove(app.packageName)
+                    persistAppLists()
+                    val nextPackage = hidden.getOrNull(index + 1)?.packageName
+                        ?: hidden.getOrNull(index - 1)?.packageName
+                    showHiddenAppsPage(nextPackage)
+                }
+            }
+            tile.id = View.generateViewId()
+            tiles += tile
+            tile.addView(iconFrame, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+            grid.addView(tile, GridLayout.LayoutParams(
+                GridLayout.spec(index / columns),
+                GridLayout.spec(index % columns)
+            ).apply {
+                width = dp(92)
+                height = dp(88)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            })
+            icon.tag = "rftv-app-icon:${app.packageName}"
+            loadCatalogIcon(app.packageName, icon)
+        }
+        tiles.forEachIndexed { index, tile ->
+            val column = index % columns
+            tile.nextFocusLeftId = tiles.getOrNull(if (column > 0) index - 1 else index)?.id ?: tile.id
+            tile.nextFocusRightId = tiles.getOrNull(if (column < columns - 1 && index + 1 < tiles.size) index + 1 else index)?.id ?: tile.id
+            tile.nextFocusUpId = tiles.getOrNull(index - columns)?.id ?: tile.id
+            tile.nextFocusDownId = tiles.getOrNull(index + columns)?.id ?: tile.id
+        }
+        body.addView(grid, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun showHiddenAppsPage() {
+    private fun showHiddenAppsPage(focusPackage: String? = null) {
         showPanel("Скрытые приложения") { body -> showHiddenApps(body) }
+        if (focusPackage != null) {
+            root.post {
+                val target = root.findViewWithTag<View>(focusPackage)
+                if (target?.requestFocus() != true) requestFirstFocusable(root)
+            }
+        }
     }
 
     private fun showControlCenter() {
@@ -2305,11 +2463,11 @@ class MainActivity : Activity() {
         }
         addPair(wifi, bluetooth)
         addPair(theme, ram)
-        addPair(saver, launcherSettings)
-        addPair(tvSettings, inputSources)
+        addPair(saver, inputSources)
+        addPair(tvSettings, launcherSettings)
 
         val focusRows = listOf(listOf(wifi, bluetooth), listOf(theme, ram),
-            listOf(saver, launcherSettings), listOf(tvSettings, inputSources))
+            listOf(saver, inputSources), listOf(tvSettings, launcherSettings))
         focusRows.flatten().forEach { it.id = View.generateViewId() }
         focusRows.forEachIndexed { rowIndex, row ->
             row.forEachIndexed { columnIndex, view ->
@@ -2474,6 +2632,75 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isRftvDreamSelected(): Boolean {
+        val configured = try {
+            Settings.Secure.getString(contentResolver, "screensaver_components").orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        val expected = ComponentName(this, RftvDreamService::class.java)
+        val preferredComponent = configured.split(':').firstOrNull()?.trim().orEmpty()
+        return ComponentName.unflattenFromString(preferredComponent) == expected
+    }
+
+    private fun currentScreensaverSummary(): String {
+        val enabled = try {
+            Settings.Secure.getInt(contentResolver, "screensaver_enabled", 0) == 1
+        } catch (_: Exception) {
+            null
+        }
+        val configured = try {
+            Settings.Secure.getString(contentResolver, "screensaver_components").orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        val systemState = when {
+            enabled == false -> "Android DreamService выключен; заставка ТВ может управляться прошивкой отдельно"
+            enabled == true && isRftvDreamSelected() -> "В Android выбрана заставка RFTV"
+            enabled == true && configured.isNotBlank() -> "В Android выбрана системная заставка"
+            else -> "Состояние Android DreamService не сообщает прошивка телевизора"
+        }
+        val modeLabel = if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) {
+            "Режим: заставка телевизора"
+        } else {
+            "Режим: заставка RFTV"
+        }
+        return "$modeLabel\n$systemState"
+    }
+
+    private fun selectScreensaverMode(mode: String) {
+        screensaverMode = ScreensaverDisplayPolicy.normalizeMode(mode)
+        prefs.edit().putString("screensaver_mode", screensaverMode).apply()
+        settingsDetailScrollY = settingsContentColumnView
+            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+        settingsReturnFocusTag = "screensaver-mode-$screensaverMode"
+        showLauncherSettings()
+        val instruction = if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) {
+            "В системных настройках выбери «RFTV Экран ожидания». Если прошивка не позволяет выбрать его, отключи системную заставку, чтобы не было двух экранов ожидания."
+        } else {
+            "В системных настройках выбери заставку телевизора. Автозапуск заставки RFTV будет остановлен."
+        }
+        Toast.makeText(this, instruction, Toast.LENGTH_LONG).show()
+        openScreensaverSystemSettings()
+    }
+
+    private fun openScreensaverSystemSettings() {
+        val intents = listOf(
+            Intent("android.settings.DREAM_SETTINGS"),
+            Intent(Settings.ACTION_DISPLAY_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in intents) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+                // Some OEM firmware does not expose Android Dream settings.
+            }
+        }
+        Toast.makeText(this, "Настройки заставки недоступны в прошивке телевизора", Toast.LENGTH_LONG).show()
+    }
+
     private fun showScreensaver() {
         ScreensaverActivity.launch(this)
     }
@@ -2493,41 +2720,146 @@ class MainActivity : Activity() {
     }
 
 
-    private fun showAboutSystem() {
-        showPanel("О системе") { body ->
-            val installedInfo = packageManager.getPackageInfo(packageName, 0)
-            val installedVersion = installedInfo.versionName ?: "неизвестно"
-            val installedCode = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
-            body.addView(infoCard("RFTV LAUNCHER", "Версия $installedVersion · build $installedCode", "Android TV · package $packageName"))
-            val status = TextView(this).apply {
-                text = otaStatus
-                textSize = sp(RftvDesignSystem.Size.OTA_STATUS_SP)
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-            }
-            body.addView(status)
-            val changelog = prefs.getString("ota_changelog", null)
-            if (!changelog.isNullOrBlank()) {
-                body.addView(infoCard("ИЗМЕНЕНИЯ ПОСЛЕДНЕГО РЕЛИЗА",
-                    prefs.getString("ota_tag", "Последний релиз") ?: "Последний релиз", changelog))
-            }
-            val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100
-                this.progress = otaProgress
-            }
-            body.addView(progress, LinearLayout.LayoutParams(-1, dp(12)).apply { bottomMargin = dp(12) })
-            body.addView(glassButton("Скачать и установить обновление") {
-                downloadLatestAndInstall(status, progress)
-            }, LinearLayout.LayoutParams(-1, dp(54)))
-            body.addView(glassButton("Открыть релизы GitHub") {
-                val url = prefs.getString("ota_release_url", "https://github.com/gonscharovd/rftv-launcher/releases")
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
-            body.addView(infoCard("ПРОВЕРКИ ПЕРЕД УСТАНОВКОЙ", "SHA-256 · пакет · версия · подпись",
-                "Одна команда: поиск последнего стабильного релиза, загрузка APK, проверка SHA-256, package name, versionCode, ABI и сертификата. Затем Android покажет штатное подтверждение установки."))
-            body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
-                LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+    private fun addAboutSystemSettings(body: LinearLayout) {
+        val installedInfo = packageManager.getPackageInfo(packageName, 0)
+        val installedVersion = installedInfo.versionName ?: "неизвестно"
+        val installedCode = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
+        body.addView(infoCard(
+            "RFTV LAUNCHER",
+            "Версия $installedVersion · build $installedCode",
+            "Android TV · package $packageName"
+        ))
+        val status = TextView(this).apply {
+            text = otaStatus
+            textSize = sp(RftvDesignSystem.Size.OTA_STATUS_SP)
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            isFocusable = false
         }
+        body.addView(status)
+        val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            this.progress = otaProgress
+        }
+        body.addView(progress, LinearLayout.LayoutParams(-1, dp(12)).apply { bottomMargin = dp(12) })
+        val updateButton = glassButton("Скачать и установить обновление") {
+            downloadLatestAndInstall(status, progress)
+        }.apply {
+            isEnabled = false
+            alpha = 0.55f
+        }
+        otaStatusView = status
+        otaUpdateButtonView = updateButton
+        body.addView(updateButton, LinearLayout.LayoutParams(-1, dp(54)))
+        body.addView(glassButton("Проверить обновления") {
+            checkForUpdates(status, updateButton)
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        body.addView(glassButton("Открыть релизы GitHub") {
+            val url = prefs.getString("ota_release_url", "https://github.com/gonscharovd/rftv-launcher/releases")
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        checkForUpdates(status, updateButton)
+    }
+
+    private fun checkForUpdates(statusView: TextView, updateButton: TextView) {
+        if (otaCheckInProgress || otaInProgress) {
+            statusView.text = otaStatus
+            updateButton.isEnabled = false
+            updateButton.alpha = 0.55f
+            return
+        }
+        otaStatusView = statusView
+        otaUpdateButtonView = updateButton
+        otaCheckInProgress = true
+        otaStatus = "Проверяем последний стабильный релиз GitHub…"
+        statusView.text = otaStatus
+        updateButton.isEnabled = false
+        updateButton.alpha = 0.55f
+        val installedVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+        Thread {
+            var connection: java.net.HttpURLConnection? = null
+            try {
+                connection = (URL("https://api.github.com/repos/gonscharovd/rftv-launcher/releases/latest")
+                    .openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "RFTV-Launcher")
+                }
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
+                }
+                val release = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                if (release.optBoolean("draft", true) || release.optBoolean("prerelease", false)) {
+                    throw IllegalStateException("GitHub не вернул стабильный релиз")
+                }
+                val tag = release.optString("tag_name", "").takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("У релиза отсутствует версия")
+                val releaseUrl = release.optString("html_url",
+                    "https://github.com/gonscharovd/rftv-launcher/releases")
+                val notes = release.optString("body", "").take(3000)
+                val assets = release.optJSONArray("assets")
+                    ?: throw IllegalStateException("В релизе отсутствует список файлов")
+                var apkUrl: String? = null
+                var digest: String? = null
+                for (index in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(index)
+                    if (asset.optString("name").equals("app-release.apk", true)) {
+                        apkUrl = asset.optString("browser_download_url")
+                            .takeIf { it.startsWith("https://") }
+                        digest = asset.optString("digest").removePrefix("sha256:")
+                            .lowercase(Locale.ROOT)
+                            .takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+                        break
+                    }
+                }
+                val verifiedUrl = apkUrl?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("В стабильном релизе нет app-release.apk")
+                val verifiedDigest = digest?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("GitHub не предоставил SHA-256 APK")
+                val comparison = ReleaseVersionPolicy.compare(tag, installedVersion)
+                prefs.edit()
+                    .putString("ota_url", verifiedUrl)
+                    .putString("ota_sha256", verifiedDigest)
+                    .putString("ota_asset_name", "app-release.apk")
+                    .putString("ota_release_url", releaseUrl)
+                    .putString("ota_tag", tag)
+                    .putString("ota_changelog", notes)
+                    .apply()
+                handler.post {
+                    otaCheckInProgress = false
+                    if (isFinishing || isDestroyed) return@post
+                    otaStatus = if (comparison > 0) {
+                        "Доступно обновление $tag"
+                    } else {
+                        "Установлена последняя версия $installedVersion"
+                    }
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                        val activeStatus = otaStatusView ?: statusView
+                        val activeButton = otaUpdateButtonView ?: updateButton
+                        activeStatus.text = otaStatus
+                        activeButton.text = if (comparison > 0) "Скачать и установить $tag" else "Обновлений нет"
+                        activeButton.isEnabled = comparison > 0
+                        activeButton.alpha = if (comparison > 0) 1f else 0.55f
+                    }
+                }
+            } catch (error: Exception) {
+                handler.post {
+                    otaCheckInProgress = false
+                    if (isFinishing || isDestroyed) return@post
+                    otaStatus = "Не удалось проверить обновления: ${error.message ?: "ошибка сети"}"
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                        val activeStatus = otaStatusView ?: statusView
+                        val activeButton = otaUpdateButtonView ?: updateButton
+                        activeStatus.text = otaStatus
+                        activeButton.isEnabled = false
+                        activeButton.alpha = 0.55f
+                    }
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
     }
 
     private fun downloadLatestAndInstall(
@@ -2790,7 +3122,11 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             otaStatus = "Не удалось запустить установку: ${e.message ?: "ошибка"}"
         }
-        handler.post { if (!isFinishing && page == "panel") showAboutSystem() }
+        handler.post {
+            if (!isFinishing && page == "panel" && settingsNavigationActive && settingsHubVisible) {
+                showLauncherSettings()
+            }
+        }
     }
 
     private fun showLauncherSettings() {
@@ -2865,11 +3201,6 @@ class MainActivity : Activity() {
             text = "Настройки"; textSize = sp(RftvDesignSystem.Size.SETTINGS_HEADER_TEXT_SP); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        val settingsCloseButton = glassButton("✕") { showHome() }.apply {
-            id = View.generateViewId()
-            contentDescription = "Закрыть настройки"
-        }
-        header.addView(settingsCloseButton, LinearLayout.LayoutParams(dp(54), dp(54)))
         contentColumn.addView(header, LinearLayout.LayoutParams(-1, -2).apply {
             leftMargin = dp(16); topMargin = dp(14); bottomMargin = dp(12)
         })
@@ -2886,21 +3217,11 @@ class MainActivity : Activity() {
         }
         detailScroll.addView(detail)
         contentColumn.addView(detailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val settingsHintFooter = TextView(this).apply {
-            textSize = sp(RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP)
-            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
-            background = RftvDesignSystem.settingsHintSurface(this@MainActivity, isDarkTheme())
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(14), dp(7), dp(14), dp(7))
-            isFocusable = false
-        }
-        contentColumn.addView(settingsHintFooter, LinearLayout.LayoutParams(-1, dp(34)))
         val sections = listOf(
             Triple("Внешний вид", "Тема, обои, Dock и заставка", { }),
-            Triple("Приложения", "Каталог, избранное и скрытые", { showAppSettings() }),
+            Triple("Приложения", "Все приложения и скрытые", { }),
             Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager() }),
-            Triple("О системе", "Версия и OTA-обновления", { showAboutSystem() })
+            Triple("О системе", "Версия и OTA-обновления", { })
         )
         val navItems = mutableListOf<LinearLayout>()
         settingsNavViews.clear()
@@ -2938,10 +3259,10 @@ class MainActivity : Activity() {
                 val selected = index == selectedIndex
                 item.background = RftvDesignSystem.settingsNavigationSurface(this, focused, selected, isDarkTheme())
                 val iconBox = item.getChildAt(0) as FrameLayout
-                val icon = iconBox.getChildAt(0) as TextView
+                val icon = iconBox.getChildAt(0) as RftvControlIconView
                 val label = item.getChildAt(1) as TextView
                 iconBox.background = RftvDesignSystem.settingsNavIconSurface(this, focused, isDarkTheme())
-                icon.setTextColor(RftvDesignSystem.settingsNavigationTextColor(isDarkTheme(), focused, selected, icon = true))
+                icon.setTint(RftvDesignSystem.settingsNavigationTextColor(isDarkTheme(), focused, selected, icon = true))
                 label.setTextColor(RftvDesignSystem.settingsNavigationTextColor(isDarkTheme(), focused, selected, icon = false))
             }
         }
@@ -2952,12 +3273,6 @@ class MainActivity : Activity() {
             }
             selectedIndex = index.coerceIn(0, sections.lastIndex)
             settingsSelectedIndex = selectedIndex
-            settingsHintFooter.text = when (selectedIndex) {
-                0 -> "Внешний вид · тема, обои, Dock и заставка"
-                1 -> "ОК — управление приложениями · Назад — настройки"
-                2 -> "ОК — разделы ТВ · Назад — настройки"
-                else -> "ОК — сведения и OTA · Назад — настройки"
-            }
             refreshNavigation()
             detail.removeAllViews()
             val section = sections[selectedIndex]
@@ -2967,32 +3282,20 @@ class MainActivity : Activity() {
                 2 -> "TV MANAGER"
                 else -> "СИСТЕМА И ОБНОВЛЕНИЯ"
             }
-            detail.addView(infoCard(label, section.first, section.second))
+            if (selectedIndex != 0) detail.addView(infoCard(label, section.first, section.second))
             when (selectedIndex) {
                 0 -> addWallpaperSettings(detail)
                 1 -> {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_APP_CATALOG,
-                        "Каталог приложений",
-                        "Полный список · запуск и управление"
+                        "Все приложения",
+                        "Полный список установленных приложений"
                     ) { showAppCatalog() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_HIDDEN_APPS,
                         "Скрытые приложения",
                         "Восстановить приложения, скрытые из Dock и каталога"
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
-                    detail.addView(controlTile("Обновить список приложений", "Повторно прочитать установленные приложения Android") {
-                        loadInstalledApps {
-                            if (settingsNavigationActive && settingsSelectedIndex == 1 && detail.isAttachedToWindow) {
-                                val focusedTag = currentFocus?.tag as? String
-                                renderSection(1)
-                                detail.post {
-                                    val target = focusedTag?.let { detail.findViewWithTag<View>(it) }
-                                    if (target?.requestFocus() != true) requestFirstFocusable(detail)
-                                }
-                            }
-                        }
-                    }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
                 2 -> {
                     val matchedProfiles = TvManagerProfiles.matchingProfiles()
@@ -3022,13 +3325,7 @@ class MainActivity : Activity() {
                         "История действий TV Manager"
                     ) { showTvOperationLog() }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
-                else -> {
-                    detail.addView(nestedSettingsTile(
-                        SettingsNavigationSpec.RETURN_ABOUT,
-                        "О системе и обновления",
-                        "Версия RFTV · скачать и установить OTA"
-                    ) { showAboutSystem() }, LinearLayout.LayoutParams(-1, dp(76)))
-                }
+                else -> addAboutSystemSettings(detail)
             }
             val firstRight = findFirstFocusable(detail)
             settingsEntryFocusView = firstRight
@@ -3036,8 +3333,7 @@ class MainActivity : Activity() {
                 if (firstRight.id == View.NO_ID) firstRight.id = View.generateViewId()
                 navItems.forEach { it.nextFocusRightId = firstRight.id }
                 firstRight.nextFocusLeftId = navItems.getOrNull(selectedIndex)?.id ?: View.NO_ID
-                firstRight.nextFocusUpId = settingsCloseButton.id
-                settingsCloseButton.nextFocusDownId = firstRight.id
+                firstRight.nextFocusUpId = firstRight.id
             }
         }
         sections.forEachIndexed { index, section ->
@@ -3049,18 +3345,15 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 minimumHeight = dp(RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
-                setPadding(dp(8), dp(6), dp(14), dp(6))
+                setPadding(dp(10), dp(8), dp(16), dp(8))
                 background = RftvDesignSystem.settingsNavigationSurface(this@MainActivity, focused = false, selected = false, dark = isDarkTheme())
                 val iconBox = FrameLayout(this@MainActivity).apply {
                     background = RftvDesignSystem.settingsNavIconSurface(this@MainActivity, focused = false, dark = isDarkTheme())
                 }
-                iconBox.addView(TextView(this@MainActivity).apply {
-                    text = SettingsNavigationSpec.glyphFor(index)
-                    textSize = sp(RftvDesignSystem.Size.SETTINGS_NAV_GLYPH_SP)
-                    gravity = Gravity.CENTER
-                    setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
-                }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
-                addView(iconBox, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(12) })
+                iconBox.addView(RftvControlIconView(this@MainActivity, SettingsNavigationSpec.iconFor(index)).apply {
+                    setTint(RftvDesignSystem.secondaryText(isDarkTheme()))
+                }, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+                addView(iconBox, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(14) })
                 addView(TextView(this@MainActivity).apply {
                     text = section.first
                     textSize = sp(RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP)
@@ -3069,14 +3362,20 @@ class MainActivity : Activity() {
                     maxLines = 1
                 }, LinearLayout.LayoutParams(-2, -2))
                 setOnFocusChangeListener { view, focused ->
-                    refreshNavigation()
+                    if (focused && selectedIndex != index) renderSection(index)
+                    else refreshNavigation()
                     RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
                 }
                 setOnClickListener { renderSection(index) }
             }
             navItems += item
             settingsNavViews += item
-            navigationList.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
+            navigationList.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        }
+        navItems.forEachIndexed { index, item ->
+            item.nextFocusUpId = navItems.getOrNull(index - 1)?.id ?: item.id
+            item.nextFocusDownId = navItems.getOrNull(index + 1)?.id ?: item.id
+            item.nextFocusLeftId = item.id
         }
         val settingsScreenWidthDp = RftvDesignSystem.designScreenWidthUnits(this)
         val settingsSidebarWidth = dp(RftvDesignSystem.settingsSidebarWidthDp(settingsScreenWidthDp))
@@ -3104,30 +3403,6 @@ class MainActivity : Activity() {
             } else {
                 navItems.getOrNull(settingsSelectedIndex)?.requestFocus()
             }
-        }
-    }
-
-    private fun showAppSettings() {
-        showPanel("Приложения") { body ->
-            body.addView(infoCard(
-                "УПРАВЛЕНИЕ ПРИЛОЖЕНИЯМИ",
-                "${installedApps.size} приложений обнаружено",
-                "Избранное и порядок настраиваются удержанием OK на плитке Dock или в каталоге."
-            ))
-            body.addView(controlTile("Каталог приложений", "Полный список · запуск и управление") {
-                showAppCatalog()
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("Скрытые приложения", "Восстановить приложения, скрытые из Dock и каталога") {
-                showHiddenAppsPage()
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("Обновить список приложений", "Повторно прочитать установленные приложения Android") {
-                loadInstalledApps {
-                    if (page == "panel" && activePanelTitle == "Приложения") showAppSettings()
-                }
-                showAppSettings()
-            }, LinearLayout.LayoutParams(-1, dp(72)))
-            body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
-                LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(14) })
         }
     }
 
@@ -3198,7 +3473,7 @@ class MainActivity : Activity() {
             }
 
             val screenWidth = resources.displayMetrics.widthPixels
-            val panelWidth = (screenWidth * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
+            val panelWidth = (screenWidth * RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION).toInt()
             val contentWidth = (panelWidth - dp(72)).coerceAtLeast(dp(420))
             val columns = AppCatalogPolicy.columnsFor(visibleApps.size, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
             val rows = AppCatalogPolicy.rowsFor(visibleApps.size, columns)
@@ -3537,7 +3812,81 @@ class MainActivity : Activity() {
         }
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
 
-        body.addView(sectionLabel("ЗАСТАВКА"))
+        body.addView(sectionLabel("ИСТОЧНИК ЗАСТАВКИ"))
+        screensaverModeStatusView = TextView(this).apply {
+            text = currentScreensaverSummary()
+            textSize = sp(13f)
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+            setPadding(dp(2), 0, dp(2), dp(8))
+            isFocusable = false
+        }
+        body.addView(screensaverModeStatusView, LinearLayout.LayoutParams(-1, -2))
+        body.addView(controlTile(
+            "Системная заставка",
+            if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) "Выбран режим телевизора" else "Использовать заставку, выбранную в настройках ТВ"
+        ) {
+            selectScreensaverMode(ScreensaverDisplayPolicy.MODE_SYSTEM)
+        }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_SYSTEM}" },
+            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+        body.addView(controlTile(
+            "Заставка лаунчера",
+            if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) "Выбран экран ожидания RFTV" else "Использовать часы, погоду и новости RFTV"
+        ) {
+            selectScreensaverMode(ScreensaverDisplayPolicy.MODE_LAUNCHER)
+        }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_LAUNCHER}" },
+            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+
+        body.addView(sectionLabel("ЯРКОСТЬ ЗАСТАВКИ"))
+        body.addView(TextView(this).apply {
+            text = "Для заставки RFTV. Системная заставка использует настройки яркости телевизора."
+            textSize = sp(12f)
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+            setPadding(dp(2), 0, dp(2), dp(8))
+            isFocusable = false
+        }, LinearLayout.LayoutParams(-1, -2))
+        val brightnessRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+        }
+        ScreensaverDisplayPolicy.BRIGHTNESS_OPTIONS.forEach { percent ->
+            val selected = screensaverBrightnessPercent == percent
+            val tagValue = if (percent == ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV) "default" else percent.toString()
+            val chip = TextView(this).apply {
+                text = if (selected) "✓ ${ScreensaverDisplayPolicy.brightnessLabel(percent)}"
+                    else ScreensaverDisplayPolicy.brightnessLabel(percent)
+                textSize = sp(12f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                tag = "screensaver-brightness-$tagValue"
+                background = RftvDesignSystem.interactiveSurface(
+                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                )
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused || screensaverBrightnessPercent == percent,
+                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                    )
+                }
+                setOnClickListener {
+                    screensaverBrightnessPercent = percent
+                    prefs.edit().putInt("screensaver_brightness_percent", percent).apply()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "screensaver-brightness-$tagValue"
+                    showLauncherSettings()
+                }
+            }
+            brightnessRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (percent != ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV) leftMargin = dp(6)
+            })
+        }
+        body.addView(brightnessRow, LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(8) })
+
         body.addView(sectionLabel("АВТОЗАПУСК ПОСЛЕ БЕЗДЕЙСТВИЯ"))
         val screensaverIntervals = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -3580,9 +3929,6 @@ class MainActivity : Activity() {
             })
         }
         body.addView(screensaverIntervals, LinearLayout.LayoutParams(-1, dp(54)))
-        body.addView(controlTile("Системные настройки заставки", "Выбор Dream Service") {
-            openSettings("android.settings.DREAM_SETTINGS")
-        }, LinearLayout.LayoutParams(-1, dp(64)))
     }
 
     private fun toggleWallpaperCarouselItem(dark: Boolean, index: Int) {
@@ -4804,6 +5150,8 @@ class MainActivity : Activity() {
         root.addView(panelBackground, FrameLayout.LayoutParams(-1, -1))
         val panelWidth = if (fullScreen) {
             (resources.displayMetrics.widthPixels - dp(36)).coerceAtLeast(dp(280))
+        } else if (isCatalog) {
+            (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION).toInt()
         } else {
             (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
         }
