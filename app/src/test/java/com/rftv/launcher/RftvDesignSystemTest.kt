@@ -172,7 +172,6 @@ class RftvDesignSystemTest {
             RftvDesignSystem.Size.DIAGNOSTICS_RECORD_TITLE_SP,
             RftvDesignSystem.Size.DIAGNOSTICS_BODY_SP,
             RftvDesignSystem.Size.OTA_STATUS_SP,
-            RftvDesignSystem.Size.SETTINGS_NAV_GLYPH_SP,
             RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP,
             RftvDesignSystem.Size.CATALOG_APP_LABEL_SP,
             RftvDesignSystem.Size.WALLPAPER_CHIP_LABEL_SP,
