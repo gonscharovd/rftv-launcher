@@ -438,7 +438,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 ### 2026-12-20 — Независимый source-level аудит и документационная синхронизация
 
 - Проверен актуальный main `23a420d757ee7cac822ea2b9ba81918589f775ea`, PR #85/#86, PR CI, Main CI и Publisher. Stable v0.9.15 остаётся последним Release; physical acceptance pending.
-- Проведён статический аудит lifecycle и executor ownership: MainActivity останавливает все пять собственных executor services в `onDestroy`; ScreensaverActivity и DreamService также отменяют задачи и останавливают собственные pools. Подтверждённой утечки потоков по этому пути не найдено.
+- Проведён статический аудит lifecycle и executor ownership: MainActivity останавливает все пять собственных executor services в `onDestroy`; ScreensaverActivity и DreamService также отменяют задачи и останавливают собственные pools. `ScreensaverDashboardRepository` использует process-wide fixed pool из четырёх потоков без явного shutdown; это может удерживать idle core threads до завершения процесса, но не доказывает утечку. Измерить до оптимизации.
 - Сетевые источники используют HTTPS, явные connect/read timeouts, ограничения размера ответов и fallback/cache. Manifest: backup отключён, cleartext traffic запрещён.
 - Зафиксированы архитектурные риски: MainActivity — 5,292 строки и совмещает UI/навигацию/каталог/обои/Control Center/TV Manager/OTA; ScreensaverActivity и DreamService имеют повторяющуюся разметку; нет instrumented/UI screenshot/реального DPAD тестового слоя; target-device performance metrics отсутствуют.
 - Продуктовые gap'ы: город/провайдеры погоды пока зафиксированы на Челябинске; burn-in clock drift в заставке не реализован (это явно указано в README). Не менять без согласования концепции/объёма.
