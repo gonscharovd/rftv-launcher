@@ -3996,9 +3996,38 @@ class MainActivity : Activity() {
     }
 
     private fun showTvManager() {
-        val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { it.packageName != packageName }
-        val disabled = apps.count { isPackageDisabled(it.packageName, it.enabled) }
+        val generation = ++tvManagerInventoryGeneration
+        showPanel("TV Manager") { body ->
+            body.addView(infoCard("СКАНИРОВАНИЕ ПАКЕТОВ", "Получаем список приложений…",
+                "Запрос PackageManager выполняется в фоновом потоке."))
+        }
+        tvManagerExecutor.execute {
+            try {
+                val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .filter { it.packageName != packageName }
+                val disabled = apps.count { isPackageDisabled(it.packageName, it.enabled) }
+                runOnUiThread {
+                    if (generation != tvManagerInventoryGeneration || page != "panel" ||
+                        activePanelTitle != "TV Manager") return@runOnUiThread
+                    renderTvManager(apps, disabled)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (generation == tvManagerInventoryGeneration && page == "panel" &&
+                        activePanelTitle == "TV Manager") {
+                        showPanel("TV Manager") { body ->
+                            body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
+                                error.message ?: "Не удалось получить список пакетов"))
+                            body.addView(glassButton("Назад") { navigateBack() },
+                                LinearLayout.LayoutParams(-2, dp(48)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int) {
         showPanel("TV Manager") { body ->
             body.addView(infoCard(
                 "ЦЕНТР УПРАВЛЕНИЯ ТВ",
@@ -4042,6 +4071,37 @@ class MainActivity : Activity() {
     }
 
     private fun showTvDeviceInfo() {
+        val generation = ++tvManagerInventoryGeneration
+        showPanel("Данные по ТВ") { body ->
+            body.addView(infoCard("ПРИЛОЖЕНИЯ", "Сканирование…",
+                "Получаем системные и пользовательские пакеты в фоне."))
+        }
+        tvManagerExecutor.execute {
+            try {
+                val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .filter { it.packageName != packageName }
+                runOnUiThread {
+                    if (generation != tvManagerInventoryGeneration || page != "panel" ||
+                        activePanelTitle != "Данные по ТВ") return@runOnUiThread
+                    renderTvDeviceInfo(installedApps)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (generation == tvManagerInventoryGeneration && page == "panel" &&
+                        activePanelTitle == "Данные по ТВ") {
+                        showPanel("Данные по ТВ") { body ->
+                            body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
+                                error.message ?: "Не удалось получить список пакетов"))
+                            body.addView(glassButton("Назад") { navigateBack() },
+                                LinearLayout.LayoutParams(-2, dp(48)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderTvDeviceInfo(installedApps: List<ApplicationInfo>) {
         val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
         val stat = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
@@ -4052,8 +4112,6 @@ class MainActivity : Activity() {
         val uptime = android.os.SystemClock.elapsedRealtime() / 1000L
         val uptimeText = String.format(Locale.getDefault(), "%d дн. %02d:%02d",
             uptime / 86400, (uptime % 86400) / 3600, (uptime % 3600) / 60)
-        val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { it.packageName != packageName }
         val systemApps = installedApps.filter { it.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
         val userApps = installedApps.filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
         showPanel("Данные по ТВ") { body ->
@@ -4262,6 +4320,13 @@ class MainActivity : Activity() {
     }
 
     private fun showTvPackageDetails(app: ApplicationInfo) {
+        val generation = ++tvManagerInventoryGeneration
+        showPanel("Пакет · ${app.packageName}") { body ->
+            body.addView(infoCard("АНАЛИЗ ПАКЕТА", "Получаем сведения…",
+                "Чтение деклараций и разрешений PackageManager выполняется в фоне."))
+        }
+        tvManagerExecutor.execute {
+            try {
         val packageInfo = try {
             packageManager.getPackageInfo(
                 app.packageName,
@@ -4269,8 +4334,8 @@ class MainActivity : Activity() {
                     PackageManager.GET_RECEIVERS or PackageManager.GET_ACTIVITIES
             )
         } catch (_: Exception) {
-            navigateBack()
-            return
+            runOnUiThread { if (generation == tvManagerInventoryGeneration && page == "panel") navigateBack() }
+            return@execute
         }
         val requested = packageInfo.requestedPermissions ?: emptyArray()
         val permissions = requested.map { permission ->
@@ -4285,6 +4350,7 @@ class MainActivity : Activity() {
         val grantedCount = permissions.count { it.second }
         val deniedCount = permissions.size - grantedCount
         val appLabel = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
+        val isDisabled = isPackageDisabled(app.packageName, app.enabled)
         val installTime = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
             .format(Date(packageInfo.firstInstallTime))
         val updateTime = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
@@ -4298,7 +4364,7 @@ class MainActivity : Activity() {
                 packageName = app.packageName,
                 label = appLabel,
                 isSystemApp = app.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                enabled = !isPackageDisabled(app.packageName, app.enabled),
+                enabled = !isDisabled,
                 requestedPermissions = requested.toList(),
                 serviceCount = packageInfo.services?.size ?: 0,
                 receiverCount = packageInfo.receivers?.size ?: 0,
@@ -4329,7 +4395,9 @@ class MainActivity : Activity() {
             PackageAnalysisPolicy.Confidence.LOW -> "Низкая"
         }
 
-        showPanel("Пакет · $appLabel") { body ->
+        runOnUiThread {
+            if (generation != tvManagerInventoryGeneration || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
+            showPanel("Пакет · $appLabel") { body ->
             body.addView(infoCard(
                 "АНАЛИЗ RFTV · $analysisSeverity",
                 analysis.purpose,
@@ -4339,7 +4407,7 @@ class MainActivity : Activity() {
             body.addView(infoCard("ИДЕНТИФИКАЦИЯ", appLabel, app.packageName))
             body.addView(infoCard(
                 "СОСТОЯНИЕ",
-                if (isPackageDisabled(app.packageName, app.enabled)) "Отключено" else "Включено",
+                if (isDisabled) "Отключено" else "Включено",
                 (if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное приложение" else "Пользовательское приложение") +
                     "\nUID: ${app.uid}\nУстановлено: $installTime\nОбновлено: $updateTime"
             ))
@@ -4382,6 +4450,20 @@ class MainActivity : Activity() {
             body.addView(glassButton("Назад") {
                 navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
+        }
+            }
+            }
+        } catch (error: Exception) {
+            runOnUiThread {
+                if (generation == tvManagerInventoryGeneration && page == "panel") {
+                    showPanel("Пакет · ${app.packageName}") { body ->
+                        body.addView(infoCard("ОШИБКА АНАЛИЗА", "Не удалось получить сведения",
+                            error.message ?: "PackageManager недоступен"))
+                        body.addView(glassButton("Назад") { navigateBack() },
+                            LinearLayout.LayoutParams(-2, dp(48)))
+                    }
+                }
+            }
         }
     }
 
