@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
+import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -379,15 +380,22 @@ class ScreensaverActivity : Activity() {
             return
         }
         val generation = dashboardRequestGeneration.next()
+        // The worker needs only application-scoped data and a weak route back to the UI.
+        val appContext = applicationContext
+        val requestGeneration = dashboardRequestGeneration
+        val refreshState = refreshing
+        val mainHandler = handler
+        val activityReference = WeakReference(this)
         dashboardFuture = io.submit {
             try {
-                val next = ScreensaverDashboardRepository.load(applicationContext, force)
+                val next = ScreensaverDashboardRepository.load(appContext, force)
                 if (Thread.currentThread().isInterrupted ||
-                    !dashboardRequestGeneration.isCurrent(generation)
+                    !requestGeneration.isCurrent(generation)
                 ) return@submit
-                handler.post {
-                    if (dashboardRequestGeneration.isCurrent(generation) && alive && !isFinishing) {
-                        renderDashboard(next)
+                mainHandler.post {
+                    val activity = activityReference.get() ?: return@post
+                    if (requestGeneration.isCurrent(generation) && activity.alive && !activity.isFinishing) {
+                        activity.renderDashboard(next)
                     }
                 }
             } catch (interrupted: InterruptedException) {
@@ -396,7 +404,7 @@ class ScreensaverActivity : Activity() {
                 android.util.Log.w("RFTVScreensaver", "Dashboard refresh failed", error)
             } finally {
                 // A cancelled older request must not clear the in-flight state of its successor.
-                if (dashboardRequestGeneration.isCurrent(generation)) refreshing.set(false)
+                if (requestGeneration.isCurrent(generation)) refreshState.set(false)
             }
         }
     }
