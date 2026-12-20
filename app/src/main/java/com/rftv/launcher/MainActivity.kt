@@ -2650,7 +2650,7 @@ class MainActivity : Activity() {
             null
         }
         val configured = try {
-            Settings.Secure.getString(contentResolver, Settings.Secure.SCREENSAVER_COMPONENTS).orEmpty()
+            Settings.Secure.getString(contentResolver, "screensaver_components").orEmpty()
         } catch (_: Exception) {
             ""
         }
