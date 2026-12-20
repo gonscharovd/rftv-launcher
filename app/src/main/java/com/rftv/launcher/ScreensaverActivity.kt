@@ -141,7 +141,7 @@ class ScreensaverActivity : Activity() {
         val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(this)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
         val newsCardHeightDp = (screenHeightDp - 80 - topCardHeightDp).coerceIn(220, 620)
-        newsVisibleLimit = ((newsCardHeightDp - 72) / 78).coerceIn(2, 4)
+        newsVisibleLimit = ((newsCardHeightDp - 72) / 72).coerceIn(2, 4)
         val root = FrameLayout(this).apply {
             setBackground(
                 GradientDrawable(
@@ -335,8 +335,8 @@ class ScreensaverActivity : Activity() {
             Color.argb(48, 240, 247, 255),
             18
         )
-        val params = LinearLayout.LayoutParams(-1, dp(70))
-        params.bottomMargin = dp(8)
+        val params = LinearLayout.LayoutParams(-1, dp(66))
+        params.bottomMargin = dp(6)
         layoutParams = params
     }
 
