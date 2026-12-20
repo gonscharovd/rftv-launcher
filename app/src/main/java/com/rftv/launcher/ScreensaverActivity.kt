@@ -186,7 +186,11 @@ class ScreensaverActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val clockCard = glassCard().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val clockCard = glassCard().apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(14), dp(22), dp(14))
+        }
         clock = TextView(this).apply {
             text = "00:00"
             textSize = sp(52f)
