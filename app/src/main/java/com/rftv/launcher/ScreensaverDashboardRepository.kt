@@ -246,7 +246,9 @@ internal object ScreensaverDashboardRepository {
                 "Accept",
                 "application/rss+xml, application/xml, application/json, text/xml, */*"
             )
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Dashboard request cancelled")
             val status = connection.responseCode
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Dashboard request cancelled")
             check(status in 200..299) { "HTTP " + status + " for " + address }
             val contentType = connection.contentType.orEmpty().lowercase()
             check(
