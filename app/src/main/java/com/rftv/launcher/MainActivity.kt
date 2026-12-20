@@ -4821,6 +4821,8 @@ class MainActivity : Activity() {
         root.addView(panelBackground, FrameLayout.LayoutParams(-1, -1))
         val panelWidth = if (fullScreen) {
             (resources.displayMetrics.widthPixels - dp(36)).coerceAtLeast(dp(280))
+        } else if (isCatalog) {
+            (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION).toInt()
         } else {
             (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
         }
