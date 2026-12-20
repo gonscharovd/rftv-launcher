@@ -6,7 +6,7 @@
 
 - Подтверждённая база `main` после слияния docs PR #87: `9b8b12e1f2341c919551b8ebf1ea8144f928858d`.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
-- Для merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` GitHub connector не вернул Main CI run или commit status. Это отсутствие найденного запуска, не failure и не SUCCESS.
+- Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
 - Последний stable Release: [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27. APK/подпись/хэш зафиксированы в release audit; новый APK не создавался.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Физическая приёмка v0.9.15 на Sber SDX-50U4123B приостановлена владельцем. Не запрашивать установку/тестирование до его возвращения.
