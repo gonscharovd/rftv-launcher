@@ -3468,21 +3468,6 @@ class MainActivity : Activity() {
         return picker
     }
 
-    private fun updateDockSize() {
-        if (!::dock.isInitialized) return
-        val params = dock.layoutParams as FrameLayout.LayoutParams
-        params.width = calculateDockWidthPx(dockTileCount)
-        params.height = dp(dockHeightDp)
-        dock.layoutParams = params
-        dock.post { refreshDockGlassBackdrop() }
-        dockTooltip?.let { tooltip ->
-            (tooltip.layoutParams as? FrameLayout.LayoutParams)?.let { tooltipParams ->
-                tooltipParams.bottomMargin = dp(dockHeightDp + RftvDesignSystem.Spacing.DOCK_BOTTOM_INSET + 5)
-                tooltip.layoutParams = tooltipParams
-            }
-        }
-    }
-
     private fun showTvManager() {
         val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
             .filter { it.packageName != packageName }
