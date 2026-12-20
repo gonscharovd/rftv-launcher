@@ -71,7 +71,10 @@ internal object ScreensaverDashboardRepository {
     internal fun isSourceFresh(timestamp: Long, now: Long): Boolean =
         timestamp > 0L && now >= timestamp && now - timestamp < FRESH_FOR_MS
 
-    fun load(context: Context, force: Boolean = false): Snapshot {
+    fun load(sourceContext: Context, force: Boolean = false): Snapshot {
+        // The shared worker can outlive an Activity refresh. Keep only the application
+        // context for the duration of network requests and cache writes.
+        val context = sourceContext.applicationContext
         val cached = readCached(context)
         if (!force && isFresh(context)) return cached
 
