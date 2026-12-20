@@ -139,6 +139,41 @@ class LatestTaskSlotTest {
         }
     }
 
+    @Test
+    fun replacingRunningTaskInvokesItsCancellationHookExactlyOnce() {
+        val executor = newExecutor()
+        val slot = LatestTaskSlot(executor)
+        val started = CountDownLatch(1)
+        val interrupted = CountDownLatch(1)
+        val releaseWorker = CountDownLatch(1)
+        val cancelled = AtomicInteger()
+        val latestRan = CountDownLatch(1)
+        try {
+            slot.submit(onDiscardBeforeStart = {}, onCancel = { cancelled.incrementAndGet() }) {
+                started.countDown()
+                try {
+                    CountDownLatch(1).await()
+                } catch (_: InterruptedException) {
+                    interrupted.countDown()
+                    releaseWorker.await(2, TimeUnit.SECONDS)
+                }
+            }
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            slot.submit(onDiscardBeforeStart = {}) { latestRan.countDown() }
+            assertTrue(interrupted.await(2, TimeUnit.SECONDS))
+            assertEquals(1, cancelled.get())
+            releaseWorker.countDown()
+            assertTrue(latestRan.await(2, TimeUnit.SECONDS))
+            slot.cancel()
+            assertEquals(1, cancelled.get())
+        } finally {
+            releaseWorker.countDown()
+            slot.cancel()
+            executor.shutdownNow()
+            executor.awaitTermination(2, TimeUnit.SECONDS)
+        }
+    }
+
     private fun newExecutor() = ThreadPoolExecutor(
         1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()
     )

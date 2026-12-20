@@ -16,8 +16,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class LatestTaskSlot(private val executor: ThreadPoolExecutor) {
     private val lock = Any()
     private var latestTask: FutureTask<Unit>? = null
+    private var latestOnCancel: (() -> Unit)? = null
 
-    fun submit(onDiscardBeforeStart: () -> Unit, task: () -> Unit) {
+    fun submit(
+        onDiscardBeforeStart: () -> Unit,
+        onCancel: () -> Unit = {},
+        task: () -> Unit
+    ) {
         val ownsInput = AtomicBoolean(false)
         val next = object : FutureTask<Unit>(Callable {
             if (ownsInput.compareAndSet(false, true)) task()
@@ -29,7 +34,10 @@ internal class LatestTaskSlot(private val executor: ThreadPoolExecutor) {
                     }
                 } finally {
                     synchronized(lock) {
-                        if (latestTask === this) latestTask = null
+                        if (latestTask === this) {
+                            latestTask = null
+                            latestOnCancel = null
+                        }
                     }
                 }
             }
@@ -37,11 +45,16 @@ internal class LatestTaskSlot(private val executor: ThreadPoolExecutor) {
 
         synchronized(lock) {
             latestTask?.let { previous ->
+                val previousOnCancel = latestOnCancel
                 latestTask = null
-                previous.cancel(true)
-                executor.remove(previous)
+                latestOnCancel = null
+                if (previous.cancel(true)) {
+                    executor.remove(previous)
+                    previousOnCancel?.invoke()
+                }
             }
             latestTask = next
+            latestOnCancel = onCancel
             try {
                 executor.execute(next)
             } catch (_: RejectedExecutionException) {
@@ -54,10 +67,12 @@ internal class LatestTaskSlot(private val executor: ThreadPoolExecutor) {
     fun cancel() {
         synchronized(lock) {
             val pending = latestTask
+            val onCancel = latestOnCancel
             latestTask = null
-            if (pending != null) {
-                pending.cancel(true)
+            latestOnCancel = null
+            if (pending != null && pending.cancel(true)) {
                 executor.remove(pending)
+                onCancel?.invoke()
             }
         }
     }

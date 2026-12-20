@@ -56,6 +56,8 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
+import java.util.WeakHashMap
 import java.lang.ref.WeakReference
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -156,7 +158,14 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var activityDestroyed = false
     private val pendingBlurBitmaps = ConcurrentHashMap<Bitmap, Boolean>()
-    private val wallpaperExecutor = Executors.newSingleThreadExecutor()
+    // Same one-worker serial executor, now with removable queued FutureTasks.
+    private val wallpaperExecutor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
+    private val sceneLoadTasks = LatestTaskSlot(wallpaperExecutor)
+    private val homeWallpaperTasks = LatestTaskSlot(wallpaperExecutor)
+    private val thumbnailTaskLock = Any()
+    private val thumbnailTasks = WeakHashMap<ImageView, LatestTaskSlot>()
+    private val pendingWallpaperDeliveryLock = Any()
+    private val pendingWallpaperBitmaps = PendingResourceRegistry<Bitmap>()
     // Keep one worker, but allow each visual target to replace its own stale queued blur.
     private val glassBlurExecutor = ThreadPoolExecutor(
         1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()
@@ -513,6 +522,9 @@ class MainActivity : Activity() {
             try { unregisterReceiver(packageChangeReceiver) } catch (_: IllegalArgumentException) { }
             packageReceiverRegistered = false
         }
+        cancelThumbnailTasks()
+        homeWallpaperTasks.cancel()
+        sceneLoadTasks.cancel()
         sceneLoadGeneration++
         loadingHomeSceneId = null
         // Detach every View/Shader reference before recycling scene bitmaps. This
@@ -524,6 +536,9 @@ class MainActivity : Activity() {
         loadedHomeScene?.recycle()
         loadedHomeScene = null
         wallpaperExecutor.shutdownNow()
+        synchronized(pendingWallpaperDeliveryLock) {
+            pendingWallpaperBitmaps.drain().forEach { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() }
+        }
         appCatalogLoadTasks.close()
         pendingAppCatalogCompletion = null
         synchronized(appIconRequestLock) {
@@ -890,6 +905,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyHomeScene(scene: SceneAsset) {
+        homeWallpaperTasks.cancel()
         val selectionKey = "scene:${scene.id}"
         if (selectionKey != lastAppliedWallpaperKey) invalidateDockGlassBackdrop()
         if (loadedHomeScene?.id == scene.id) {
@@ -905,18 +921,28 @@ class MainActivity : Activity() {
         setActiveGlassBackdropKey(selectionKey)
         loadingHomeSceneId = scene.id
         val generation = ++sceneLoadGeneration
-        wallpaperExecutor.execute {
-            val targetWidth = resources.displayMetrics.widthPixels.coerceAtLeast(480)
-            val targetHeight = resources.displayMetrics.heightPixels.coerceAtLeast(270)
+        val targetWidth = resources.displayMetrics.widthPixels.coerceAtLeast(480)
+        val targetHeight = resources.displayMetrics.heightPixels.coerceAtLeast(270)
+        sceneLoadTasks.submit(onDiscardBeforeStart = {}) {
+            if (Thread.currentThread().isInterrupted) return@submit
             val background = decodeSceneBitmap(scene.backgroundAsset, Bitmap.Config.RGB_565, targetWidth, targetHeight)
+            if (Thread.currentThread().isInterrupted) {
+                background?.takeIf { !it.isRecycled }?.recycle()
+                return@submit
+            }
             val foreground = scene.foregroundAsset?.let {
                 decodeSceneBitmap(it, Bitmap.Config.ARGB_8888, targetWidth, targetHeight)
             }
-            handler.post {
+            if (Thread.currentThread().isInterrupted) {
+                background?.takeIf { !it.isRecycled }?.recycle()
+                foreground?.takeIf { !it.isRecycled }?.recycle()
+                return@submit
+            }
+            postWallpaperBitmaps(listOfNotNull(background, foreground)) {
                 if (generation != sceneLoadGeneration || isFinishing) {
                     background?.takeIf { !it.isRecycled }?.recycle()
                     foreground?.takeIf { !it.isRecycled }?.recycle()
-                    return@post
+                    return@postWallpaperBitmaps
                 }
                 loadingHomeSceneId = null
                 if (background == null ||
@@ -928,7 +954,7 @@ class MainActivity : Activity() {
                     prefs.edit().putString("home_scene_id", homeSceneId).apply()
                     lastAppliedWallpaperKey = null
                     applyWallpaper()
-                    return@post
+                    return@postWallpaperBitmaps
                 }
                 val previous = loadedHomeScene
                 val loaded = LoadedHomeScene(scene.id, background, foreground)
@@ -950,6 +976,7 @@ class MainActivity : Activity() {
     }
 
     private fun releaseHomeScene() {
+        sceneLoadTasks.cancel()
         sceneLoadGeneration++
         loadingHomeSceneId = null
         homeSceneBackgroundView?.setImageDrawable(null)
@@ -971,7 +998,7 @@ class MainActivity : Activity() {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            if (Thread.currentThread().isInterrupted || bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             var sampleSize = 1
             while (
                 bounds.outWidth / sampleSize > targetWidth * 1.25f ||
@@ -982,7 +1009,11 @@ class MainActivity : Activity() {
                 inPreferredConfig = config
                 inDither = config == Bitmap.Config.RGB_565
             }
-            assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, options) }
+            val bitmap = assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, options) }
+            if (Thread.currentThread().isInterrupted) {
+                bitmap?.takeIf { !it.isRecycled }?.recycle()
+                null
+            } else bitmap
         } catch (_: Exception) {
             null
         }
@@ -992,6 +1023,7 @@ class MainActivity : Activity() {
         val photos = if (dark) darkPhotos else lightPhotos
         val safeIndex = index.coerceIn(0, photos.lastIndex)
         val photo = photos[safeIndex]
+        val isHomeTarget = target === wallpaperView
         val tag = WallpaperImageUrls.cacheKey(dark, safeIndex, thumbnail)
         if (target.tag == tag && target.drawable != null &&
             (target !== wallpaperView || wallpaperBitmapSelectionKey == WallpaperImageUrls.selectionKey(dark, safeIndex))
@@ -1004,8 +1036,12 @@ class MainActivity : Activity() {
         if (tag in wallpaperFailedKeys) return
         val requestKey = "$tag@${System.identityHashCode(target)}"
         if (!wallpaperLoadingKeys.add(requestKey)) return
+        val activeConnection = AtomicReference<HttpURLConnection?>()
+        val taskSlot = if (target === wallpaperView) homeWallpaperTasks else synchronized(thumbnailTaskLock) {
+            thumbnailTasks[target] ?: LatestTaskSlot(wallpaperExecutor).also { thumbnailTasks[target] = it }
+        }
 
-        val directory = File(filesDir, "wallpapers").apply { mkdirs() }
+        val directory = File(filesDir, "wallpapers")
         val fullFile = File(directory, WallpaperImageUrls.cacheFileName(dark, safeIndex, false))
         val previewFile = File(directory, WallpaperImageUrls.cacheFileName(dark, safeIndex, true))
         val fullUrl = photo.imageUrl
@@ -1035,6 +1071,8 @@ class MainActivity : Activity() {
                     setRequestProperty("User-Agent", "RFTV-Launcher/0.7")
                     setRequestProperty("Accept", "image/jpeg,image/*;q=0.8,*/*;q=0.5")
                 }
+                activeConnection.set(connection)
+                if (Thread.currentThread().isInterrupted) throw InterruptedException("Wallpaper request cancelled")
                 connection.connect()
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("Wallpaper HTTP ${connection.responseCode}")
@@ -1050,6 +1088,7 @@ class MainActivity : Activity() {
                         val buffer = ByteArray(32 * 1024)
                         var total = 0L
                         while (true) {
+                            if (Thread.currentThread().isInterrupted) throw InterruptedException("Wallpaper request cancelled")
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
@@ -1067,16 +1106,21 @@ class MainActivity : Activity() {
                 }
             } finally {
                 tempFile?.takeIf { it.exists() }?.delete()
+                activeConnection.compareAndSet(connection, null)
                 connection?.disconnect()
             }
         }
 
         fun finish(bitmap: Bitmap?, completed: Boolean, failure: Boolean = false) {
-            handler.post {
+            if (Thread.currentThread().isInterrupted) {
+                bitmap?.takeIf { !it.isRecycled }?.recycle()
+                return
+            }
+            postWallpaperBitmaps(listOfNotNull(bitmap)) {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
-                if (target.tag != tag) {
+                if (target.tag != tag || (isHomeTarget && (target !== wallpaperView || homeSceneId != "photos"))) {
                     bitmap?.recycle()
-                    return@post
+                    return@postWallpaperBitmaps
                 }
                 if (bitmap != null) {
                     wallpaperFailedKeys.remove(tag)
@@ -1126,22 +1170,29 @@ class MainActivity : Activity() {
             }
         }
 
-        wallpaperExecutor.execute {
+        taskSlot.submit(
+            onDiscardBeforeStart = { wallpaperLoadingKeys.remove(requestKey) },
+            onCancel = {
+                wallpaperLoadingKeys.remove(requestKey)
+                activeConnection.getAndSet(null)?.disconnect()
+            }
+        ) {
             var previewShown = false
             try {
+                directory.mkdirs()
                 if (thumbnail) {
                     // Derive picker thumbnails from the bundled full image. No second
                     // network request and no blank thumbnails on an offline TV.
                     val cachedThumbSource = decode(fullFile, 4)
                     if (cachedThumbSource != null) {
                         finish(cachedThumbSource, completed = true)
-                        return@execute
+                        return@submit
                     }
                     if (restoreBundledWallpaper(fullFile, dark, safeIndex)) {
                         val bundledPreview = decode(fullFile, 4)
                         if (bundledPreview != null) {
                             finish(bundledPreview, completed = true)
-                            return@execute
+                            return@submit
                         }
                     }
                     val preview = fetch(previewFile, previewUrl, 8L * 1024L * 1024L, 1)
@@ -1152,13 +1203,13 @@ class MainActivity : Activity() {
                     val cachedFull = decode(fullFile, 2)
                     if (cachedFull != null) {
                         finish(cachedFull, completed = true)
-                        return@execute
+                        return@submit
                     }
                     if (restoreBundledWallpaper(fullFile, dark, safeIndex)) {
                         val bundled = decode(fullFile, 2)
                         if (bundled != null) {
                             finish(bundled, completed = true)
-                            return@execute
+                            return@submit
                         }
                     }
 
@@ -1170,6 +1221,7 @@ class MainActivity : Activity() {
                     val full = try {
                         fetch(fullFile, fullUrl, 24L * 1024L * 1024L, 2)
                     } catch (error: Exception) {
+                        if (error is InterruptedException || Thread.currentThread().isInterrupted) throw error
                         android.util.Log.w("RFTVWallpaper", "Full wallpaper fallback failed for ${photo.imageUrl}", error)
                         prefs.edit().putString("wallpaper_last_error", error.message ?: error.javaClass.simpleName).apply()
                         null
@@ -1177,9 +1229,43 @@ class MainActivity : Activity() {
                     finish(full, completed = true, failure = full == null && !previewShown)
                 }
             } catch (error: Exception) {
+                if (error is InterruptedException || Thread.currentThread().isInterrupted) {
+                    Thread.currentThread().interrupt()
+                    return@submit
+                }
                 android.util.Log.w("RFTVWallpaper", "Wallpaper load failed for ${photo.imageUrl}", error)
                 prefs.edit().putString("wallpaper_last_error", error.message ?: error.javaClass.simpleName).apply()
                 finish(null, completed = true, failure = !previewShown)
+            }
+        }
+    }
+
+    private fun cancelThumbnailTasks() {
+        val pending = synchronized(thumbnailTaskLock) {
+            thumbnailTasks.values.toList().also { thumbnailTasks.clear() }
+        }
+        pending.forEach { it.cancel() }
+    }
+
+    private fun postWallpaperBitmaps(bitmaps: List<Bitmap>, action: () -> Unit) {
+        synchronized(pendingWallpaperDeliveryLock) {
+            if (activityDestroyed || !pendingWallpaperBitmaps.registerAll(bitmaps)) {
+                bitmaps.forEach { if (!it.isRecycled) it.recycle() }
+                return
+            }
+            val posted = handler.post {
+                val ownsResources = synchronized(pendingWallpaperDeliveryLock) {
+                    pendingWallpaperBitmaps.takeAll(bitmaps)
+                }
+                if (!ownsResources) return@post
+                if (activityDestroyed) {
+                    bitmaps.forEach { if (!it.isRecycled) it.recycle() }
+                    return@post
+                }
+                action()
+            }
+            if (!posted && pendingWallpaperBitmaps.takeAll(bitmaps)) {
+                bitmaps.forEach { if (!it.isRecycled) it.recycle() }
             }
         }
     }
@@ -1207,6 +1293,8 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        cancelThumbnailTasks()
+        homeWallpaperTasks.cancel()
         activeGlassBackdropView = null
         setActiveGlassBackdropKey(null)
         homeHeroBackdropView = null
@@ -3293,6 +3381,7 @@ class MainActivity : Activity() {
     }
 
     private fun addWallpaperSettings(body: LinearLayout) {
+        cancelThumbnailTasks()
         body.addView(sectionLabel("РАЗМЕР ИНТЕРФЕЙСА · ${launcherScalePercent}%"))
         body.addView(TextView(this).apply {
             text = "90% — компактнее · 100% — стандарт · 110% — крупнее"
