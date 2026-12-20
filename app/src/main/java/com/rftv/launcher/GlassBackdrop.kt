@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import java.util.concurrent.CancellationException
 
 /**
  * Low-resolution backdrop blur for Liquid Glass overlays on API 24+.
@@ -23,17 +24,22 @@ internal object GlassBackdrop {
         val safeRadius = radius.coerceIn(1, 24)
         val safePasses = passes.coerceIn(1, 5)
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        canvas.drawBitmap(
-            source,
-            null,
-            Rect(0, 0, width, height),
-            Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-        )
-        val pixels = IntArray(width * height)
-        output.getPixels(pixels, 0, width, 0, 0, width, height)
-        output.setPixels(blurPixels(pixels, width, height, safeRadius, safePasses), 0, width, 0, 0, width, height)
-        return output
+        try {
+            val canvas = Canvas(output)
+            canvas.drawBitmap(
+                source,
+                null,
+                Rect(0, 0, width, height),
+                Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+            )
+            val pixels = IntArray(width * height)
+            output.getPixels(pixels, 0, width, 0, 0, width, height)
+            output.setPixels(blurPixels(pixels, width, height, safeRadius, safePasses), 0, 0, width, 0, 0, width, height)
+            return output
+        } catch (failure: Throwable) {
+            if (!output.isRecycled) output.recycle()
+            throw failure
+        }
     }
 
     internal fun blurPixels(
@@ -67,6 +73,9 @@ internal object GlassBackdrop {
         val lines = if (horizontal) height else width
         val divisor = radius * 2 + 1
         for (line in 0 until lines) {
+            if (Thread.currentThread().isInterrupted) {
+                throw CancellationException("Glass blur was superseded")
+            }
             var red = 0
             var green = 0
             var blue = 0
