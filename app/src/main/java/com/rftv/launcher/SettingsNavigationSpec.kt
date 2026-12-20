@@ -10,7 +10,6 @@ internal object SettingsNavigationSpec {
     const val RETURN_TV_CLEANUP = "settings:return:tv-cleanup"
     const val RETURN_TV_DISABLED = "settings:return:tv-disabled"
     const val RETURN_TV_LOG = "settings:return:tv-log"
-    const val RETURN_ABOUT = "settings:return:about"
 
     val SUBPAGE_RETURN_TAGS = listOf(
         RETURN_APP_CATALOG,
