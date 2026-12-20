@@ -4044,13 +4044,13 @@ class MainActivity : Activity() {
                     .filter { it.packageName != packageName }
                 val disabled = apps.count { isPackageDisabled(it.packageName, it.enabled) }
                 runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration || page != "panel" ||
+                    if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" ||
                         activePanelTitle != "TV Manager") return@runOnUiThread
                     renderTvManager(apps, disabled)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (generation == tvManagerInventoryGeneration && page == "panel" &&
+                    if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel" &&
                         activePanelTitle == "TV Manager") {
                         showPanel("TV Manager") { body ->
                             body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
@@ -4118,13 +4118,13 @@ class MainActivity : Activity() {
                 val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
                 runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration || page != "panel" ||
+                    if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" ||
                         activePanelTitle != "Данные по ТВ") return@runOnUiThread
                     renderTvDeviceInfo(installedApps)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (generation == tvManagerInventoryGeneration && page == "panel" &&
+                    if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel" &&
                         activePanelTitle == "Данные по ТВ") {
                         showPanel("Данные по ТВ") { body ->
                             body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
@@ -4371,7 +4371,7 @@ class MainActivity : Activity() {
                     PackageManager.GET_RECEIVERS or PackageManager.GET_ACTIVITIES
             )
         } catch (_: Exception) {
-            runOnUiThread { if (generation == tvManagerInventoryGeneration && page == "panel") navigateBack() }
+            runOnUiThread { if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel") navigateBack() }
             return@execute
         }
         val requested = packageInfo.requestedPermissions ?: emptyArray()
@@ -4433,7 +4433,7 @@ class MainActivity : Activity() {
         }
 
         runOnUiThread {
-            if (generation != tvManagerInventoryGeneration || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
+            if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
             showPanel("Пакет · $appLabel") { body ->
             body.addView(infoCard(
                 "АНАЛИЗ RFTV · $analysisSeverity",
@@ -4491,7 +4491,7 @@ class MainActivity : Activity() {
             }
         } catch (error: Exception) {
             runOnUiThread {
-                if (generation == tvManagerInventoryGeneration && page == "panel") {
+                if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel") {
                     showPanel("Пакет · ${app.packageName}") { body ->
                         body.addView(infoCard("ОШИБКА АНАЛИЗА", "Не удалось получить сведения",
                             error.message ?: "PackageManager недоступен"))
