@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import java.util.concurrent.CancellationException
 import org.junit.Test
 
 class GlassBackdropTest {
@@ -20,6 +21,18 @@ class GlassBackdropTest {
         assertEquals(width * height, result.size)
         assertNotEquals(source[3 * width + 3], result[3 * width + 3])
         assertTrue(result.all { (it ushr 24) == 0xFF })
+    }
+
+    @Test
+    fun blurPixelsStopsWhenWorkerIsInterrupted() {
+        Thread.currentThread().interrupt()
+        try {
+            assertThrows(CancellationException::class.java) {
+                GlassBackdrop.blurPixels(IntArray(16) { 0xFF336699.toInt() }, 4, 4)
+            }
+        } finally {
+            Thread.interrupted()
+        }
     }
 
     @Test
