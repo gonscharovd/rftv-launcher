@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
@@ -115,11 +114,11 @@ class RftvDreamService : DreamService() {
      */
     private fun releaseScreenResources() {
         val image = wallpaper
-        val bitmap = (image?.drawable as? BitmapDrawable)?.bitmap
+        // Detach the drawable and its view instead of recycling immediately: the
+        // renderer may still hold the previous frame until the next traversal.
         image?.setImageDrawable(null)
         if (image != null) root?.removeView(image)
         wallpaper = null
-        bitmap?.takeIf { !it.isRecycled }?.recycle()
 
         root?.removeAllViews()
         root = null
