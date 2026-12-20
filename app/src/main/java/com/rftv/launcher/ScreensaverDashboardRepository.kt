@@ -71,21 +71,41 @@ internal object ScreensaverDashboardRepository {
     internal fun isSourceFresh(timestamp: Long, now: Long): Boolean =
         timestamp > 0L && now >= timestamp && now - timestamp < FRESH_FOR_MS
 
+    @Synchronized
     fun load(sourceContext: Context, force: Boolean = false): Snapshot {
         // The shared worker can outlive an Activity refresh. Keep only the application
         // context for the duration of network requests and cache writes.
         val context = sourceContext.applicationContext
         val cached = readCached(context)
-        if (!force && isFresh(context)) return cached
+        // A caller cancelled while waiting for another refresh must not start more I/O.
+        if (Thread.currentThread().isInterrupted) return cached
 
-        val weatherFuture: java.util.concurrent.Future<String> =
-            requests.submit(Callable<String> { fetchWeather(context.applicationContext) })
-        val ratesFuture: java.util.concurrent.Future<String> =
-            requests.submit(Callable<String> { fetchRates() })
-        val russiaFuture: java.util.concurrent.Future<List<String>> =
-            requests.submit(Callable<List<String>> { fetchNews("https://ria.ru/export/rss2/archive/index.xml") })
-        val worldFuture: java.util.concurrent.Future<List<String>> =
-            requests.submit(Callable<List<String>> { fetchNews("https://news.google.com/rss/headlines/section/topic/WORLD?hl=ru&gl=RU&ceid=RU:ru") })
+        val cache = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+        val legacyTimestamp = cache.getLong("dashboard_at", 0L)
+        fun sourceFresh(key: String, timestampKey: String): Boolean {
+            val value = cache.getString(key, "").orEmpty()
+            val timestamp = cache.getLong(timestampKey, legacyTimestamp)
+            return value.isNotBlank() && isSourceFresh(timestamp, System.currentTimeMillis())
+        }
+        val plan = DashboardRefreshPolicy.create(
+            force = force,
+            weatherFresh = sourceFresh("weather", "weather_at"),
+            ratesFresh = sourceFresh("rates", "rates_at"),
+            russiaFresh = sourceFresh("russia", "russia_at"),
+            worldFresh = sourceFresh("world", "world_at")
+        )
+        if (!plan.any) return cached
+
+        // Refresh only stale sources. A fresh feed must not be downloaded again just
+        // because a different dashboard source expired or failed previously.
+        val weatherFuture: java.util.concurrent.Future<String>? =
+            if (plan.weather) requests.submit(Callable<String> { fetchWeather(context) }) else null
+        val ratesFuture: java.util.concurrent.Future<String>? =
+            if (plan.rates) requests.submit(Callable<String> { fetchRates() }) else null
+        val russiaFuture: java.util.concurrent.Future<List<String>>? =
+            if (plan.russia) requests.submit(Callable<List<String>> { fetchNews("https://ria.ru/export/rss2/archive/index.xml") }) else null
+        val worldFuture: java.util.concurrent.Future<List<String>>? =
+            if (plan.world) requests.submit(Callable<List<String>> { fetchNews("https://news.google.com/rss/headlines/section/topic/WORLD?hl=ru&gl=RU&ceid=RU:ru") }) else null
 
         val weatherValue: String?
         val ratesValue: String?
@@ -97,10 +117,7 @@ internal object ScreensaverDashboardRepository {
             russiaValue = await(russiaFuture)
             worldValue = await(worldFuture)
         } catch (interrupted: InterruptedException) {
-            weatherFuture.cancel(true)
-            ratesFuture.cancel(true)
-            russiaFuture.cancel(true)
-            worldFuture.cancel(true)
+            listOfNotNull(weatherFuture, ratesFuture, russiaFuture, worldFuture).forEach { it.cancel(true) }
             Thread.currentThread().interrupt()
             return cached
         }
@@ -134,7 +151,8 @@ internal object ScreensaverDashboardRepository {
         return readCached(context)
     }
 
-    private fun <T> await(future: java.util.concurrent.Future<T>): T? {
+    private fun <T> await(future: java.util.concurrent.Future<T>?): T? {
+        if (future == null) return null
         return try {
             future.get(TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (interrupted: InterruptedException) {
@@ -243,7 +261,9 @@ internal object ScreensaverDashboardRepository {
                 val buffer = ByteArray(8 * 1024)
                 var total = 0
                 while (true) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException("Dashboard request cancelled")
                     val count = input.read(buffer)
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException("Dashboard request cancelled")
                     if (count < 0) break
                     total += count
                     check(total <= MAX_RESPONSE_BYTES) { "Response exceeds 2 MB: " + address }
