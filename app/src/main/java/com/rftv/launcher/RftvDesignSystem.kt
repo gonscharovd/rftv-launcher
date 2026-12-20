@@ -628,6 +628,13 @@ internal object RftvDesignSystem {
     }
 
 
+    fun settingsNavIconSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = dp(context, Radius.SETTINGS_NAV_ICON).toFloat()
+        setColor(if (dark) {
+            if (focused) ColorTokens.SETTINGS_ICON_FOCUSED else ColorTokens.SETTINGS_ICON_RESTING
+        } else if (focused) 0x18334B63 else 0x14334B63)
+    }
+
     fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =
         glassSurface(context, if (dark) intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE) else intArrayOf(ColorTokens.LIGHT_PANEL_SURFACE, ColorTokens.LIGHT_PANEL_SURFACE), Radius.DOCK, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE)
 
