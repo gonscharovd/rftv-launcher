@@ -4,7 +4,7 @@
 
 ## Зафиксированная сборка
 
-- Stable Release: [RFTV Launcher 0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18)
+- Stable Release: [RFTV Launcher 0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18)
 - Package: `com.rftv.launcher`
 - versionName / versionCode: `0.9.18` / `30`
 - APK: `app-release.apk`, 9,722,591 bytes; ABI-independent
@@ -448,7 +448,7 @@ TV Manager не является частью ближайшей разрабо�
 - [ ] Проверить отдельно ручную ScreensaverActivity и системный RFTV DreamService. OEM screensaver StarOS может иметь собственную логику и не считается управляемым RFTV.
 
 ### OTA and persistence
-- [ ] В About/System отображается \`0.9.18 / 30\`; при повторной проверке OTA сообщает, что установлена последняя стабильная версия.
+- [ ] В About/System отображается `0.9.18 / 30`; при повторной проверке OTA сообщает, что установлена последняя стабильная версия.
 - [ ] После обновления сохранены тема, обои, режим/интервал карусели, масштаб, избранное, порядок и скрытые приложения.
 - [ ] Не устанавливать Debug APK; не очищать данные и не сбрасывать ТВ в ходе проверки.
 
