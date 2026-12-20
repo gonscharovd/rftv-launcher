@@ -6,6 +6,7 @@ internal data class TvInputSourceCandidate(
     val title: String,
     val subtitle: String,
     val uri: String,
+    val mimeType: String,
     val handlerPackage: String,
     val connected: Boolean
 )
@@ -17,6 +18,7 @@ internal object TvInputSourcePolicy {
                 it.inputId.isNotBlank() &&
                     it.title.isNotBlank() &&
                     it.uri.isNotBlank() &&
+                    it.mimeType.isNotBlank() &&
                     it.handlerPackage.isNotBlank()
             }
             .distinctBy { it.inputId }
