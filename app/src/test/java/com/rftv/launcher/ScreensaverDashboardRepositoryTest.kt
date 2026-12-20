@@ -26,7 +26,7 @@ class ScreensaverDashboardRepositoryTest {
     }
     @Test
     fun currencyRatesAreFormattedForRussianTvLocale() {
-        assertEquals("USD  91,25 ₽\\nEUR  99,50 ₽", ScreensaverDashboardRepository.formatRates(91.25, 99.5))
+        assertEquals("USD  91,25 ₽\nEUR  99,50 ₽", ScreensaverDashboardRepository.formatRates(91.25, 99.5))
     }
 
     @Test
