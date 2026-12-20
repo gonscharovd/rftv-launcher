@@ -338,7 +338,7 @@ internal object RftvDesignSystem {
         const val FOCUS_OUTLINE_STROKE = 2
         const val DOCK_TILE_SIZE = 56
         const val DOCK_TILE_WIDTH = 82
-        const val DOCK_TILE_HEIGHT = 122
+        const val DOCK_TILE_HEIGHT = 66
         const val DOCK_FOCUS_SCALE = 1.16f
         const val DATE_SHADOW_RADIUS = 10f
         const val DATE_SHADOW_DY = 2f
@@ -346,7 +346,7 @@ internal object RftvDesignSystem {
         const val DOCK_TILE_PADDING_TOP = 5
         const val DOCK_TILE_PADDING_BOTTOM = 4
         const val EMPTY_DOCK_TEXT_SP = 14f
-        const val EMPTY_DOCK_HEIGHT = 122
+        const val EMPTY_DOCK_HEIGHT = 66
         const val HOME_DATE_LEFT_PADDING = 4
         const val TOOLTIP_TEXT_SP = 12.5f
         const val DOCK_ACTION_GLYPH_TEXT_SP = 25f
