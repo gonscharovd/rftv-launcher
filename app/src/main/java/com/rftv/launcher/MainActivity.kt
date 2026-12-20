@@ -708,6 +708,11 @@ class MainActivity : Activity() {
             )
             button.setTextColor(colors.restingText)
         }
+        dockTooltip?.let { tooltip ->
+            val tooltipColors = RftvDesignSystem.dockTooltipColors(dark)
+            tooltip.background = DockTooltipDrawable(this, 0f, tooltipColors)
+            tooltip.setTextColor(tooltipColors.text)
+        }
     }
 
     private fun currentWallpaper(): IntArray {
