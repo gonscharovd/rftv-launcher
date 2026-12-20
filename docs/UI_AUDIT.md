@@ -163,9 +163,9 @@ CI additionally runs Android Lint, Debug build/metadata and wallpaper asset chec
 
 There are no instrumented/UI screenshot tests or automated DPAD traversal tests in the audited source tree. Unit tests cannot establish actual TV visual quality, OEM source switching, or full remote focus behavior.
 
-## 5. Recommended implementation order
+## 5. Historical acceptance order (v0.9.17; superseded)
 
-1. Owner installs stable v0.9.17 through OTA; do not install Debug APK.
+v0.9.17 checklist is historical. Current owner acceptance is stable v0.9.18; use [DEVICE_TESTING.md](../DEVICE_TESTING.md) and section 17 below. Do not install Debug APK.
 2. Validate Home/Dock opacity and spacing, half-screen All Apps, Hidden Apps restore, long-press app details, Control Center order, Settings layout and DPAD/OK/Back on Sber.
 3. Test screensaver source selection and brightness. Android Secure Dream/OEM screensaver configuration may require manual TV settings; do not claim the launcher silently disables a system saver.
 4. Verify About's automatic stable-release check and OTA state, then confirm settings survive the update.
