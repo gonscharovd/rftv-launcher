@@ -3554,7 +3554,72 @@ class MainActivity : Activity() {
         }
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
 
-        body.addView(sectionLabel("ЗАСТАВКА"))
+        body.addView(sectionLabel("ИСТОЧНИК ЗАСТАВКИ"))
+        screensaverModeStatusView = TextView(this).apply {
+            text = currentScreensaverSummary()
+            textSize = sp(13f)
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+            setPadding(dp(2), 0, dp(2), dp(8))
+            isFocusable = false
+        }
+        body.addView(screensaverModeStatusView, LinearLayout.LayoutParams(-1, -2))
+        body.addView(controlTile(
+            "Системная заставка",
+            if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) "Выбран режим телевизора" else "Использовать заставку, выбранную в настройках ТВ"
+        ) {
+            selectScreensaverMode(ScreensaverDisplayPolicy.MODE_SYSTEM)
+        }, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+        body.addView(controlTile(
+            "Заставка лаунчера",
+            if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) "Выбран экран ожидания RFTV" else "Использовать часы, погоду и новости RFTV"
+        ) {
+            selectScreensaverMode(ScreensaverDisplayPolicy.MODE_LAUNCHER)
+        }, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+
+        body.addView(sectionLabel("ЯРКОСТЬ ЗАСТАВКИ"))
+        val brightnessRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+        }
+        ScreensaverDisplayPolicy.BRIGHTNESS_OPTIONS.forEach { percent ->
+            val selected = screensaverBrightnessPercent == percent
+            val tagValue = if (percent == ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV) "default" else percent.toString()
+            val chip = TextView(this).apply {
+                text = if (selected) "✓ ${ScreensaverDisplayPolicy.brightnessLabel(percent)}"
+                    else ScreensaverDisplayPolicy.brightnessLabel(percent)
+                textSize = sp(12f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                tag = "screensaver-brightness-$tagValue"
+                background = RftvDesignSystem.interactiveSurface(
+                    this@MainActivity, selected, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                )
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused || screensaverBrightnessPercent == percent,
+                        RftvDesignSystem.Radius.BUTTON, isDarkTheme()
+                    )
+                }
+                setOnClickListener {
+                    screensaverBrightnessPercent = percent
+                    prefs.edit().putInt("screensaver_brightness_percent", percent).apply()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "screensaver-brightness-$tagValue"
+                    showLauncherSettings()
+                }
+            }
+            brightnessRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (percent != ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV) leftMargin = dp(6)
+            })
+        }
+        body.addView(brightnessRow, LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(8) })
+
         body.addView(sectionLabel("АВТОЗАПУСК ПОСЛЕ БЕЗДЕЙСТВИЯ"))
         val screensaverIntervals = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -3597,9 +3662,6 @@ class MainActivity : Activity() {
             })
         }
         body.addView(screensaverIntervals, LinearLayout.LayoutParams(-1, dp(54)))
-        body.addView(controlTile("Системные настройки заставки", "Выбор Dream Service") {
-            openSettings("android.settings.DREAM_SETTINGS")
-        }, LinearLayout.LayoutParams(-1, dp(64)))
     }
 
     private fun toggleWallpaperCarouselItem(dark: Boolean, index: Int) {
