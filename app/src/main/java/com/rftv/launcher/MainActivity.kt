@@ -2189,6 +2189,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
+        val tiles = mutableListOf<View>()
         hidden.forEachIndexed { index, app ->
             val icon = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -2217,6 +2218,8 @@ class MainActivity : Activity() {
                     showHiddenAppsPage(nextPackage)
                 }
             }
+            tile.id = View.generateViewId()
+            tiles += tile
             tile.addView(iconFrame, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
             grid.addView(tile, GridLayout.LayoutParams(
                 GridLayout.spec(index / columns),
@@ -2228,6 +2231,13 @@ class MainActivity : Activity() {
             })
             icon.tag = "rftv-app-icon:${app.packageName}"
             loadCatalogIcon(app.packageName, icon)
+        }
+        tiles.forEachIndexed { index, tile ->
+            val column = index % columns
+            tile.nextFocusLeftId = tiles.getOrNull(if (column > 0) index - 1 else index)?.id ?: tile.id
+            tile.nextFocusRightId = tiles.getOrNull(if (column < columns - 1 && index + 1 < tiles.size) index + 1 else index)?.id ?: tile.id
+            tile.nextFocusUpId = tiles.getOrNull(index - columns)?.id ?: tile.id
+            tile.nextFocusDownId = tiles.getOrNull(index + columns)?.id ?: tile.id
         }
         body.addView(grid, LinearLayout.LayoutParams(-1, -2))
     }
