@@ -1740,13 +1740,14 @@ class MainActivity : Activity() {
     }
 
     private fun showDockAppActions(app: TvApp) {
-        val actions = arrayOf("Переместить", "Убрать из Dock")
+        val actions = arrayOf("Настройки приложения", "Переместить", "Убрать из Dock")
         AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
             .setItems(actions) { _, which ->
                 when (which) {
-                    0 -> startDockReorder(app)
-                    1 -> {
+                    0 -> openAppDetails(app)
+                    1 -> startDockReorder(app)
+                    2 -> {
                         favoritePackages.remove(app.packageName)
                         persistAppLists()
                         buildDockContent()
@@ -2031,52 +2032,71 @@ class MainActivity : Activity() {
             .apply()
     }
 
+    private fun openAppDetails(app: TvApp) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", app.packageName, null)
+        }
+        try {
+            appDetailsPendingRefresh = true
+            startActivity(intent)
+        } catch (error: Exception) {
+            appDetailsPendingRefresh = false
+            Toast.makeText(this, "Настройки приложения недоступны", Toast.LENGTH_SHORT).show()
+            Log.w("RFTVApps", "Unable to open app details for ${app.packageName}", error)
+        }
+    }
+
     private fun showAppActions(app: TvApp) {
         val returnToPanel = page == "panel"
         val previouslyFocusedPackage = currentFocus?.tag as? String
         val isFavorite = app.packageName in favoritePackages
         val actions = if (isFavorite) {
-            arrayOf("Переместить левее", "Переместить правее", "Убрать из избранного", "Скрыть приложение")
+            arrayOf("Настройки приложения", "Переместить левее", "Переместить правее", "Убрать из избранного", "Скрыть приложение")
         } else {
-            arrayOf("Добавить в избранное", "Скрыть приложение")
+            arrayOf("Настройки приложения", "Добавить в избранное", "Скрыть приложение")
         }
         AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
             .setItems(actions) { _, which ->
-                if (isFavorite) {
-                    val position = favoritePackages.indexOf(app.packageName)
-                    when (which) {
-                        0 -> if (position > 0) {
-                            favoritePackages.removeAt(position)
-                            favoritePackages.add(position - 1, app.packageName)
+                if (which == 0) {
+                    openAppDetails(app)
+                } else {
+                    val actionIndex = which - 1
+                    if (isFavorite) {
+                        val position = favoritePackages.indexOf(app.packageName)
+                        when (actionIndex) {
+                            0 -> if (position > 0) {
+                                favoritePackages.removeAt(position)
+                                favoritePackages.add(position - 1, app.packageName)
+                            }
+                            1 -> if (position >= 0 && position < favoritePackages.lastIndex) {
+                                favoritePackages.removeAt(position)
+                                favoritePackages.add(position + 1, app.packageName)
+                            }
+                            2 -> favoritePackages.remove(app.packageName)
+                            3 -> {
+                                favoritePackages.remove(app.packageName)
+                                hiddenPackages.add(app.packageName)
+                            }
                         }
-                        1 -> if (position >= 0 && position < favoritePackages.lastIndex) {
-                            favoritePackages.removeAt(position)
-                            favoritePackages.add(position + 1, app.packageName)
-                        }
-                        2 -> favoritePackages.remove(app.packageName)
-                        3 -> {
-                            favoritePackages.remove(app.packageName)
-                            hiddenPackages.add(app.packageName)
+                    } else {
+                        when (actionIndex) {
+                            0 -> favoritePackages.add(app.packageName)
+                            1 -> hiddenPackages.add(app.packageName)
                         }
                     }
-                } else {
-                    when (which) {
-                        0 -> favoritePackages.add(app.packageName)
-                        1 -> hiddenPackages.add(app.packageName)
-                    }
-                }
-                persistAppLists()
-                if (returnToPanel) {
-                    // Refresh the catalog so hidden/favorite state is immediately visible.
-                    showAppCatalog()
-                } else {
-                    buildDockContent()
-                    dockContent.post {
-                        val target = previouslyFocusedPackage?.let {
-                            dockContent.findViewWithTag<View>(it)
-                        } ?: dockContent.findViewWithTag<View>(app.packageName)
-                        if (target?.requestFocus() != true) focusFirstApp()
+                    persistAppLists()
+                    if (returnToPanel) {
+                        // Refresh the catalog so hidden/favorite state is immediately visible.
+                        showAppCatalog()
+                    } else {
+                        buildDockContent()
+                        dockContent.post {
+                            val target = previouslyFocusedPackage?.let {
+                                dockContent.findViewWithTag<View>(it)
+                            } ?: dockContent.findViewWithTag<View>(app.packageName)
+                            if (target?.requestFocus() != true) focusFirstApp()
+                        }
                     }
                 }
             }
@@ -2087,20 +2107,69 @@ class MainActivity : Activity() {
     private fun showHiddenApps(body: LinearLayout) {
         val hidden = installedApps.filter { it.packageName in hiddenPackages }
         if (hidden.isEmpty()) {
-            body.addView(infoCard("Скрытых приложений нет", "Список пуст", "Скрытые приложения можно будет восстановить здесь."))
+            body.addView(infoCard("Скрытых приложений нет", "Список пуст", "Нажми на значок, чтобы вернуть приложение в каталог."))
             return
         }
-        hidden.forEach { app ->
-            body.addView(controlTile(app.label, "Нажми, чтобы вернуть приложение") {
-                hiddenPackages.remove(app.packageName)
-                persistAppLists()
-                showHiddenAppsPage()
-            }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+        val columns = minOf(6, hidden.size)
+        val grid = GridLayout(this).apply {
+            columnCount = columns
+            orientation = GridLayout.HORIZONTAL
+            useDefaultMargins = false
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
+        hidden.forEachIndexed { index, app ->
+            val icon = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = app.label
+                isFocusable = false
+                background = appIconImageMask()
+                clipToOutline = true
+            }
+            val iconFrame = createAppIconFrame(icon)
+            val tile = FrameLayout(this).apply {
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                tag = app.packageName
+                contentDescription = "Вернуть приложение: ${app.label}"
+                setBackgroundColor(Color.TRANSPARENT)
+                setOnFocusChangeListener { view, focused ->
+                    setAppIconFocused(iconFrame, focused)
+                    RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                }
+                setOnClickListener {
+                    hiddenPackages.remove(app.packageName)
+                    persistAppLists()
+                    val nextPackage = hidden.getOrNull(index + 1)?.packageName
+                        ?: hidden.getOrNull(index - 1)?.packageName
+                    showHiddenAppsPage(nextPackage)
+                }
+            }
+            tile.addView(iconFrame, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+            grid.addView(tile, GridLayout.LayoutParams(
+                GridLayout.spec(index / columns),
+                GridLayout.spec(index % columns)
+            ).apply {
+                width = dp(92)
+                height = dp(88)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            })
+            icon.tag = "rftv-app-icon:${app.packageName}"
+            loadCatalogIcon(app.packageName, icon)
+        }
+        body.addView(grid, LinearLayout.LayoutParams(-1, -2))
     }
 
-    private fun showHiddenAppsPage() {
+    private fun showHiddenAppsPage(focusPackage: String? = null) {
         showPanel("Скрытые приложения") { body -> showHiddenApps(body) }
+        if (focusPackage != null) {
+            root.post {
+                val target = root.findViewWithTag<View>(focusPackage)
+                if (target?.requestFocus() != true) requestFirstFocusable(root)
+            }
+        }
     }
 
     private fun showControlCenter() {
