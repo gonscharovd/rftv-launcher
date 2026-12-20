@@ -4,8 +4,9 @@
 
 ## Текущее состояние
 
-- Актуальный `main` после слияния PR #96: `bf30ac8afcedbb6e564a95df9049a8628fbc0c15`.
-- PR #96 CI `50627957246` и Main CI `50628266652` завершились SUCCESS. Publisher `50628613460` завершился SUCCESS, все Release publication steps skipped: v0.9.15/versionCode27 уже актуален.
+- Актуальный `main` после слияния PR #98: `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`.
+- PR #98 CI `50630129048` и Main CI `50630412057` завершились SUCCESS: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification.
+- Publisher `50630723902` завершился SUCCESS, все Release publication steps skipped: стабильный v0.9.15/versionCode27 уже актуален. Новый Release/OTA не создавался.
 - PR #93 Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS. После PR #94 Main CI `50623244247` и Publisher `50623569570` также SUCCESS; Publisher пропустил публикацию, так как v0.9.15/versionCode27 уже актуален.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
@@ -517,3 +518,17 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Publisher `50628613460` SUCCESS; публикация Release/OTA пропущена, так как стабильный v0.9.15/versionCode27 уже существует. Внутренний CI APK не является опубликованным Release.
 - UI/визуал, состав обоев, offline fallback, Dock, DPAD, настройки, TV Manager, OTA-конфигурация, signing key и зависимости не менялись. Новый executor не добавлялся.
 - Не добавлялись Android instrumented tests для реального Handler/BitmapFactory/Activity; нет физического Sber теста и измерений RAM/FPS/latency. Эти проверки остаются отдельным этапом.
+
+
+## Завершённая задача — Memory & Lifecycle Audit (2026-12-20)
+
+- PR #98 merged в main коммитом `9839d8ec8c15b41e2e878180113bdf1ec355f4cd`; feature branch `fix/memory-lifecycle-audit-v0.9.15`.
+- Подтверждён риск владения Home blur Bitmap: при `MainActivity.onDestroy` соответствующие ImageView могли ещё держать drawable-ссылки в момент ручного recycle. Теперь ссылки снимаются до освобождения принадлежащих Activity blur Bitmap.
+- В `RftvDreamService` добавлен учёт Bitmap, ожидающих доставки через Handler. При остановке/уничтожении заставки ожидающие ресурсы дренируются; после замены drawable предыдущий Bitmap больше не recycle'ится немедленно, чтобы не инвалидировать последний кадр рендерера.
+- Dashboard worker заставки теперь использует application Context и WeakReference для UI callback; generation token не позволяет старому запросу сбросить флаг нового запроса или обновить экран после pause/resume.
+- Добавлен `RequestGeneration` и 2 JVM-теста: latest request invalidates previous completion; lifecycle invalidation rejects pending completion. Существующие 3 `PendingResourceRegistryTest` покрывают ownership transfer, teardown drain и duplicate registration.
+- PR CI `50630129048`: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpapers — SUCCESS. Main CI `50630412057`: Source tests, Lint, Debug Build/metadata, 20 wallpapers и signed Release verification — SUCCESS.
+- Внутренний подписанный APK проверен: `com.rftv.launcher`, v0.9.15/code27, minSdk24/targetSdk28/compileSdk35, ABI armeabi-v7a, v2 signature; certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK SHA-256 `22ac6603eef73d5c803b428c17eb25c3420368c9ffcd5b5d437ff51c5ac90b17`.
+- Publisher `50630723902` SUCCESS, публикация Release/OTA штатно skipped, поскольку v0.9.15/versionCode27 уже актуален. Новый Release не создан.
+- Не менялись executor count, зависимости, SDK, UI, DPAD, настройки, TV Manager, OTA-конфигурация и постоянный signing key. Нет измерений FPS/RAM/heap/frame pacing и нет Android instrumented/физических тестов.
+- Остаточные риски: process-lifetime 4-thread pool dashboard repository и суммарный thread footprint не оптимизировались без профиля на целевом ТВ; реальный Android Handler/BitmapFactory/renderer lifecycle остаётся не подтверждён инструментальными тестами. Физическая приёмка Sber приостановлена владельцем.
