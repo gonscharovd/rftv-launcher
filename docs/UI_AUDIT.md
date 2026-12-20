@@ -256,6 +256,15 @@ Audit scope: source and repository inspection only. No APK was installed on a TV
 - TV Manager operation store persists and reads back the original package state before a mutation; package policy denies automatic operations without exact profile, high confidence, explicit optionality and checked dependencies. This is source-level confirmation, not device validation.
 - TV input picker does not fabricate inputs: it requires a nonblank input identity/URI/MIME/handler and pins the resolved handler when launching. Firmware may still expose no usable handler.
 
+### Bitmap and executor review
+
+- `MainActivity` keeps the app-icon `LruCache` bounded to 4 MiB. Scene backgrounds are decoded as `RGB_565`, transparent foregrounds as `ARGB_8888`; photo wallpaper decoding is downsampled and uses `RGB_565`.
+- Home blur work uses copied, downsampled snapshots (maximum 480 px wide) rather than retaining a live scene bitmap in the worker. Snapshot/crop inputs are recycled in `finally`; stale blur outputs are recycled when generation checks reject them. Replaced overlay, Home glass and Dock blur bitmaps are recycled. No obvious unbounded in-memory bitmap cache was found.
+- One possible retention point remains: `RftvDreamService.onDreamingStopped()` cancels work and timers but does not explicitly clear the current wallpaper `ImageView` drawable. The service instance may retain the last blurred bitmap between dream sessions until its view is rebuilt or the service is destroyed. Consider clearing that drawable on stop, with lifecycle verification.
+- MainActivity owns five executor services (six maximum worker threads because the icon pool has two). ScreensaverActivity creates a four-thread pool (normally two submitted tasks), while the shared process-wide dashboard repository creates four request workers. The alternative DreamService path owns one worker. Activity/Service-owned pools are shut down on destruction; the repository pool has process lifetime and no idle timeout.
+- The combined Activity + manual screensaver + repository path can retain/allocate up to roughly 14 worker threads after all relevant pools have been used. This is a concurrency footprint, not proof of a leak. Measure live/idle thread counts and heap on the target device before consolidating pools.
+- Glass blur tasks share a single-thread executor. Generation checks prevent stale results from being displayed, but queued stale work is not cancelled when wallpaper/scene selection changes. Coalescing/cancellation is a possible optimization only if rapid selection produces measurable backlog.
+
 ### Findings and recommendations
 
 | Priority | Finding | Recommendation |
