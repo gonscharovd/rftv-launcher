@@ -243,7 +243,7 @@ internal object RftvDesignSystem {
         const val HOME_WALLPAPER_RIGHT_INSET = 56
         const val HOME_WALLPAPER_DOCK_GAP = 38
         const val DOCK_CONTENT_PADDING = 10
-        const val DOCK_TILE_GAP = 4
+        const val DOCK_TILE_GAP = 2
         const val DOCK_EDGE_INSET = 13
         const val DOCK_CONTENT_HORIZONTAL_PADDING = 13
         const val DOCK_BOTTOM_INSET = 14
@@ -335,7 +335,7 @@ internal object RftvDesignSystem {
     }
 
     object Grid {
-        const val APP_CATALOG_COLUMNS = 6
+        const val APP_CATALOG_COLUMNS = 4
     }
 
     object Size {
@@ -361,12 +361,13 @@ internal object RftvDesignSystem {
         const val DIAGNOSTICS_RECORD_TITLE_SP = 22f
         const val DIAGNOSTICS_BODY_SP = 18f
         const val OTA_STATUS_SP = 14f
-        const val SETTINGS_NAV_GLYPH_SP = 17f
-        const val SETTINGS_NAV_LABEL_SP = 17f
+        const val SETTINGS_NAV_GLYPH_SP = 19f
+        const val SETTINGS_NAV_LABEL_SP = 19f
         const val CATALOG_APP_LABEL_SP = 12f
         const val CATALOG_APP_ICON = 56
         const val CATALOG_APP_TILE_HEIGHT = 100
         const val CATALOG_PANEL_HEIGHT_FRACTION = 0.94f
+        const val CATALOG_PANEL_WIDTH_FRACTION = 0.52f
         const val WALLPAPER_CHIP_LABEL_SP = 12f
         const val WALLPAPER_INDEX_SP = 12f
         const val APP_SEARCH_TEXT_SP = 16f
@@ -394,10 +395,10 @@ internal object RftvDesignSystem {
         const val PANEL_HEADER_HEIGHT = 56
         const val PANEL_CLOSE_HEIGHT = 48
         const val PANEL_WIDTH_FRACTION = 0.88f
-        const val SETTINGS_NAV_ITEM_HEIGHT = 48
-        const val SETTINGS_SIDEBAR_MIN_WIDTH = 280
-        const val SETTINGS_SIDEBAR_MAX_WIDTH = 340
-        const val SETTINGS_SIDEBAR_WIDTH_FRACTION = 0.27f
+        const val SETTINGS_NAV_ITEM_HEIGHT = 62
+        const val SETTINGS_SIDEBAR_MIN_WIDTH = 300
+        const val SETTINGS_SIDEBAR_MAX_WIDTH = 360
+        const val SETTINGS_SIDEBAR_WIDTH_FRACTION = 0.30f
         const val SETTINGS_PANEL_WIDTH_FRACTION = 0.92f
         const val SETTINGS_PANEL_HEIGHT_FRACTION = 0.88f
         const val CONTROL_CENTER_WIDTH_FRACTION = 0.36f
