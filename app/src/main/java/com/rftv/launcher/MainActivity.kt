@@ -1614,21 +1614,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun weatherDescription(code: Int): String = when (code) {
-        0 -> "Ясно"
-        1 -> "Преимущественно ясно"
-        2 -> "Переменная облачность"
-        3 -> "Облачно"
-        45, 48 -> "Туман"
-        in 51..57 -> "Морось"
-        in 61..67 -> "Дождь"
-        in 71..77 -> "Снег"
-        in 80..82 -> "Ливень"
-        in 85..86 -> "Снегопад"
-        95, 96, 99 -> "Гроза"
-        else -> "Погодные условия"
-    }
-
     private fun refreshHomeWeather() {
         if (!::homeWeatherText.isInitialized) return
         val cached = RftvWeatherRepository.cached(this)
