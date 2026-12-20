@@ -4152,7 +4152,7 @@ class MainActivity : Activity() {
                 else "Диагностика доступна · изменение пакетов заблокировано",
                 "Автоматический режим включается только при точном профиле и явно проверенных пакетах. Ручной режим требует отдельного подтверждения каждого изменения. Защищённые компоненты недоступны для переключения."
             ))
-            body.addView(glassButton("Назад к настройкам") { showLauncherSettings() },
+            body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
     }
