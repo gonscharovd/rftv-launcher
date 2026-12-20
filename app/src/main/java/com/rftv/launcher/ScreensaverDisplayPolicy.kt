@@ -19,5 +19,5 @@ internal object ScreensaverDisplayPolicy {
         if (percent == BRIGHTNESS_FOLLOW_TV) -1f else percent.coerceIn(0, 100) / 100f
 
     fun brightnessLabel(percent: Int): String =
-        if (percent == BRIGHTNESS_FOLLOW_TV) "По умолчанию" else "${percent.coerceIn(0, 100)}%"
+        if (percent == BRIGHTNESS_FOLLOW_TV) "Как у ТВ" else "${percent.coerceIn(0, 100)}%"
 }
