@@ -204,6 +204,20 @@ internal object RftvDesignSystem {
         )
     }
 
+    fun homeActionSurface(context: Context, focused: Boolean, dark: Boolean): LayerDrawable {
+        val colors = homeWeatherPillColors(dark)
+        val fill = if (focused) colors.focusedFill else colors.restingFill
+        val stroke = if (focused) focusOutlineColor(dark)
+            else if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_DOCK_STROKE
+        return glassSurface(
+            context,
+            intArrayOf(fill, fill),
+            Radius.BUTTON,
+            stroke,
+            if (focused) Size.FOCUS_OUTLINE_STROKE else 1
+        )
+    }
+
     object Spacing {
         const val XXS = 4
         const val XS = 8
