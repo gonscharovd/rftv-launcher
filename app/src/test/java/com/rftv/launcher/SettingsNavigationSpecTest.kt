@@ -16,6 +16,14 @@ class SettingsNavigationSpecTest {
     }
 
     @Test
+    fun visibleSectionsKeepTheirExpectedGlyphs() {
+        assertEquals("◉", SettingsNavigationSpec.glyphFor(0))
+        assertEquals("▦", SettingsNavigationSpec.glyphFor(1))
+        assertEquals("▤", SettingsNavigationSpec.glyphFor(2))
+        assertEquals("ⓘ", SettingsNavigationSpec.glyphFor(3))
+    }
+
+    @Test
     fun settingsGlyphsAreNotBlank() {
         assertFalse(SettingsNavigationSpec.SECTION_GLYPHS.any { it.isBlank() })
     }
