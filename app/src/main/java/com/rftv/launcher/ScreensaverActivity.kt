@@ -99,6 +99,10 @@ class ScreensaverActivity : Activity() {
         dashboardFuture?.cancel(true)
         wallpaperFuture?.cancel(true)
         drainPendingWallpaperBitmaps()
+        if (::dashboardView.isInitialized) {
+            dashboardView.wallpaper.setImageDrawable(null)
+            dashboardView.root.removeAllViews()
+        }
         io.shutdownNow()
         if (sessionAcquired) ScreensaverSession.release()
         sessionAcquired = false
