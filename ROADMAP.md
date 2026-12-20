@@ -17,7 +17,7 @@
 
 1. [x] Проверить актуальный main, открытые PR, PR #87 и его CI; слить PR #87 после SUCCESS.
 2. [x] Перечитать ROADMAP, UI_AUDIT и PROJECT_MEMORY; повторно проверить MainActivity, screensaver Activity/Service, repository, session и executor ownership.
-3. [x] Удалить 12 приватных методов MainActivity, у которых в полном файле оставалось только объявление: `currentWallpaper`, `retryCurrentWallpaper`, `nextWallpaper`, `readHttpText`, `weatherEndpoint`, `showDiagnosticsScreen`, `showCleaner`, `compareVersionStrings`, `settingSlider`, `weightedParams`, `readMemory`, `glassPanel`. Удалено 211 строк вместе с устаревшим SeekBar DPAD-роутингом и импортом, оставшимися после удаления `settingSlider`; действующие общие helpers и используемые импорты сохранены.
+3. [x] Удалить 12 приватных методов MainActivity, у которых в полном файле оставалось только объявление: `currentWallpaper`, `retryCurrentWallpaper`, `nextWallpaper`, `readHttpText`, `weatherEndpoint`, `showDiagnosticsScreen`, `showCleaner`, `compareVersionStrings`, `settingSlider`, `weightedParams`, `readMemory`, `glassPanel`. Удалено 212 строк вместе с устаревшим SeekBar DPAD-роутингом и импортом, оставшимися после удаления `settingSlider`; действующие общие helpers и используемые импорты сохранены.
 4. [x] В DreamService очищать wallpaper drawable, ImageView и дерево представлений при остановке/уничтожении заставки. Bitmap не recycle() вручную: сначала снимаются ссылки UI, дальнейшее освобождение оставлено GC/рендереру.
 5. [x] Усилить `ScreensaverSessionTest`: параллельная попытка восьми потоков должна дать ровно одного владельца сессии.
 6. [ ] Завершить PR CI и исправить возможные ошибки.
