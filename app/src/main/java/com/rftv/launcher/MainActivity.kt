@@ -180,7 +180,7 @@ class MainActivity : Activity() {
         2, 2, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()
     )
     private val appCatalogLoadTasks by lazy(LazyThreadSafetyMode.NONE) {
-        LatestRequestTask(appIconExecutor, Executor { command ->
+        LatestRequestTask<List<TvApp>>(appIconExecutor, Executor { command ->
             handler.post(command)
             Unit
         })
