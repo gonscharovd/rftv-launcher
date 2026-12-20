@@ -26,4 +26,33 @@ internal object AppCatalogPolicy {
 
     fun iconSizeUnits(tileHeight: Int, baseTileHeight: Int = 100, baseIconSize: Int = 56, maxIconSize: Int = 88): Int =
         (baseIconSize + (tileHeight - baseTileHeight) / 4).coerceIn(baseIconSize, maxIconSize)
+
+    /** Keep the user's existing order while dropping apps that are no longer launchable or are hidden. */
+    fun retainedFavorites(
+        favorites: List<String>,
+        hiddenPackages: Set<String>,
+        availablePackages: Set<String>
+    ): List<String> = favorites.filter { it in availablePackages && it !in hiddenPackages }
+
+    /**
+     * Preserve the focused package when possible. If it disappeared, choose the closest
+     * surviving item in the previous order (prefer the next item on an equal-distance tie).
+     */
+    fun resolveFocusPackage(
+        focusedPackage: String?,
+        previousOrder: List<String>,
+        availableOrder: List<String>
+    ): String? {
+        if (availableOrder.isEmpty()) return null
+        if (focusedPackage != null && focusedPackage in availableOrder) return focusedPackage
+        val oldIndex = focusedPackage?.let(previousOrder::indexOf) ?: -1
+        if (oldIndex < 0) return availableOrder.first()
+        for (distance in 1..previousOrder.size) {
+            val next = previousOrder.getOrNull(oldIndex + distance)
+            if (next != null && next in availableOrder) return next
+            val previous = previousOrder.getOrNull(oldIndex - distance)
+            if (previous != null && previous in availableOrder) return previous
+        }
+        return availableOrder.first()
+    }
 }
