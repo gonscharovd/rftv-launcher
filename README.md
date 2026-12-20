@@ -1,6 +1,6 @@
 # RFTV Launcher
 
-**Current stable release: [0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17) · versionCode 29 · 9,714,659 bytes.** Signed APK SHA-256: `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Physical acceptance on the target Sber TV is pending; see [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+**Current stable release: [0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18) · versionCode 30 · 9,722,591 bytes.** Signed APK SHA-256: `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Physical acceptance on the target Sber TV is pending; see [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
 
 A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direction.
 
@@ -12,15 +12,15 @@ The intended Home composition is now shipped in v0.9.6: five layered photographi
 
 Weather belongs beside the clock. The city and provider configuration must be changeable; neither is to remain permanently hard-coded. The Dock contains favourites and an All Apps entry. All Apps opens a compact half-screen app grid over the blurred Home backdrop. The gear opens Control Center over a full-screen blurred backdrop. Settings use tvOS-style left navigation and a right content pane, preserving focus when entering and leaving nested screens.
 
-The screensaver is available from Control Center and, where supported by firmware, as Android DreamService. It shows clock/date, weather, CBR currency rates and Russia/world news. Burn-in clock drift is a desired requirement but is not implemented yet. Any remote key should dismiss the manual and system screensaver paths where the platform delivers key events.
+The screensaver is available from Control Center and, where supported by firmware, as Android DreamService. It shows clock/date, weather, CBR currency rates and Russia/world news. Burn-in clock drift is a desired requirement but is not implemented yet. Only Back or Home dismisses the manual and RFTV DreamService screensaver; other remote keys do not dismiss it.
 
 TV Manager is retained as an existing, lower-priority subsystem. Do not expand it while the primary launcher work is in progress. Its future safety requirements are documented in [TV_MANAGER.md](TV_MANAGER.md).
 
-## Implemented features (stable v0.9.17)
+## Implemented features (stable v0.9.18)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
 - Home screen with five layered photographic scenes, a glass clock/date composited between background and transparent foreground layers, compact weather status pill, five-day forecast overlay and Control Center entry point.
-- Single-row Liquid Glass Dock with persistent app labels, larger aspect-correct icons, a clear focused surface, truncation tooltip for long names, favorite apps and All Apps entry; DPAD Down does not expand the dock.
+- Single-row Liquid Glass Dock with compact 68-unit tiles, reduced spacing, persistent app labels, larger aspect-correct icons, a clear outline focus, truncation tooltip for long names, favorite apps and All Apps entry; the right edge traps DPAD focus instead of jumping to Settings.
 - Dock and catalog refresh automatically after app installation, removal or replacement, without restarting the launcher; focus and favorite ordering are preserved.
 - 10 real daytime and 10 real nighttime landscape photographs from Unsplash remain bundled for first-run/offline display, alongside five layered scenes with 14 pinned donor image assets.
 - Separate day/night wallpaper selection and carousel modes, with a configurable 1–60 minute interval.
@@ -33,9 +33,9 @@ TV Manager is retained as an existing, lower-priority subsystem. Do not expand i
 - Glass panels reveal more of the blurred wallpaper through translucent surfaces and restrained backdrop saturation.
 - All Apps uses a responsive four-column maximum icon grid in a 52%-width panel over the blurred Home snapshot; Hidden Apps is an icon-only restore grid. Control Center also blurs the full-screen snapshot while remaining a right-side panel.
 - Overlay diagnostics are retained as an in-memory ring buffer for internal performance review (last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes and heap deltas); this is not a separate user-facing Settings tab and is not written to disk.
-- Manual screensaver dashboard uses the active Home wallpaper with a blurred backdrop, clock, CBR currency rates, current weather, and separate Russia/World RSS columns. Android DreamService also uses the active Home wallpaper. Burn-in prevention by slow clock movement is not implemented.
+- Manual screensaver and Android DreamService use the active Home wallpaper with a blurred backdrop, a smaller clock beside a current-month calendar, weather, CBR currency rates and separate Russia/World headline columns. Headlines are interleaved from multiple RSS sources, refreshed on open and every 15 minutes. Only Back/Home dismisses the RFTV screensaver. Burn-in prevention by slow clock movement is not implemented.
 - Long-pressing a Dock/catalog app opens Android application details, where the OS exposes uninstall/cache/storage actions. RFTV does not directly uninstall apps; installed-app inventory and focus refresh on return.
-- Settings uses larger vector navigation icons, deterministic DPAD movement in the detail pane, no close X/bottom key hints, two Applications entries (All Apps/Hidden Apps), and direct System/OTA content with stable-release checking on entry.
+- Settings uses larger vector navigation icons, outline-only focus with theme-readable text, distinct selected fills, vertical/horizontal DPAD viewport scrolling, one-step Back navigation and Home-to-launcher behavior. It has no close X/bottom key hints, two Applications entries (All Apps/Hidden Apps), and direct System/OTA content with stable-release checking on entry.
 - Appearance offers TV/System or RFTV screensaver source and RFTV window brightness (TV default/10/50/100%). Android Dream selection/disable remains subject to OEM settings permissions; external TV screensaver brightness is controlled by firmware.
 
 ## Target device
@@ -64,13 +64,13 @@ gradle --no-daemon assembleDebug
 
 Debug APK: app/build/outputs/apk/debug/app-debug.apk
 
-Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.17 uses versionCode 29. Its signed APK is 9,714,659 bytes with SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
+Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.18 uses versionCode 30. Its signed APK is 9,722,591 bytes with SHA-256 `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
 
 GitHub Actions builds pushes to main and feature/** branches and pull requests targeting main.
 
 ## Important prototype limitations
 
-- The manual screensaver and Android DreamService use the shared Open-Meteo → MET Norway → wttr.in weather fallback for Chelyabinsk, official Bank of Russia USD/EUR rates, and RSS feeds from RIA Novosti and Google News (Russian-language world feed). The city and feeds are currently hard-coded in the shipped build; configurable location/provider selection remains future work. Both manual ScreensaverActivity and the system DreamService now use the same three-card header and two-column Russia/World news layout.
+- The manual screensaver and Android DreamService use the shared Open-Meteo → MET Norway → wttr.in weather fallback for Chelyabinsk, Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple headline feeds: Google News plus RIA Novosti/TASS for Russia, Google News plus BBC Russian/DW for world. The city and feeds are currently hard-coded in the shipped build; configurable location/provider selection remains future work. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and two-column Russia/World headline layout.
 - All 20 wallpaper photos are bundled in the APK and restored to private storage. First-run display and carousel selection do not require Unsplash to be reachable from the TV.
 - Liquid Glass surfaces use layered translucent fills, highlights, strokes and a blurred backdrop. Android 9 uses an asynchronously generated, downsampled snapshot blur; newer Android versions may use native blur APIs with a compatible fallback. The effect is evaluated on the target TV rather than disabled by assumption.
 - Brightness, Wi-Fi and Bluetooth entries open Android settings. Direct toggles depend on StarOS permissions and firmware APIs and are not claimed to work universally.
