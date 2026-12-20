@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Current confirmed base: `main` at `7758595887b4ec45c44e22318f384e9eb953fd7c` after PR #109. Stable v0.9.19/versionCode31 is published and verified. The current technical-stability feature branch is `fix/stabilization-lifecycle-ota-tvmanager` (PR #110); PR CI `50680289616` passed Unit Tests, Android Lint, Debug build/metadata and 20 wallpaper checks. Its changes are not yet part of a stable Release. Physical acceptance on Sber SDX-50U4123B remains pending owner OTA installation and feedback.
+Current confirmed base: `main` at `7758595887b4ec45c44e22318f384e9eb953fd7c` after PR #109. Stable v0.9.19/versionCode31 is published and verified. The current technical-stability feature branch is `fix/stabilization-lifecycle-ota-tvmanager` (PR #110); PR CI `50681576451` passed Unit Tests, Android Lint, Debug build/metadata and 20 wallpaper checks. Its changes are not yet part of a stable Release. Physical acceptance on Sber SDX-50U4123B remains pending owner OTA installation and feedback.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 

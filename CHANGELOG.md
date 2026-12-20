@@ -11,7 +11,7 @@
 - TV Manager: Binder ambiguity вызывает немедленную проверку и откат, dynamic HOME/Settings/IME/TV input protection вычисляется заново, инвентаризация/снимки не читаются на UI thread; отмена Switch confirmation сохраняет текущий список и скролл.
 - Убраны аллокации Paint/Path/RectF из draw callbacks; blur использует in-place буфер, сохраняя копирующий API для тестов.
 - Удалены подтверждённые неиспользуемые wallpaper quick settings и Home hero backdrop references.
-- PR #110 CI `50680289616`: Unit Tests, Android Lint, Debug build/metadata и 20 wallpaper checks — SUCCESS; Signed Release verification skipped for PR.
+- PR #110 CI `50681576451`: Unit Tests, Android Lint, Debug build/metadata и 20 wallpaper checks — SUCCESS; Signed Release verification skipped for PR.
 
 ## [0.9.19] — 2026-12-20 — stable Release
 
