@@ -37,4 +37,33 @@ class AppCatalogPolicyTest {
         assertEquals(81, AppCatalogPolicy.iconSizeUnits(200))
         assertEquals(88, AppCatalogPolicy.iconSizeUnits(240))
     }
+
+    @Test
+    fun retainedFavoritesPreserveUserOrderAndRemoveHiddenOrMissingApps() {
+        assertEquals(
+            listOf("com.third", "com.first"),
+            AppCatalogPolicy.retainedFavorites(
+                favorites = listOf("com.third", "com.hidden", "com.missing", "com.first"),
+                hiddenPackages = setOf("com.hidden"),
+                availablePackages = setOf("com.third", "com.hidden", "com.first")
+            )
+        )
+    }
+
+    @Test
+    fun focusPolicyKeepsExistingPackageAndChoosesNearestSurvivor() {
+        val oldOrder = listOf("com.a", "com.b", "com.c", "com.d")
+        val available = listOf("com.a", "com.d")
+        assertEquals("com.a", AppCatalogPolicy.resolveFocusPackage("com.a", oldOrder, available))
+        assertEquals("com.d", AppCatalogPolicy.resolveFocusPackage("com.c", oldOrder, available))
+    }
+
+    @Test
+    fun focusPolicyFallsBackToFirstAvailableWhenOldOrderIsUnknown() {
+        assertEquals(
+            "com.next",
+            AppCatalogPolicy.resolveFocusPackage("com.removed", emptyList(), listOf("com.next", "com.last"))
+        )
+        assertEquals(null, AppCatalogPolicy.resolveFocusPackage("com.removed", emptyList(), emptyList()))
+    }
 }

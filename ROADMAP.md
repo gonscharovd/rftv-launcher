@@ -4,7 +4,8 @@
 
 ## Текущее состояние
 
-- Актуальный `main` после слияния PR #92: `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`.
+- Актуальный `main` после слияния PR #93: `cbe3665b3c98f58e35d5e112caea6d229e8520d9`.
+- PR #93 Main CI `50620642208` (Source/Debug + Signed Release verification) и Publisher `50620892060` завершились SUCCESS. Publisher не создал новый Release, поскольку v0.9.15/versionCode27 уже актуален.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
 - Последний stable Release: [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27. APK/подпись/хэш зафиксированы в release audit; новый APK не создавался.
@@ -24,7 +25,7 @@
 6. [x] PR #88 CI `50614154687`: Unit tests, Android Lint, Debug build/metadata и 20 wallpaper checks — SUCCESS.
 7. [x] PR #88 merged в `main`; Main CI `50614385132`: Source/Debug и Signed Release APK verification — SUCCESS. Release не публиковался: пользовательского поведения/версии APK задача не меняет.
 
-## Текущая задача — Glass Blur: отмена устаревших задач
+## Завершённая задача — Glass Blur: отмена устаревших задач
 
 База: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. Feature branch: `perf/coalesce-glass-blur-v0.9.15`.
 
@@ -40,6 +41,24 @@
 - [x] PR #90 слит в main (`c7e6df92...`); Main CI `50616776000` прошёл оба job. Release/OTA не публиковались: пользовательский интерфейс и версия APK не меняются.
 
 Ограничение проверки: JVM tests и CI подтверждают протокол задач/исходники, но не измеряют frame pacing, UI latency, native heap или реальное поведение GPU на Sber. Физическая приёмка остаётся приостановленной.
+
+
+## Текущая задача — асинхронная загрузка приложений и каталога Dock
+
+База: main `cbe3665b3c98f58e35d5e112caea6d229e8520d9`. Feature branch: `perf/async-app-catalog-v0.9.15`.
+
+- [x] Подтвердить UI-thread проблему: `loadInstalledApps()` вызывал `getInstalledApplications`, leanback/обычный launch-intent lookup, label и icon reads синхронно при старте, package broadcasts и ручном обновлении.
+- [x] Перенести инвентаризацию в фон на существующий двухпоточный `appIconExecutor`; не добавлять новый Executor и не менять число потоков.
+- [x] Добавить latest-wins FutureTask с отменой предыдущего запроса, удалением queued задачи из существующего ThreadPoolExecutor и generation check перед main-thread callback.
+- [x] Использовать application Context/PackageManager в worker; callback удерживает Activity через WeakReference. onDestroy закрывает coordinator, отменяет запрос и очищает pending completion.
+- [x] Не очищать действующий список до успешного ответа. При ошибке PackageManager старый каталог остаётся доступен.
+- [x] Перенести разрешение launch Intent в фон и сохранять Intent в TvApp; запуск из Dock/каталога больше не выполняет PackageManager lookup на UI-потоке.
+- [x] Сохранить favorites в пользовательском порядке; удалять только недоступные/скрытые пакеты. Для удалённого focused app выбирается ближайший сохранившийся сосед, при равном расстоянии предпочтение следующему.
+- [x] Сохранить текущий 4 MiB LruCache; добавить дедупликацию in-flight icon decode по packageName, защиту от устаревшего package generation и weak references для Activity/ImageView callback.
+- [x] Добавить JVM tests для background loader, label/icon fallback, launchable filtering, latest request replacement, stale callback rejection, cancellation/close, non-blocking submit, favorites ordering и focus fallback.
+- [ ] Запустить PR CI: Unit Tests, Android Lint, Debug Build/metadata, wallpaper/scene assets. Затем исправить возможные ошибки и проверить итоговый Main CI после merge.
+
+Визуальная структура, Dock geometry, каталог, DPAD/OK/Back, launch flow, TV Manager, Settings, OTA, wallpapers, release signing и user data не менялись. Физический ТВ и измерения производительности не выполнялись.
 
 ## Подтверждённые риски и отложенные решения
 

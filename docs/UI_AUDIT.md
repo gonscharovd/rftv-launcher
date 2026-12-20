@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current confirmed base: `main` at `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1` after PR #92. PR CI `50619651488` and Main CI `50619937628` completed SUCCESS. Main CI included source tests, Android Lint, Debug build/metadata, 20 wallpaper validation, signed Release APK identity/ABI/signature/SHA-256 verification. Publisher `50620230891` completed SUCCESS but skipped publication because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
+Current confirmed base: `main` at `cbe3665b3c98f58e35d5e112caea6d229e8520d9` after PR #93. Main CI `50620642208` and Publisher `50620892060` completed SUCCESS; signed Release APK verification passed, publication was skipped because stable v0.9.15/versionCode27 is already current. No new GitHub Release or OTA was created. Physical acceptance on Sber SDX-50U4123B is paused by the owner.  
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -382,3 +382,29 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 - PR #92 merged to main as `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`. Its only application-source change is deletion of the unused private `MainActivity.weatherDescription` method; no visual or runtime behavior was changed.
 - PR CI `50619651488`, Main CI `50619937628` and Publisher `50620230891` completed SUCCESS. Publisher skipped all Release publication steps because the stable v0.9.15/versionCode27 is already current. No new Release/OTA was created.
 - No physical Sber acceptance, startup timing, frame pacing, heap or RAM measurements are claimed.
+
+
+## 11. Asynchronous installed-app inventory and Dock/catalog refresh — feature branch `perf/async-app-catalog-v0.9.15`
+
+### Confirmed baseline defect
+
+- On main `cbe3665b3c98f58e35d5e112caea6d229e8520d9`, `MainActivity.loadInstalledApps()` synchronously called `PackageManager.getInstalledApplications`, both Leanback/standard launch-intent lookup, `getApplicationLabel` and `getApplicationIcon`. It ran at Activity startup, after package broadcasts and from manual refresh controls. This was confirmed by source inspection; no startup timing or UI jank measurement was available.
+- The catalog icon rasterizer already ran on the existing two-worker `appIconExecutor` and used a 4 MiB LruCache. The implementation therefore reuses that pool instead of creating another executor.
+
+### Feature-branch implementation
+
+- Introduced `AppCatalogLoader` to enumerate launchable apps, resolve labels/icons and sort the result on a worker. A per-app label failure falls back to package name; an icon failure retains the launchable app with a default icon.
+- Added `LatestRequestTask`: newer requests cancel the previous FutureTask, remove it from the ThreadPoolExecutor queue, and deliver results only if their generation is still current. The callback is dispatched through the main Handler; submission does not wait for the worker.
+- Worker reads use `applicationContext.packageManager`. The task's Activity callback uses `WeakReference`; onDestroy closes/cancels the coordinator before shutting down the existing icon pool. Failed inventory refresh leaves the previous catalog intact.
+- `TvApp` now stores the launch Intent resolved in the worker, so DPAD/OK launch does not repeat PackageManager lookup on the UI thread.
+- Favorites are reconciled in their existing user-defined order. Dock and catalog refresh capture focus at result delivery; if a focused package disappeared, `AppCatalogPolicy.resolveFocusPackage` selects the nearest surviving prior neighbor (next item wins ties), then falls back to the first available item.
+- Existing 4 MiB icon LruCache remains. In-flight icon requests are deduplicated by package name; package broadcasts invalidate cache/request tokens; Activity and ImageView callback references are weak, and a completed request can populate the currently attached catalog tile.
+- No new Executor, dependency, UI, view geometry, visual token, settings, TV Manager, OTA, release/signing configuration or user-data change.
+
+### Automated coverage
+
+- `AppCatalogLoaderTest`: launchable filtering, sorting, label fallback, icon failure retention and interruption.
+- `LatestRequestTaskTest`: background execution, queued replacement, stale callback rejection, failure delivery, close/interrupt and non-blocking submission.
+- `AppCatalogPolicyTest`: favorite order preservation and focus restoration/nearest-neighbor fallback.
+- Existing `PackageChangePolicyTest` covers add/remove/change/replace broadcast filtering.
+- These are JVM tests; they do not prove physical DPAD behavior or Android PackageManager timing on StarOS. PR CI is the next verification gate.

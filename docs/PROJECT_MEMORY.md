@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после PR #92: `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`. PR CI `50619651488`, Main CI `50619937628` и Publisher `50620230891` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #93: `cbe3665b3c98f58e35d5e112caea6d229e8520d9`. Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS; Publisher пропустил публикацию, так как стабильный v0.9.15/versionCode27 уже актуален. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -48,11 +48,11 @@
 
 ## Next work
 
-1. PR #90 is merged in main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; documentation PR #91 is merged as `244f5361ca51e553fbeac98f599744fcfe2dbe63`. Main CI `50619111104` and Publisher `50619384388` passed; publisher skipped Release publication because v0.9.15/versionCode27 is already current.
-2. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
-3. Owner is taking a pause; do not request OTA installation or physical tests until they return.
-4. On return, continue physical v0.9.15 acceptance, then full visual/DPAD/screensaver review. TV Manager remains deferred.
-5. Do not infer physical performance, OEM source switching or focus behavior from source code.
+1. PR #93 is merged as main `cbe3665b3c98f58e35d5e112caea6d229e8520d9`; Main CI `50620642208` and Publisher `50620892060` passed. Publisher skipped Release publication because v0.9.15/versionCode27 is already current.
+2. Current feature branch `perf/async-app-catalog-v0.9.15` moves installed-app enumeration/labels/icons/launch intent lookup off the UI thread using the existing two-worker app-icon pool. PR CI is pending.
+3. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
+4. Owner is taking a pause; do not request OTA installation or physical tests until they return.
+5. Do not infer physical performance, OEM behavior or focus correctness from source code alone.
 
 ## Boundaries
 
@@ -83,3 +83,14 @@
 - Confirmed follow-up risks, not yet changed: `loadInstalledApps()` performs package enumeration, launch-intent lookup, label and icon reads on the UI thread during startup/package broadcasts/manual refresh; `wallpaperExecutor` serializes photo/thumbnail/scene tasks without cancelling stale queued `loadPhoto` requests. Both require focused tests for Dock/focus behavior and Bitmap ownership before implementation.
 - Five MainActivity executors remain separate and are shut down in `onDestroy`; no pool merge/resize and no dependency removal were justified. Shizuku API/provider and JUnit are used.
 - No UI, navigation, TV Manager, settings, OTA, release version, signing configuration or user data changes. No physical Sber testing or performance measurements are claimed.
+
+## App catalog asynchronous loading — in progress
+
+- Baseline `main`: `cbe3665b3c98f58e35d5e112caea6d229e8520d9`; feature branch `perf/async-app-catalog-v0.9.15`.
+- Confirmed UI-thread issue: `loadInstalledApps()` enumerated packages and synchronously read launch intents, labels and icons at startup, package broadcasts and manual refresh.
+- Reuse existing two-thread `appIconExecutor`; no new worker pool or dependency. `LatestRequestTask` cancels queued/running stale requests and suppresses callbacks from old generations.
+- `AppCatalogLoader` retains apps when individual icon lookup fails; labels fall back to package names. Launch Intents are stored in `TvApp` and reused at click time.
+- Preserve existing favorites order and nearest-neighbor focus restoration when an app disappears. Keep old catalog until a successful result arrives.
+- Existing 4 MiB icon cache retained; in-flight icon requests deduplicated and package change invalidates request tokens. Worker and callback use application Context/weak Activity/View references where appropriate.
+- New tests: `AppCatalogLoaderTest`, `LatestRequestTaskTest`, and added `AppCatalogPolicyTest` cases. Existing package broadcast policy tests remain.
+- PR CI pending. No UI/visual changes, Release/OTA, TV Manager/settings changes, physical Sber test or measured performance claim.
