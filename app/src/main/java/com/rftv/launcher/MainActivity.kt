@@ -2882,7 +2882,7 @@ class MainActivity : Activity() {
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(controlTile("Обновить список приложений", "Повторно прочитать установленные приложения Android") {
                         loadInstalledApps {
-                            if (settingsNavigationActive && settingsSelectedIndex == 1) {
+                            if (settingsNavigationActive && settingsSelectedIndex == 1 && detail.isAttachedToWindow) {
                                 val focusedTag = currentFocus?.tag as? String
                                 renderSection(1)
                                 detail.post {
