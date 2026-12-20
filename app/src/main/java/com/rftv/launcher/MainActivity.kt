@@ -1184,7 +1184,7 @@ class MainActivity : Activity() {
         }
         clockText = TextView(this).apply {
             text = "09:41"
-            textSize = sp(RftvDesignSystem.Size.CLOCK_TEXT_SP)
+            textSize = sp(RftvDesignSystem.Size.HOME_CLOCK_TEXT_SP)
             letterSpacing = -0.035f
             setTextColor(0xFFF9FBFF.toInt())
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -1194,7 +1194,7 @@ class MainActivity : Activity() {
             setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x88000000.toInt())
         }
         dateText = TextView(this).apply {
-            textSize = sp(RftvDesignSystem.Size.DATE_TEXT_SP)
+            textSize = sp(RftvDesignSystem.Size.HOME_DATE_TEXT_SP)
             letterSpacing = 0.015f
             setTextColor(RftvDesignSystem.ColorTokens.HOME_DATE_TEXT)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
