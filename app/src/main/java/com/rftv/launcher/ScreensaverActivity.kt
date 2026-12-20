@@ -211,7 +211,7 @@ class ScreensaverActivity : Activity() {
         val clockColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), 0, dp(4), 0)
+            setPadding(dp(12), 0, dp(2), 0)
         }
         clockColumn.addView(clock, LinearLayout.LayoutParams(-1, -2))
         clockColumn.addView(date, LinearLayout.LayoutParams(-1, -2))
