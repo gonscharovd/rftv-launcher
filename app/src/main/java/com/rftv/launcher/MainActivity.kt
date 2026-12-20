@@ -2216,7 +2216,12 @@ class MainActivity : Activity() {
                 } else {
                     TvContract.buildChannelsUriForInput(input.id)
                 }
-                val viewIntent = Intent(Intent.ACTION_VIEW, uri)
+                val mimeType = if (input.isPassthroughInput) {
+                    "vnd.android.cursor.item/channel"
+                } else {
+                    "vnd.android.cursor.dir/channel"
+                }
+                val viewIntent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType)
                 val resolved = packageManager.resolveActivity(
                     viewIntent, PackageManager.MATCH_DEFAULT_ONLY
                 ) ?: return@mapNotNull null
@@ -2249,6 +2254,7 @@ class MainActivity : Activity() {
                     title = title,
                     subtitle = if (connected) typeLabel else "$typeLabel · не подключён",
                     uri = uri.toString(),
+                    mimeType = mimeType,
                     handlerPackage = handlerPackage,
                     connected = connected
                 )
@@ -2262,7 +2268,7 @@ class MainActivity : Activity() {
         showPanel("Источник сигнала") { body ->
             body.addView(infoCard(
                 "ИСТОЧНИКИ ТЕЛЕВИЗОРА",
-                if (sources.isEmpty()) "Нет доступных источников" else "Найдено: \${sources.size}",
+                if (sources.isEmpty()) "Нет доступных источников" else "Найдено: ${sources.size}",
                 if (sources.isEmpty()) {
                     "Прошивка не предоставила входы с доступным системным обработчиком. RFTV не будет показывать фиктивные HDMI/антенные переключатели."
                 } else {
@@ -2273,11 +2279,12 @@ class MainActivity : Activity() {
                 body.addView(controlTile(source.title, source.subtitle) {
                     try {
                         startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(source.uri))
+                            Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(Uri.parse(source.uri), source.mimeType)
                                 .setPackage(source.handlerPackage)
                         )
                     } catch (error: Exception) {
-                        Log.w("RFTVInputs", "Unable to open input \${source.inputId}", error)
+                        Log.w("RFTVInputs", "Unable to open input ${source.inputId}", error)
                         Toast.makeText(
                             this,
                             "Не удалось открыть источник сигнала",
