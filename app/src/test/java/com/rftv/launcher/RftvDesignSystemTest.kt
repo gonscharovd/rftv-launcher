@@ -18,6 +18,8 @@ class RftvDesignSystemTest {
         assertTrue(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT in 60..72)
         assertTrue(RftvDesignSystem.Size.CLOCK_TEXT_SP in 80f..100f)
         assertTrue(RftvDesignSystem.Size.DATE_TEXT_SP in 16f..20f)
+        assertNotEquals(RftvDesignSystem.Size.CLOCK_TEXT_SP, RftvDesignSystem.Size.HOME_CLOCK_TEXT_SP, 0f)
+        assertNotEquals(RftvDesignSystem.Size.DATE_TEXT_SP, RftvDesignSystem.Size.HOME_DATE_TEXT_SP, 0f)
         assertEquals(6, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
         assertEquals(56, RftvDesignSystem.Size.CATALOG_APP_ICON)
         assertEquals(RftvDesignSystem.Radius.DOCK_TILE, RftvDesignSystem.Radius.APP_ICON)
