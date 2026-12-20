@@ -740,9 +740,9 @@ class MainActivity : Activity() {
         val palette = if (dark) darkWallpapers else lightWallpapers
         val index = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, palette.lastIndex)
         val selectionKey = WallpaperImageUrls.selectionKey(dark, index)
-        if (selectionKey == lastAppliedWallpaperKey &&
-            wallpaperBitmapSelectionKey == selectionKey && wallpaperView.drawable != null
-        ) {
+        if (wallpaperBitmapSelectionKey == selectionKey && wallpaperView.drawable != null) {
+            lastAppliedWallpaperKey = selectionKey
+            activeGlassBackdropKey = selectionKey
             wallpaperView.visibility = View.VISIBLE
             (wallpaperView.drawable as? BitmapDrawable)?.bitmap?.let(::refreshDockGlassBackdrop)
             refreshGlassBackdrop()
