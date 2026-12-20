@@ -435,12 +435,14 @@ internal class TvManagerPackageController(
         service: ITvManagerShellService,
         snapshot: TvManagerOperationStore.Snapshot
     ): Boolean {
-        return try {
-            val response = service.setEnabledSetting(snapshot.packageName, snapshot.originalEnabledSetting, snapshot.userId)
-            response.startsWith("OK:") && verifyState(snapshot.packageName, snapshot.originalEnabledSetting)
+        // Binder can throw after the remote service has already applied the restore.
+        // The PackageManager read-back, not the transport response, is authoritative.
+        try {
+            service.setEnabledSetting(snapshot.packageName, snapshot.originalEnabledSetting, snapshot.userId)
         } catch (_: Exception) {
-            false
+            // Still verify the effective state below; the operation may have completed remotely.
         }
+        return verifyState(snapshot.packageName, snapshot.originalEnabledSetting)
     }
 
     private fun verifyState(packageName: String, expected: Int): Boolean {
