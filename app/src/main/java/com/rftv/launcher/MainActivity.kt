@@ -616,6 +616,25 @@ class MainActivity : Activity() {
         ) handler.postDelayed(idleScreensaverTask, screensaverTimeoutMinutes * 60_000L)
     }
 
+    private fun navigateBack() {
+        if (dockReorderPackage != null) {
+            finishDockReorder(save = false)
+            return
+        }
+        if (page == "home") {
+            if (root.findViewWithTag<View>("rftv-control-center") != null) closeControlCenter()
+            return
+        }
+        if (page == "panel" && settingsNavigationActive && !settingsHubVisible) {
+            showLauncherSettings()
+            return
+        }
+        if (page == "panel" && activePanelTitle == "Каталог приложений") {
+            returnFocusToCatalogButton = true
+        }
+        showHome()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode == KeyEvent.KEYCODE_HOME) {
@@ -633,20 +652,8 @@ class MainActivity : Activity() {
                 }
             }
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (page == "home") {
-                    val controlCenter = root.findViewWithTag<View>("rftv-control-center")
-                    if (controlCenter != null) closeControlCenter()
-                    // A launcher should remain on its home screen instead of finishing.
-                    return true
-                }
-                if (page == "panel") {
-                    if (settingsNavigationActive && !settingsHubVisible) showLauncherSettings()
-                    else {
-                        if (activePanelTitle == "Каталог приложений") returnFocusToCatalogButton = true
-                        showHome()
-                    }
-                    return true
-                }
+                navigateBack()
+                return true
             }
 
             // Weather has no visible controls by design. Its focused ScrollView must
@@ -5149,7 +5156,7 @@ class MainActivity : Activity() {
             }
             header.addView(heading, LinearLayout.LayoutParams(0, dp(RftvDesignSystem.Size.PANEL_HEADER_HEIGHT), 1f))
             header.addView(glassButton(if (fullScreen) "Назад  ←" else "Закрыть  ✕") {
-                showHome()
+                navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.PANEL_CLOSE_HEIGHT)))
             shell.addView(header)
         }
