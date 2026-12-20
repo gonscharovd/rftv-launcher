@@ -2639,9 +2639,8 @@ class MainActivity : Activity() {
             ""
         }
         val expected = ComponentName(this, RftvDreamService::class.java)
-        return configured.split(':').any { component ->
-            ComponentName.unflattenFromString(component.trim()) == expected
-        }
+        val preferredComponent = configured.split(':').firstOrNull()?.trim().orEmpty()
+        return ComponentName.unflattenFromString(preferredComponent) == expected
     }
 
     private fun currentScreensaverSummary(): String {
