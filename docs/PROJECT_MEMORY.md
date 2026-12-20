@@ -40,8 +40,8 @@
 
 ## Current independent audit and cleanup
 
-- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Follow-up feature branch `chore/safe-code-cleanup-v0.9.15` removes 12 confirmed unreachable private MainActivity helpers (205 lines), clears DreamService wallpaper/view references on stop/destroy, and adds a concurrent ScreensaverSession test.
-- MainActivity is 5,087 lines after the cleanup; no wholesale extraction or UI changes were made.
+- Static audit is recorded in `docs/UI_AUDIT.md` and `ROADMAP.md`. Follow-up feature branch `chore/safe-code-cleanup-v0.9.15` removes 12 confirmed unreachable private MainActivity helpers plus obsolete SeekBar DPAD routing (211 lines), clears DreamService wallpaper/view references on stop/destroy, and adds a concurrent ScreensaverSession test.
+- MainActivity is 5,081 lines after the cleanup; no wholesale extraction or UI changes were made.
 - Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
 - Risks: duplicate screensaver presentation code, stale queued blur jobs, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. No thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
