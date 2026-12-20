@@ -28,6 +28,7 @@ internal object ScreensaverDashboardRepository {
     private const val TASK_TIMEOUT_SECONDS = 22L
 
     private val requests = Executors.newFixedThreadPool(4)
+    private val refreshGate = RequestExecutionGate()
 
     data class Snapshot(
         val weather: String,
@@ -71,8 +72,10 @@ internal object ScreensaverDashboardRepository {
     internal fun isSourceFresh(timestamp: Long, now: Long): Boolean =
         timestamp > 0L && now >= timestamp && now - timestamp < FRESH_FOR_MS
 
-    @Synchronized
-    fun load(sourceContext: Context, force: Boolean = false): Snapshot {
+    fun load(sourceContext: Context, force: Boolean = false): Snapshot =
+        refreshGate.run { loadLocked(sourceContext, force) }
+
+    private fun loadLocked(sourceContext: Context, force: Boolean): Snapshot {
         // The shared worker can outlive an Activity refresh. Keep only the application
         // context for the duration of network requests and cache writes.
         val context = sourceContext.applicationContext
