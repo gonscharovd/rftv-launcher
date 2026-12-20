@@ -34,11 +34,12 @@ class ScreensaverDashboardRepositoryTest {
         val merged = ScreensaverDashboardRepository.mergeNewsFeeds(
             listOf(
                 listOf("Главная новость - Источник A", "Важная новость"),
-                listOf("Главная новость - Источник B", "Ещё одна новость", "Новости")
+                listOf("Главная новость - Источник B", "Ещё одна новость", "Новости"),
+                listOf("Третья лента сообщает", "Ещё одна новость")
             ),
             limit = 3
         )
-        assertEquals(listOf("Главная новость", "Важная новость", "Ещё одна новость"), merged)
+        assertEquals(listOf("Главная новость", "Третья лента сообщает", "Важная новость"), merged)
     }
 
     @Test
