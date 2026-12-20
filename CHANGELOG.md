@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.16 (2026-12-20) — release candidate
+- Hardened manual Screensaver wallpaper Bitmap delivery: decoded images are registered before main-thread posting and drained safely on pause/destroy, preventing a lifecycle race from stranding a pending bitmap when callbacks are removed.
+- Added a concurrent ownership regression test for delivery-versus-teardown.
+- No UI, navigation, wallpaper selection, screensaver content, OTA contract, dependencies, SDK levels or signing configuration changed.
+- Release candidate only. Stable publication is gated on merged-main CI, signed APK identity/checksum/certificate verification and Publisher success.
+
+
 ## 0.9.15 (2026-12-20) — stable Release
 
 - [Stable Release v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27; `draft=false`, `prerelease=false`.
