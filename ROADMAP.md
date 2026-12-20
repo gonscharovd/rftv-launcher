@@ -4,14 +4,14 @@
 
 ## Текущее состояние
 
-- Актуальный `main` после слияния PR #89: `49d8793b0c6b41f229eef1083c922f14899bf77f`.
+- Актуальный `main` после слияния PR #90: `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
 - Последний stable Release: [v0.9.15](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15), versionCode 27. APK/подпись/хэш зафиксированы в release audit; новый APK не создавался.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Физическая приёмка v0.9.15 на Sber SDX-50U4123B приостановлена владельцем. Не запрашивать установку/тестирование до его возвращения.
 - Техническая очистка PR #88 слита в main. PR CI `50614154687` и Main CI `50614385132` завершились SUCCESS; Main CI проверил подписанный Release APK. Feature branch закрыта.
-- Main CI после PR #89 (`50614914928`) завершился SUCCESS, включая source tests, Android Lint, Debug build/metadata, wallpaper validation и signed Release APK verification. Это CI-артефакт; GitHub Release/OTA не запускались.
+- Main CI после PR #90 (`50616776000`) завершился SUCCESS: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper checks и signed Release APK verification. Подписанный APK был собран и проверен как CI-артефакт, но GitHub Release/OTA не запускались.
 - Открытый исторический PR #15 не изменялся и не включается в эту работу.
 
 ## Завершённая задача — безопасная очистка и оптимизация
@@ -37,7 +37,7 @@
 - [x] Добавить JVM tests для замены queued задачи, освобождения невостребованного input ровно один раз, прерывания работающей задачи, non-blocking cancel и cooperative blur cancellation.
 - [x] Отслеживать готовые output Bitmap до передачи UI: callback удаляет запись при доставке; onDestroy освобождает ожидающие результаты, а поздно завершившиеся workers сами освобождают output. Это закрывает race с removeCallbacksAndMessages().
 - [x] PR #90 CI `50616234306` на итоговом head `ac7d3f8e440afc064f6c305c764c78b3b3d48029`: wallpaper validation, Unit Tests, Android Lint, Debug build, Debug metadata, все 20 wallpaper assets и diagnostics upload — SUCCESS. Signed Release job skipped штатно на PR.
-- [ ] После документального sync CI слить PR #90 и проверить Main CI. Не публиковать Release/OTA: пользовательский интерфейс и версия APK не меняются.
+- [x] PR #90 слит в main (`c7e6df92...`); Main CI `50616776000` прошёл оба job. Release/OTA не публиковались: пользовательский интерфейс и версия APK не меняются.
 
 Ограничение проверки: JVM tests и CI подтверждают протокол задач/исходники, но не измеряют frame pacing, UI latency, native heap или реальное поведение GPU на Sber. Физическая приёмка остаётся приостановленной.
 
@@ -45,7 +45,7 @@
 
 - Пять MainActivity executor'ов выполняют разные типы задач и корректно завершаются в `onDestroy`; слепое объединение не выполняется.
 - ScreensaverActivity использует свой pool для двух параллельных задач (dashboard и wallpaper); repository использует четыре worker'а для четырёх независимых сетевых источников. DreamService имеет отдельный single-thread executor и иной lifecycle.
-- Glass Blur остаётся на одном worker thread. На feature branch введены три независимых latest-task slots (overlay/Dock/Home), отмена queued FutureTask с удалением из очереди, безопасный ownership input Bitmap и cooperative interruption между строками box blur. Сохранены алгоритм/параметры blur. PR CI `50616234306` подтвердил source/tests/lint/debug/assets на итоговом head. Физические показатели не измерены.
+- Glass Blur остаётся на одном worker thread. На feature branch введены три независимых latest-task slots (overlay/Dock/Home), отмена queued FutureTask с удалением из очереди, безопасный ownership input Bitmap и cooperative interruption между строками box blur. Сохранены алгоритм/параметры blur. PR CI `50616509714` и Main CI `50616776000` подтвердили source/tests/lint/debug/assets и signed Release APK verification. Физические показатели не измерены.
 - MainActivity остаётся крупным монолитом (5,080 строк после удаления dead code). Извлечение доменов — отдельные небольшие этапы после регрессионного покрытия.
 - ScreensaverActivity и DreamService визуально дублируют часть карточек, но отличаются списком/прокруткой новостей, системным lifecycle и обработкой пульта. Общую фабрику Views отложить до физической приёмки, чтобы не менять визуальное/пультовое поведение вслепую.
 - Сборка/CI не доказывают отсутствие утечек и не заменяют измерения heap, thread count, frame pacing и DPAD на целевом ТВ.

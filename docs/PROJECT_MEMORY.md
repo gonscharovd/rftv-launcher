@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Актуальный main после документационного PR #89: `49d8793b0c6b41f229eef1083c922f14899bf77f`. Main CI `50614914928` завершился SUCCESS, включая проверку подписанного Release APK. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-20. Актуальный main после PR #90: `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`. Main CI `50616776000` завершился SUCCESS, включая signed Release APK verification. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
 
 ## Репозиторий и стек
 
@@ -48,7 +48,7 @@
 
 ## Next work
 
-1. PR #90 feature branch `perf/coalesce-glass-blur-v0.9.15` introduces per-target latest-task cancellation for overlay/Dock/Home blur while retaining one worker. Final PR CI `50616234306` passed on head `ac7d3f8e440afc064f6c305c764c78b3b3d48029`; docs sync and merge remain.
+1. PR #90 is merged in main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`. PR CI `50616509714` and Main CI `50616776000` both passed. The signed Release APK was verified as a CI artifact only; no Release/OTA was published.
 2. Do not publish a Release/OTA for this internal optimization. Stable v0.9.15/versionCode27 remains current.
 3. Owner is taking a pause; do not request OTA installation or physical tests until they return.
 4. On return, continue physical v0.9.15 acceptance, then full visual/DPAD/screensaver review. TV Manager remains deferred.
