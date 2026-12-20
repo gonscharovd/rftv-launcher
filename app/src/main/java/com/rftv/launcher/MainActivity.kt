@@ -841,7 +841,6 @@ class MainActivity : Activity() {
         homeSceneBackgroundView?.visibility = View.GONE
         homeSceneForegroundView?.visibility = View.GONE
         if (::wallpaperView.isInitialized) wallpaperView.visibility = View.VISIBLE
-        if (loadedHomeScene != null) wallpaperBitmapSelectionKey = null
         loadedHomeScene?.recycle()
         loadedHomeScene = null
         activeGlassBackdropKey = null
