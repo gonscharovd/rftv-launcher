@@ -4488,6 +4488,7 @@ class MainActivity : Activity() {
                 navigateBack()
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
             }
+            }
         } catch (error: Exception) {
             runOnUiThread {
                 if (generation == tvManagerInventoryGeneration && page == "panel") {
