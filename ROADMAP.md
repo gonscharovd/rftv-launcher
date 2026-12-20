@@ -4,29 +4,31 @@
 
 ## Текущее состояние
 
-- Актуальный baseline `main`: `b8b368ff6ea34195b2426dd004f16e742915f1dc`; PR #83 и docs-only PR #84 merged. PR #84 CI `50603725215` SUCCESS (source tests, lint, Debug verification); signed Release verification skipped as docs-only.
-- Последний stable Release: `v0.9.14` / versionCode 26. APK и четыре Release assets проверены; постоянный сертификат совпадает. Release: https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.14.
-- Владелец сообщил, что внешний вид стал заметно лучше. Полная физическая приёмка v0.9.14 по всем пунктам пока не заявлена.
-- Текущая feature-ветка: `ui/weather-input-visual-audit-v0.9.15`, создана от merge документационного PR #84 (base `b8b368ff6ea34195b2426dd004f16e742915f1dc`). PR #85 открыт, head `067d7f9ad2442213d1ed4d8ea65c508e436ee919`. CI `50605750781` SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpapers and 9 scene assets passed. Signed Release verification correctly skipped on PR branch.
-- Release target: `v0.9.15` / versionCode 27. Использовать только постоянный Release signing key.
-- Объём: шрифт погоды привести к `sans-serif-light` часов и уменьшить тень; вынести масштаб в начало «Внешнего вида» и сделать текущий процент заметным; добавить в Control Center кнопку выбора источника сигнала на основе реально обнаруженных Android TV inputs; провести source-level визуальный проход по выравниванию, наложениям и повторяющимся действиям.
-- TV input picker использует `TvInputManager`, `TvContract`, корректные channel MIME types и только разрешённые системные обработчики. Если прошивка не предоставляет источник/обработчик, пункт не показывается; фиктивного переключения нет.
-- Контрольный центр сохраняет четыре строки по две плитки; новая кнопка стоит рядом с «Настройки ТВ». Погода ограничена шириной 220 design units, двумя строками и ellipsis; это снижает риск наложения на часы/кнопку настроек. Масштаб вынесен выше темы.
-- TV Manager, app lists, погодные провайдеры/кэш, wallpaper pipeline и OTA implementation не меняются. Debug APK на ТВ не устанавливать.
+- Актуальный `main`: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR #85 merged.
+- Последний stable Release: `v0.9.15` / versionCode 27. GitHub Release опубликован, не draft и не prerelease: https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.15.
+- PR CI `50606027486`, Main CI `50606242888` и Publisher `50606539666` завершились SUCCESS.
+- Проверенный APK: package `com.rftv.launcher`; versionName `0.9.15`; versionCode `27`; compileSdk 35; minSdk 24; targetSdk 28; native libraries отсутствуют (ABI-independent); размер 9,695,883 bytes; SHA-256 `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`; v2 signature valid.
+- Постоянный Release certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` совпадает. Publisher сверил asset с APK и опубликовал все четыре assets: APK, SHA-256, metadata и signature.
+- PR #85 delivered: weather font matches clock `sans-serif-light`, restrained shadow and 220-unit max width; global scale moved to the top of Appearance; Control Center source picker dynamically lists only Android TV inputs with direct system handlers; the panel remains four rows by two tiles.
+- Owner feedback on v0.9.14: appearance is noticeably better. Physical acceptance of v0.9.15 has not yet been confirmed.
+- Текущая стадия: ожидание OTA-установки v0.9.15 и физической проверки шрифта погоды, масштаба, Control Center, HDMI/AV/эфира, DPAD/Back и отсутствия наложений.
+- TV input picker is not a universal OEM source-switch API. If the device does not publish an input or direct handler, it is omitted rather than represented by a fake button. Exact Sber SDX-50U4123B behavior remains to be tested.
+- TV Manager, app lists, weather providers/cache, wallpaper pipeline and OTA implementation were not changed. Debug APK must not be installed on TV.
 
-## Текущая задача — weather typography, visible scale and TV input picker v0.9.15
+## Текущая задача — физическая приёмка v0.9.15
 
-1. [x] Сверить актуальный main, Release v0.9.14, PR #84 и его CI; PR #84 merged после успешного source/lint/debug gate.
-2. [x] Создать feature-ветку от актуального main и подготовить versionName `0.9.15` / versionCode 27.
-3. [x] Привести шрифт Home weather к тому же `sans-serif-light`, что и часы; уменьшить текстовую тень, ограничить текст двумя строками и ellipsis.
-4. [x] Переместить общий масштаб в начало Appearance; явно показать текущий процент и значения 90/95/100/105/110%.
-5. [x] Добавить Control Center tile «Источник сигнала» рядом с «Настройки ТВ», сохранив четырёхстрочную геометрию и DPAD focus graph.
-6. [x] Реализовать динамический список TV inputs: passthrough HDMI/AV через item/channel URI, tuner через directory/channel URI; показывать только entries с разрешённым системным handler; подключённые источники выше, дубли удалять.
-7. [x] Добавить отдельную векторную пиктограмму источника сигнала и unit tests для фильтрации/сортировки источников.
-8. [x] Source review, unit tests, Android Lint, Debug build/metadata и asset checks прошли на head `067d7f9` (CI `50605750781`).
-9. [x] PR #85 открыт; CI на итоговом SHA завершился SUCCESS.
-10. [ ] Signed Release gate v0.9.15: package/versionCode/SDK/ABI/size/SHA-256/постоянный сертификат, Publisher и все четыре assets.
-11. [ ] Физически проверить на целевом Sber: видимость и запуск HDMI/AV/эфира, поведение при отключённом входе, DPAD/Back и масштаб. Не считать поддержку всех типов входов подтверждённой до проверки на устройстве.
+1. [x] Прочитать актуальные ROADMAP/UI_AUDIT, сверить main, PR #84, Release v0.9.14 и CI.
+2. [x] Реализовать Home weather typography, discoverable global scale and Control Center source picker.
+3. [x] Добавить unit tests для TV input filtering/deduplication/connected-first ordering.
+4. [x] PR #85 merged в main `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`.
+5. [x] PR CI, Main CI и Publisher прошли; signed APK и все четыре Release assets проверены.
+6. [ ] Владелец устанавливает v0.9.15 через OTA и проверяет:
+   - шрифт и чёткость Home weather, отсутствие вытеснения часов/настроек;
+   - видимость масштаба 90/95/100/105/110%, изменение размеров и сохранение после перезапуска;
+   - Control Center: новая кнопка, список реально доступных HDMI/AV/эфирных входов, запуск и возврат;
+   - DPAD/OK/Back, начальный/возвратный фокус, прокрутку списка входов;
+   - отсутствие наложений на Home и в Control Center.
+7. [ ] После физической приёмки продолжить общий визуальный аудит всех экранов, затем отдельный DPAD/OK/Back аудит и заставку. TV Manager не расширять до завершения этих этапов.
 
 ## Ограничения
 
@@ -39,7 +41,7 @@
 
 ## Минимальный Release gate
 
-- Каждый Release получает строго возрастающий versionCode; для текущей ветки цель — `0.9.15` / 27.
+- Каждый Release получает строго возрастающий versionCode; следующий versionCode — 28.
 - Использовать только постоянный Release signing key; ожидаемый сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Проверить package, versionName/versionCode, min/target/compile SDK, ABI, размер, SHA-256, подпись и соответствие GitHub Release asset проверенному APK.
 - Source tests, Android Lint, Debug build/metadata и все обязательные CI jobs должны пройти на итоговом SHA. Debug APK — только для CI/диагностики, не устанавливать на ТВ.
@@ -59,11 +61,11 @@
 
 ## Текущий цикл и ограничения приёмки
 
-- Текущий блок v0.9.15 — только типографика Home weather, заметность масштаба, выбор источников сигнала и source-level visual audit.
-- Визуальный аудит без физического screenshot-пакета ограничен кодом/геометрией: Home использует общую горизонтальную строку для часов/даты и правых действий; погода ограничена двумя строками; Control Center сохраняет четыре ряда с явными связями фокуса. Это не заменяет просмотр на ТВ.
-- На уровне исходников не выявлены дублирующие действия в Control Center: Wi-Fi, Bluetooth, тема, RAM, заставка, настройки лаунчера, настройки ТВ и источники сигнала выполняют разные задачи. Удалять их ради сокращения нельзя.
-- После v0.9.15 сначала провести физическую проверку Home, Control Center и выбора источников; затем отдельно продолжить общий визуальный/DPAD/заставочный аудит. TV Manager не расширять до завершения этих этапов.
-- Не менять постоянный Release signing key, не удалять данные/настройки, не устанавливать Debug APK на ТВ и не заявлять физическую проверку без подтверждения владельца.
+- v0.9.15 опубликован и проверен автоматически. Следующий шаг — физическая приёмка владельцем после OTA.
+- Проверить реальную поддержку источников сигнала на Sber SDX-50U4123B. TV Input Framework — стандартный механизм, но доступность конкретных входов и их handler зависит от OEM-прошивки.
+- Source-level visual audit не заменяет просмотр на ТВ: Home top row, ширина погоды и Control Center geometry проверены по исходникам; физические наложения и фокус подтверждаются только на устройстве.
+- После приёмки провести полный визуальный аудит, DPAD/OK/Back и заставку; TV Manager оставить на следующий этап.
+- Не менять постоянный Release signing key, не удалять данные/настройки, не устанавливать Debug APK и не заявлять физическую проверку без подтверждения владельца.
 
 ## Журнал выполнения
 
@@ -426,3 +428,14 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Main CI run `50293236220`: source tests, wallpaper source validation, Android Lint, signed Release build, 20 wallpaper/9 scene asset checks, APK identity/SDK/ABI/signature and SHA-256 verification passed; remaining Debug verification steps were still running at journal update.
 - Existing stable v0.9.10 already uses versionCode 22. Release publisher correctly skips a build with an already-covered versionCode. Prepare next monotonic version `0.9.11` / versionCode `23` in a dedicated release-prep branch. No signing key changes.
 - Next: CI for version-bump PR, merge, Main CI signed artifact gate, verify Publisher creates stable v0.9.11 with all four assets and matching SHA/signature. Only then tell owner OTA is ready. Physical TV acceptance remains pending.
+
+
+### 2026-12-20 — Weather typography, global scale visibility and TV input picker — RELEASED v0.9.15
+
+- PR #85 merged into main: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`.
+- Home weather uses the same `sans-serif-light` typeface as the clock, a restrained shadow, 220 design-unit max width and two-line ellipsis.
+- Appearance now starts with the visible global scale control and current percentage. Existing preference key and 90/95/100/105/110% behavior remain unchanged.
+- Control Center includes `Источник сигнала` beside `Настройки ТВ`; the same four-row/two-column layout and DPAD focus graph are retained. The source picker enumerates Android TV inputs, uses passthrough/channel URIs with their MIME types, rejects generic ResolverActivity and omits unavailable handlers.
+- Unit tests cover candidate validation, duplicate IDs and connected-first sorting. PR CI `50606027486` SUCCESS; Main CI `50606242888` SUCCESS; Publisher `50606539666` SUCCESS.
+- Stable Release `v0.9.15`, versionCode 27, published with all four verified assets. APK size 9,695,883 bytes; SHA-256 `d19ea3ab517f875ccfb8081d713943ac2a53310dcf571c94e1367f9387e4eac6`; permanent signing certificate matched; v2 signature valid.
+- Physical TV acceptance remains pending OTA installation and owner feedback.
