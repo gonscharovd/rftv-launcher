@@ -211,6 +211,8 @@ internal object ScreensaverDashboardRepository {
         } catch (jsonError: Exception) {
             try {
                 fetchRatesXml()
+            } catch (interrupted: InterruptedException) {
+                throw interrupted
             } catch (xmlError: Exception) {
                 throw IllegalStateException("Не удалось получить курсы ЦБ РФ из JSON и XML", xmlError)
             }
