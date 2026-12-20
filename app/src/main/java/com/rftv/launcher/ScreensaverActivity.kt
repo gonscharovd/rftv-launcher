@@ -35,7 +35,9 @@ class ScreensaverActivity : Activity() {
     private val dashboardRequestGeneration = RequestGeneration()
     private var dashboardFuture: Future<*>? = null
     private var wallpaperFuture: Future<*>? = null
-    @Volatile private var pendingWallpaperBitmap: Bitmap? = null
+    private val pendingWallpaperLock = Any()
+    private val pendingWallpaperBitmaps = PendingResourceRegistry<Bitmap>()
+    private val wallpaperRequestGeneration = RequestGeneration()
     private lateinit var clock: TextView
     private lateinit var date: TextView
     private lateinit var rates: TextView
@@ -43,7 +45,7 @@ class ScreensaverActivity : Activity() {
     private lateinit var russiaList: LinearLayout
     private lateinit var worldList: LinearLayout
     private lateinit var wallpaper: ImageView
-    private var alive = false
+    @Volatile private var alive = false
     private var sessionAcquired = false
 
     private val tick = object : Runnable {
@@ -88,7 +90,7 @@ class ScreensaverActivity : Activity() {
         super.onResume()
         alive = true
         tick.run()
-        if (!::wallpaper.isInitialized || (wallpaper.drawable == null && wallpaperFuture?.isDone != false && pendingWallpaperBitmap == null)) loadCurrentWallpaper()
+        if (!::wallpaper.isInitialized || (wallpaper.drawable == null && wallpaperFuture?.isDone != false && pendingWallpaperBitmaps.size() == 0)) loadCurrentWallpaper()
         loadDashboard()
         handler.removeCallbacks(refreshDashboard)
         handler.postDelayed(refreshDashboard, 15 * 60_000L)
@@ -97,12 +99,12 @@ class ScreensaverActivity : Activity() {
     override fun onPause() {
         alive = false
         dashboardRequestGeneration.invalidate()
+        wallpaperRequestGeneration.invalidate()
         dashboardFuture?.cancel(true)
         dashboardFuture = null
         wallpaperFuture?.cancel(true)
         wallpaperFuture = null
-        pendingWallpaperBitmap?.takeIf { !it.isRecycled }?.recycle()
-        pendingWallpaperBitmap = null
+        drainPendingWallpaperBitmaps()
         refreshing.set(false)
         handler.removeCallbacksAndMessages(null)
         super.onPause()
@@ -111,11 +113,11 @@ class ScreensaverActivity : Activity() {
     override fun onDestroy() {
         alive = false
         dashboardRequestGeneration.invalidate()
+        wallpaperRequestGeneration.invalidate()
         handler.removeCallbacksAndMessages(null)
         dashboardFuture?.cancel(true)
         wallpaperFuture?.cancel(true)
-        pendingWallpaperBitmap?.takeIf { !it.isRecycled }?.recycle()
-        pendingWallpaperBitmap = null
+        drainPendingWallpaperBitmaps()
         io.shutdownNow()
         if (sessionAcquired) ScreensaverSession.release()
         sessionAcquired = false
@@ -331,6 +333,7 @@ class ScreensaverActivity : Activity() {
             else -> null
         } ?: return
 
+        val generation = wallpaperRequestGeneration.next()
         wallpaperFuture = io.submit {
             val source = try {
                 BitmapFactory.decodeFile(selected.absolutePath, BitmapFactory.Options().apply {
@@ -344,19 +347,44 @@ class ScreensaverActivity : Activity() {
                 } catch (_: Exception) { null }
             }
             source?.recycle()
-            if (Thread.currentThread().isInterrupted) {
+            if (Thread.currentThread().isInterrupted || !wallpaperRequestGeneration.isCurrent(generation)) {
                 blurred?.takeIf { !it.isRecycled }?.recycle()
                 return@submit
             }
-            pendingWallpaperBitmap = blurred
-            handler.post {
-                if (pendingWallpaperBitmap !== blurred) {
-                    blurred?.takeIf { !it.isRecycled }?.recycle()
-                    return@post
+            val resources = listOfNotNull(blurred)
+            synchronized(pendingWallpaperLock) {
+                if (!alive || isFinishing || !wallpaperRequestGeneration.isCurrent(generation)) {
+                    resources.forEach { if (!it.isRecycled) it.recycle() }
+                    return@submit
                 }
-                pendingWallpaperBitmap = null
-                if (alive && !isFinishing && blurred != null) wallpaper.setImageBitmap(blurred)
-                else blurred?.takeIf { !it.isRecycled }?.recycle()
+                // Track ownership before posting. onPause/onDestroy drain this registry
+                // under the same lock, so a callback removed during teardown cannot strand
+                // a decoded Bitmap between the worker and the main thread.
+                if (resources.isNotEmpty() && !pendingWallpaperBitmaps.registerAll(resources)) {
+                    resources.forEach { if (!it.isRecycled) it.recycle() }
+                    return@submit
+                }
+                val posted = handler.post {
+                    val ownsBitmap = resources.isEmpty() || synchronized(pendingWallpaperLock) {
+                        pendingWallpaperBitmaps.takeAll(resources)
+                    }
+                    if (!ownsBitmap) return@post
+                    if (alive && !isFinishing && wallpaperRequestGeneration.isCurrent(generation) && blurred != null) wallpaper.setImageBitmap(blurred)
+                    else resources.forEach { if (!it.isRecycled) it.recycle() }
+                }
+                if (!posted && resources.isNotEmpty() &&
+                    pendingWallpaperBitmaps.takeAll(resources)
+                ) {
+                    resources.forEach { if (!it.isRecycled) it.recycle() }
+                }
+            }
+        }
+    }
+
+    private fun drainPendingWallpaperBitmaps() {
+        synchronized(pendingWallpaperLock) {
+            pendingWallpaperBitmaps.drain().forEach { bitmap ->
+                if (!bitmap.isRecycled) bitmap.recycle()
             }
         }
     }
