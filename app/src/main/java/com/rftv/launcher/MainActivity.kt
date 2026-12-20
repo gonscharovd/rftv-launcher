@@ -1117,9 +1117,9 @@ class MainActivity : Activity() {
             }
             postWallpaperBitmaps(listOfNotNull(bitmap)) {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
-                if (target.tag != tag) {
+                if (target.tag != tag || (target === wallpaperView && target !== this@MainActivity.wallpaperView)) {
                     bitmap?.recycle()
-                    return@post
+                    return@postWallpaperBitmaps
                 }
                 if (bitmap != null) {
                     wallpaperFailedKeys.remove(tag)
