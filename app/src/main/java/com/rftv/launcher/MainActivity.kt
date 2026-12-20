@@ -1441,6 +1441,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        panelBackStack.clear()
         cancelThumbnailTasks()
         homeWallpaperTasks.cancel()
         activeGlassBackdropView = null
@@ -3193,6 +3194,7 @@ class MainActivity : Activity() {
     }
 
     private fun showLauncherSettings() {
+        panelBackStack.clear()
         // Hide Control Center before capture so the Settings backdrop contains the Home scene,
         // not a screenshot of the panel that is being replaced.
         root.findViewWithTag<View>("rftv-control-center")?.visibility = View.GONE
