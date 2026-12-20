@@ -942,7 +942,7 @@ class MainActivity : Activity() {
                 if (generation != sceneLoadGeneration || isFinishing) {
                     background?.takeIf { !it.isRecycled }?.recycle()
                     foreground?.takeIf { !it.isRecycled }?.recycle()
-                    return@post
+                    return@postWallpaperBitmaps
                 }
                 loadingHomeSceneId = null
                 if (background == null ||
@@ -954,7 +954,7 @@ class MainActivity : Activity() {
                     prefs.edit().putString("home_scene_id", homeSceneId).apply()
                     lastAppliedWallpaperKey = null
                     applyWallpaper()
-                    return@post
+                    return@postWallpaperBitmaps
                 }
                 val previous = loadedHomeScene
                 val loaded = LoadedHomeScene(scene.id, background, foreground)
@@ -998,7 +998,7 @@ class MainActivity : Activity() {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            if (Thread.currentThread().isInterrupted || bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             var sampleSize = 1
             while (
                 bounds.outWidth / sampleSize > targetWidth * 1.25f ||
@@ -1009,7 +1009,11 @@ class MainActivity : Activity() {
                 inPreferredConfig = config
                 inDither = config == Bitmap.Config.RGB_565
             }
-            assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, options) }
+            val bitmap = assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, options) }
+            if (Thread.currentThread().isInterrupted) {
+                bitmap?.takeIf { !it.isRecycled }?.recycle()
+                null
+            } else bitmap
         } catch (_: Exception) {
             null
         }
@@ -1166,7 +1170,7 @@ class MainActivity : Activity() {
         }
 
         taskSlot.submit(
-            onDiscardBeforeStart = {},
+            onDiscardBeforeStart = { wallpaperLoadingKeys.remove(requestKey) },
             onCancel = {
                 wallpaperLoadingKeys.remove(requestKey)
                 activeConnection.getAndSet(null)?.disconnect()
