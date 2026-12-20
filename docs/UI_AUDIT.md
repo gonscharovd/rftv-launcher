@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-20  
-Current baseline: `main` at `877998c5e5fc411b5cf5f2231ae0f8fd66929db6`; stable Release `v0.9.14` / versionCode 26 is published and verified. Owner feedback: appearance is noticeably better; complete physical acceptance is still pending.  
+Current baseline: `main` at `b8b368ff6ea34195b2426dd004f16e742915f1dc`; PR #83 and docs-only PR #84 are merged. Stable Release `v0.9.14` / versionCode 26 is published and verified. Owner feedback: appearance is noticeably better; complete physical acceptance is still pending.  
 Current feature branch: `ui/weather-input-visual-audit-v0.9.15`, based on the merged documentation checkpoint `b8b368ff6ea34195b2426dd004f16e742915f1dc`. Target Release: `v0.9.15` / versionCode 27.  
 Scope: refine Home weather typography to match the Home clock, make the shared launcher scale easy to discover, add a runtime-discovered TV input picker to Control Center, and perform a source-level pass for alignment/overlap/duplicate actions. Preserve Home hierarchy, app/Dock persistence, weather providers/cache, DPAD behavior outside the changed focus row, and TV Manager.
 
