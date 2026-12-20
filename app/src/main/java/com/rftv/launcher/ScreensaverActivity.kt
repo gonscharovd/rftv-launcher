@@ -31,6 +31,7 @@ class ScreensaverActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(4)
     private val refreshing = AtomicBoolean(false)
+    private val dashboardRequestGeneration = RequestGeneration()
     private var dashboardFuture: Future<*>? = null
     private var wallpaperFuture: Future<*>? = null
     @Volatile private var pendingWallpaperBitmap: Bitmap? = null
@@ -94,6 +95,7 @@ class ScreensaverActivity : Activity() {
 
     override fun onPause() {
         alive = false
+        dashboardRequestGeneration.invalidate()
         dashboardFuture?.cancel(true)
         dashboardFuture = null
         wallpaperFuture?.cancel(true)
@@ -107,6 +109,7 @@ class ScreensaverActivity : Activity() {
 
     override fun onDestroy() {
         alive = false
+        dashboardRequestGeneration.invalidate()
         handler.removeCallbacksAndMessages(null)
         dashboardFuture?.cancel(true)
         wallpaperFuture?.cancel(true)
@@ -370,23 +373,30 @@ class ScreensaverActivity : Activity() {
 
     private fun loadDashboard(force: Boolean = false) {
         if (!refreshing.compareAndSet(false, true)) return
-        if (!force && ScreensaverDashboardRepository.isFresh(this)) {
+        if (!force && ScreensaverDashboardRepository.isFresh(applicationContext)) {
             renderDashboard(readCachedDashboard())
             refreshing.set(false)
             return
         }
+        val generation = dashboardRequestGeneration.next()
         dashboardFuture = io.submit {
             try {
-                val next = ScreensaverDashboardRepository.load(this, force)
+                val next = ScreensaverDashboardRepository.load(applicationContext, force)
+                if (Thread.currentThread().isInterrupted ||
+                    !dashboardRequestGeneration.isCurrent(generation)
+                ) return@submit
                 handler.post {
-                    if (alive && !isFinishing) renderDashboard(next)
+                    if (dashboardRequestGeneration.isCurrent(generation) && alive && !isFinishing) {
+                        renderDashboard(next)
+                    }
                 }
             } catch (interrupted: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (error: Exception) {
                 android.util.Log.w("RFTVScreensaver", "Dashboard refresh failed", error)
             } finally {
-                refreshing.set(false)
+                // A cancelled older request must not clear the in-flight state of its successor.
+                if (dashboardRequestGeneration.isCurrent(generation)) refreshing.set(false)
             }
         }
     }
