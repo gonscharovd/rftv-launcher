@@ -4,15 +4,15 @@
 
 ## Текущее состояние
 
-- Актуальный main после слияния PR #102: `aa8bbef389f5c749818068c0e8156397b75d230f`.
-- PR #102 CI `50633339515` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper/9 scene checks. Signed Release job штатно skipped на PR.
-- Main CI `50633588403` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper/9 scene checks и Signed Release APK verification. Publisher `50633893637` завершился SUCCESS: stable v0.9.16 опубликован, все 4 Release assets проверены на совпадение APK SHA-256 и размера.
+- Актуальный main после слияния PR #104: `b64074ba325d7f6dffd3ebcdbcb97aac6e3750bb`.
+- PR #104 CI `50639438492` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata и 20 wallpaper checks. Signed Release job штатно skipped на PR.
+- Main CI `50639661204` завершился SUCCESS: Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper checks и Signed Release APK verification. Publisher `50639964779` завершился SUCCESS: stable v0.9.17 опубликован; все 4 Release assets проверены на совпадение APK SHA-256 и размера.
 - PR #93 Main CI `50620642208` и Publisher `50620892060` завершились SUCCESS. После PR #94 Main CI `50623244247` и Publisher `50623569570` также SUCCESS; Publisher пропустил публикацию, так как v0.9.15/versionCode27 уже актуален.
 - PR #87 успешно слит. Его последний PR CI `50611486101` завершился SUCCESS: unit tests, Android Lint, Debug build/metadata и 20 wallpaper assets. Signed Release job был skipped штатно для docs-only PR.
 - Main CI run `50612898179` на merge SHA `9b8b12e1f2341c919551b8ebf1ea8144f928858d` завершился SUCCESS: source tests, Android Lint, Debug build/metadata, 20 wallpaper checks и Signed Release APK verification. Новый Release не публиковался.
-- Последний stable Release: [v0.9.16](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.16), versionName `0.9.16`, versionCode `28`. APK: 9,707,027 bytes; SHA-256 `0768194402b15fbaa7ded0794887fe596f6b781a9c0b788644c83b77d8feb87b`; v2 signature; постоянный certificate SHA-256 совпадает.
+- Последний stable Release: [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), versionName `0.9.17`, versionCode `29`. APK: 9,714,659 bytes; SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`; v2 signature; постоянный certificate SHA-256 совпадает.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Физическая приёмка v0.9.16 на Sber SDX-50U4123B ожидает установки и обратной связи владельца. Автоматические CI/Release проверки не считаются физической приёмкой.
+- Физическая приёмка v0.9.17 на Sber SDX-50U4123B ожидает OTA-установки и обратной связи владельца. Автоматические CI/Release проверки не считаются физической приёмкой.
 - Техническая очистка PR #88 слита в main. PR CI `50614154687` и Main CI `50614385132` завершились SUCCESS; Main CI проверил подписанный Release APK. Feature branch закрыта.
 - Main CI после PR #90 (`50616776000`) завершился SUCCESS: Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper checks и signed Release APK verification. Подписанный APK был собран и проверен как CI-артефакт, но GitHub Release/OTA не запускались.
 - PR #92 с безопасным удалением неиспользуемого helper и source-level runtime audit слит в main `6b13b4cb2d3a8983490e5ab819214cbeb753e3d1`. PR CI `50619651488`, Main CI `50619937628` — SUCCESS; Publisher `50620230891` SUCCESS, публикация Release штатно skipped, поскольку v0.9.15/versionCode27 уже актуален. Открытый исторический PR #15 не изменялся и не включается в эту работу.
@@ -560,3 +560,20 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Source review also covered Home lifecycle/weather, wallpaper/cache use, Dock/catalog focus restoration, Control Center's 4×2 explicit focus graph, Settings section navigation, screensaver Activity and DreamService, OTA verification/install flow, and TV Manager protected-package/rollback policies. No other source-level defect was selected for change.
 - No UI, DPAD behavior, settings, TV Manager operations, wallpaper list/content, network cadence, OTA contract, dependency, SDK, ABI or signing configuration changed. No user data was changed. No Debug APK installed on TV.
 - Limitations: no automated screenshot/DPAD/device UI suite, no Android instrumented tests for Activity/Handler/BitmapFactory, no actual offline/DNS/HTTP-failure simulation on device, no heap/frame pacing/network/latency measurements. Physical Sber acceptance remains pending owner installation and feedback.
+
+
+## Завершённая задача — UI, app management, screensaver and Settings navigation v0.9.17
+
+- PR #104 merged into main `b64074ba325d7f6dffd3ebcdbcb97aac6e3750bb`.
+- Dock tile gap reduced from 4 to 2 design units. Removed the redundant backdrop tint and second painted Dock fill; transparent parent shape now only supplies rounded clipping, while one glass child draws the rim/fill. Dock and Home weather/settings resting fill tokens are tested for exact color equality.
+- All Apps panel width is 52% of display with a four-column maximum. Hidden Apps is an icon-only grid; click restores an app. Both grids have explicit DPAD focus links.
+- Long-press context menus in Dock and All Apps include Android App details. RFTV does not uninstall apps itself; the OS details page provides supported uninstall/cache/storage actions. Installed-app inventory refresh and focus restoration run on return.
+- Control Center swaps the Input Source and Launcher Settings positions.
+- Settings sidebar now uses larger 40-unit vector icons, 62-unit minimum navigation targets, wider sidebar and larger vertical gaps. Removed the close X, duplicate Appearance title card and bottom OK/Back hint. Applications contains only All Apps and Hidden Apps. About is direct in the right pane and checks the latest stable GitHub Release when opened.
+- Settings DPAD traversal is deterministic: sidebar up/down links are explicit; detail-pane movement selects the nearest geometric target; horizontal movement stays within the current row; left at a row boundary returns to the selected sidebar item. Added 3 JVM tests for the focus policy.
+- Appearance has two screensaver-source choices (TV/system or RFTV) and RFTV brightness choices TV default/10/50/100%. Both ScreensaverActivity and RftvDreamService apply the saved window brightness. Source mode controls the launcher Activity fallback and avoids starting it when RFTV DreamService is the preferred Android dream.
+- Platform limitation: an ordinary launcher cannot silently write protected Android Secure Dream settings or disable an OEM-specific screensaver. Source buttons persist RFTV mode and open Android Dream settings for manual selection. If StarOS does not expose those settings, the user must configure/disable the TV saver in OEM settings. Brightness selection affects RFTV screensaver only; an external TV saver owns its own brightness.
+- Added JVM tests for screensaver mode/brightness (4) and numeric release comparison (2), alongside the 3 focus-policy tests. No new permission, dependency, SDK, ABI, native library, signing or TV Manager changes.
+- PR CI `50639438492`, Main CI `50639661204`, Publisher `50639964779` all SUCCESS. Main CI verified Unit Tests, Android Lint, Debug Build/metadata, 20 wallpaper assets and signed Release APK.
+- Stable [v0.9.17](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.17), `draft=false`, `prerelease=false`. APK `com.rftv.launcher`, versionName `0.9.17`, versionCode `29`, minSdk `24`, targetSdk `28`, compileSdk `35`, no native libraries (ABI-independent), APK Signature Scheme v2; size `9,714,659` bytes; SHA-256 `79c6414701228997789cb4272bfe3d7091da15c6dfb01620f8a53da0f2243028`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. Publisher compared asset digest and size to the signed CI APK; all four assets are present.
+- No physical Sber test, screenshot review, remote-control test, Android instrumented screensaver test, offline OEM Dream settings test or RAM/FPS measurement has been performed. These remain user acceptance tasks.
