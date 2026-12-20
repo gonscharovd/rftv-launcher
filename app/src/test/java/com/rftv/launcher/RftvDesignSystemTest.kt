@@ -216,6 +216,12 @@ class RftvDesignSystemTest {
         assertEquals(1.1f, RftvDesignSystem.launcherScaleFactor(110), 0.001f)
         assertEquals(0.9f, RftvDesignSystem.launcherScaleFactor(0), 0.001f)
         assertEquals(1.1f, RftvDesignSystem.launcherScaleFactor(200), 0.001f)
+
+        RftvDesignSystem.setLauncherScalePercent(200)
+        assertEquals(110, RftvDesignSystem.launcherScalePercent())
+        RftvDesignSystem.setLauncherScalePercent(0)
+        assertEquals(90, RftvDesignSystem.launcherScalePercent())
+        RftvDesignSystem.setLauncherScalePercent(100)
     }
 
     @Test
