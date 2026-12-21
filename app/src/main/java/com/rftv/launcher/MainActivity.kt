@@ -828,7 +828,8 @@ class MainActivity : Activity() {
                 ?.let { targets.getOrNull(it) }
         } else null
         val target = policyTarget ?: focused.focusSearch(androidDirection)?.takeIf {
-            it !== focused && isDescendantOf(it, container) && it.isFocusable && it.isEnabled &&
+            it !== focused && it !is ScrollView && it !is HorizontalScrollView &&
+                isDescendantOf(it, container) && it.isFocusable && it.isEnabled &&
                 it.visibility == View.VISIBLE && it.isShown
         } ?: return false
 
@@ -5902,9 +5903,8 @@ class MainActivity : Activity() {
             setPadding(horizontalInset, verticalInset, horizontalInset, verticalInset)
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
-        var header: LinearLayout? = null
         if (!isCatalog && showHeader) {
-            header = LinearLayout(this).apply {
+            val header = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
@@ -5974,9 +5974,8 @@ class MainActivity : Activity() {
             .translationY(0f)
             .setDuration(RftvDesignSystem.Motion.SECONDARY_REVEAL_DURATION_MS)
             .start()
-        // Start on the first actionable item, not the close button. This keeps
-        // the panel usable immediately with a TV remote; fall back to Close
-        // only for informational panels without focusable controls.
+        // Start on the first actionable item. If the panel is informational,
+        // keep its scroll viewport focusable so DPAD and hardware Back remain usable.
         body.post {
             if (isCatalog) return@post
             if (!requestFirstFocusable(body)) scroll.requestFocus()
