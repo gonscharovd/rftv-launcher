@@ -158,7 +158,11 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
         for list_path in sorted(folder.glob("debloat*.txt")):
             packages = parse_debloat(list_path)
             variant = "primary" if list_path.name == "debloat.txt" else list_path.stem.removeprefix("debloat-")
-            lists.append({"id": variant, "sourceFile": list_path.name, "packages": packages})
+            lists.append({
+                "id": variant,
+                "sourceFile": list_path.name,
+                "packages": [item["packageName"] for item in packages],
+            })
             for item in packages:
                 aggregate = observations[item["packageName"]]
                 aggregate["packageName"] = item["packageName"]
