@@ -56,10 +56,14 @@ internal object ScreensaverDashboardRepository {
     )
 
     fun invalidateWeather(context: Context) {
-        context.applicationContext.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE).edit()
-            .remove("weather")
-            .remove("weather_at")
-            .apply()
+        // Wait for any in-flight dashboard refresh before invalidating its weather result.
+        // This prevents a request started for the previous city from repopulating the cache.
+        refreshGate.run {
+            context.applicationContext.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE).edit()
+                .remove("weather")
+                .remove("weather_at")
+                .apply()
+        }
     }
 
     fun readCached(context: Context): Snapshot {
