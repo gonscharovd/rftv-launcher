@@ -392,7 +392,7 @@ internal class TvManagerPackageController(
             originalEnabledSetting = originalState,
             applicationEnabled = app.enabled,
             originalHidden = false,
-            provider = if (uid == 0) "Shizuku root" else "Shizuku ADB shell",
+            provider = if (uid == 0) "Shizuku root" else "Local ADB shell",
             deviceFingerprint = Build.FINGERPRINT,
             createdAt = System.currentTimeMillis()
         )
