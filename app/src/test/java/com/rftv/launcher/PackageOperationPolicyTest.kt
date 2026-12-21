@@ -96,7 +96,7 @@ class PackageOperationPolicyTest {
     }
 
     @Test
-    fun manualModeAllowsUserChoiceForUnknownPackagesButKeepsHardProtection() {
+    fun manualModeRejectsUnknownLowConfidencePackagesAndKeepsHardProtection() {
         val unknown = safeCandidate.copy(
             exactDeviceProfileMatch = false,
             explicitlyVerifiedOptional = false,
@@ -107,8 +107,9 @@ class PackageOperationPolicyTest {
         val manual = PackageOperationPolicy.canDisable(
             unknown, adbAccess, PackageOperationPolicy.Mode.MANUAL
         )
-        assertTrue(manual.allowed)
-        assertTrue(manual.requiresExplicitWarning)
+        assertFalse(manual.allowed)
+        assertFalse(manual.requiresExplicitWarning)
+        assertTrue(manual.reason.contains("низкой уверенностью"))
 
         val automatic = PackageOperationPolicy.canDisable(
             unknown, adbAccess, PackageOperationPolicy.Mode.AUTOMATIC
@@ -119,6 +120,22 @@ class PackageOperationPolicyTest {
             unknown.copy(isProtected = true), adbAccess, PackageOperationPolicy.Mode.MANUAL
         )
         assertFalse(protected.allowed)
+    }
+
+    @Test
+    fun manualModeStillRequiresWarningForMediumConfidenceWithUnverifiedDependencies() {
+        val reviewed = safeCandidate.copy(
+            confidence = PackageOperationPolicy.Confidence.MEDIUM,
+            exactDeviceProfileMatch = false,
+            explicitlyVerifiedOptional = false,
+            dependenciesChecked = false,
+            hasUnresolvedDependencies = true
+        )
+        val manual = PackageOperationPolicy.canDisable(
+            reviewed, adbAccess, PackageOperationPolicy.Mode.MANUAL
+        )
+        assertTrue(manual.allowed)
+        assertTrue(manual.requiresExplicitWarning)
     }
 
     @Test

@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Full-screen dashboard screensaver. Back/Home dismiss it; other remote input is ignored. */
+/** Full-screen dashboard screensaver. Ordinary remote input dismisses it; system power keys stay with Android. */
 class ScreensaverActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(4)
@@ -109,26 +109,22 @@ class ScreensaverActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP,
-            KeyEvent.KEYCODE_VOLUME_DOWN,
-            KeyEvent.KEYCODE_VOLUME_MUTE,
-            KeyEvent.KEYCODE_POWER,
-            KeyEvent.KEYCODE_SLEEP,
-            KeyEvent.KEYCODE_WAKEUP -> return super.dispatchKeyEvent(event)
+        if (!ScreensaverDismissPolicy.shouldDismiss(event.keyCode)) {
+            return super.dispatchKeyEvent(event)
         }
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_BACK -> finish()
-                KeyEvent.KEYCODE_HOME -> {
-                    startActivity(Intent(this, MainActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    })
-                    finish()
-                }
+        if (ScreensaverDismissPolicy.shouldDelegateVolume(event.keyCode)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) finish()
+            return super.dispatchKeyEvent(event)
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (event.keyCode == KeyEvent.KEYCODE_HOME) {
+                startActivity(Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                })
             }
+            finish()
         }
-        // Screensaver is passive: only Back/Home dismiss it; OK/DPAD/volume do not.
+        // Every ordinary remote button dismisses the passive screensaver.
         return true
     }
 
