@@ -88,6 +88,7 @@ The local ADB implementation is provided by Kadb (Apache-2.0), a pure Kotlin/JVM
 - The owner must confirm each disable operation separately. The warning explains that the app or dependent TV features may stop working.
 - A package with LOW analysis confidence or unknown identity is not disableable even in Manual cleanup; a warning is not a substitute for evidence. Such entries remain read-only. MEDIUM-confidence manual candidates may proceed only through a package-specific warning and explicit confirmation; HIGH-confidence candidates still require the normal preview and confirmation.
 - The current Sber SDX-50U4123B / StarOS 1.103.91 profile is not validated. Because unmatched packages are LOW confidence, manual package changes on this target remain unavailable; the initial TV Manager acceptance is read-only.
+- If snapshot/journal integrity validation fails, Manual and Automatic cleanup must show an explicit blocked/error state rather than treating missing previews as RED/protected packages or reporting an empty safe-candidate list. Package mutation remains blocked until integrity can be verified; the operation journal screen provides the diagnostic message.
 - Protected packages are locked: RFTV, HOME/launchers, System UI, Settings, installer, permission controller, package manager, input methods, active screensaver, network, Bluetooth, audio/video, remote/input and known OEM/SoC components.
 - Packages already disabled before RFTV are not adopted into its restore set.
 - Only primary Android user 0 is supported by the package bridge.

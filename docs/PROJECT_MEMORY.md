@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-21. Актуальный main: `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`; PR #126 merged. Stable v0.9.26/versionCode38 остаётся последним опубликованным релизом и проверен Publisher. PR #15 остаётся открытым и не затрагивался. Физическая приёмка v0.9.26 на Sber владельцем ещё не подтверждена.
+Последняя сверка: 2026-12-21. Актуальный main: `092dd17e1ae785cfac6844e3cf72150a19e0191f`; PR #127 merged. Stable v0.9.26/versionCode38 остаётся последним опубликованным релизом и проверен Publisher. PR #15 остаётся открытым и не затрагивался. Физическая приёмка v0.9.26 на Sber владельцем ещё не подтверждена.
 
 ## Репозиторий и стек
 
@@ -17,19 +17,21 @@
 - APK size: 12,309,222 bytes; APK SHA-256: `fcb27900de6ad432227d95275e65e3aea503d83d94048830f077c743830ff120`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; PR CI `50824578597`, Main CI `50831327975` and Publisher `50831951284` succeeded. All four assets match the verified signed APK; all 20 wallpaper assets are present.
-- PR #126 merged as `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`. PR latest-head CI `50836274187` and Main CI `50836752896` succeeded. Main CI built and verified a signed v0.9.26 artifact (12,230,304 bytes, SHA-256 `1eb7294c4ba921146a51bfedc01e0d475e948c3576950191629c4037a195ae6d`, permanent certificate unchanged); Publisher `50837425562` succeeded but correctly skipped publishing because stable versionCode 38 already exists. This newer artifact is not a published Release and must not be installed.
+- PR #126 merged as `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`. PR latest-head CI `50836274187`, Main CI `50836752896` and Publisher `50837425562` succeeded; duplicate v0.9.26 publishing was correctly skipped.
+- PR #127 merged as `092dd17e1ae785cfac6844e3cf72150a19e0191f`. PR latest-head CI `50838269000`, Main CI `50838825567` and Publisher `50839452387` succeeded. Main CI built and verified a signed v0.9.26 artifact (12,230,785 bytes, SHA-256 `59750259925b928a605492e6a0bd510ce1ab1abdaf21dea910e82bd20f09a555`, permanent certificate unchanged); Publisher correctly skipped publishing because stable versionCode 38 already exists. This newer artifact is not a published Release and must not be installed.
 - Appearance wallpaper picker now uses two Light/Dark rows with selected radio indicator and card-level OK selection. TV Manager Manual Cleanup and TV Data panels use full-screen layout; manual package list no longer uses nested fixed-height scrolling.
 - Physical installation/acceptance of v0.9.26 on Sber SDX-50U4123B remains pending owner confirmation.
 
 ## Current audit branch
 
 - Previous audit branch `feature/audit-product-polish-v0.9.26` was merged through PR #126 into main `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`.
-- Current branch: `fix/screensaver-dismiss-tvmanager-confidence-v0.9.27`, based on that main commit.
+- Current branch: `fix/tvmanager-integrity-feedback-v0.9.27`, based on main `092dd17e1ae785cfac6844e3cf72150a19e0191f`.
 - MainActivity on merge commit: 6,485 lines; 49 Kotlin production files, 1 Java production file, 38 JVM test files, 0 Android instrumentation tests.
 - Six Activity executor pools have explicit shutdown paths in `onDestroy`; source-level review found no basis for blind executor consolidation or wholesale MainActivity split.
 - Confirmed Control Center RAM tile issue: forced GC/finalization on tile click could cause a pause; missing stable focus tag could return focus to Wi-Fi after metric refresh. PR #126 removed forced GC and restores focus to RAM tile. PR CI `50836274187` and Main CI `50836752896` passed. The new signed Main CI artifact is not published because it retains versionCode 38.
 - TV Manager package operations remain fail-closed and snapshot/read-back/rollback based. Exact Sber SDX-50U4123B / Android 9 / MT9632 profile is not validated; automatic GREEN candidates must remain unavailable.
-- Additional confirmed defects in current branch: both screensaver entry points previously swallowed OK/DPAD rather than dismissing on ordinary remote input; manual TV Manager policy allowed LOW-confidence/unknown candidates after warning. Both are being corrected with JVM coverage. Physical DPAD, screenshot, heap/FPS and OEM behavior remain unverified by CI.
+- PR #127 corrected screensaver dismissal for ordinary remote input and denied LOW-confidence/unknown package mutations in Manual mode. JVM tests and Main CI passed. Physical DPAD/volume behavior remains unverified.
+- Current follow-up: when the operation journal is corrupt but snapshots are readable, per-package preview returns null and the manual list can misleadingly render entries as RED/protected; automatic cleanup can report an empty candidate set. The current branch makes integrity failure explicit, blocks these screens, and rechecks the gate at disable, single-restore and restore-all entry points.
 
 ## Merged design improvements through v0.9.22
 
@@ -64,7 +66,7 @@
 ## Next work — final source-level polish and physical acceptance
 
 1. PR #126 is merged; Main CI and signed Release verification passed. Publisher correctly skipped a duplicate v0.9.26 Release because versionCode 38 is already stable.
-2. Current branch `fix/screensaver-dismiss-tvmanager-confidence-v0.9.27` corrects screensaver remote dismissal and blocks LOW-confidence/unknown TV Manager manual candidates. Run full PR CI before merge.
+2. Current branch `fix/tvmanager-integrity-feedback-v0.9.27` corrects misleading Manual/Automatic cleanup status when snapshot/journal integrity cannot be verified. Run full PR CI before merge.
 3. Continue source review for remaining screen/navigation/performance defects. Only after the agreed polish block is complete, bump versionCode and publish a new stable Release using the permanent key.
 4. Owner installs the new stable Release through in-app OTA and checks `DEVICE_TESTING.md`; physical DPAD, visuals, heap/FPS and OEM behavior remain unverified until owner reports them.
 5. Keep TV Manager initial Sber validation read-only; exact SDX-50U4123B / StarOS 1.103.91 profile and privileged local ADB behavior are not physically validated.

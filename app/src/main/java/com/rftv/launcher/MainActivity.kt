@@ -5214,14 +5214,28 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(-2, dp(48)))
         }
         tvManagerExecutor.execute {
-            val candidates = try { tvManagerController.automaticCandidates() } catch (_: Exception) { emptyList() }
+            val integrityOk = tvManagerController.integrityVerified()
+            val scanResult = if (integrityOk) {
+                runCatching { tvManagerController.automaticCandidates() }
+            } else {
+                Result.failure(IllegalStateException(
+                    "Хранилище snapshot/journal не прошло проверку целостности. Автоматические и ручные изменения заблокированы; открой «Журнал операций» для диагностики."
+                ))
+            }
+            val candidates = scanResult.getOrDefault(emptyList())
+            val scanError = scanResult.exceptionOrNull()?.message
             runOnUiThread {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Очистка ТВ") return@runOnUiThread
                 automaticSummary.removeAllViews()
                 automaticSummary.addView(infoCard("АВТОМАТИЧЕСКАЯ ОЧИСТКА",
-                    if (candidates.isNotEmpty() && channelReady) "Доступна после предпросмотра" else "Пока недоступна",
                     when {
+                        scanError != null -> "Проверка недоступна"
+                        candidates.isNotEmpty() && channelReady -> "Доступна после предпросмотра"
+                        else -> "Пока недоступна"
+                    },
+                    when {
+                        scanError != null -> scanError
                         candidates.isEmpty() -> "В точном профиле нет пакетов, прошедших все проверки: подтверждённая необязательность, высокая уверенность и проверенные зависимости. Автоматически ничего не отключается."
                         !channelReady -> "Профиль найден, но локальный ADB не подключён."
                         else -> "Кандидатов: ${candidates.size}. Будет показан полный список, затем каждое изменение пройдёт с snapshot, проверкой и общим откатом при первой ошибке."
@@ -5239,15 +5253,30 @@ class MainActivity : Activity() {
             body.addView(resultContainer)
         }
         tvManagerExecutor.execute {
-            val candidates = try { tvManagerController.automaticCandidates() } catch (_: Exception) { emptyList() }
+            val integrityOk = tvManagerController.integrityVerified()
+            val scanResult = if (integrityOk) {
+                runCatching { tvManagerController.automaticCandidates() }
+            } else {
+                Result.failure(IllegalStateException(
+                    "Хранилище snapshot/journal не прошло проверку целостности. Автоматическая очистка заблокирована; открой «Журнал операций» для диагностики."
+                ))
+            }
+            val candidates = scanResult.getOrDefault(emptyList())
+            val scanError = scanResult.exceptionOrNull()?.message
             runOnUiThread {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
                 resultContainer.removeAllViews()
-                resultContainer.addView(infoCard("СТРОГАЯ ПРОВЕРКА",
-                    if (candidates.isEmpty()) "Нет разрешённых кандидатов" else "Подтверждено кандидатов: ${candidates.size}",
-                    "Нужны точное совпадение профиля, явная отметка optional, высокая уверенность и проверенные зависимости. Списки CleanYourTV не считаются автоматически безопасными для другой модели или прошивки."))
-                if (candidates.isNotEmpty()) {
+                resultContainer.addView(infoCard(
+                    if (scanError != null) "ПРОВЕРКА НЕДОСТУПНА" else "СТРОГАЯ ПРОВЕРКА",
+                    when {
+                        scanError != null -> "Автоматическая очистка заблокирована"
+                        candidates.isEmpty() -> "Нет разрешённых кандидатов"
+                        else -> "Подтверждено кандидатов: ${candidates.size}"
+                    },
+                    scanError ?: "Нужны точное совпадение профиля, явная отметка optional, высокая уверенность и проверенные зависимости. Списки CleanYourTV не считаются автоматически безопасными для другой модели или прошивки."
+                ))
+                if (scanError == null && candidates.isNotEmpty()) {
                     candidates.forEach { candidate ->
                         resultContainer.addView(infoCard(
                             candidate.label,
@@ -5276,7 +5305,7 @@ class MainActivity : Activity() {
                                 }
                             }.show()
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
-                } else if (candidates.isNotEmpty()) {
+                } else if (scanError == null && candidates.isNotEmpty()) {
                     resultContainer.addView(infoCard("НЕТ ДОСТУПА", "Подключи локальный ADB",
                         "Локальный ADB не подключён; операции заблокированы."))
                     resultContainer.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
@@ -5284,7 +5313,7 @@ class MainActivity : Activity() {
                     resultContainer.addView(glassButton("Перейти к ручному отключению") {
                         navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
-                } else {
+                } else if (scanError == null) {
                     resultContainer.addView(infoCard("АВТОМАТИЧЕСКИЙ РЕЖИМ НЕДОСТУПЕН",
                         "Профиль не подтверждает безопасные кандидаты",
                         "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
@@ -5341,7 +5370,7 @@ class MainActivity : Activity() {
                     return
                 }
                 if (scanError != null) {
-                    list.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "Список пакетов недоступен", scanError ?: "Неизвестная ошибка"))
+                    list.addView(infoCard("ПРОВЕРКА НЕДОСТУПНА", "Список не подтверждён · изменения заблокированы", scanError ?: "Неизвестная ошибка"))
                     return
                 }
                 val filtered = rows.filter { item ->
@@ -5574,6 +5603,9 @@ class MainActivity : Activity() {
             body.addView(list, LinearLayout.LayoutParams(-1, -2))
             tvManagerExecutor.execute {
                 try {
+                    check(tvManagerController.integrityVerified()) {
+                        "Хранилище snapshot/journal не прошло проверку целостности. Все изменения пакетов заблокированы; открой «Журнал операций» для диагностики."
+                    }
                     tvManagerController.refreshProtectionSnapshot()
                     val snapshots = tvManagerController.activeSnapshots().associateBy { it.packageName }
                     val loadedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)

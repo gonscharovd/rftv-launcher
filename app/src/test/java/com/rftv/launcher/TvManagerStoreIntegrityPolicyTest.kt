@@ -6,7 +6,7 @@ import org.junit.Test
 
 class TvManagerStoreIntegrityPolicyTest {
     @Test
-    fun mutationRequiresReadableSnapshotsAndJournal() {
+    fun allPackageMutationsAndRestoresRequireReadableSnapshotsAndJournal() {
         assertTrue(TvManagerStoreIntegrityPolicy.canMutate(true, true))
         assertFalse(TvManagerStoreIntegrityPolicy.canMutate(false, true))
         assertFalse(TvManagerStoreIntegrityPolicy.canMutate(true, false))

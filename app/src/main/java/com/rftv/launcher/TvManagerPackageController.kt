@@ -360,6 +360,9 @@ internal class TvManagerPackageController(
     /** Applies a fully previewed automatic batch; any failure rolls back in reverse order. */
     fun disableAutomaticBatch(confirmed: Boolean): BatchResult {
         if (!confirmed) return BatchResult(false, 0, "Не получено подтверждение владельца.")
+        if (!store.integrityVerified()) {
+            return BatchResult(false, 0, "Snapshot/journal не прошли проверку целостности. Автоматическое изменение заблокировано.")
+        }
         val candidates = automaticCandidates()
         if (candidates.isEmpty()) {
             return BatchResult(false, 0, "Нет пакетов, прошедших строгую проверку автоматического режима.")
@@ -399,6 +402,12 @@ internal class TvManagerPackageController(
         mode: PackageOperationPolicy.Mode,
         warningConfirmed: Boolean
     ): OperationResult {
+        if (!store.integrityVerified()) {
+            return OperationResult(
+                false,
+                "Snapshot/journal не прошли проверку целостности. Отключение пакетов заблокировано."
+            )
+        }
         if (mode == PackageOperationPolicy.Mode.MANUAL) refreshProtectionSnapshot()
         val preview = preview(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
@@ -502,6 +511,12 @@ internal class TvManagerPackageController(
     }
 
     fun restore(packageName: String): OperationResult {
+        if (!store.integrityVerified()) {
+            return OperationResult(
+                false,
+                "Snapshot/journal не прошли проверку целостности. Восстановление и все изменения заблокированы."
+            )
+        }
         val snapshot = try {
             store.activeSnapshot(packageName)
         } catch (_: Exception) {
@@ -562,8 +577,23 @@ internal class TvManagerPackageController(
     fun activeSnapshots(): List<TvManagerOperationStore.Snapshot> =
         store.activeSnapshots().sortedByDescending { it.createdAt }
 
-    fun restoreAll(): List<OperationResult> =
-        activeSnapshots().map { snapshot -> restore(snapshot.packageName) }
+    fun restoreAll(): List<OperationResult> {
+        if (!store.integrityVerified()) {
+            return listOf(OperationResult(
+                false,
+                "Snapshot/journal не прошли проверку целостности. Массовое восстановление заблокировано."
+            ))
+        }
+        val snapshots = try {
+            activeSnapshots()
+        } catch (error: Exception) {
+            return listOf(OperationResult(
+                false,
+                "Не удалось проверить сохранённые snapshot. Восстановление заблокировано: ${error.message ?: "ошибка чтения"}"
+            ))
+        }
+        return snapshots.map { snapshot -> restore(snapshot.packageName) }
+    }
 
     fun journal(): List<TvManagerOperationStore.JournalEntry> = store.journal()
 

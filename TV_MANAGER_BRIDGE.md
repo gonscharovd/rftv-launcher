@@ -135,3 +135,6 @@ Unknown packages are yellow, not safe. Green requires verified evidence. Current
 An eventual online profile service must distribute signed records, be generated automatically without manual owner moderation, verify signatures in the app and retain a verified cache for offline use. No such signed online database is implemented in v0.9.0.
 
 TV Manager's local ADB path is implemented but awaits physical acceptance. Do not perform package changes during initial Sber validation; first verify connection, UID, package inventory and package details only.
+
+
+Manual and Automatic cleanup must explicitly surface snapshot/journal integrity failures. They must not present unavailable previews as RED/protected packages or as an empty candidate set. Package mutation remains blocked until both snapshots and journal pass integrity validation; the operation-journal screen provides the diagnostic message.
