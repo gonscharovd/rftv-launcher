@@ -4792,7 +4792,8 @@ class MainActivity : Activity() {
                             disabled,
                             protected,
                             riskLabel,
-                            riskColor
+                            riskColor,
+                            preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED
                         )
                     }.sortedBy { it.label.lowercase(Locale.getDefault()) }
                     runOnUiThread {
