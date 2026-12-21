@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Verify every configured RFTV Unsplash wallpaper URL end-to-end."""
+"""Verify configured RFTV wallpaper sources or the assets already packaged by Gradle."""
 from __future__ import annotations
 
+import argparse
 import io
 import re
 import sys
@@ -10,41 +11,82 @@ from pathlib import Path
 
 from PIL import Image
 
-SOURCE = Path("app/src/main/java/com/rftv/launcher/MainActivity.kt")
+SOURCE = Path("app/src/main/java/com/rftv/launcher/WallpaperCatalog.kt")
 MAX_BYTES = 24 * 1024 * 1024
 MIN_WIDTH = 1000
 MIN_HEIGHT = 500
 
 
-def main() -> int:
-    source = SOURCE.read_text(encoding="utf-8")
+def parse_groups(source: str) -> list[tuple[str, str]]:
     groups: list[tuple[str, str]] = []
     for name in ("lightPhotos", "darkPhotos"):
         match = re.search(
-            rf"private val {name}\s*=\s*listOf\((.*?)^\s*\)",
+            rf"val {name}\s*=\s*listOf\((.*?)^\s*\)",
             source,
             flags=re.DOTALL | re.MULTILINE,
         )
         if not match:
-            print(f"ERROR: could not find wallpaper group {name}", file=sys.stderr)
-            return 1
+            raise ValueError(f"could not find wallpaper group {name}")
         group_urls = re.findall(r'"(https://images\.unsplash\.com/[^"]+)"', match.group(1))
         if len(group_urls) != 10:
-            print(f"ERROR: expected 10 URLs in {name}, found {len(group_urls)}", file=sys.stderr)
-            return 1
+            raise ValueError(f"expected 10 URLs in {name}, found {len(group_urls)}")
         groups.extend((name, url) for url in group_urls)
 
     urls = [url for _, url in groups]
     if len(set(urls)) != 20:
-        print("ERROR: wallpaper URLs must be unique across day/night groups", file=sys.stderr)
-        return 1
+        raise ValueError("wallpaper URLs must be unique across day/night groups")
+    return groups
 
+
+def inspect_image(body: bytes) -> tuple[str, int, int]:
+    if len(body) <= 10_000 or len(body) > MAX_BYTES:
+        raise ValueError(f"invalid body size {len(body)} bytes")
+
+    with Image.open(io.BytesIO(body)) as image:
+        image.verify()
+    with Image.open(io.BytesIO(body)) as image:
+        image.load()
+        width, height = image.size
+        image_format = image.format
+    if width < MIN_WIDTH or height < MIN_HEIGHT:
+        raise ValueError(f"image too small: {width}x{height}")
+    # packageWallpapers intentionally bundles JPEG only; keep validation aligned.
+    if image_format != "JPEG":
+        raise ValueError(f"unsupported image format {image_format}")
+    return image_format, width, height
+
+
+def validate_packaged_assets(groups: list[tuple[str, str]], assets_dir: Path) -> int:
+    failures = 0
+    for index, (group, _url) in enumerate(groups):
+        photo_index = index if group == "lightPhotos" else index - 10
+        prefix = "day" if group == "lightPhotos" else "night"
+        path = assets_dir / f"{prefix}-{photo_index}.jpg"
+        try:
+            body = path.read_bytes()
+            image_format, width, height = inspect_image(body)
+            print(
+                f"OK {index + 1:02d}/20 [{group}] LOCAL {image_format} "
+                f"{width}x{height} {len(body)} bytes"
+            )
+        except Exception as error:  # noqa: BLE001 - report every invalid packaged file.
+            failures += 1
+            print(f"FAIL {index + 1:02d}/20 {path}\n  {type(error).__name__}: {error}")
+
+    if failures:
+        print(f"Packaged wallpaper validation failed: {failures}/20 files")
+        return 1
+    print("All 20 packaged wallpaper photographs passed full image decode and dimension checks.")
+    return 0
+
+
+def validate_remote_sources(groups: list[tuple[str, str]]) -> int:
     failures = 0
     for index, (group, url) in enumerate(groups, start=1):
         request = urllib.request.Request(
             url,
             headers={
-                "User-Agent": "RFTV-Launcher-Wallpaper-Validator/0.8",
+                "User-Agent": "RFTV-Launcher-Wallpaper-Validator/0.9",
                 "Accept": "image/jpeg,image/*;q=0.9,*/*;q=0.5",
             },
         )
@@ -59,19 +101,7 @@ def main() -> int:
                 raise ValueError(f"HTTP {status}")
             if not content_type.startswith("image/"):
                 raise ValueError(f"unexpected Content-Type {content_type}")
-            if len(body) <= 10_000 or len(body) > MAX_BYTES:
-                raise ValueError(f"invalid body size {len(body)} bytes")
-
-            with Image.open(io.BytesIO(body)) as image:
-                image.verify()
-            with Image.open(io.BytesIO(body)) as image:
-                image.load()  # Force full pixel decode, not only header/structure validation.
-                width, height = image.size
-                image_format = image.format
-                if width < MIN_WIDTH or height < MIN_HEIGHT:
-                    raise ValueError(f"image too small: {width}x{height}")
-                if image_format not in {"JPEG", "WEBP", "PNG"}:
-                    raise ValueError(f"unsupported image format {image_format}")
+            image_format, width, height = inspect_image(body)
 
             redirect_note = " (redirected)" if final_url != url else ""
             print(
@@ -85,8 +115,28 @@ def main() -> int:
     if failures:
         print(f"Wallpaper validation failed: {failures}/20 URLs")
         return 1
-    print("All 20 configured wallpaper images passed HTTP, MIME, size and decode checks.")
+    print("All 20 configured wallpaper URLs passed HTTP, MIME, size and full decode checks.")
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--assets-dir",
+        type=Path,
+        help="validate the 20 JPEG files already generated by Gradle instead of downloading them again",
+    )
+    args = parser.parse_args()
+
+    try:
+        groups = parse_groups(SOURCE.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+
+    if args.assets_dir is not None:
+        return validate_packaged_assets(groups, args.assets_dir)
+    return validate_remote_sources(groups)
 
 
 if __name__ == "__main__":

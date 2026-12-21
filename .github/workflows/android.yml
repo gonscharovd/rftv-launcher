@@ -23,6 +23,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate Python repository tooling
+        run: |
+          python3 -m py_compile scripts/import_cleanyourtv.py
+          python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -42,11 +47,11 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Validate and package wallpaper sources
+      - name: Package and validate wallpaper sources
         run: |
           python3 -m pip install --disable-pip-version-check pillow
-          python3 scripts/check_wallpaper_urls.py
           gradle --no-daemon --stacktrace :app:packageWallpapers
+          python3 scripts/check_wallpaper_urls.py --assets-dir app/build/generated/rftv-wallpaper-assets/wallpapers
 
       - name: Run unit tests when test sources exist
         shell: bash

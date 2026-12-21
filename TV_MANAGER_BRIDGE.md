@@ -2,21 +2,22 @@
 
 ## Status
 
-**Development priority: deferred.** This bridge is retained as existing code. Do not expand package-management features while the launcher-first roadmap is active. The first eventual device check remains read-only.
+**Development priority: active.** The current TV Manager uses the built-in `LocalAdbShellBridge` as its primary package-operation provider. Shizuku is not a user prerequisite and is not required by the current UI. Legacy Shizuku integration remains optional compatibility code only. The first target-device check remains read-only.
 
-This document defines the implementation boundary for reversible package management. Existing implementation shipped in **RFTV Launcher v0.9.0** (versionCode 12), merged into `main` and published as a stable [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.0). The release contains a Shizuku UserService bridge, durable snapshots/journal, a transactional per-package controller, manual cleanup UI and automatic batch orchestration. Automatic cleanup remains intentionally unavailable until a target-specific profile has explicitly validated the full device fingerprint, optional packages and dependencies.
+This document defines the implementation boundary for reversible package management. The original v0.9.0 implementation used a Shizuku UserService. The current feature branch replaces Shizuku as the normal user path with an embedded pure Kotlin/JVM ADB host client, while retaining durable snapshots/journal, a transactional per-package controller, manual cleanup UI and automatic batch safety gates. Automatic cleanup remains unavailable until a target-specific profile validates the full device fingerprint, optional packages and dependencies.
 
-The bridge and package-operation flow have passed automated CI, but have not yet been physically tested on Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / MT9632. The first device test must be read-only.
+The local ADB bridge and package-operation flow have not yet been physically tested on Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / MT9632. The first device test must be read-only.
 
 ## Access providers
 
 TV Manager must discover capabilities at runtime. A setting such as Android's global ADB-enabled flag is diagnostic information only; it is never proof that RFTV can execute shell commands.
 
 1. **Ordinary Android application** — read-only PackageManager inventory and public device facts. It cannot disable unrelated system packages.
-2. **Device Owner / Profile Owner** — when RFTV is already provisioned and Android confirms the owner role, use only the DevicePolicyManager package-hiding capability. Hiding is not the same operation as changing enabled state. Never silently provision Device Owner or request a factory reset.
-3. **Shizuku with ADB identity** — preferred on-device privileged provider where the installed Shizuku service is available, its binder is alive, the user has explicitly authorized RFTV, and the service UID/permissions are checked for the exact operation. On Android versions before 11, starting Shizuku without root requires an authorized computer/ADB session; the service generally must be started again after reboot.
-4. **Shizuku with root / Sui** — optional provider for devices that already have a supported root setup. Root is never assumed, requested, or installed by RFTV.
-5. **External ADB host** — a separately installed trusted companion on a computer can execute ADB commands after the TV owner authorizes that host. Any future bridge protocol must authenticate the host, require explicit pairing and per-session consent, restrict commands to a fixed package-operation API, and avoid exposing an unauthenticated TCP shell on the TV.
+2. **Device Owner / Profile Owner — not implemented in this release.** There is no DevicePolicyManager bridge or device-admin receiver in the current app. This is a future architecture option only; do not display it as an available provider or imply that RFTV can provision the role. Hiding is not the same operation as changing enabled state.
+3. **Built-in local ADB (current primary provider)** — `LocalAdbShellBridge` embeds the pure Kotlin/JVM Kadb client. On Android 11+, the owner pairs from the launcher using the six-digit code shown by Wireless debugging; mDNS discovery is restricted to addresses assigned to the TV itself. The host certificate/private key is stored in app-private `filesDir/adb/` and reused. On Android 7–10, RFTV probes only `127.0.0.1:5555` with short bounded timeouts. If the OEM firmware does not expose that endpoint, package operations remain unavailable while analysis stays read-only.
+4. **Shizuku with ADB identity** — optional legacy compatibility provider only. It is not required, is not presented as a prerequisite in the current UI, and must be explicitly authorized if used.
+5. **Shizuku with root / Sui** — optional provider for devices that already have a supported root setup. Root is never assumed, requested, or installed by RFTV.
+6. **External ADB host — not implemented.** There is no companion app or external bridge protocol in this release. Any future design must authenticate the host, require explicit pairing and per-session consent, restrict commands to a fixed package-operation API, and avoid exposing an unauthenticated TCP shell on the TV.
 
 A provider is not considered available merely because a helper app is installed, USB/Wi-Fi debugging is enabled, an IP address is known, or a port is displayed. Each capability is probed independently and non-destructively.
 
@@ -29,12 +30,12 @@ TV Manager presents two primary actions:
 1. The owner enables Developer options and ADB debugging in the TV settings.
 2. RFTV detects the exact TV model, manufacturer, board, hardware/SoC, Android API, build/firmware fingerprint and ABI.
 3. RFTV finds a matching, reviewed device profile. A profile is valid only for the identifiers and firmware range it explicitly covers.
-4. RFTV checks the Shizuku binder, explicit permission and UserService UID. This proves the provider identity, not that the OEM firmware permits every package operation.
+4. RFTV checks the built-in local ADB connection and confirms shell UID 2000 by executing a harmless shell probe. On Android 11+, pairing is performed in the launcher with the six-digit Wireless debugging code. On Android 7–10, only the loopback endpoint is attempted. This proves the transport identity, not that the OEM firmware permits every package operation.
 5. RFTV previews only profile-listed packages explicitly marked optional with high confidence and verified dependencies.
 6. Immediately before each owner-approved change, it persists and reads back the original state snapshot, then requests the fixed package-manager operation and verifies the effective state.
 7. On the first failure or unexpected state, it stops and attempts to restore the exact original state.
 
-Developer options and the global ADB debugging toggle are not themselves a grant of shell privileges to an ordinary application. RFTV must show the exact missing step/provider. For Android 9, Shizuku commonly needs to be started from an already authorized computer/ADB host unless the TV is already rooted. Do not claim that enabling a toggle on the TV is enough.
+Developer options and the global ADB debugging toggle are not themselves a grant of shell privileges to an ordinary application. RFTV must show the exact missing step/provider. On Android 9, local ADB over TCP is firmware-dependent; RFTV does not enable it or change system settings. If the loopback listener is absent, package changes remain locked and analysis continues normally.
 
 If no exact profile exists, the firmware is outside the tested range, or the privileged channel cannot perform the operation, automatic cleanup is unavailable. The user can still open Manual cleanup.
 
@@ -46,7 +47,7 @@ Manual cleanup displays the installed package inventory with a per-package enabl
 - Packages already disabled before RFTV are shown as already disabled and are not adopted into RFTV's restore set.
 - A package that the user manually selects may lack an exact device profile or have low-confidence analysis. Show a strong, package-specific warning and require a separate confirmation before applying it; never silently apply such a selection.
 - If dependencies are unknown, explain that dependent features may stop working. Never present an unknown package as safe.
-- The switch is actionable only when the Shizuku UserService is connected with UID 2000 (shell) or 0 (root). This confirms a privileged channel, not the success of a particular OEM package-manager command; the first owner-confirmed operation is verified after execution. Otherwise show the reason and the exact access path needed.
+- The switch is actionable only when a supported privileged Binder provider (built-in local ADB or explicitly authorized legacy Shizuku) is connected and reports an actually verified UID 0 or 2000. UID 0 is accepted only when the provider already runs as root; RFTV never requests or enables root. An optional legacy root provider may be used only when independently present and explicitly authorized. This confirms a privileged channel, not the success of a particular OEM package-manager command; every owner-confirmed operation is verified after execution. Otherwise show the reason and keep the switch unavailable.
 - Turning a package off first commits and verifies its exact original state snapshot. Only then may the provider execute the operation. Read the effective state back and verify it.
 - Turning it back on restores the captured original enabled setting, not a generic ENABLED state. This includes restoring DEFAULT, DISABLED_USER and DISABLED_UNTIL_USED exactly.
 - If a manual operation fails verification, revert the switch and report the error. Do not display a successful state based on the command exit code alone.
@@ -56,7 +57,7 @@ Automatic and manual operations share the same snapshot store, operation journal
 ## Android 9 / target-device constraints
 
 - Android 9 (API 28) does not have Android 11's on-device Wireless debugging pairing workflow. ADB-over-network availability and port are firmware-dependent.
-- Shizuku documents API-specific limitations, including hidden-API restrictions introduced in Android 9 and differences in permissions granted to the ADB identity. Do not assume that shell identity can perform every package operation.
+- Android 9 OEM firmware may not expose an authorized adbd listener on loopback TCP 5555. RFTV only attempts a short connection to that local endpoint; it does not enable TCP debugging, open ports or change settings. Without a usable shell channel, TV Manager remains in read-only analysis mode.
 - Device Owner package hiding is available from API 21, but only for an actual device/profile owner (or an appropriately delegated package-access role). It hides a package; it does not provide a general package-manager shell.
 - RFTV must display the exact access mode and tested capabilities. Unsupported operations remain disabled in the UI.
 
@@ -106,29 +107,31 @@ If a snapshot cannot be saved and read back successfully, no change is allowed.
 - Use typed provider methods and fixed operation enums. Pass package names as validated arguments; never concatenate untrusted package names into shell command strings.
 - Never uninstall packages, clear app data, disable all apps in a category, or run a generic "debloat" script.
 - Do not change ADB debugging, network settings, developer options, bootloader, recovery or root configuration automatically.
-- Do not probe remote IP ranges or attempt to connect to an assumed port. External ADB requires an explicitly paired host and a verified transport.
+- Never scan remote IP ranges. The only Android 7–10 endpoint probe is the fixed loopback address `127.0.0.1:5555`. Android 11+ mDNS discovery accepts only addresses already assigned to the TV itself. External ADB requires an explicitly paired host and a verified transport.
 
 ## Current implementation in this branch
 
-- Added Shizuku API/provider dependencies and a narrow UserService AIDL contract. The service accepts only validated package names, enabled-state enum values and user 0; no arbitrary shell command surface exists.
-- The UserService verifies its process UID (shell/root), rejects RFTV and hard-protected package identities, uses fixed `cmd package` / `pm` argument arrays, and applies a bounded process timeout compatible with API 24+.
-- Added durable, synchronous before-change snapshots and an operation journal in app-private SharedPreferences.
-- Added a package controller that rechecks eligibility, commits the snapshot before mutation, disables with `DISABLED_USER`, reads the effective state back, and attempts exact-state rollback on failure. Restore applies the captured integer state, including DEFAULT; restore-all processes RFTV-owned snapshots in reverse operation order.
-- Added automatic batch orchestration with fail-fast behavior and reverse-order rollback. It currently has no eligible candidates because donor profiles lack exact manufacturer/model/build-fingerprint/ABI identity and verified optional/dependency metadata.
-- Added a DPAD-operable manual cleanup list with per-package switches, package-specific confirmation, protected-package locks, a details/return-focus path, per-package restoration and restore-all for RFTV-owned snapshots. Previously disabled packages are not adopted.
-- Added automatic-cleanup eligibility flags to profile entries. Donor entries default to unverified, so neither existing Sber donor profile is automatically executable. The current Sber SDX-50U4123B / Android 9 / MT9632 target has no matching profile.
-- Added/extended tests for protected package identities and donor-profile trust defaults.
-- The UI and provider have not yet been validated on physical hardware. OEM-specific Shizuku permissions and command behavior still require a device test; no package was disabled during development.
+- Added `LocalAdbShellBridge` using Kadb 1.2.1 (Apache-2.0) and the pure-JVM SPAKE2 implementation. No ADB executable or ABI-specific native `.so` is bundled.
+- Android 11+: the TV Manager exposes an in-launcher Wireless debugging pairing dialog. The owner enters the six-digit code with the remote; RFTV discovers the pairing/connect services through mDNS, performs pairing and stores the host certificate/private key in app-private `filesDir/adb/`. Reconnect reuses that identity without asking for the code again.
+- Android 7–10: RFTV probes only `127.0.0.1:5555` using a short socket preflight and bounded Kadb connect/socket timeouts. It does not enable TCP debugging. If the OEM endpoint is absent, the UI states that local package disabling is unavailable and leaves PackageManager inventory/traffic-light analysis available in read-only mode.
+- The local ADB Binder exposes only the fixed package enabled-state operation; it does not expose arbitrary shell commands, package uninstall, data clearing or generic scripts. A harmless shell probe confirms UID 2000 before the channel is accepted.
+- Shizuku API/provider code remains only as optional legacy compatibility; it is not required by the current TV Manager UI or local ADB path.
+- Added durable, synchronous before-change snapshots and an operation journal in app-private storage.
+- The package controller rechecks eligibility, commits the snapshot before mutation, disables with `DISABLED_USER`, reads the effective state back, and attempts exact-state rollback on failure. Restore applies the captured integer state, including DEFAULT; restore-all processes RFTV-owned snapshots in reverse operation order.
+- Automatic batch orchestration remains fail-closed. It has no eligible candidates for Sber SDX-50U4123B / Android 9 / MT9632 because no exact independently verified optional-package profile exists.
+- The DPAD-operable manual cleanup list retains per-package confirmation, protected-package locks, details/return-focus, per-package restoration and restore-all for RFTV-owned snapshots. Previously disabled packages are not adopted.
+- Unit tests cover pairing-code validation, allowed package-state commands, hard-protected packages and the traffic-light/profile safety rules. CI verifies the Debug APK contains no native `.so` libraries.
+- The bridge and package operations have not yet been validated on physical hardware; first Sber testing remains read-only.
 
 
 ## Owner clarification and audit gaps — 2026-11-10
 
 The hard-protection list must be absolute and must not be overridden by imported or online data. Required red rules include HOME, System UI, Settings, installer/package manager, network/Wi-Fi/Bluetooth, remote/input, TvInputService, shared UID `android.uid.system`, and persistent system components.
 
-The current implementation includes explicit hard-protection checks for shared UID `android.uid.system`, `ApplicationInfo.FLAG_PERSISTENT`, and packages providing `TvInputService`, in addition to package-ID rules and dynamic HOME/Settings/IME/screensaver protection. These checks are enforced by `TvManagerPackageController.isHardProtected()` and `PackageAnalysisPolicy.isHardProtectedMetadata()`. The dynamic HOME/Settings/IME/screensaver and TV-input package sets are resolved at access time rather than retained in stale `by lazy` snapshots. A recent maintenance change also handles ambiguous Binder exceptions by re-reading package state and attempting immediate restoration when the operation may have applied before the exception. Automated JVM coverage verifies this rollback decision path; physical Shizuku validation remains pending.
+The current implementation includes explicit hard-protection checks for shared UID `android.uid.system`, `ApplicationInfo.FLAG_PERSISTENT`, and packages providing `TvInputService`, in addition to package-ID rules and dynamic HOME/Settings/IME/screensaver protection. These checks are enforced by `TvManagerPackageController.isHardProtected()` and `PackageAnalysisPolicy.isHardProtectedMetadata()`. The dynamic HOME/Settings/IME/screensaver and TV-input package sets are resolved at access time rather than retained in stale `by lazy` snapshots. A recent maintenance change also handles ambiguous Binder exceptions by re-reading package state and attempting immediate restoration when the operation may have applied before the exception. Automated JVM coverage verifies this rollback decision path; physical local ADB and package-operation validation remain pending.
 
 Unknown packages are yellow, not safe. Green requires verified evidence. Current local donor profile records are reference-only and no exact profile matches SDX-50U4123B / Android 9 / MT9632. Automatic cleanup must remain unavailable on that target.
 
 An eventual online profile service must distribute signed records, be generated automatically without manual owner moderation, verify signatures in the app and retain a verified cache for offline use. No such signed online database is implemented in v0.9.0.
 
-TV Manager development is paused until the primary launcher scope is delivered. Do not perform package changes during current physical acceptance.
+TV Manager's local ADB path is implemented but awaits physical acceptance. Do not perform package changes during initial Sber validation; first verify connection, UID, package inventory and package details only.

@@ -302,7 +302,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - **Release certificate SHA-256:** `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — постоянный сертификат.
 - **Сверка CI → Release:** publisher скачал signed artifact именно из Android CI run #42619490305, сверил его SHA-256, метаданные, сертификат и размер; затем сверил digest/size загруженного Release APK с проверенным артефактом до публикации stable. Publish workflow завершился успешно.
 - **OTA endpoint:** `/releases/latest` сейчас возвращает `v0.8.0`, draft=false, prerelease=false. Клиент RFTV читает этот endpoint, требует SHA-256 из asset digest, проверяет package, увеличенный versionCode, сертификат установленного приложения и наличие ARMv7 ABI при наличии native-библиотек, затем передаёт APK штатному Android PackageInstaller.
-- **Физическая приёмка:** НЕ ПРОВЕДЕНА. Никакие DPAD/OEM/blur/performance/DreamService/Shizuku/OTA-install  на физическом ТВ не отмечаются пройденными без подтверждения владельца.
+- **Физическая приёмка:** НЕ ПРОВЕДЕНА. Никакие DPAD/OEM/blur/performance/DreamService/Local ADB/OTA-install проверки на физическом ТВ не отмечаются пройденными без подтверждения владельца.
 
 Этот раздел — исторический аудит v0.8.0. Текущий стабильный релиз и физический статус приведены в начале документа.
 
@@ -514,7 +514,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Риск UI-задержек от синхронного `loadInstalledApps()` подтверждён и устранён PR #94: PackageManager enumeration, launch intent, labels и icons теперь загружаются в фоне; latest-wins cancellation и сохранение фокуса покрыты JVM tests. Startup latency/jank на устройстве не измерялись.
 - Подтверждён риск лишней фоновой работы: один wallpaper executor обслуживает фотообои и миниатюры. Проверки tag/generation не дают показать устаревший результат, но не отменяют уже поставленные задачи `loadPhoto`; после быстрой смены обоев старые задачи могут всё ещё читать/декодировать файлы или завершать загрузку. Это не измеренный дефект скорости. Нужен отдельный per-target cancellable coordinator с тестами владения Bitmap до изменения.
 - `loadCatalogIcon()` уже выполняет получение/растеризацию иконок вне UI-потока с LruCache. Weather и TV Manager также используют фоновые executor'ы. Screensaver dashboard запускает четыре независимых источника параллельно; его вызовы из Activity/DreamService идут с фоновых worker'ов. Существующие тайм-ауты и cache/fallback сохранены.
-- В Gradle обнаружены только необходимые runtime-зависимости Shizuku API/provider (TV Manager) и JUnit для тестов; доказательств безопасного удаления зависимостей нет.
+- Runtime-зависимости включают Kadb + чисто JVM SPAKE2 для локального ADB, Shizuku API/provider только для необязательной legacy-совместимости и JUnit для тестов. Shizuku не является требованием UI.
 - Изменение кода ограничено удалением неиспользуемого helper. UI, фокус/DPAD, навигация, wallpapers, TV Manager, настройки, OTA, версия приложения и signing configuration не менялись. Новых тестов для чистого удаления метода не требовалось; обязательные CI проверки выполняются на PR.
 - Ограничения: CI не измеряет startup latency, frame pacing, heap или количество пакетов на реальном ТВ. Нет instrumented/UI/DPAD tests. Физическое тестирование Sber не проводилось.
 
@@ -621,3 +621,16 @@ PR #111 merged в main commit `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`. PR CI 
 - JVM tests, lint, Debug build/metadata, 20 wallpaper checks, signed Release identity/certificate/SHA-256 and Publisher all passed.
 - Не менялись SharedPreferences keys, SDK/ABI, dependencies, OTA verification/signing key, пользовательские данные и TV Manager package operations.
 - Следующий gate: владелец устанавливает v0.9.21 через OTA и проверяет физический UI/DPAD/заставку.
+
+
+## 2026-12-21 — TV Manager traffic-light feature branch
+
+- Feature branch: `feat/tv-manager-traffic-light`, based on stable main `94f30182738b39ab7f632960861d600033b70a03`; PR #15 untouched.
+- Added `PackageTrafficLightPolicy`: RED platform protection is absolute; GREEN requires an exact profile plus explicit optionality, high confidence and verified dependencies (or reviewed safe-bloatware evidence plus dependency validation); all other packages remain YELLOW.
+- Added JVM policy tests for each RED signal, conflicting GREEN/RED evidence, exact-profile gates, dependency validation, unknown system packages and other-model references.
+- Bundled the generated CleanYourTV reference catalogue under `app/src/main/assets/tv_manager/tv_profiles.json` with upstream MIT LICENSE/NOTICE. The importer snapshot contains 552 model records and 1,966 unique package observations; entries are reference-only and never grant GREEN by themselves.
+- TV Manager root navigation is extracted to `tvmanager/TvManagerScreen.kt` with three DPAD sections. Manual list adds traffic-light badges, search filters and model-aware YELLOW confirmation; automatic candidates are now filtered through GREEN policy. Disabled packages are split by RFTV ownership; external/system-disabled packages remain read-only. Existing controller snapshot/read-back/rollback and store-integrity gates are retained.
+- Added `LocalAdbShellBridge` using Kadb and pure-JVM SPAKE2: Android 11+ Wireless debugging pairing accepts a six-digit code from the remote; the host identity is stored under app-private `filesDir/adb/` and reused for reconnect. Android 7–10 probes only `127.0.0.1:5555` with bounded timeouts and falls back to read-only analysis when the OEM firmware exposes no local endpoint. No ADB executable or native ADB `.so` is bundled.
+- Shizuku is no longer a UI prerequisite. Legacy Shizuku compatibility code remains optional; README and TV Manager documentation describe the local ADB path.
+- Wallpaper metadata extracted to `WallpaperCatalog.kt`; Gradle packager reads the new file. Favorite-order null handling and bounded screensaver clock drift fixed.
+- Unit tests and Android lint passed on the pre-fix head. The first Debug build exposed a duplicate SPAKE2 class caused by excluding the wrong transitive artifact; the exclusion was corrected to keep only the pure-JVM SPAKE2 module. CI for the final documentation/dependency head is running. Local pairing and package operations have not been physically tested on Sber; first device validation remains read-only.

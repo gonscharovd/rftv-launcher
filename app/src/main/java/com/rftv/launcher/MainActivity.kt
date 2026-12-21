@@ -1,5 +1,7 @@
 package com.rftv.launcher
 
+import com.rftv.launcher.tvmanager.TvManagerScreen
+
 import android.app.Activity
 import android.Manifest
 import android.app.ActivityManager
@@ -123,9 +125,13 @@ class MainActivity : Activity() {
     private lateinit var wallpaperView: ImageView
     private var lastAppliedWallpaperKey: String? = null
     @Volatile private var tvManagerShellService: ITvManagerShellService? = null
+    private val localAdbShellBridge by lazy { LocalAdbShellBridge(this) }
     @Volatile private var tvManagerShellUid: Int = -1
     private var tvManagerFocusPackage: String? = null
     private var tvManagerInventoryGeneration: Int = 0
+    private var tvManagerAnalysisComplete = false
+    private var tvManagerSafePackageCount = 0
+    private var tvManagerDisabledPackageCount = 0
     private val tvManagerShizukuPermissionListener =
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == TvManagerShizukuBridge.REQUEST_CODE) {
@@ -139,23 +145,29 @@ class MainActivity : Activity() {
         }
     private val tvManagerShizukuConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val remote = ITvManagerShellService.Stub.asInterface(service)
-            tvManagerShellService = remote
-            tvManagerShellUid = try { remote?.uid ?: -1 } catch (_: RemoteException) { -1 }
-            if (tvManagerShellUid != 0 && tvManagerShellUid != 2000) {
-                tvManagerShellService = null
+            if (localAdbShellBridge.isConnected()) {
+                tvManagerShellService = localAdbShellBridge.binderService
+                tvManagerShellUid = localAdbShellBridge.connectedUid
+            } else {
+                val remote = ITvManagerShellService.Stub.asInterface(service)
+                tvManagerShellService = remote
+                tvManagerShellUid = try { remote?.uid ?: -1 } catch (_: RemoteException) { -1 }
+                if (tvManagerShellUid != 0 && tvManagerShellUid != 2000) {
+                    tvManagerShellService = null
+                }
             }
-            handler.post {
-                refreshTvManagerScreen()
-            }
+            handler.post { refreshTvManagerScreen() }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            tvManagerShellService = null
-            tvManagerShellUid = -1
-            handler.post {
-                refreshTvManagerScreen()
+            if (localAdbShellBridge.isConnected()) {
+                tvManagerShellService = localAdbShellBridge.binderService
+                tvManagerShellUid = localAdbShellBridge.connectedUid
+            } else {
+                tvManagerShellService = null
+                tvManagerShellUid = -1
             }
+            handler.post { refreshTvManagerScreen() }
         }
     }
 
@@ -222,6 +234,7 @@ class MainActivity : Activity() {
     private var otaDownloadFuture: Future<*>? = null
     private val otaConnection = AtomicReference<HttpURLConnection?>()
     private val tvManagerExecutor = Executors.newSingleThreadExecutor()
+    private val tvManagerAdbExecutor = Executors.newSingleThreadExecutor()
     private val tvManagerController by lazy {
         TvManagerPackageController(
             this,
@@ -319,34 +332,6 @@ class MainActivity : Activity() {
     private val favoritePackages = mutableListOf<String>()
     private val hiddenPackages = mutableSetOf<String>()
 
-
-    private data class WallpaperPhoto(val title: String, val author: String, val pageUrl: String, val imageUrl: String)
-
-    private val lightPhotos = listOf(
-        WallpaperPhoto("Emerald Lake at sunrise", "Philipp", "https://unsplash.com/photos/a-large-body-of-water-surrounded-by-mountains-OvfI1PiuTpE", "https://images.unsplash.com/photo-1724169913051-49f6ff76a070?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Calm alpine lake", "Shai Pal", "https://unsplash.com/photos/calm-lake-between-mountains-at-sunrise-WntO4gmkp7E", "https://images.unsplash.com/photo-1777573087870-2cf5cab4421d?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Misty forest valley", "Roberto Shumski", "https://unsplash.com/photos/misty-forest-valley-with-mountains-in-background-oYEGPZebzGw", "https://images.unsplash.com/photo-1765871319901-0aaafe3f1a2a?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Japanese Alps river", "Joris Beugels", "https://unsplash.com/photos/scenic-landscape-with-a-lake-and-a-mountain-qy5VLB3bkjE", "https://images.unsplash.com/photo-1754390032251-953abfedc34c?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Moraine Lake", "Brandon Jean", "https://unsplash.com/photos/lake-mountains-and-trees-w79UXGGlvhQ", "https://images.unsplash.com/photo-1533579436102-fcc5a403c554?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Cadillac Mountain sunrise", "Eugene Krasnaok", "https://unsplash.com/photos/a-scenic-view-of-a-lake-and-mountains-in-the-distance-M4JnO3-hhIQ", "https://images.unsplash.com/photo-1706733839515-c3e809d6b1ed?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Peyto Lake", "Mario Häfliger", "https://unsplash.com/photos/sunlight-shines-over-a-mountain-lake-at-sunrise-Svnrlh3lXZ0", "https://images.unsplash.com/photo-1660162129606-c12ece87e967?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Forest lake morning", "Shai Pal", "https://unsplash.com/photos/sunrise-over-a-tranquil-lake-with-forested-mountains-6CHmP0msPDw", "https://images.unsplash.com/photo-1777573087858-cd1fe80db56a?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Misty green hills", "Andrea Caramello", "https://unsplash.com/photos/misty-forest-landscape-with-rolling-green-hills-ZqlVkilbzhg", "https://images.unsplash.com/photo-1778004494946-ce539160c979?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Golden mist forest", "Fabrice Villard", "https://unsplash.com/photos/misty-forest-landscape-with-soft-golden-light-tkoA1sWwHUg", "https://images.unsplash.com/photo-1768808520785-a4ce8c12c335?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080")
-    )
-
-    private val darkPhotos = listOf(
-        WallpaperPhoto("Snowy mountain night", "Florian Schindler", "https://unsplash.com/photos/starry-night-sky-over-a-snowy-mountain-landscape-I3VWe-dSHKY", "https://images.unsplash.com/photo-1768590238594-625fe0d913aa?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Dolomites under stars", "Marek Piwnicki", "https://unsplash.com/photos/snowy-mountains-under-a-starry-night-sky-SumjjLhysZM", "https://images.unsplash.com/photo-1765476608471-c30c09564def?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Aurora over a lake", "Niklas Jonasson", "https://unsplash.com/photos/green-aurora-borealis-over-a-calm-lake-at-night-ZPbfvIN4NXs", "https://images.unsplash.com/photo-1768813282031-2aec62eee8b7?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Northern lights reflection", "Scott Goodwill", "https://unsplash.com/photos/aurora-borealis-over-a-calm-lake-at-night-aZ5EiV2-afc", "https://images.unsplash.com/photo-1775663880435-8edb7efe3ecf?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Aurora over dark hills", "Lucas Gallone", "https://unsplash.com/photos/aurora-borealis-glows-over-a-silhouetted-hillside-DzYVUP8cIKw", "https://images.unsplash.com/photo-1769038856791-dab2060b9497?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Aurora over Norwegian fjord", "Angela Compagnone", "https://unsplash.com/photos/aurora-borealis-above-mountain-and-body-of-water-l9cneQNE03Y", "https://images.unsplash.com/photo-1550656722-8099c82ab00c?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Aurora over snowy forest", "Wolfgang Hasselmann", "https://unsplash.com/photos/aurora-borealis-over-snow-covered-trees-at-night-tlBWf1BZLzs", "https://images.unsplash.com/photo-1772136440778-a51aee48088c?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Northern lights", "Mats-Peter Forss", "https://unsplash.com/photos/aurora-borealis-m6hpb2rWP7Q", "https://images.unsplash.com/photo-1426840963626-ffdf2d7ef80b?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Iceland aurora", "Anton Nikolov", "https://unsplash.com/photos/aurora-borealis-on-night-sky-JKeIu3jjJFw", "https://images.unsplash.com/photo-1460751398360-a8d6be9b8208?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080"),
-        WallpaperPhoto("Green and purple aurora", "Troy Olson", "https://unsplash.com/photos/a-night-sky-filled-with-stars-and-a-green-and-purple-aurora-tNNVfyZ_VbQ", "https://images.unsplash.com/photo-1728279320747-e29867b7e455?auto=format&fit=crop&fm=jpg&q=82&w=1920&h=1080")
-    )
 
     // Fallback palettes remain available while the first photograph is being cached.
     private val lightWallpapers = listOf(
@@ -448,7 +433,7 @@ class MainActivity : Activity() {
         screensaverBrightnessPercent = prefs.getInt(
             "screensaver_brightness_percent", ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV
         ).let { saved -> ScreensaverDisplayPolicy.BRIGHTNESS_OPTIONS.minByOrNull { kotlin.math.abs(it - saved) } ?: -1 }
-        favoritePackages.addAll(prefs.getString("favorite_packages_order", "")!!.split("|").filter { it.isNotBlank() })
+        favoritePackages.addAll(prefs.getString("favorite_packages_order", "").orEmpty().split("|").filter { it.isNotBlank() })
         hiddenPackages.addAll(prefs.getStringSet("hidden_packages", emptySet()) ?: emptySet())
 
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
@@ -569,6 +554,8 @@ class MainActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         Shizuku.removeRequestPermissionResultListener(tvManagerShizukuPermissionListener)
         TvManagerShizukuBridge.unbind(this, tvManagerShizukuConnection)
+        tvManagerAdbExecutor.shutdownNow()
+        localAdbShellBridge.disconnect()
         tvManagerShellService = null
         if (packageReceiverRegistered) {
             try { unregisterReceiver(packageChangeReceiver) } catch (_: IllegalArgumentException) { }
@@ -1083,7 +1070,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadPhoto(index: Int, dark: Boolean, target: ImageView, thumbnail: Boolean = false) {
-        val photos = if (dark) darkPhotos else lightPhotos
+        val photos = if (dark) WallpaperCatalog.darkPhotos else WallpaperCatalog.lightPhotos
         val safeIndex = index.coerceIn(0, photos.lastIndex)
         val photo = photos[safeIndex]
         val isHomeTarget = target === wallpaperView
@@ -3521,7 +3508,7 @@ class MainActivity : Activity() {
         val sections = listOf(
             Triple("Внешний вид", "Тема, обои, Dock и заставка", { }),
             Triple("Приложения", "Все приложения и скрытые", { }),
-            Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager() }),
+            Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager(resetAnalysis = true) }),
             Triple("О лаунчере", "Версия и OTA-обновления", { }),
             Triple("Система", "Погода и лаунчер по умолчанию", { })
         )
@@ -4525,33 +4512,64 @@ class MainActivity : Activity() {
         return picker
     }
 
-    private fun showTvManager() {
+    private fun showTvManager(resetAnalysis: Boolean = false) {
+        if (resetAnalysis) {
+            tvManagerAnalysisComplete = false
+            tvManagerSafePackageCount = 0
+            tvManagerDisabledPackageCount = 0
+        }
+        renderTvManager(
+            analyzed = tvManagerAnalysisComplete,
+            safeCount = tvManagerSafePackageCount,
+            disabledCount = tvManagerDisabledPackageCount,
+            integrityOk = tvManagerController.integrityVerified()
+        )
+    }
+
+    private fun analyzeTvManager() {
         val generation = ++tvManagerInventoryGeneration
         showPanel("TV Manager") { body ->
-            body.addView(infoCard("СКАНИРОВАНИЕ ПАКЕТОВ", "Получаем список приложений…",
-                "Запрос PackageManager выполняется в фоновом потоке."))
+            body.addView(infoCard(
+                "АНАЛИЗ ПАКЕТОВ",
+                "Проверяем установленные приложения…",
+                "Читаем PackageManager и проверяем профиль безопасности. Изменения пакетов не выполняются."
+            ))
         }
         tvManagerExecutor.execute {
             try {
+                // Analysis is read-only. ADB pairing/connection is requested only when
+                // the user enters a package operation that actually needs shell access.
                 val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
                 val packageStates = apps.map { isPackageDisabled(it.packageName, it.enabled) }
                 val disabled = packageStates.count { it == true }
                 val unknownStates = packageStates.count { it == null }
+                val safeCount = tvManagerController.automaticCandidates().size
                 val integrityOk = tvManagerController.integrityVerified()
                 runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
-                        activePanelTitle != "TV Manager") return@runOnUiThread
-                    renderTvManager(apps, disabled, unknownStates, integrityOk)
+                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                        page != "panel" || activePanelTitle != "TV Manager") return@runOnUiThread
+                    tvManagerAnalysisComplete = true
+                    tvManagerSafePackageCount = safeCount
+                    tvManagerDisabledPackageCount = disabled
+                    renderTvManager(
+                        analyzed = true,
+                        safeCount = safeCount,
+                        disabledCount = disabled,
+                        integrityOk = integrityOk
+                    )
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel" &&
-                        activePanelTitle == "TV Manager") {
+                    if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed &&
+                        page == "panel" && activePanelTitle == "TV Manager") {
                         showPanel("TV Manager") { body ->
-                            body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
-                                error.message ?: "Не удалось получить список пакетов"))
-                            body.addView(glassButton("Назад") { navigateBack() },
+                            body.addView(infoCard(
+                                "ОШИБКА АНАЛИЗА",
+                                "Список пакетов недоступен",
+                                error.message ?: "Не удалось получить список пакетов"
+                            ))
+                            body.addView(glassButton("Повторить анализ") { analyzeTvManager() },
                                 LinearLayout.LayoutParams(-2, dp(48)))
                         }
                     }
@@ -4560,42 +4578,29 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int, unknownStates: Int, integrityOk: Boolean) {
+    private fun renderTvManager(
+        analyzed: Boolean,
+        safeCount: Int,
+        disabledCount: Int,
+        integrityOk: Boolean
+    ) {
         showPanel("TV Manager") { body ->
-            if (!integrityOk) {
-                body.addView(infoCard(
-                    "ЖУРНАЛ НЕДОСТУПЕН",
-                    "Операции TV Manager заблокированы",
-                    "Не удалось проверить сохранённые состояния или журнал. Данные не считаются пустыми; новые изменения и восстановление недоступны."
-                ))
-            }
-            body.addView(infoCard(
-                "ЦЕНТР УПРАВЛЕНИЯ ТВ",
-                "${Build.MANUFACTURER} ${Build.MODEL}",
-                "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\nУстановлено пакетов: ${apps.size} · отключено: $disabled · неизвестно: $unknownStates"
-            ))
-            body.addView(controlTile("Данные по ТВ", "Характеристики устройства и установленные пакеты") {
-                navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() }
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("Очистка ТВ", "Подбор профиля и безопасный предварительный анализ") {
-                navigateToNestedPanel({ showTvManager() }) { showTvCleanup() }
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("Отключённые пакеты", "Состояние и доступность восстановления") {
-                navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() }
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("Журнал операций", "История действий TV Manager") {
-                navigateToNestedPanel({ showTvManager() }) { showTvOperationLog() }
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(infoCard(
-                "РЕЖИМ БЕЗОПАСНОСТИ",
-                if (!integrityOk) "Диагностика доступна · операции заблокированы: журнал недоступен"
-                else if (tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000))
-                    "Диагностика доступна · ручные операции доступны через Shizuku"
-                else "Диагностика доступна · изменение пакетов заблокировано",
-                "Автоматический режим включается только при точном профиле и явно проверенных пакетах. Ручной режим требует отдельного подтверждения каждого изменения. Защищённые компоненты недоступны для переключения."
-            ))
-            body.addView(glassButton("Назад") { navigateBack() },
-                LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
+            val connected = localAdbShellBridge.isConnected()
+            val screen = TvManagerScreen(
+                context = this,
+                darkTheme = isDarkTheme(),
+                deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
+                connectionStatus = if (connected) "Подключён · UID shell" else "Не подключён · анализ доступен",
+                storeIntegrityVerified = integrityOk,
+                analyzed = analyzed,
+                safePackageCount = safeCount,
+                disabledPackageCount = disabledCount,
+                onAnalyze = { analyzeTvManager() },
+                onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
+                onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
+                onDisabled = { navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() } }
+            ).build()
+            body.addView(screen, LinearLayout.LayoutParams(-1, -1))
         }
     }
 
@@ -4719,7 +4724,8 @@ class MainActivity : Activity() {
             val disabled: Boolean,
             val isProtected: Boolean,
             val riskLabel: String,
-            val riskColor: Int
+            val riskColor: Int,
+            val trafficLight: PackageTrafficLightPolicy.Status
         )
 
         val generation = ++tvManagerInventoryGeneration
@@ -4815,6 +4821,7 @@ class MainActivity : Activity() {
 
             tvManagerExecutor.execute {
                 try {
+                    tvManagerController.refreshProtectionSnapshot()
                     val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                         .filter { it.packageName != packageName }
                     val loadedRows = apps.map { app ->
@@ -4840,7 +4847,8 @@ class MainActivity : Activity() {
                             disabled,
                             protected,
                             riskLabel,
-                            riskColor
+                            riskColor,
+                            preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED
                         )
                     }.sortedBy { it.label.lowercase(Locale.getDefault()) }
                     runOnUiThread {
@@ -4871,6 +4879,7 @@ class MainActivity : Activity() {
         }
         tvManagerExecutor.execute {
             try {
+        tvManagerController.refreshProtectionSnapshot()
         val packageInfo = try {
             packageManager.getPackageInfo(
                 app.packageName,
@@ -5014,6 +5023,7 @@ class MainActivity : Activity() {
     private fun refreshTvManagerScreen() {
         if (page != "panel") return
         when {
+            activePanelTitle == "TV Manager" -> showTvManager()
             activePanelTitle == "ADB и разрешения" -> showTvAdb()
             activePanelTitle == "Очистка ТВ" -> showTvCleanup()
             activePanelTitle.startsWith("Ручная очистка") -> showTvManualCleanup()
@@ -5023,30 +5033,82 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun connectTvManagerShizuku() {
-        if (!TvManagerShizukuBridge.isBinderReady()) {
-            val launch = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-            if (launch != null) {
-                startActivity(launch)
+    private fun connectTvManagerAdb() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            if (localAdbShellBridge.hasPersistentIdentity()) {
+                // Reuse the saved host identity first; request a new pairing code only if
+                // the previous trust relationship is no longer available.
+                tvManagerAdbExecutor.execute {
+                    val ready = localAdbShellBridge.connectPaired()
+                    runOnUiThread {
+                        completeTvManagerAdbConnection(ready)
+                        if (!ready && !activityDestroyed && !isFinishing && !isDestroyed) {
+                            showTvManagerAdbPairingDialog()
+                        }
+                    }
+                }
             } else {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/guide/setup/")))
-            }
-            Toast.makeText(this, "Запусти Shizuku и вернись в RFTV", Toast.LENGTH_LONG).show()
-            return
-        }
-        if (!TvManagerShizukuBridge.isSupportedServer()) {
-            Toast.makeText(this, "Версия Shizuku API не поддерживается", Toast.LENGTH_LONG).show()
-            return
-        }
-        if (!TvManagerShizukuBridge.hasPermission()) {
-            try {
-                TvManagerShizukuBridge.requestPermission()
-            } catch (error: Exception) {
-                Toast.makeText(this, "Не удалось запросить доступ Shizuku: ${error.message}", Toast.LENGTH_LONG).show()
+                showTvManagerAdbPairingDialog()
             }
             return
         }
-        bindTvManagerShizukuService()
+
+        tvManagerAdbExecutor.execute {
+            val ready = localAdbShellBridge.connectLegacy()
+            runOnUiThread { completeTvManagerAdbConnection(ready) }
+        }
+    }
+
+    private fun showTvManagerAdbPairingDialog() {
+        val codeInput = android.widget.EditText(this).apply {
+            hint = "000000"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+            setSingleLine(true)
+            textSize = sp(24f)
+            gravity = Gravity.CENTER
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+            setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Сопряжение ADB по Wi‑Fi")
+            .setMessage("Открой на ТВ «Для разработчиков → Отладка по Wi‑Fi → Сопряжение с помощью кода». RFTV автоматически найдёт адрес и порт. Введи шестизначный код с экрана ТВ.")
+            .setView(codeInput)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Сопрячь", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val code = codeInput.text?.toString().orEmpty()
+                        if (!code.matches(Regex("[0-9]{6}"))) {
+                            codeInput.error = "Нужно ровно 6 цифр"
+                            return@setOnClickListener
+                        }
+                        dialog.dismiss()
+                        tvManagerAdbExecutor.execute {
+                            val ready = localAdbShellBridge.pairAndConnect(code)
+                            runOnUiThread { completeTvManagerAdbConnection(ready) }
+                        }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun completeTvManagerAdbConnection(ready: Boolean) {
+        if (activityDestroyed || isFinishing || isDestroyed) {
+            if (ready) localAdbShellBridge.disconnect()
+            return
+        }
+        if (ready) {
+            tvManagerShellService = localAdbShellBridge.binderService
+            tvManagerShellUid = localAdbShellBridge.connectedUid
+        } else {
+            tvManagerShellService = null
+            tvManagerShellUid = -1
+        }
+        Toast.makeText(this, localAdbShellBridge.status, Toast.LENGTH_LONG).show()
+        refreshTvManagerScreen()
     }
 
     private fun bindTvManagerShizukuService() {
@@ -5082,29 +5144,16 @@ class MainActivity : Activity() {
         } catch (_: Exception) { "Недоступен" }
 
         showPanel("ADB и разрешения") { body ->
-            val shizukuReady = TvManagerShizukuBridge.isSupportedServer()
-            val shizukuPermission = TvManagerShizukuBridge.hasPermission()
-            val shizukuConnected = tvManagerShellService != null &&
-                (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
-
+            val adbConnected = localAdbShellBridge.isConnected()
             body.addView(infoCard("СИСТЕМНЫЙ СТАТУС ADB",
                 if (adbDebuggingEnabled) "ADB Debugging включён" else "ADB Debugging выключен",
                 "Это только системный индикатор отладки. RFTV не изменяет этот параметр."))
-            body.addView(infoCard("ДОСТУП RFTV К ADB",
-                if (shizukuConnected) "Привилегированный канал подключён · UID $tvManagerShellUid" else "ADB Shell не получен",
-                if (shizukuConnected) "Shizuku UserService отвечает. Это подтверждает UID канала, но не означает, что любая команда управления пакетами разрешена прошивкой."
-                else access.details))
-            body.addView(infoCard("SHIZUKU",
-                when {
-                    shizukuConnected -> "Подключён"
-                    shizukuReady && shizukuPermission -> "Сервер готов · требуется подключить службу"
-                    shizukuReady -> "Сервер готов · ожидается разрешение RFTV"
-                    else -> "Сервер не обнаружен"
-                },
-                "Shizuku запускается отдельно. На Android до 11 для старта без root обычно нужен авторизованный ADB-хост; после перезагрузки службу может потребоваться запустить снова."))
+            body.addView(infoCard("ЛОКАЛЬНЫЙ ADB RFTV",
+                if (adbConnected) "Подключён · UID ${localAdbShellBridge.connectedUid}" else "Не подключён",
+                localAdbShellBridge.status))
             body.addView(glassButton(
-                if (shizukuConnected) "Переподключить Shizuku" else "Подключить Shizuku"
-            ) { connectTvManagerShizuku() }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
+                if (adbConnected) "Переподключить ADB" else "Подключить локальный ADB"
+            ) { connectTvManagerAdb() }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
             body.addView(infoCard("ЛОКАЛЬНЫЙ IP", ip,
                 "Сетевой адрес интерфейса устройства. Не является подтверждением подключения ADB."))
             body.addView(infoCard("ADB-ПОРТ", access.portLabel,
@@ -5114,11 +5163,11 @@ class MainActivity : Activity() {
                 if (access.systemInfoAvailable) "Доступно" else "Не подтверждено",
                 "Диагностика через публичные Android API."))
             body.addView(infoCard("ADB Shell",
-                if (access.shellAvailable) "Доступен" else "Нет доступа",
-                "Проверяется фактическое выполнение без изменения состояния устройства."))
+                if (adbConnected) "Доступен" else "Нет доступа",
+                "Проверяется фактическим выполнением команды без изменения состояния устройства."))
             body.addView(infoCard("Управление пакетами",
-                if (shizukuConnected) "Привилегированный канал подключён" else "Недоступно / не подтверждено",
-                "Наличие Shizuku подтверждает UID канала, но не гарантирует разрешение прошивки на конкретную команду. Первая операция выполняется отдельно, после сохранения исходного состояния и с проверкой результата."))
+                if (adbConnected) "Локальный ADB shell подключён" else "Недоступно / не подтверждено",
+                "Без ADB остаётся доступен анализ со светофором. Любое изменение пакета выполняется отдельно, после snapshot и с проверкой результата."))
             body.addView(infoCard("Root",
                 if (access.rootAvailable) "Обнаружен" else "Не обнаружен",
                 "Root не требуется для обычной диагностики и не предполагается автоматически."))
@@ -5147,12 +5196,12 @@ class MainActivity : Activity() {
             body.addView(glassButton("Открыть автоматическую очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvAutomaticCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             body.addView(infoCard("РУЧНАЯ ОЧИСТКА",
-                if (channelReady) "Привилегированный канал подключён" else "Требуется Shizuku",
+                if (channelReady) "Локальный ADB подключён" else "Требуется подключение локального ADB",
                 "Полный список приложений и системных пакетов. Защищённые компоненты заблокированы. Для неизвестных пакетов — отдельное предупреждение и подтверждение."))
             body.addView(glassButton("Открыть ручную очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvManualCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             if (!channelReady) {
-                body.addView(glassButton("Подключить Shizuku") { connectTvManagerShizuku() },
+                body.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
                     LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
             }
             body.addView(sectionLabel("КАТАЛОГ ПРОФИЛЕЙ"))
@@ -5176,7 +5225,7 @@ class MainActivity : Activity() {
                     if (candidates.isNotEmpty() && channelReady) "Доступна после предпросмотра" else "Пока недоступна",
                     when {
                         candidates.isEmpty() -> "В точном профиле нет пакетов, прошедших все проверки: подтверждённая необязательность, высокая уверенность и проверенные зависимости. Автоматически ничего не отключается."
-                        !channelReady -> "Профиль найден, но Shizuku privileged channel не подключён."
+                        !channelReady -> "Профиль найден, но локальный ADB не подключён."
                         else -> "Кандидатов: ${candidates.size}. Будет показан полный список, затем каждое изменение пройдёт с snapshot, проверкой и общим откатом при первой ошибке."
                     }))
             }
@@ -5212,7 +5261,7 @@ class MainActivity : Activity() {
                     }
                 }
                 if (candidates.isNotEmpty() && channelReady) {
-                    resultContainer.addView(glassButton("Подтвердить и запустить очистку") {
+                    resultContainer.addView(glassButton("Отключить безопасные пакеты") {
                         val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
                         AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                             .setTitle("Запустить автоматическую очистку?")
@@ -5232,12 +5281,20 @@ class MainActivity : Activity() {
                             }.show()
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
                 } else if (candidates.isNotEmpty()) {
-                    resultContainer.addView(infoCard("НЕТ ДОСТУПА", "Подключи Shizuku",
-                        "Привилегированный канал не подключён; операции заблокированы."))
+                    resultContainer.addView(infoCard("НЕТ ДОСТУПА", "Подключи локальный ADB",
+                        "Локальный ADB не подключён; операции заблокированы."))
+                    resultContainer.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
+                        LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
+                    resultContainer.addView(glassButton("Перейти к ручному отключению") {
+                        navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
                 } else {
                     resultContainer.addView(infoCard("АВТОМАТИЧЕСКИЙ РЕЖИМ НЕДОСТУПЕН",
                         "Профиль не подтверждает безопасные кандидаты",
                         "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
+                    resultContainer.addView(glassButton("Перейти к ручному отключению") {
+                        navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
                 }
             }
         }
@@ -5255,10 +5312,10 @@ class MainActivity : Activity() {
         val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
         showPanel("Ручная очистка") { body ->
             body.addView(infoCard("ПЕРЕД ИЗМЕНЕНИЕМ",
-                if (channelReady) "Shizuku подключён · UID $tvManagerShellUid" else "Привилегированный канал не подключён",
+                if (channelReady) "ADB shell подключён · UID $tvManagerShellUid" else "Локальный ADB не подключён",
                 "Каждое изменение выполняется отдельно. Сначала сохраняется исходное состояние, затем меняется пакет и проверяется результат. При ошибке выполняется попытка отката. Уже отключённые до RFTV пакеты не включаются в список восстановления."))
             if (!channelReady) {
-                body.addView(glassButton("Подключить Shizuku") { connectTvManagerShizuku() },
+                body.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
                     LinearLayout.LayoutParams(-2, dp(48)))
             }
             val search = android.widget.EditText(this).apply {
@@ -5270,12 +5327,14 @@ class MainActivity : Activity() {
                 setPadding(dp(14), dp(10), dp(14), dp(10))
                 background = roundedGlass(RftvDesignSystem.searchFieldFill(isDarkTheme()), RftvDesignSystem.Radius.CONTROL)
             }
-            body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
+            body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(8) })
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
             var rows: List<PackageRow> = emptyList()
             var inventoryLoaded = false
             var scanError: String? = null
+
+            var selectedTrafficFilter = "Все"
 
             fun render(query: String) {
                 list.removeAllViews()
@@ -5287,8 +5346,16 @@ class MainActivity : Activity() {
                     list.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "Список пакетов недоступен", scanError ?: "Неизвестная ошибка"))
                     return
                 }
-                val filtered = rows.filter {
-                    it.label.contains(query, true) || it.app.packageName.contains(query, true)
+                val filtered = rows.filter { item ->
+                    val matchesQuery = item.label.contains(query, true) || item.app.packageName.contains(query, true)
+                    val status = item.preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED
+                    val matchesFilter = when (selectedTrafficFilter) {
+                        "Зелёные" -> status == PackageTrafficLightPolicy.Status.GREEN
+                        "Жёлтые" -> status == PackageTrafficLightPolicy.Status.YELLOW
+                        "Красные" -> status == PackageTrafficLightPolicy.Status.RED
+                        else -> true
+                    }
+                    matchesQuery && matchesFilter
                 }
                 list.addView(infoCard("ПАКЕТЫ", "${filtered.size} из ${rows.size}",
                     "Нажми OK на названии для подробностей. Переключатель меняет только состояние пакета; данные приложения не удаляются."))
@@ -5302,6 +5369,13 @@ class MainActivity : Activity() {
                     val disabled = item.disabled
                     val owned = item.snapshot
                     val protected = preview?.isProtected != false
+                    val trafficLight = preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED
+                    val trafficLabel = PackageTrafficLightPolicy.label(trafficLight)
+                    val trafficColor = when (trafficLight) {
+                        PackageTrafficLightPolicy.Status.RED -> 0xFFE45C64.toInt()
+                        PackageTrafficLightPolicy.Status.YELLOW -> 0xFFE6B84D.toInt()
+                        PackageTrafficLightPolicy.Status.GREEN -> 0xFF55B982.toInt()
+                    }
                     val suspended = preview?.isSuspended == true
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -5313,6 +5387,12 @@ class MainActivity : Activity() {
                         )
                         isFocusable = false
                     }
+                    row.addView(View(this).apply {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(trafficColor)
+                        }
+                    }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { rightMargin = dp(10) })
                     val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     val titleView = TextView(this).apply {
                         text = label
@@ -5328,13 +5408,14 @@ class MainActivity : Activity() {
                         }
                     }
                     val detailView = TextView(this).apply {
-                        text = "${app.packageName}\n${if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное" else "Пользовательское"} · ${when { suspended -> "Приостановлено системой"; disabled -> "Отключено"; else -> "Включено" }} · ${when { protected -> "Защищено"; owned != null -> "Изменено RFTV"; preview?.profileMatched == true -> "Есть справочный профиль"; else -> "Нет проверенного профиля" }} · ${if (preview?.decision?.requiresExplicitWarning == true) "Низкая уверенность / зависимости не проверены" else "Подробнее — OK"}"
+                        text = "${app.packageName}\n$trafficLabel · ${if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное" else "Пользовательское"} · ${when { suspended -> "Приостановлено системой"; disabled -> "Отключено"; else -> "Включено" }} · ${when { protected -> "Защищено"; owned != null -> "Изменено RFTV"; preview?.profileMatched == true -> "Точный профиль"; else -> "Нет точного профиля" }} · ${if (preview?.decision?.requiresExplicitWarning == true) "Требуется предупреждение" else "Подробнее — OK"}"
                         textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP)
                         setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                         maxLines = 2
                     }
                     textColumn.addView(titleView)
                     textColumn.addView(detailView)
+                    detailView.setTextColor(trafficColor)
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
                     val toggle = android.widget.Switch(this).apply {
                         isFocusable = true
@@ -5343,7 +5424,8 @@ class MainActivity : Activity() {
                         isEnabled = channelReady && (if (disabled) {
                             owned != null
                         } else {
-                            !protected && !suspended && owned == null && preview?.decision?.allowed == true
+                            trafficLight != PackageTrafficLightPolicy.Status.RED &&
+                                !protected && !suspended && owned == null && preview?.decision?.allowed == true
                         })
                         contentDescription = when {
                             owned != null -> "Восстановить ${app.packageName}"
@@ -5365,7 +5447,11 @@ class MainActivity : Activity() {
                         tvManagerFocusPackage = app.packageName
                         button.isEnabled = false
                         if (!checked && !disabled) {
-                            val warning = preview?.decision?.reason ?: "Назначение пакета не подтверждено."
+                            val observedOn = preview?.referenceModels?.takeIf { it.isNotEmpty() }
+                                ?.joinToString() ?: "Неизвестный пакет: нет подтверждённых наблюдений CleanYourTV."
+                            val warning = (preview?.decision?.reason ?: "Назначение пакета не подтверждено.") +
+                                "\nСветофор: $trafficLabel. Наблюдался на: $observedOn." +
+                                "\nОписание: ${preview?.profileNote ?: "В базе нет подтверждённого описания."}"
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Отключить пакет вручную?")
                                 .setMessage("$label\n${app.packageName}\n\n$warning\n\nВозможные последствия: приложение или зависимые функции ТВ могут перестать работать. Данные не удаляются. RFTV сохранит исходное состояние и попытается откатить изменение при ошибке.")
@@ -5435,6 +5521,17 @@ class MainActivity : Activity() {
                 }
             }
 
+            val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
+                filterRow.addView(glassButton(filter) {
+                    selectedTrafficFilter = filter
+                    render(search.text?.toString().orEmpty())
+                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                    rightMargin = dp(5)
+                })
+            }
+            body.addView(filterRow, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(8) })
+
             search.addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
@@ -5447,6 +5544,7 @@ class MainActivity : Activity() {
 
             tvManagerExecutor.execute {
                 try {
+                    tvManagerController.refreshProtectionSnapshot()
                     val snapshots = tvManagerController.activeSnapshots().associateBy { it.packageName }
                     val loadedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                         .filter { it.packageName != packageName }
@@ -5576,17 +5674,20 @@ class MainActivity : Activity() {
                         list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
                     }
                 }
-                disabled.forEach { (app, label) ->
-                    val snapshot = owned[app.packageName]
-                    list.addView(infoCard(label, app.packageName,
-                        if (!integrityOk) "Не удалось проверить журнал; происхождение отключения неизвестно."
-                        else if (snapshot != null) "Отключено RFTV · исходное состояние: ${snapshot.originalEnabledSetting}"
-                        else "Отключено до RFTV или другим способом · восстановление заблокировано."))
-                    if (snapshot != null) {
+                val rftvDisabled = disabled.filter { (app, _) -> integrityOk && owned.containsKey(app.packageName) }
+                val previouslyDisabled = disabled.filter { (app, _) -> !integrityOk || app.packageName !in owned }
+                fun addDisabledEntry(app: ApplicationInfo, label: String, snapshot: TvManagerOperationStore.Snapshot?) {
+                    val detail = when {
+                        !integrityOk -> "Происхождение неизвестно: журнал RFTV не прошёл проверку. Восстановление заблокировано."
+                        snapshot != null -> "Отключено через RFTV · дата: ${android.text.format.DateFormat.format("dd.MM.yyyy HH:mm", snapshot.createdAt)} · исходное состояние: ${snapshot.originalEnabledSetting}"
+                        else -> "Отключено ранее системой или пользователем · только просмотр. RFTV не будет включать этот пакет."
+                    }
+                    list.addView(infoCard(label, app.packageName, detail))
+                    if (snapshot != null && integrityOk) {
                         list.addView(glassButton("Восстановить исходное состояние") {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Восстановить пакет?")
-                                .setMessage("$label\n${app.packageName}\nRFTV вернёт сохранённое состояние ${snapshot.originalEnabledSetting}.")
+                                .setMessage("$label\\n${app.packageName}\\nRFTV вернёт сохранённое состояние ${snapshot.originalEnabledSetting}.")
                                 .setNegativeButton("Отмена", null)
                                 .setPositiveButton("Восстановить") { _, _ ->
                                     tvManagerExecutor.execute {
@@ -5601,6 +5702,17 @@ class MainActivity : Activity() {
                                 }.show()
                         }, LinearLayout.LayoutParams(-2, dp(44)).apply { bottomMargin = dp(8) })
                     }
+                }
+                if (rftvDisabled.isNotEmpty()) {
+                    list.addView(sectionLabel("ОТКЛЮЧЕНО ЧЕРЕЗ RFTV"))
+                    rftvDisabled.forEach { (app, label) -> addDisabledEntry(app, label, owned[app.packageName]) }
+                }
+                if (previouslyDisabled.isNotEmpty()) {
+                    list.addView(sectionLabel(
+                        if (integrityOk) "ОТКЛЮЧЕНО РАНЕЕ СИСТЕМОЙ / ПОЛЬЗОВАТЕЛЕМ"
+                        else "ПРОИСХОЖДЕНИЕ ОТКЛЮЧЕНИЯ НЕ УСТАНОВЛЕНО"
+                    ))
+                    previouslyDisabled.forEach { (app, label) -> addDisabledEntry(app, label, null) }
                 }
                 resultContainer.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
             }

@@ -1,0 +1,7 @@
+CleanYourTV reference data
+
+Source: https://github.com/Gathin23/cleanyourtv
+Copyright: Copyright (c) 2026 Gathin
+License: MIT (see LICENSE)
+
+This catalogue is an adaptation of device-specific owner reports. A package listed for disable on one exact device/firmware is not universally safe. All imported entries are reference-only; none grants RFTV GREEN status or permission to disable a package. Exact device matching, platform RED protection and independent dependency verification remain mandatory.

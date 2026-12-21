@@ -32,7 +32,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-RFTV's catalogue is a reference adaptation, not an endorsement or guarantee that a package can safely be disabled on any device. Consult the upstream device report for the full test conditions and current instructions.
+RFTV's catalogue is a reference adaptation, not an endorsement or guarantee that a package can safely be disabled on any device. The generated reference catalogue is stored at `app/src/main/assets/tv_manager/tv_profiles.json`; its sibling `LICENSE` and `NOTICE` assets preserve attribution in the APK. Consult the upstream device report for full test conditions and current instructions.
 
 ## Shizuku API
 
@@ -114,3 +114,32 @@ The Settings navigation and content layout also reference the Apache-2.0 donor `
 - Bottom hint: 10.5sp text, 12dp radius, 0xD916161F fill, 0x26FFFFFF stroke and 14dp/7dp padding.
 
 These are measured donor source values adapted to RFTV's existing eight-section settings screen; no donor SettingsActivity implementation or navigation logic is copied.
+
+
+## Kadb local ADB client
+
+RFTV uses the pure Kotlin/JVM ADB client library for local shell transport and Android 11+ Wireless debugging pairing:
+
+- Project: [Flyfish-Xu/Kadb](https://github.com/flyfishxu/Kadb)
+- Maven artifact: `com.flyfishxu:kadb:1.2.1`
+- Copyright: Copyright (c) 2024 Flyfish-Xu
+- License: Apache License 2.0
+- RFTV integration: `app/src/main/java/com/rftv/launcher/LocalAdbShellBridge.java`
+
+Kadb's Android implementation uses Java/Kotlin cryptography and the platform Conscrypt provider; RFTV does not package an ADB executable or ABI-specific native ADB libraries. The Kadb Apache-2.0 license is preserved in `third_party/kadb/LICENSE`.
+
+
+
+
+## SPAKE2-Java ADB pairing dependency
+
+Kadb 1.2.1 uses the SPAKE2 API for Android Wireless debugging pairing. RFTV excludes the optional Android-specific artifact and supplies the upstream pure-JVM implementation:
+
+- Project: [MuntashirAkon/spake2-java](https://github.com/MuntashirAkon/spake2-java)
+- Copyright: Copyright (c) 2021 Muntashir Al-Islam
+- License: GNU Lesser General Public License v3.0 (LGPL-3.0)
+- Maven coordinate: `com.github.MuntashirAkon:spake2-java:7615ddd680` (pure-JVM SPAKE2 implementation selected for RFTV)
+- License texts: `third_party/spake2-java/LICENSE` and `third_party/spake2-java/GPL-3.0.txt`
+- Upstream source: the tagged dependency source in the linked repository.
+
+RFTV does not modify SPAKE2-Java. The RFTV project source and Gradle build are provided so the app can be rebuilt with an interface-compatible modified SPAKE2-Java implementation. The selected `spake2` artifact is the pure-Java implementation, not the optional JNI/native variant. No native ADB or SPAKE2 `.so` is intended to be packaged.

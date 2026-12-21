@@ -1,6 +1,7 @@
 
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipFile
 
 plugins {
     id("com.android.application")
@@ -20,12 +21,19 @@ android {
         disable += "ExpiredTargetSdkVersion"
     }
 
+    packaging {
+        resources {
+            // Bouncy Castle jars carry duplicate OSGi metadata that Android does not consume.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.rftv.launcher"
         minSdk = 24
         targetSdk = 28
-        versionCode = 35
-        versionName = "0.9.23"
+        versionCode = 36
+        versionName = "0.9.24"
         manifestPlaceholders["appLabel"] = "RFTV Launcher"
     }
 
@@ -69,7 +77,25 @@ android {
 dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Pure Kotlin/JVM ADB host and Android 11+ wireless pairing; no ABI-specific .so is bundled.
+    // Pure Kotlin/JVM ADB host; replace Kadb's optional Android SPAKE2 artifact with its pure-JVM implementation.
+    implementation("com.flyfishxu:kadb:1.2.1") {
+        // Kadb's Android target pulls its Android SPAKE2 wrapper and both Android
+        // adapters. Exclude that entire path and keep only the pure-JVM artifact below.
+        exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2")
+        exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2-android-debug")
+        exclude(group = "com.github.MuntashirAkon.spake2-java", module = "spake2-android")
+    }
+    implementation("com.github.MuntashirAkon:spake2-java:7615ddd680")
     testImplementation("junit:junit:4.13.2")
+}
+
+// The JitPack pure-JVM SPAKE2 module and Kadb's Android metadata can both expose
+// the Android adapter transitively. Exclude it globally so only spake2-java.jar remains.
+configurations.configureEach {
+    exclude(group = "com.github.MuntashirAkon.spake2-java", module = "spake2-android")
+    exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2")
+    exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2-android-debug")
 }
 
 // Bundle the 20 licensed Unsplash photographs into the APK. The TV must not depend on
@@ -79,7 +105,7 @@ val generatedWallpaperAssets = layout.buildDirectory.dir("generated/rftv-wallpap
 android.sourceSets.getByName("main").assets.srcDir(generatedWallpaperAssets)
 
 val packageWallpapers by tasks.registering {
-    val wallpaperSource = layout.projectDirectory.file("src/main/java/com/rftv/launcher/MainActivity.kt")
+    val wallpaperSource = layout.projectDirectory.file("src/main/java/com/rftv/launcher/WallpaperCatalog.kt")
     val donorLicense = rootProject.file("third_party/tvos-launcher/LICENSE")
     val donorNotice = rootProject.file("third_party/tvos-launcher/NOTICE")
     val notices = rootProject.file("THIRD_PARTY_NOTICES.md")
@@ -167,3 +193,27 @@ val packageWallpapers by tasks.registering {
 tasks.named("preBuild").configure {
     dependsOn(packageWallpapers)
 }
+
+// Keep the launcher ABI-independent: the embedded ADB transport must not add native .so files.
+val verifyDebugApkHasNoNativeLibraries by tasks.registering {
+    doLast {
+        val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk").get().asFile
+        check(apk.isFile) { "Debug APK was not produced: $apk" }
+        ZipFile(apk).use { archive ->
+            val nativeLibraries = archive.entries().asSequence()
+                .map { it.name }
+                .filter { it.startsWith("lib/") && it.endsWith(".so") }
+                .toList()
+            check(nativeLibraries.isEmpty()) {
+                "Unexpected native libraries in ABI-independent APK: ${nativeLibraries.joinToString()}"
+            }
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "assembleDebug") {
+        finalizedBy(verifyDebugApkHasNoNativeLibraries)
+    }
+}
+

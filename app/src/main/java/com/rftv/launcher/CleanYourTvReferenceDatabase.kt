@@ -1,0 +1,174 @@
+package com.rftv.launcher
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Read-only CleanYourTV reference data. Malformed or missing data yields no trusted entries. */
+internal object CleanYourTvReferenceDatabase {
+    data class PackageReference(
+        val packageName: String,
+        val label: String,
+        val group: String,
+        val description: String,
+        val observedRisk: String
+    )
+
+    data class ProfileReference(
+        val id: String,
+        val title: String,
+        val manufacturer: String?,
+        val model: String?,
+        val board: String?,
+        val firmware: String?,
+        val android: String,
+        val source: String,
+        val packages: List<PackageReference>
+    ) {
+        /**
+         * A donor profile matches only when its explicit manufacturer, model and firmware
+         * are present on this device. Missing profile metadata fails closed.
+         */
+        fun matchesDevice(
+            deviceManufacturer: String,
+            deviceModel: String,
+            deviceBoard: String,
+            firmwareCandidates: List<String>
+        ): Boolean {
+            val expectedManufacturer = manufacturer?.takeIf { it.isNotBlank() } ?: return false
+            val expectedModel = model?.takeIf { it.isNotBlank() } ?: return false
+            val expectedFirmware = firmware?.takeIf { it.isNotBlank() } ?: return false
+            if (!expectedManufacturer.equals(deviceManufacturer.trim(), ignoreCase = true)) return false
+            if (!expectedModel.equals(deviceModel.trim(), ignoreCase = true)) return false
+            if (!board.isNullOrBlank() && !board.equals(deviceBoard.trim(), ignoreCase = true)) return false
+            val firmwareToken = Regex(
+                "(?<![A-Za-z0-9._-])${Regex.escape(expectedFirmware)}(?![A-Za-z0-9._-])",
+                RegexOption.IGNORE_CASE
+            )
+            return firmwareCandidates.any { candidate ->
+                candidate.isNotBlank() && firmwareToken.containsMatchIn(candidate)
+            }
+        }
+    }
+
+    fun load(context: Context): List<ProfileReference> {
+        return try {
+            val assets = context.applicationContext.assets
+            val names = assets.list("tv_manager")?.toSet().orEmpty()
+            // The generated v2 catalogue does not contain the two curated Sber profiles
+            // from v1. Load both sources so those device-specific observations remain visible.
+            val assetNames = listOf("tv_profiles.json", "cleanyourtv-reference.json")
+                .filter { it in names }
+            val commonPackages = mutableMapOf<String, PackageReference>()
+            val catalogues = mutableListOf<List<ProfileReference>>()
+
+            assetNames.forEach { assetName ->
+                try {
+                    val raw = assets.open("tv_manager/$assetName")
+                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val root = JSONObject(raw)
+                    val schemaVersion = root.optInt("schemaVersion")
+                    if (schemaVersion !in setOf(1, 2) ||
+                        root.optString("license") != "MIT" ||
+                        !root.optString("source").startsWith("https://github.com/Gathin23/cleanyourtv")
+                    ) return@forEach
+
+                    appendObjectPackages(root.optJSONArray("commonPackages"), commonPackages)
+                    val profiles = root.optJSONArray("profiles") ?: return@forEach
+                    val parsedProfiles = buildList<ProfileReference> {
+                        for (index in 0 until profiles.length()) {
+                            val profile = profiles.optJSONObject(index) ?: continue
+                            val entries = mutableListOf<PackageReference>()
+                            appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
+                            if (schemaVersion >= 2) {
+                                val variants = profile.optJSONArray("additionalLists")
+                                for (variantIndex in 0 until (variants?.length() ?: 0)) {
+                                    val variant = variants?.optJSONObject(variantIndex) ?: continue
+                                    appendPackages(variant.optJSONArray("packages"), entries, commonPackages)
+                                }
+                            }
+                            add(ProfileReference(
+                                id = profile.optString("id"),
+                                title = profile.optString("title"),
+                                manufacturer = profile.optionalString("manufacturer"),
+                                model = profile.optionalString("model"),
+                                board = profile.optionalString("board"),
+                                firmware = profile.optionalString("firmware"),
+                                android = profile.optString("android"),
+                                source = profile.optString("source"),
+                                packages = entries.distinctBy { it.packageName }
+                            ))
+                        }
+                    }
+                    catalogues += parsedProfiles
+                } catch (_: Exception) {
+                    // One malformed reference asset must not hide the other catalogue.
+                }
+            }
+            mergeProfiles(catalogues)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Keep curated model profiles that are absent from the newer generated catalogue. */
+    internal fun mergeProfiles(catalogues: List<List<ProfileReference>>): List<ProfileReference> =
+        catalogues.flatten().distinctBy { it.id }
+
+    private fun appendObjectPackages(
+        array: JSONArray?,
+        target: MutableMap<String, PackageReference>
+    ) {
+        for (index in 0 until (array?.length() ?: 0)) {
+            val item = array?.optJSONObject(index) ?: continue
+            val packageName = item.optString("packageName")
+            if (!PACKAGE_NAME.matches(packageName)) continue
+            target[packageName] = PackageReference(
+                packageName = packageName,
+                label = item.optString("label", packageName),
+                group = item.optString("group"),
+                description = item.optString("description"),
+                observedRisk = item.optString("risk", "Не оценён")
+            )
+        }
+    }
+
+    private fun appendPackages(
+        array: JSONArray?,
+        target: MutableList<PackageReference>,
+        commonPackages: Map<String, PackageReference>
+    ) {
+        for (index in 0 until (array?.length() ?: 0)) {
+            when (val item = array?.opt(index)) {
+                is String -> {
+                    if (PACKAGE_NAME.matches(item)) {
+                        target += commonPackages[item] ?: PackageReference(
+                            packageName = item,
+                            label = item,
+                            group = "Другое",
+                            description = "Назначение не установлено по справочнику.",
+                            observedRisk = "Не оценён"
+                        )
+                    }
+                }
+                is JSONObject -> {
+                    val packageName = item.optString("packageName")
+                    if (PACKAGE_NAME.matches(packageName)) {
+                        target += PackageReference(
+                            packageName = packageName,
+                            label = item.optString("label", packageName),
+                            group = item.optString("group"),
+                            description = item.optString("description"),
+                            observedRisk = item.optString("risk", "Не оценён")
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun JSONObject.optionalString(key: String): String? =
+        optString(key).takeUnless { it.isBlank() || it == "null" }
+
+    private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+}

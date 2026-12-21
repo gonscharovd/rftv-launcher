@@ -1,0 +1,103 @@
+name: Update CleanYourTV reference catalogue
+
+on:
+  push:
+    branches:
+      - main
+      - feat/tv-manager-traffic-light
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-tv-profiles
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: Import and validate upstream device profiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout RFTV
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch CleanYourTV source
+        run: git clone --depth 1 https://github.com/Gathin23/cleanyourtv.git "$RUNNER_TEMP/cleanyourtv"
+
+      - name: Test importer
+        run: python -m unittest discover -s scripts/tests -p 'test_*.py' -v
+
+      - name: Generate JSON and preserve upstream MIT license
+        run: |
+          python scripts/import_cleanyourtv.py \
+            --source-dir "$RUNNER_TEMP/cleanyourtv" \
+            --min-profiles 400
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("app/src/main/assets/tv_manager/tv_profiles.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          assert data["schemaVersion"] == 2
+          assert data["profileCount"] >= 400
+          assert len(data["profiles"]) == data["profileCount"]
+          assert len(data["commonPackages"]) == data["packageCount"]
+          all_lists = [
+              profile.get("packages", [])
+              + [package for variant in profile.get("additionalLists", [])
+                 for package in variant.get("packages", [])]
+              for profile in data["profiles"]
+          ]
+          assert all(isinstance(package, str) and "." in package
+                     for packages in all_lists for package in packages)
+          assert all(item["description"] and
+                     item["status"] == "reference_only_not_universally_safe"
+                     for item in data["commonPackages"])
+          assert "MIT License" in Path("app/src/main/assets/tv_manager/LICENSE").read_text(encoding="utf-8")
+          print(f"Validated {data['profileCount']} profiles and {data['packageCount']} distinct package observations")
+          PY
+
+      - name: Commit generated catalogue on the active feature branch
+        if: github.ref == 'refs/heads/feat/tv-manager-traffic-light'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/tv_manager/tv_profiles.json app/src/main/assets/tv_manager/LICENSE app/src/main/assets/tv_manager/NOTICE
+          if git diff --cached --quiet; then
+            echo "Catalogue is already up to date."
+            exit 0
+          fi
+          git commit -m "chore(tv-manager): generate full CleanYourTV reference catalogue"
+          git push
+
+      - name: Open or update catalogue PR
+        if: github.ref == 'refs/heads/main'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/update-tv-profiles
+          delete-branch: true
+          commit-message: "chore(tv-manager): refresh CleanYourTV reference catalogue"
+          title: "chore: refresh CleanYourTV TV profiles"
+          body: |
+            Automated refresh of the CleanYourTV reference catalogue.
+
+            - Rebuilds `tv_profiles.json` from upstream `examples/*/tv.json` and `debloat*.txt`.
+            - Preserves the upstream MIT license verbatim.
+            - Keeps every imported package reference-only; this data does not grant RFTV GREEN status.
+            - Separates alternate debloat lists instead of merging them into the primary model list.
+          add-paths: |
+            app/src/main/assets/tv_manager/tv_profiles.json
+            app/src/main/assets/tv_manager/LICENSE
+            app/src/main/assets/tv_manager/NOTICE

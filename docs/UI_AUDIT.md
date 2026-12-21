@@ -367,7 +367,7 @@ Baseline: main `49d8793b0c6b41f229eef1083c922f14899bf77f`. This is a source-leve
 - **Potential UI-thread latency — installed app inventory.** `loadInstalledApps()` performs `getInstalledApplications`, per-package launch-intent lookup, label lookup and application-icon lookup synchronously. It is called during `onCreate`, after package-change broadcasts and from manual refresh controls. This is a credible startup/broadcast jank source on devices with many packages; no timing has been measured. Do not move it asynchronously as a drive-by change: Dock population timing, focus restoration, catalog refresh and package-broadcast coalescing need explicit tests first.
 - **Stale wallpaper work — shared serial executor.** `wallpaperExecutor` handles wallpaper photo loads, carousel thumbnails. `loadPhoto` validates the target tag before applying results, so stale results are discarded, but older queued requests are not cancelled and can still perform cache reads, decode or network transfer. The risk is wasted background work and delayed latest requests, not a measured frame-rate defect. A future fix should use per-target cancellation, cooperative interruption and explicit output-Bitmap delivery ownership, with JVM race tests before touching this path.
 - **Executor ownership.** MainActivity retains five separate pools for wallpaper, blur, app icons, network and TV Manager. Each has a distinct workload and all are shut down in `onDestroy`; no evidence supports merging or resizing them. ScreensaverDashboardRepository uses four workers because its four data sources are fetched concurrently. No pool changes were made.
-- **Package/dependency review.** Runtime dependencies are Shizuku API/provider for TV Manager; JUnit is test-only. No unused dependency was confirmed. App icon rasterization for catalog rows already runs on the two-thread app-icon executor and uses a 4 MiB LruCache.
+- **Package/dependency review.** Runtime dependencies include Kadb + pure-JVM SPAKE2 for the embedded local ADB bridge; Shizuku API/provider remain only for optional legacy compatibility and are not a TV Manager UI prerequisite; JUnit is test-only. The APK build verifies that no native `.so` libraries are packaged. App icon rasterization for catalog rows already runs on the two-thread app-icon executor and uses a 4 MiB LruCache.
 - **Network/UI separation.** Weather requests and screensaver dashboard refreshes are executed by background workers with explicit timeouts, response-size limits and cached fallback. No synchronous HTTP request was found in the reviewed Home/weather paths.
 
 ### Verification and limitations
@@ -655,3 +655,12 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 - ABI-independent; minSdk 24, targetSdk 28, compileSdk 35.
 - Stable Release is not draft/prerelease; four assets are present and Publisher verified APK size/digest against the signed build.
 - Physical Sber TV behavior is not covered by CI and awaits owner OTA acceptance.
+
+
+## TV Manager traffic-light branch — pending CI
+
+- Three-mode entry surface moved to `com.rftv.launcher.tvmanager.TvManagerScreen`, using RFTV glass surfaces and Settings focus navigation policy.
+- Manual package inventory now displays RED/YELLOW/GREEN labels and indicators, search/filter controls, and YELLOW warnings that cite the CleanYourTV model(s) or explicitly say the package is unknown. RED stays locked.
+- Auto batch candidate selection requires GREEN policy in addition to the existing PackageOperationPolicy decision. Existing snapshots, read-back verification and reverse-order rollback remain in TvManagerPackageController.
+- Disabled list separates RFTV-owned snapshots (date + original state + individual/restore-all) from packages disabled before RFTV (read-only). Integrity failure blocks recovery actions.
+- Visual/DPAD acceptance remains pending physical Sber testing. CI is not yet complete.
