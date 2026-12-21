@@ -357,8 +357,8 @@ internal class TvManagerPackageController(
             verifyState(packageName, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER)
         if (!verified) {
             val rollback = restoreState(service, snapshot)
-            store.recordRollback(snapshot, rollback, "Отключение не подтверждено. Ответ: $commandResult")
-            if (rollback) store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)
+            runCatching { store.recordRollback(snapshot, rollback, "Отключение не подтверждено. Ответ: $commandResult") }
+            if (rollback) runCatching { store.recordRestored(snapshot, snapshot.originalEnabledSetting, true) }
             return OperationResult(
                 false,
                 if (rollback) "Отключение не подтверждено; исходное состояние восстановлено."
