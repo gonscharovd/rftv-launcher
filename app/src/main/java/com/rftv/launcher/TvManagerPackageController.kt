@@ -80,6 +80,20 @@ internal class TvManagerPackageController(
         TvManagerProfiles.matchingProfiles()
     }
     private val referenceProfiles by lazy { CleanYourTvReferenceDatabase.load(appContext) }
+    private val exactReferenceProfilesForDevice by lazy {
+        referenceProfiles.filter { profile ->
+            profile.matchesDevice(
+                deviceManufacturer = Build.MANUFACTURER,
+                deviceModel = Build.MODEL,
+                deviceBoard = Build.BOARD,
+                firmwareCandidates = listOf(
+                    Build.DISPLAY,
+                    Build.VERSION.INCREMENTAL,
+                    Build.FINGERPRINT
+                )
+            )
+        }
+    }
     private val profileEntries by lazy {
         matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
     }
@@ -172,25 +186,14 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return null
         }
-        val exactReferenceProfilesForDevice = referenceProfiles.filter { profile ->
-            profile.matchesDevice(
-                deviceManufacturer = Build.MANUFACTURER,
-                deviceModel = Build.MODEL,
-                deviceBoard = Build.BOARD,
-                firmwareCandidates = listOf(
-                    Build.DISPLAY,
-                    Build.VERSION.INCREMENTAL,
-                    Build.FINGERPRINT
-                )
-            )
-        }
+        val matchingReferenceProfiles = exactReferenceProfilesForDevice
         val referenceProfilesForPackage = referenceProfiles.filter { profile ->
             profile.packages.any { it.packageName == packageName }
         }
         val referenceEntry = referenceProfilesForPackage.firstNotNullOfOrNull { profile ->
             profile.packages.firstOrNull { it.packageName == packageName }
         }
-        val packageInExactReferenceProfile = exactReferenceProfilesForDevice.any { profile ->
+        val packageInExactReferenceProfile = matchingReferenceProfiles.any { profile ->
             profile.packages.any { it.packageName == packageName }
         }
         val trafficLight = PackageTrafficLightPolicy.classify(
@@ -218,7 +221,7 @@ internal class TvManagerPackageController(
                 isActiveScreensaver = packageName in (dynamicProtectedPackages ?: emptySet()),
                 isCriticalOemOrSoc = protected,
                 hardProtectedByPlatformPolicy = protected,
-                exactModelFirmwareProfileMatched = exactReferenceProfilesForDevice.isNotEmpty(),
+                exactModelFirmwareProfileMatched = matchingReferenceProfiles.isNotEmpty(),
                 packageInExactProfile = packageInExactReferenceProfile,
                 verifiedOptional = profileEntry?.verifiedOptional == true,
                 confidenceHigh = profileEntry?.confidenceHigh == true,
