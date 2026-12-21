@@ -4,12 +4,12 @@
 
 ## Текущее состояние
 
-- Актуальный main: `ef95a255557b929b0a4f783f735c10b1abae6bf6`.
-- Стабильный Release [v0.9.20](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.20), versionCode `32`, опубликован (`draft=false`, `prerelease=false`); четыре assets присутствуют.
-- Stable APK: package `com.rftv.launcher`, versionName `0.9.20`, versionCode `32`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. APK size `8,023,731` bytes; SHA-256 `56dd4e8c571517090d4f63ca37a1f2a84ae569255dfc709e637539246819d0dc`.
+- Актуальный main: `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7` (PR #111 merged).
+- Стабильный Release [v0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21), versionCode `33`, опубликован (`draft=false`, `prerelease=false`); четыре assets присутствуют.
+- Stable APK: package `com.rftv.launcher`, versionName `0.9.21`, versionCode `33`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. APK size `8,029,535` bytes; SHA-256 `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #110 merged в main. Пользователь сообщил, что v0.9.20 установлен; это подтверждает установку, но не заменяет полную физическую приёмку UI/DPAD/заставки.
-- Текущая работа: feature branch `ui/app-management-glass-screensaver-v0.9.21`, создана от main `ef95a255...`. Ветка содержит согласованные изменения Dock/app actions, Installed Apps table, Hidden Apps restore menu, Settings navigation/scroll, shared glass opacity и screensaver data/layout. CI ещё не завершён; Release не создавался.
+- PR #111 merged в main. Пользователь сообщил об установке v0.9.20; установка и физическая приёмка v0.9.21 ещё не подтверждены.
+- Основной UI/App Management/Screensaver код уже в main. PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` — SUCCESS; stable v0.9.21 опубликован. Текущая работа — документационная синхронизация в feature branch `docs/v0.9.21-release-sync`.
 - PR #15 не затрагивается. TV Manager operation/classification implementation не меняется; в Settings убираются только лишние заголовки/дублирующая карточка.
 - APK size в таблице приложений означает размер установленного APK/split APK, не размер пользовательских данных и кэша приложения.
 
@@ -596,16 +596,17 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - PR #109 merged; stable v0.9.19/versionCode31 опубликован и проверен (Main CI `50675561552`, Publisher `50675854459`).
 
 
-## Текущая задача — UI / App Management / Screensaver v0.9.21
+## Выпущено — UI / App Management / Screensaver v0.9.21
 
-Feature branch: `ui/app-management-glass-screensaver-v0.9.21`; base main `ef95a255557b929b0a4f783f735c10b1abae6bf6`.
+PR #111 merged в main commit `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`. PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` — SUCCESS. Stable Release v0.9.21/versionCode33 опубликован и проверен.
 
-- Dock long-press order: переместить → убрать из избранного → настройки приложения.
-- All Apps long-press order: добавить/убрать из избранного → скрыть приложение → настройки приложения.
-- Settings → Applications: две записи; All Apps открывает отдельную широкую таблицу с иконкой, датой установки, размером APK и системной шестерёнкой; Hidden Apps остаётся icon-only, long-press открывает действие возврата.
-- Settings: скрыт дублирующий правый заголовок «Настройки» и первая информационная карточка в разделах Appearance / Applications / TV Manager; «О системе» переименован в «О лаунчере». Внутренняя реализация TV Manager не изменяется.
-- Detail ScrollView Settings получает автоматическую прокрутку за фокусом DPAD; сохранение текущего скролла/возврат фокуса оставлено.
-- Glass base fill alpha: общий divisor 4 вместо 2 для светлой и тёмной тем; surface stroke alpha уменьшен вдвое. Screensaver backdrop scrim также стал прозрачнее.
-- Screensaver rates: официальный CBR XML — основной источник, JSON mirror — fallback; XML parser учитывает Nominal. News feeds загружают/объединяют до 7 уникальных заголовков на регион; карточки уплотнены под 7 элементов.
-- Добавлены/обновлены JVM tests для glass opacity, currency value parsing и семи новостей. Ожидаются CI tests/lint/build и физическая проверка пользователем после стабильного OTA.
-- Не менялись SharedPreferences keys, SDK/ABI, dependencies, OTA/signing, пользовательские данные и TV Manager package operations.
+- Dock long-press: переместить → убрать из избранного → настройки приложения.
+- All Apps long-press: добавить/убрать из избранного → скрыть приложение → настройки приложения.
+- Settings → Applications: All Apps открывает отдельную широкую таблицу с иконкой, датой установки, размером APK/split APK и системной шестерёнкой; Hidden Apps — icon-only, long-press restore.
+- Settings: скрыт дублирующий правый заголовок «Настройки» и первая информационная карточка в Appearance / Applications / TV Manager; «О системе» переименован в «О лаунчере». Внутренняя реализация TV Manager не менялась.
+- Detail ScrollView Settings прокручивается за DPAD-фокусом.
+- Glass opacity scale единый для светлой и тёмной тем: fill divisor 4 вместо 2, stroke alpha уменьшен; Screensaver scrim прозрачнее.
+- Screensaver rates: официальный CBR XML primary, JSON mirror fallback; XML parser учитывает Nominal. News pipeline и карточки показывают до 7 заголовков на регион.
+- JVM tests, lint, Debug build/metadata, 20 wallpaper checks, signed Release identity/certificate/SHA-256 and Publisher all passed.
+- Не менялись SharedPreferences keys, SDK/ABI, dependencies, OTA verification/signing key, пользовательские данные и TV Manager package operations.
+- Следующий gate: владелец устанавливает v0.9.21 через OTA и проверяет физический UI/DPAD/заставку.
