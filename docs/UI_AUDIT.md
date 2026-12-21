@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Current stable baseline: PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; stable v0.9.26/versionCode38 is published and verified. PR CI `50824578597`, Main CI `50831327975` and Publisher `50831951284` succeeded. APK is ABI-independent and signed by the unchanged permanent certificate. MainActivity owns six distinct Activity executors; all six have explicit shutdown paths in `onDestroy`. The independent screensaver dashboard repository also owns a process-lifetime shared executor. Physical TV acceptance remains pending OTA installation. PR #15 is untouched.
+Current stable baseline: PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; stable v0.9.26/versionCode38 is published and verified. PR #126 merged as `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`; PR CI `50836274187`, Main CI `50836752896` and Publisher `50837425562` succeeded (Publisher skipped duplicate v0.9.26 release). APK is ABI-independent and signed by the unchanged permanent certificate. MainActivity owns six distinct Activity executors; all six have explicit shutdown paths in `onDestroy`. The independent screensaver dashboard repository also owns a process-lifetime shared executor. Physical TV acceptance remains pending OTA installation. PR #15 is untouched.
 
 This audit now includes a source-level follow-up after v0.9.26: RAM refresh focus restoration/forced-GC removal (PR #126), plus a confirmed screensaver remote-dismissal discrepancy queued for the next implementation block. See section 19 for the detailed evidence and verification boundary.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
@@ -723,3 +723,13 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 - Android instrumentation/screenshot/DPAD test suite отсутствует. JVM tests не моделируют реальное Android focus engine, OEM key routing, Activity window geometry, GPU frame pacing и TV firmware.
 - Не измерялись heap/native heap, cold/warm startup, frame time, blur latency, network retry cadence или энергопотребление на устройстве.
 - Следующие этапы: завершить CI feature branch; продолжить экранный source review и безопасные точечные исправления; подготовить отдельный PR; после стабильного Release выполнить физическую приёмку по `DEVICE_TESTING.md`.
+
+
+## 20. Screensaver remote dismissal and TV Manager confidence gate — current feature branch
+
+- Branch: `fix/screensaver-dismiss-tvmanager-confidence-v0.9.27`, based on main `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`.
+- Source review confirmed both `ScreensaverActivity` and `RftvDreamService` dismissed only on Back/Home and consumed OK/DPAD. This contradicted the project requirement that ordinary remote input ends the screensaver.
+- Shared `ScreensaverDismissPolicy` now treats ordinary remote keys (DPAD, OK/Enter, Back/Home and other keys) as dismissal input. Volume keys dismiss and are still delegated to Android; Power/Sleep/Wakeup remain system-owned. JVM tests cover the policy.
+- Source review confirmed `PackageOperationPolicy.Mode.MANUAL` previously allowed LOW-confidence/unknown candidates after a warning. The policy now denies LOW confidence in both modes; a warning cannot substitute for evidence. MEDIUM-confidence manual candidates retain a separate warning/confirmation path. JVM policy tests were updated.
+- On Sber SDX-50U4123B / StarOS 1.103.91, no exact matching profile is validated; unmatched package candidates remain LOW confidence, so package mutations stay unavailable and initial physical validation remains read-only.
+- This is source-level behavior and JVM policy coverage; physical DPAD, volume-key behavior, screenshots and TV firmware acceptance remain pending. PR CI for this branch is not yet complete.
