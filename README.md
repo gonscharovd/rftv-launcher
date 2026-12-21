@@ -14,7 +14,7 @@ Weather belongs beside the clock. The city and provider configuration must be ch
 
 The screensaver is available from Control Center and, where supported by firmware, as Android DreamService. It shows clock/date, weather, CBR currency rates and Russia/world news. The screensaver clock slowly shifts within a small safe area to reduce static-pixel burn-in. Only Back or Home dismisses the manual and RFTV DreamService screensaver; other remote keys do not dismiss it.
 
-TV Manager uses a Shizuku-backed reversible package controller with fail-closed snapshots and journal integrity. Its three modes are Auto cleanup (GREEN only), Manual disable (traffic-light classification and explicit YELLOW warnings), and Disabled packages (RFTV-owned restore versus previously disabled read-only entries). See [TV_MANAGER.md](TV_MANAGER.md).
+TV Manager uses the built-in local ADB client for reversible package operations, with fail-closed snapshots and journal integrity. Android 11+ supports Wireless debugging pairing in RFTV; Android 7–10 probes the local `127.0.0.1:5555` endpoint. If unavailable, package changes stay locked while package analysis and the traffic light remain available. Shizuku is not required in the UI. See [TV_MANAGER.md](TV_MANAGER.md).
 
 ## Implemented features (stable v0.9.23)
 
@@ -27,7 +27,7 @@ TV Manager uses a Shizuku-backed reversible package controller with fail-closed 
 - Wallpaper photographs are validated and packaged at build time, then restored into app-private cache; TV runtime access to Unsplash is not required.
 - Responsive right-side Liquid Glass Control Center with adaptive width, larger TV-readable labels, vector icons, grouped Wi-Fi/Bluetooth, theme, RAM, screensaver, launcher settings and a runtime-discovered TV input source picker; it stays clear of the Dock.
 - Shared launcher scale control (90/95/100/105/110%) is persisted and applies to Home, Settings and both screensaver paths; Dock width remains adaptive.
-- Existing RFTV TV Manager code provides package inventory/analysis and Shizuku-backed reversible package operations. Further TV Manager development is deferred behind the launcher priorities; physical Shizuku validation has not been performed.
+- RFTV TV Manager provides package inventory/analysis and reversible operations through the embedded pure Kotlin/JVM ADB client. Android 11+ pairing credentials are stored in app-private `filesDir`; Android 7–10 support depends on OEM loopback ADB availability. The analysis-only mode remains usable without ADB.
 - Remote-control focus states and large TV-friendly controls, including larger vector-icon Settings navigation targets and a responsive Settings sidebar.
 - Home clock uses the shared `sans-serif-light` typeface and restrained photo-safe text treatment.
 - Glass panels reveal more of the blurred wallpaper through translucent surfaces and restrained backdrop saturation.
@@ -83,11 +83,11 @@ GitHub Actions builds pushes to main and feature/** branches and pull requests t
 
 The general cleaner does not silently remove packages or clear another app's private cache. It lists non-system apps and opens Android's native uninstall confirmation.
 
-TV Manager has a separate reversible package-management flow through Shizuku. The owner must install/start Shizuku, authorize RFTV, and confirm each manual package change. Every change stores and verifies the original PackageManager enabled state before execution; the result is read back and rollback is attempted on failure. Only RFTV-owned snapshots can be restored. Protected HOME/System UI/Settings/installer/network/media/remote/OEM/SoC packages remain locked. No package uninstall, data clearing or arbitrary shell console is provided.
+TV Manager has a built-in local ADB package-management flow; Shizuku is not required. Android 11+ pairs through Wireless debugging with a six-digit code; Android 7–10 tries only the existing loopback ADB endpoint and falls back to read-only analysis if unavailable. The owner confirms each manual package change. Every change stores and verifies the original PackageManager enabled state before execution; the result is read back and rollback is attempted on failure. Only RFTV-owned snapshots can be restored. Protected HOME/System UI/Settings/installer/network/media/remote/OEM/SoC packages remain locked. No package uninstall, data clearing or arbitrary shell console is provided.
 
 Automatic cleanup requires a complete exact profile (manufacturer, model, board/hardware, device/product, Android API, build fingerprint and ABI) plus explicitly verified optional packages, high confidence and checked dependencies. Imported CleanYourTV profiles are reference-only and do not match the primary Sber SDX-50U4123B / Android 9 / MT9632 target. Automatic cleanup is therefore unavailable on that device until its own firmware and package inventory are validated.
 
-The Shizuku bridge and cleanup flow are covered by automated JVM/CI checks; real package operations remain unvalidated on the physical Sber TV and must start with read-only inventory. First device validation should be read-only: Shizuku connection/UID, package inventory and package details. See [TV_MANAGER.md](TV_MANAGER.md), [TV_MANAGER_BRIDGE.md](TV_MANAGER_BRIDGE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The local ADB bridge and cleanup flow are covered by automated JVM/CI checks; real package operations remain unvalidated on the physical Sber TV and must start with read-only inventory. First device validation should be read-only: ADB connection/UID, package inventory and package details. See [TV_MANAGER.md](TV_MANAGER.md), [TV_MANAGER_BRIDGE.md](TV_MANAGER_BRIDGE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Wallpaper credits
 
