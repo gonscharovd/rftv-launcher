@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-21. Актуальный main: `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`; PR #111 merged, stable v0.9.21/versionCode33 опубликован. PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` — SUCCESS. Пользователь подтвердил установку v0.9.20; установка и физическая приёмка v0.9.21 на ТВ ещё не подтверждены. PR #15 не затрагивался. Внутренние операции TV Manager, SharedPreferences keys, SDK, dependencies, OTA verification и постоянный signing key остались вне изменений.
+Последняя сверка: 2026-12-21. Актуальный main: `80af67a196abc2a635a479e307d05d4218de92aa`; PR #113/#114 merged. Stable v0.9.22/versionCode34 опубликован. PR #115 (`stabilization/v0.9.23`) открыт; target versionName/versionCode — `0.9.23`/`35`. PR #15 не затрагивается. CI и Release gates PR #115 проверяются отдельно; физическая приёмка v0.9.22 и будущего v0.9.23 владельцем не подтверждена.
 
 ## Репозиторий и стек
 
@@ -12,14 +12,14 @@
 
 ## Latest stable Release
 
-- [v0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21), versionName `0.9.21`, versionCode `33`, stable (`draft=false`, `prerelease=false`).
+- [v0.9.22](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.22), versionName `0.9.22`, versionCode `34`, stable (`draft=false`, `prerelease=false`).
 - Package `com.rftv.launcher`; minSdk `24`; targetSdk `28`; compileSdk `35`; no native libraries (ABI-independent).
-- APK size: 8,029,535 bytes; APK SHA-256: `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`.
+- APK size: 8,029,419 bytes; APK SHA-256: `6c5ad1ddad03fec2567d0aeca1db2e75ac4053513c37e6c197d7c81487193201`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #111 CI `50733529978`, Main CI `50733902817` and Publisher `50734264466` succeeded; all four stable Release assets are present and the APK asset digest matches the signed CI APK. Owner has not yet confirmed v0.9.21 installation.
+- PR #113/#114 merged; latest stable Release has all four assets and matching APK digest. Physical installation/acceptance of v0.9.22 on Sber remains pending owner confirmation.
 - Full physical UI/DPAD/screensaver acceptance on Sber SDX-50U4123B remains pending.
 
-## Merged design improvements through v0.9.15
+## Merged design improvements through v0.9.22
 
 - PR #46: fixed a Home glass-blur Bitmap lifecycle race by isolating worker input from UI-owned bitmap state.
 - PR #47: persistent Dock labels, larger aspect-correct app icons, visible focus surface, lighter Dock scrim/glass rim, adaptive Control Center width.
@@ -29,6 +29,8 @@
 - The 20-photo day/night wallpaper catalogue remains bundled and available offline.
 - PR #83 / v0.9.14: unified light/dark glass surfaces, fixed stale Dock wallpaper backdrop, common 66-unit widget height, persisted global scale 90–110%.
 - PR #85 / v0.9.15: weather font matches clock, global scale surfaced at top of Appearance, TV Input Framework source picker added to Control Center.
+- PR #111 / v0.9.21: app actions, installed-app table, hidden-app restore, settings scrolling and glass transparency consolidated.
+- PR #113/#114 / v0.9.22: unified light/dark focus and glass treatment; screensaver unified into one six-headline News block, date under clock removed and currency rates centered.
 - Existing Dock favorites/catalog, Control Center, Settings sections, TV Manager, screensaver and OTA behavior are retained.
 - Source/PR CI for #46–#50 passed: wallpaper source validation, unit tests, Android lint and Debug build/metadata checks. Physical TV acceptance is not confirmed.
 
@@ -47,12 +49,12 @@
 - Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. PR #90 is merged at main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; PR CI `50616509714` and Main CI `50616776000` passed. Per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup are included. No thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
 
-## Next work — physical acceptance of stable v0.9.21
+## Next work — physical acceptance after stable v0.9.23
 
-1. Owner installs stable v0.9.21 through the in-app OTA updater; do not install Debug APK.
-2. Check app menus/order, All Apps table (install date/APK size/system gear), Hidden Apps long-press restore, Settings scrolling/DPAD, light/dark glass transparency, screensaver currency/news, OTA behavior and settings preservation using `DEVICE_TESTING.md`.
-3. Record only observed TV results; no physical acceptance is claimed until the owner reports it.
-4. Keep TV Manager internal implementation deferred until launcher UI/navigation/screensaver acceptance is complete.
+1. Complete PR #115 CI, merge, main signed Release verification and Publisher; verify all four v0.9.23 assets and APK identity.
+2. Owner installs stable v0.9.23 through the in-app OTA updater; never install Debug APK.
+3. Check both themes, Dock/catalog, Settings scrolling, System city/geolocation/HOME picker, six-line screensaver news, currency freshness, DPAD/OK/Back and settings preservation using `DEVICE_TESTING.md`.
+4. Record only observed TV results; no physical acceptance is claimed until the owner reports it.
 
 ## PR #111 — UI, App Management and Screensaver v0.9.21 (merged and released)
 
@@ -63,3 +65,13 @@
 - Dock/App actions, Settings All Apps table, Hidden Apps long-press restore, Settings header/card cleanup, About rename, focus-driven Settings scroll, shared light/dark glass opacity, CBR rates fallback and seven-item news changes are in stable.
 - TV Manager package-operation implementation, OTA verification/signing key, SDK/ABI, dependencies, SharedPreferences keys and user data were not changed.
 - Owner physical installation/acceptance of v0.9.21 remains pending.
+
+
+## PR #115 — v0.9.23 stabilization (in progress)
+
+- Feature branch `stabilization/v0.9.23`, based on main `80af67a196abc2a635a479e307d05d4218de92aa`; PR #115 open.
+- Version bumped to `0.9.23` / versionCode `35`; no SDK, ABI, dependency, signing-key or existing preference-key change.
+- Added System settings for configurable weather location and HOME launcher discovery. Weather cache key/schema remains compatible; city-specific snapshots are isolated by coordinate identity.
+- Screensaver now distributes six news rows through the full panel and marks stale currency data. Dashboard/weather cache invalidation is serialized against an in-flight dashboard refresh.
+- TV Manager snapshots/journal now fail closed on parse/validation errors. Dynamic PackageManager protection lookup errors protect candidates; UI explicitly reports journal/inventory unavailability.
+- Unit tests cover location cache identity, navigation mapping, journal integrity gate and unknown dynamic protection. Final PR CI, signed Release verification, Publisher and physical acceptance are tracked as separate gates.

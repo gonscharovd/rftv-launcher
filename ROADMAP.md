@@ -4,14 +4,25 @@
 
 ## Текущее состояние
 
-- Актуальный main: `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7` (PR #111 merged).
-- Стабильный Release [v0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21), versionCode `33`, опубликован (`draft=false`, `prerelease=false`); четыре assets присутствуют.
-- Stable APK: package `com.rftv.launcher`, versionName `0.9.21`, versionCode `33`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. APK size `8,029,535` bytes; SHA-256 `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`.
+- Актуальный main: `80af67a196abc2a635a479e307d05d4218de92aa`; PR #113 и #114 merged. PR #15 не затрагивается.
+- Последний стабильный Release: [v0.9.22](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.22), versionCode `34`, stable (`draft=false`, `prerelease=false`), четыре assets.
+- APK: `com.rftv.launcher`, versionName `0.9.22`, versionCode `34`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `8,029,419` bytes; SHA-256 `6c5ad1ddad03fec2567d0aeca1db2e75ac4053513c37e6c197d7c81487193201`.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #111 merged в main. Пользователь сообщил об установке v0.9.20; установка и физическая приёмка v0.9.21 ещё не подтверждены.
-- Основной UI/App Management/Screensaver код уже в main. PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` — SUCCESS; stable v0.9.21 опубликован. Текущая работа — документационная синхронизация в feature branch `docs/v0.9.21-release-sync`.
-- PR #15 не затрагивается. TV Manager operation/classification implementation не меняется; в Settings убираются только лишние заголовки/дублирующая карточка.
-- APK size в таблице приложений означает размер установленного APK/split APK, не размер пользовательских данных и кэша приложения.
+- PR #113/#114 merged; ветка `feat/system-settings-weather-home-launcher` совпадает с main и незавершённых изменений не содержит.
+- Текущий этап: feature branch `stabilization/v0.9.23`, PR #115 открыт. Целевая версия `0.9.23` / versionCode `35`.
+- PR #115: выбор города и разовая геолокация; системный выбор HOME; корректная изоляция погодного кэша по координатам; шесть новостей на всю высоту блока; маркировка устаревших курсов; fail-closed TV Manager при повреждённом журнале или неполной проверке PackageManager.
+- CI для итогового SHA PR #115 — обязательный gate; Release signing/Publisher выполняются только после merge. Физическая приёмка на Sber остаётся за владельцем.
+- APK size в таблице приложений означает размер APK/split APK, не размер пользовательских данных и кэша приложения.
+
+## 2026-12-21 — Большая стабилизация v0.9.23 (PR #115)
+
+- Согласованный раздел «Система» добавляет ручной поиск города через Open-Meteo Geocoding и разовый запрос координат только после явного выбора владельца; отказ в разрешении не блокирует ручной выбор.
+- Погодные координаты/название/time zone сохраняются в существующем weather preferences namespace. Ключ snapshot cache сохранён; старый кэш допускается только для прежнего города, данные другого города не показываются.
+- HOME-приложения перечисляются через PackageManager; системный экран HOME/Default Apps открывается штатным Intent. Программное назначение лаунчера не выполняется.
+- Screensaver: шесть строк распределяются по доступной высоте; stale CBR cache маркируется как «последние данные», timestamp отсутствующего rates_at считается устаревшим.
+- TV Manager: повреждённые snapshots/journal больше не превращаются в пустые структуры. Неизвестная целостность хранилища и ошибки динамического PackageManager protection блокируют операции; UI явно сообщает о недоступности журнала/инвентаризации.
+- Никаких удалений пакетов, массовых операций, очистки пользовательских данных, изменения OTA signing config, SDK или SharedPreferences keys не добавлено.
+- CI/Release/физическая приёмка фиксируются только после фактического завершения соответствующих этапов.
 
 ## Завершённая задача — безопасная очистка и оптимизация
 
