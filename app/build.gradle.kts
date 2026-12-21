@@ -20,6 +20,13 @@ android {
         disable += "ExpiredTargetSdkVersion"
     }
 
+    packaging {
+        resources {
+            // Bouncy Castle jars carry duplicate OSGi metadata that Android does not consume.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.rftv.launcher"
         minSdk = 24
