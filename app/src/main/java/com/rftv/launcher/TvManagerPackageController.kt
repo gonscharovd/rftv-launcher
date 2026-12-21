@@ -94,6 +94,13 @@ internal class TvManagerPackageController(
             )
         }
     }
+    // Build indexes once; manual inventory preview runs for every installed package.
+    private val referenceProfilesByPackage by lazy {
+        TvManagerReferenceIndex.profilesByPackage(referenceProfiles)
+    }
+    private val exactReferencePackageNames by lazy {
+        TvManagerReferenceIndex.packageNames(exactReferenceProfilesForDevice)
+    }
     private val profileEntries by lazy {
         matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
     }
@@ -187,15 +194,10 @@ internal class TvManagerPackageController(
             return null
         }
         val matchingReferenceProfiles = exactReferenceProfilesForDevice
-        val referenceProfilesForPackage = referenceProfiles.filter { profile ->
-            profile.packages.any { it.packageName == packageName }
-        }
-        val referenceEntry = referenceProfilesForPackage.firstNotNullOfOrNull { profile ->
-            profile.packages.firstOrNull { it.packageName == packageName }
-        }
-        val packageInExactReferenceProfile = matchingReferenceProfiles.any { profile ->
-            profile.packages.any { it.packageName == packageName }
-        }
+        val referenceProfilesForPackage = referenceProfilesByPackage[packageName].orEmpty()
+        val referenceEntry = referenceProfilesForPackage.firstOrNull()
+            ?.packages?.firstOrNull { it.packageName == packageName }
+        val packageInExactReferenceProfile = packageName in exactReferencePackageNames
         val trafficLight = PackageTrafficLightPolicy.classify(
             PackageTrafficLightPolicy.Facts(
                 isRftv = packageName == appContext.packageName,
