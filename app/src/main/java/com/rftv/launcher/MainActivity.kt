@@ -3635,11 +3635,17 @@ class MainActivity : Activity() {
                         val row = LinearLayout(this).apply {
                             orientation = LinearLayout.HORIZONTAL
                             gravity = Gravity.CENTER_VERTICAL
+                            setPadding(dp(6), dp(4), dp(6), dp(4))
+                        }
+                        val appButton = LinearLayout(this).apply {
+                            id = View.generateViewId()
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
                             isFocusable = true
                             isFocusableInTouchMode = true
                             isClickable = true
                             tag = app.packageName
-                            setPadding(dp(10), dp(6), dp(10), dp(6))
+                            setPadding(dp(4), dp(4), dp(8), dp(4))
                             background = RftvDesignSystem.interactiveSurface(
                                 this@MainActivity, false, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
                             )
@@ -3660,8 +3666,8 @@ class MainActivity : Activity() {
                             isFocusable = false
                             tag = "rftv-app-icon:${app.packageName}"
                         }
-                        row.addView(createAppIconFrame(icon), LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-                            rightMargin = dp(14)
+                        appButton.addView(createAppIconFrame(icon), LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+                            rightMargin = dp(12)
                         })
                         val textColumn = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
@@ -3682,8 +3688,9 @@ class MainActivity : Activity() {
                             maxLines = 1
                             ellipsize = android.text.TextUtils.TruncateAt.END
                         }, LinearLayout.LayoutParams(-1, -2))
-                        row.addView(textColumn, LinearLayout.LayoutParams(0, -1, 1f))
+                        appButton.addView(textColumn, LinearLayout.LayoutParams(0, -1, 1f))
                         val settings = TextView(this).apply {
+                            id = View.generateViewId()
                             text = "⚙"
                             textSize = sp(23f)
                             gravity = Gravity.CENTER
@@ -3703,8 +3710,11 @@ class MainActivity : Activity() {
                             }
                             setOnClickListener { openAppDetails(app) }
                         }
+                        appButton.nextFocusRightId = settings.id
+                        settings.nextFocusLeftId = appButton.id
+                        row.addView(appButton, LinearLayout.LayoutParams(0, dp(60), 1f))
                         row.addView(settings, LinearLayout.LayoutParams(dp(54), dp(54)).apply {
-                            leftMargin = dp(10)
+                            leftMargin = dp(8)
                         })
                         body.addView(row, LinearLayout.LayoutParams(-1, dp(68)).apply {
                             bottomMargin = dp(6)
