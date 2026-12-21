@@ -1,14 +1,14 @@
 # RFTV — физическая приёмка и измерения на Sber TV
 
-Дата актуализации: 2026-12-21. Текущая stable-база — v0.9.22 / versionCode 34. Физическая приёмка владельцем пока не подтверждена; следующий целевой OTA — v0.9.23 после прохождения CI/подписи/Publisher. Чек-лист предназначен для единственного подтверждённого тестового устройства: **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
+Дата актуализации: 2026-12-21. Текущая stable-база — v0.9.23 / versionCode 35. Release опубликован и проверен автоматически; физическая приёмка владельцем ожидается после OTA-установки. Чек-лист предназначен для единственного подтверждённого тестового устройства: **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
 
 ## Зафиксированная сборка
 
-- Stable Release: [RFTV Launcher 0.9.22](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.22)
+- Stable Release: [RFTV Launcher 0.9.23](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.23)
 - Package: `com.rftv.launcher`
-- versionName / versionCode: `0.9.22` / `34`
-- APK: `app-release.apk`, 8,029,419 bytes; ABI-independent
-- SHA-256: `6c5ad1ddad03fec2567d0aeca1db2e75ac4053513c37e6c197d7c81487193201`
+- versionName / versionCode: `0.9.23` / `35`
+- APK: `app-release.apk`, 8,043,559 bytes; ABI-independent
+- SHA-256: `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`
 - Signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`
 - Установка: только встроенный OTA либо официальный стабильный APK из ссылки выше. **Debug APK не устанавливать.**
 - Не очищать данные RFTV, не удалять приложение, не сбрасывать ТВ, не отключать системные пакеты и не менять штатный HOME/launcher в ходе этой приёмки.
@@ -426,7 +426,7 @@ These checks apply only after PR #110 is merged and a corresponding signed stabl
 
 
 
-## 0.9.23 — дополнительная приёмка после OTA
+## 0.9.23 — приёмка после OTA (актуальная)
 
 Выполнять только после публикации stable v0.9.23 и установки через OTA. Не устанавливать Debug APK.
 

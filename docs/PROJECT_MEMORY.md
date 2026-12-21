@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-21. Актуальный main: `80af67a196abc2a635a479e307d05d4218de92aa`; PR #113/#114 merged. Stable v0.9.22/versionCode34 опубликован. PR #115 (`stabilization/v0.9.23`) открыт; target versionName/versionCode — `0.9.23`/`35`. PR #15 не затрагивается. CI и Release gates PR #115 проверяются отдельно; физическая приёмка v0.9.22 и будущего v0.9.23 владельцем не подтверждена.
+Последняя сверка: 2026-12-21. Актуальный main: `1e45c7d1cb028d31c9d580ce9107383864930a5a`; PR #115 merged. Stable v0.9.23/versionCode35 опубликован и проверен Publisher. PR #15 не затрагивался. Физическая приёмка v0.9.23 на Sber владельцем ещё не подтверждена.
 
 ## Репозиторий и стек
 
@@ -12,12 +12,12 @@
 
 ## Latest stable Release
 
-- [v0.9.22](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.22), versionName `0.9.22`, versionCode `34`, stable (`draft=false`, `prerelease=false`).
+- [v0.9.23](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.23), versionName `0.9.23`, versionCode `35`, stable (`draft=false`, `prerelease=false`).
 - Package `com.rftv.launcher`; minSdk `24`; targetSdk `28`; compileSdk `35`; no native libraries (ABI-independent).
-- APK size: 8,029,419 bytes; APK SHA-256: `6c5ad1ddad03fec2567d0aeca1db2e75ac4053513c37e6c197d7c81487193201`.
+- APK size: 8,043,559 bytes; APK SHA-256: `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #113/#114 merged; latest stable Release has all four assets and matching APK digest. Physical installation/acceptance of v0.9.22 on Sber remains pending owner confirmation.
-- Full physical UI/DPAD/screensaver acceptance on Sber SDX-50U4123B remains pending.
+- PR #115 merged; Main CI `50748021942` and Publisher `50748381405` succeeded. All four assets match the verified signed APK; all 20 wallpaper assets are present.
+- Physical installation/acceptance of v0.9.23 on Sber SDX-50U4123B remains pending owner confirmation.
 
 ## Merged design improvements through v0.9.22
 
@@ -67,11 +67,11 @@
 - Owner physical installation/acceptance of v0.9.21 remains pending.
 
 
-## PR #115 — v0.9.23 stabilization (in progress)
+## PR #115 — v0.9.23 stabilization (merged and released)
 
 - Feature branch `stabilization/v0.9.23`, based on main `80af67a196abc2a635a479e307d05d4218de92aa`; PR #115 open.
 - Version bumped to `0.9.23` / versionCode `35`; no SDK, ABI, dependency, signing-key or existing preference-key change.
 - Added System settings for configurable weather location and HOME launcher discovery. Weather cache key/schema remains compatible; city-specific snapshots are isolated by coordinate identity.
 - Screensaver now distributes six news rows through the full panel and marks stale currency data. Dashboard/weather cache invalidation is serialized against an in-flight dashboard refresh.
 - TV Manager snapshots/journal now fail closed on parse/validation errors. Dynamic PackageManager protection lookup errors protect candidates; UI explicitly reports journal/inventory unavailability.
-- Unit tests cover location cache identity, navigation mapping, journal integrity gate and unknown dynamic protection. Final PR CI, signed Release verification, Publisher and physical acceptance are tracked as separate gates.
+- Unit tests cover location cache identity, navigation mapping, journal integrity gate and unknown dynamic protection. PR CI, Main CI, signed Release verification and Publisher succeeded; stable v0.9.23 is published. Physical acceptance remains pending.

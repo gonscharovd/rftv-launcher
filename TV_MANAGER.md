@@ -82,7 +82,7 @@ Device Owner/DevicePolicyManager and an authenticated external ADB companion are
 - Restore applies the captured original state (DEFAULT, ENABLED, DISABLED, DISABLED_USER or DISABLED_UNTIL_USED), never a generic ENABLED state.
 - Restore-all processes only RFTV-owned snapshots in reverse operation order. Packages disabled by the owner or another app are not changed.
 - The journal is app-private, bounded to the latest 500 events and records before/after state, provider, timestamp and result.
-- The v0.9.23 stabilization pass validates the snapshot store and journal before any package mutation. Malformed JSON or structurally invalid entries are integrity failures, never an empty history; disable/restore operations fail closed until the store can be read and validated.
+- Stable v0.9.23 validates the snapshot store and journal before any package mutation. Malformed JSON or structurally invalid entries are integrity failures, never an empty history; disable/restore operations fail closed until the store can be read and validated.
 - If PackageManager cannot reliably enumerate HOME/Settings/IME/TV Input protection, the candidate is treated as protected. Inventory/journal failures are reported as unavailable in the UI rather than presented as an empty list.
 
 Restoring an exact RFTV-owned snapshot is allowed even if a package became protected after a later app/profile update; disabling that package remains blocked.

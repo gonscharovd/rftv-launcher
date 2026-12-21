@@ -4,12 +4,12 @@
 
 ## Текущее состояние
 
-- Актуальный main: `80af67a196abc2a635a479e307d05d4218de92aa`; PR #113 и #114 merged. PR #15 не затрагивается.
-- Последний стабильный Release: [v0.9.22](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.22), versionCode `34`, stable (`draft=false`, `prerelease=false`), четыре assets.
-- APK: `com.rftv.launcher`, versionName `0.9.22`, versionCode `34`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `8,029,419` bytes; SHA-256 `6c5ad1ddad03fec2567d0aeca1db2e75ac4053513c37e6c197d7c81487193201`.
+- Актуальный main: `1e45c7d1cb028d31c9d580ce9107383864930a5a`; PR #115 merged (squash). PR #15 не затрагивался.
+- Последний стабильный Release: [v0.9.23](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.23), versionCode `35`, stable (`draft=false`, `prerelease=false`), четыре assets.
+- APK: `com.rftv.launcher`, versionName `0.9.23`, versionCode `35`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `8,043,559` bytes; SHA-256 `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #113/#114 merged; ветка `feat/system-settings-weather-home-launcher` совпадает с main и незавершённых изменений не содержит.
-- Текущий этап: feature branch `stabilization/v0.9.23`, PR #115 открыт. Целевая версия `0.9.23` / versionCode `35`.
+- PR #113/#114 merged; ветка `feat/system-settings-weather-home-launcher` superseded by PR #115 and is no longer the source of truth.
+- PR #115 merged. Main CI `50748021942` и Publisher `50748381405` завершились SUCCESS; стабильный Release опубликован. Физическая приёмка на Sber ожидается.
 - PR #115: выбор города и разовая геолокация; системный выбор HOME; корректная изоляция погодного кэша по координатам; шесть новостей на всю высоту блока; маркировка устаревших курсов; fail-closed TV Manager при повреждённом журнале или неполной проверке PackageManager.
 - CI для итогового SHA PR #115 — обязательный gate; Release signing/Publisher выполняются только после merge. Физическая приёмка на Sber остаётся за владельцем.
 - APK size в таблице приложений означает размер APK/split APK, не размер пользовательских данных и кэша приложения.

@@ -1,13 +1,14 @@
 # Changelog
 
-## [0.9.23] — 2026-12-21
+## [0.9.23] — 2026-12-21 — stable Release
 
 - Новый раздел «Система»: ручной поиск города, разовое определение местоположения с runtime permission и список доступных HOME-приложений со штатным переходом в настройки выбора лаунчера.
 - Погодный кэш изолирован по координатам; прежний snapshot не отображается для другого города. Существующий snapshot key и cache namespace сохранены.
 - Заставка: шесть новостей равномерно занимают высоту блока; устаревшие курсы валют явно маркируются и кэш без собственного timestamp считается stale.
 - TV Manager: повреждённый журнал/snapshot не превращается в пустую историю; неизвестная целостность и ошибки PackageManager блокируют опасные операции и отображаются в UI.
-- VersionName `0.9.23`, versionCode `35`; minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent.
-- Физическая проверка на Sber TV ожидает OTA-установку владельцем.
+- Stable Release: [v0.9.23](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.23), package `com.rftv.launcher`, versionCode `35`, ABI-independent.
+- APK size `8,043,559` bytes; SHA-256 `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Main CI `50748021942` and Publisher `50748381405` succeeded; four Release assets verified against the signed build. Physical Sber TV acceptance awaits owner OTA testing.
 
 ## [0.9.22] — 2026-12-21 — stable Release
 
