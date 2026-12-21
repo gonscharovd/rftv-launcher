@@ -29,7 +29,7 @@ Package dependencies are not fully resolvable through PackageManager on all supp
 
 Reference data adapted from [Gathin23/CleanYourTV](https://github.com/Gathin23/cleanyourtv), distributed under the MIT License.
 
-The generated `app/src/main/assets/tv_manager/tv_profiles.json` catalogue is built from all upstream `examples/*/tv.json` model records and their `debloat*.txt` package lists. The primary list and additional variant lists remain separate. The top-level `commonPackages` index aggregates package observations across models and records exactly where each package appeared.
+The generated `app/src/main/assets/tv_manager/tv_profiles.json` catalogue is built from all upstream `examples/*/tv.json` model records and their `debloat*.txt` package lists. The primary list and additional variant lists remain separate. The top-level `commonPackages` index aggregates package observations across models and records exactly where each package appeared. The loader also merges the two curated Sber profiles from the retained v1 reference asset; profile IDs are deduplicated, so the generated catalogue does not hide the Sber observations.
 
 The importer is `scripts/import_cleanyourtv.py`. The scheduled/manual GitHub Actions workflow `.github/workflows/update-tv-profiles.yml` refreshes the data weekly and opens or updates a reviewable PR. It copies the upstream MIT `LICENSE` verbatim and regenerates `NOTICE`.
 
@@ -61,7 +61,7 @@ An ordinary Android application runs under its own UID. Enabling Developer optio
 - A connected ADB transport is verified by executing a harmless shell probe. A successful socket open alone is not considered a connection.
 - ADB host identity is kept in app-private storage and is not written to SharedPreferences or external storage.
 - Shizuku is no longer a prerequisite in the TV Manager UI. Legacy Shizuku integration code is retained for compatibility but is not required for the local ADB path.
-- Root is not assumed or requested. ADB shell UID 2000 is the expected local transport identity; each package operation still requires the existing snapshot, explicit confirmation, policy checks and read-back verification.
+- Root is not assumed or requested. The bridge verifies the actual UID with `id -u` and accepts only UID 2000 (ADB shell) or UID 0 (only when the OEM already exposes a root ADB daemon). The observed UID is reported to the controller; it is never hardcoded. Each package operation still requires the existing snapshot, explicit confirmation, policy checks and read-back verification.
 
 The local ADB implementation is provided by Kadb (Apache-2.0), a pure Kotlin/JVM client. The Android dependency uses the platform Conscrypt provider; RFTV does not package ABI-specific `.so` files for ADB.
 
