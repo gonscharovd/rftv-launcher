@@ -90,21 +90,29 @@ internal class TvManagerPackageController(
             null
         }
 
-    private val dynamicProtectedPackages: Set<String>
+    private val dynamicProtectedPackages: Set<String>?
         get() {
             val protected = mutableSetOf<String>()
             try {
                 val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
                     .addCategory(android.content.Intent.CATEGORY_HOME)
-                packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-                    .mapNotNullTo(protected) { it.activityInfo?.packageName }
-            } catch (_: Exception) { }
+                val homePackages = packageManager.queryIntentActivities(
+                    homeIntent, PackageManager.MATCH_DEFAULT_ONLY
+                ).mapNotNull { it.activityInfo?.packageName }
+                if (homePackages.isEmpty()) return null
+                protected.addAll(homePackages)
+            } catch (_: Exception) {
+                return null
+            }
             try {
-                packageManager.resolveActivity(
+                val settingsPackage = packageManager.resolveActivity(
                     android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
                     PackageManager.MATCH_DEFAULT_ONLY
-                )?.activityInfo?.packageName?.let { protected += it }
-            } catch (_: Exception) { }
+                )?.activityInfo?.packageName ?: return null
+                protected += settingsPackage
+            } catch (_: Exception) {
+                return null
+            }
             try {
                 val resolver = appContext.contentResolver
                 val inputMethods = listOf(
@@ -123,7 +131,9 @@ internal class TvManagerPackageController(
                 )?.split(':')
                     ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
                     ?.let(protected::addAll)
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+                return null
+            }
             return protected
         }
 
@@ -479,10 +489,9 @@ internal class TvManagerPackageController(
 
     private fun isHardProtected(packageName: String): Boolean {
         val id = packageName.lowercase()
-        if (id == appContext.packageName ||
-            PackageAnalysisPolicy.isProtectedPackage(id) ||
-            packageName in dynamicProtectedPackages
-        ) return true
+        if (id == appContext.packageName || PackageAnalysisPolicy.isProtectedPackage(id)) return true
+        val dynamicProtection = dynamicProtectedPackages ?: return true
+        if (packageName in dynamicProtection) return true
 
         // These platform identities are hard-deny rules, independent of donor profiles.
         return try {
