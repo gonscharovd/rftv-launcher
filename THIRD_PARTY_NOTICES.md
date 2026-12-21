@@ -121,7 +121,7 @@ These are measured donor source values adapted to RFTV's existing eight-section 
 RFTV uses the pure Kotlin/JVM ADB client library for local shell transport and Android 11+ Wireless debugging pairing:
 
 - Project: [Flyfish-Xu/Kadb](https://github.com/flyfishxu/Kadb)
-- Maven artifact: `com.flyfishxu:kadb:2.1.5`
+- Maven artifact: `com.flyfishxu:kadb:1.2.1`
 - Copyright: Copyright (c) 2024 Flyfish-Xu
 - License: Apache License 2.0
 - RFTV integration: `app/src/main/java/com/rftv/launcher/LocalAdbShellBridge.java`
