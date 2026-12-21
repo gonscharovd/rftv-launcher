@@ -4537,12 +4537,7 @@ class MainActivity : Activity() {
             tvManagerSafePackageCount = 0
             tvManagerDisabledPackageCount = 0
         }
-        renderTvManager(
-            analyzed = tvManagerAnalysisComplete,
-            safeCount = tvManagerSafePackageCount,
-            disabledCount = tvManagerDisabledPackageCount,
-            integrityOk = tvManagerController.integrityVerified()
-        )
+        renderTvManager(integrityOk = tvManagerController.integrityVerified())
     }
 
     private fun analyzeTvManager() {
@@ -4571,12 +4566,7 @@ class MainActivity : Activity() {
                     tvManagerAnalysisComplete = true
                     tvManagerSafePackageCount = safeCount
                     tvManagerDisabledPackageCount = disabled
-                    renderTvManager(
-                        analyzed = true,
-                        safeCount = safeCount,
-                        disabledCount = disabled,
-                        integrityOk = integrityOk
-                    )
+                    renderTvManager(integrityOk = integrityOk)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -4597,12 +4587,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderTvManager(
-        analyzed: Boolean,
-        safeCount: Int,
-        disabledCount: Int,
-        integrityOk: Boolean
-    ) {
+    private fun renderTvManager(integrityOk: Boolean) {
         showPanel("TV Manager") { body ->
             val connected = localAdbShellBridge.isConnected()
             val screen = TvManagerScreen(
@@ -4611,13 +4596,9 @@ class MainActivity : Activity() {
                 deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
                 connectionStatus = if (connected) "Подключён · UID shell" else "Не подключён · анализ доступен",
                 storeIntegrityVerified = integrityOk,
-                analyzed = analyzed,
-                safePackageCount = safeCount,
-                disabledPackageCount = disabledCount,
-                onAnalyze = { analyzeTvManager() },
                 onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
                 onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
-                onDisabled = { navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() } }
+                onData = { navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() } }
             ).build()
             body.addView(screen, LinearLayout.LayoutParams(-1, -1))
         }
