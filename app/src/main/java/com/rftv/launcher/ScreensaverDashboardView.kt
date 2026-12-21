@@ -136,7 +136,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         })
 
         val weatherCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
-        weatherCard.addView(cardCaption("ПОГОДА · ЧЕЛЯБИНСК"))
+        weatherCard.addView(cardCaption("ПОГОДА · " + RftvWeatherRepository.selectedLocation(context).name.uppercase(Locale("ru"))))
         weather = TextView(context).apply {
             text = "Загрузка текущих условий…"
             textSize = sp(15f)
