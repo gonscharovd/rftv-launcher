@@ -4522,6 +4522,10 @@ class MainActivity : Activity() {
                         tvManagerShellUid = 2000
                     }
                 }
+                if (localAdbShellBridge.isConnected()) {
+                    tvManagerShellService = localAdbShellBridge.binderService
+                    tvManagerShellUid = 2000
+                }
                 val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
                 val packageStates = apps.map { isPackageDisabled(it.packageName, it.enabled) }
