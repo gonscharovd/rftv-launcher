@@ -13,8 +13,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * TV Manager home surface. It deliberately performs no package scan or ADB connection:
- * the first user action is the explicit "Анализ" request.
+ * TV Manager home surface. It performs no package changes on entry; each of the
+ * three destinations starts only the read-only scan or operation requested by the user.
  */
 internal class TvManagerScreen(
     private val context: android.content.Context,
