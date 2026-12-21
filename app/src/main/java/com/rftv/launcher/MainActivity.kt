@@ -2913,7 +2913,7 @@ class MainActivity : Activity() {
 
     private fun homeWeatherTextSafeUpdate(snapshot: RftvWeatherRepository.Snapshot?, fallbackName: String) {
         if (::homeWeatherText.isInitialized) {
-            homeWeatherText.text = snapshot?.summary ?: (fallbackName + "\\nПогода временно недоступна")
+            homeWeatherText.text = snapshot?.summary ?: (fallbackName + "\nПогода временно недоступна")
         }
     }
 
