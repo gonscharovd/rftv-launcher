@@ -475,7 +475,7 @@ internal object RftvDesignSystem {
 
     fun settingsNavigationTextColor(dark: Boolean, focused: Boolean, selected: Boolean, icon: Boolean): Int = when {
         focused -> primaryText(dark)
-        !dark -> secondaryText(false)
+        !dark -> primaryText(false)
         selected -> ColorTokens.SETTINGS_NAV_SELECTED_TEXT
         icon -> ColorTokens.SETTINGS_NAV_ICON_RESTING_TEXT
         else -> ColorTokens.SETTINGS_NAV_LABEL_RESTING_TEXT

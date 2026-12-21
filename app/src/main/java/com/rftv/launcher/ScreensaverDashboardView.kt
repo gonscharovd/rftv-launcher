@@ -188,7 +188,9 @@ internal class ScreensaverDashboardView(private val context: Context) {
         newsScroll.addView(newsList)
         newsCard.addView(newsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val newsCardHeightDp = (screenHeightDp - 34 - topCardHeightDp - 18 - 30).coerceAtLeast(220)
-        newsItemHeightDp = ((newsCardHeightDp - 54 - newsVisibleLimit * 3) / newsVisibleLimit).coerceAtLeast(36)
+        // Leave room for the card's vertical padding and the NEWS heading so the last row
+        // is fully visible instead of being clipped at the bottom on 720p TV layouts.
+        newsItemHeightDp = ((newsCardHeightDp - 70 - newsVisibleLimit * 3) / newsVisibleLimit).coerceAtLeast(32)
         content.addView(newsCard, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp)).apply {
             topMargin = dp(18)
         })
