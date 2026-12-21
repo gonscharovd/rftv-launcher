@@ -19,8 +19,9 @@ import java.util.Locale
 
 /**
  * Shared, cached data source for both the manual and Android DreamService screensavers.
- * Every source is fetched independently and in parallel. A failed source never overwrites
- * its last successful value or freshness timestamp.
+ * Dashboard data categories are fetched independently in parallel; RSS feeds within each
+ * region are fetched sequentially with bounded per-source timeouts. A failed source never
+ * overwrites its last successful value or freshness timestamp.
  */
 internal object ScreensaverDashboardRepository {
     private const val TAG = "RFTVScreensaverData"
@@ -28,6 +29,9 @@ internal object ScreensaverDashboardRepository {
     private const val FRESH_FOR_MS = 15 * 60_000L
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     private const val REQUEST_TIMEOUT_MS = 8_000
+    // Three sequential RSS feeds must fit inside the 28-second region await budget.
+    // Connect + read timeouts are each capped at 4 seconds per feed.
+    private const val NEWS_REQUEST_TIMEOUT_MS = 4_000
     private const val TASK_TIMEOUT_SECONDS = 28L
     internal val RUSSIA_NEWS_FEEDS = listOf(
         "https://news.google.com/rss/headlines/section/topic/NATION?hl=ru&gl=RU&ceid=RU:ru",
@@ -238,6 +242,9 @@ internal object ScreensaverDashboardRepository {
         return "USD  ${formatter.format(usd)} ₽\nEUR  ${formatter.format(eur)} ₽"
     }
 
+    internal fun normalizeNewsTitle(title: String, isGoogleNews: Boolean): String =
+        if (isGoogleNews) title.trim().substringBeforeLast(" - ").trim() else title.trim()
+
     internal fun mergeNewsFeeds(feeds: List<List<String>>, limit: Int = 5): List<String> {
         val maximum = limit.coerceAtLeast(0)
         if (maximum == 0) return emptyList()
@@ -249,7 +256,7 @@ internal object ScreensaverDashboardRepository {
             iterators.forEach { iterator ->
                 if (headlines.size < maximum && iterator.hasNext()) {
                     progressed = true
-                    val headline = iterator.next().trim().substringBeforeLast(" - ").trim()
+                    val headline = iterator.next().trim()
                     if (headline.isNotBlank() && !headline.equals("Новости", ignoreCase = true) &&
                         seen.add(headline.lowercase(Locale.ROOT))
                     ) headlines += headline
@@ -278,7 +285,7 @@ internal object ScreensaverDashboardRepository {
     }
 
     private fun fetchNews(feedUrl: String): List<String> {
-        val xml = read(feedUrl)
+        val xml = read(feedUrl, timeoutMs = NEWS_REQUEST_TIMEOUT_MS)
         val parser = XmlPullParserFactory.newInstance().newPullParser()
         parser.setInput(StringReader(xml))
         val titles = mutableListOf<String>()
@@ -288,7 +295,8 @@ internal object ScreensaverDashboardRepository {
             if (event == XmlPullParser.START_TAG) {
                 if (parser.name == "item") inItem = true
                 if (inItem && parser.name == "title") {
-                    val title = parser.nextText().replace(Regex("<[^>]*>"), "").trim()
+                    val rawTitle = parser.nextText().replace(Regex("<[^>]*>"), "").trim()
+                    val title = normalizeNewsTitle(rawTitle, feedUrl.contains("news.google.com", ignoreCase = true))
                     if (title.isNotBlank() && !title.equals("Новости", ignoreCase = true)) {
                         titles.add(title)
                     }
@@ -302,11 +310,15 @@ internal object ScreensaverDashboardRepository {
         return titles
     }
 
-    private fun read(address: String, charsetName: String = "UTF-8"): String {
+    private fun read(
+        address: String,
+        charsetName: String = "UTF-8",
+        timeoutMs: Int = REQUEST_TIMEOUT_MS
+    ): String {
         val connection = URL(address).openConnection() as HttpURLConnection
         return try {
-            connection.connectTimeout = REQUEST_TIMEOUT_MS
-            connection.readTimeout = REQUEST_TIMEOUT_MS
+            connection.connectTimeout = timeoutMs
+            connection.readTimeout = timeoutMs
             connection.instanceFollowRedirects = true
             connection.useCaches = true
             connection.setRequestProperty("User-Agent", "RFTV-Launcher/0.8")

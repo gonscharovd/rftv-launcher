@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-20. Базовый main для PR #109: `5ca123e0548dbf5232daaccd9d86ba7aa12c5184` после PR #108. PR #109 открыт; отдельная feature-ветка, CI ожидает завершения. Кандидат `0.9.19`/versionCode `31` не опубликован. Stable v0.9.18/versionCode30 остаётся последним Release; физическая приёмка на Sber ожидает OTA-установки владельцем. Источник истины — GitHub; перед следующей работой перепроверяй репозиторий, PR, CI и Release.
+Последняя сверка: 2026-12-21. Актуальный main: `7758595887b4ec45c44e22318f384e9eb953fd7c`; PR #109 слит, stable v0.9.19/versionCode31 опубликован. Текущая работа выполняется в отдельной feature-ветке `fix/stabilization-lifecycle-ota-tvmanager` от main; она не меняет визуальный дизайн, SharedPreferences keys, SDK, зависимости, OTA signing key или продуктовую концепцию. PR #15 не затрагивается. Физическая приёмка v0.9.19 на Sber ещё не подтверждена.
 
 ## Репозиторий и стек
 
@@ -12,12 +12,12 @@
 
 ## Latest stable Release
 
-- [v0.9.18](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.18), versionName `0.9.18`, versionCode `30`, stable (`draft=false`, `prerelease=false`).
+- [v0.9.19](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.19), versionName `0.9.19`, versionCode `31`, stable (`draft=false`, `prerelease=false`).
 - Package `com.rftv.launcher`; minSdk `24`; targetSdk `28`; compileSdk `35`; no native libraries (ABI-independent).
-- APK size: 9,722,591 bytes; APK SHA-256: `26658dc41f4589bbe15f669438cf5a59d1028c3264f3b721a49a312a57227f35`; APK Signature Scheme v2 valid.
+- APK size: 8,020,143 bytes; APK SHA-256: `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`; APK Signature Scheme v2 valid.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; matches the established permanent Release certificate.
-- PR #106 CI `50648133591`, Main CI `50648490044` and Publisher `50648796080` succeeded. Main CI verified Unit Tests, Android Lint, Debug build/metadata, 20 wallpaper assets and signed Release APK. Publisher verified the four Release assets against the signed CI artifact before publishing.
-- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation of v0.9.18 and feedback.
+- PR #109 CI `50663799179`, Main CI `50675561552` and Publisher `50675854459` succeeded. Signed Release artifact identity, checksum and signature were verified before publication.
+- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation of v0.9.19 and feedback.
 
 ## Merged design improvements through v0.9.15
 
@@ -49,15 +49,15 @@
 
 ## Next work
 
-1. Owner installs stable v0.9.18 through the in-app OTA updater and completes the physical acceptance checklist in `DEVICE_TESTING.md`; do not start new user-facing feature work until feedback arrives.
+1. Owner installs stable v0.9.19 through the in-app OTA updater and completes the physical acceptance checklist in `DEVICE_TESTING.md`; do not start new user-facing feature work until feedback arrives.
 2. On feedback, reproduce and fix only confirmed regressions; preserve the stable OTA/signing contract.
-3. Verify About/OTA displays v0.9.18, stable-release check reports current version, and settings remain preserved after update.
+3. Verify About/OTA displays v0.9.19, stable-release check reports current version, and settings remain preserved after update.
 4. Keep TV Manager package classification/operation changes deferred until launcher UI/navigation/screensaver acceptance is complete.
 
 ## Boundaries
 
 - No new user-facing sections, features or product-concept changes without separate approval.
-- Preserve TV Manager, Diagnostics, screensaver, OTA, settings and user data.
+- Preserve TV Manager, screensaver, OTA, settings and user data. Overlay performance diagnostics remain internal; there is no separate user-facing Diagnostics Settings screen.
 - Never clear data, reset DB/settings, uninstall system packages or perform irreversible device operations.
 - Never install Debug APK on the TV. Physical testing uses only a verified signed stable Release through OTA.
 - Do not claim physical acceptance without user confirmation.
@@ -174,10 +174,20 @@
 
 
 
-## PR #109 — maintenance candidate
+## PR #109 — merged cleanup and stable v0.9.19
 
-- Feature branch starts from main `5ca123e0548dbf5232daaccd9d86ba7aa12c5184`; PR #109 is open. Do not treat this candidate as stable until CI, merge, signed Release verification and Publisher checks complete.
-- MainActivity on the candidate branch is 5,767 lines versus 5,821 on its v0.9.18 base. This is a net source-line count, not a performance measurement.
+- PR #109 merged to main as `7758595887b4ec45c44e22318f384e9eb953fd7c`; stable v0.9.19 / versionCode31 was published after successful PR/Main CI and signed APK verification.
+- MainActivity on the v0.9.19 baseline is 5,767 lines. This is a source-line count, not a performance measurement.
 - `ScreensaverDashboardView` owns the common cards, clock/date, calendar and news rendering. ScreensaverActivity and RftvDreamService remain separate entry points and retain their own lifecycle/brightness/key handling.
-- All 20 Unsplash photo wallpapers, local cache, preference keys, favorites/hidden app keys, OTA signature/SHA-256 implementation and TV Manager safety policies are unchanged.
+- All 20 photo wallpapers, local cache, preference keys, favorites/hidden app keys, OTA signature/SHA-256 implementation and TV Manager safety policies were unchanged.
 - No physical TV test or RAM/FPS/latency measurement is claimed.
+
+## PR #110 — technical stabilization (open)
+
+- Feature branch `fix/stabilization-lifecycle-ota-tvmanager` starts from main `7758595887b4ec45c44e22318f384e9eb953fd7c`; PR #110 is open. Candidate versionName/versionCode `0.9.20`/`32`; stable v0.9.19/code31 remains current until Main CI, signed APK verification and Publisher succeed.
+- Changes cover screensaver lifecycle/system-key delegation, minute-aligned DreamService clock, Settings scale/theme refresh, OTA installer I/O/progress/lifecycle, bounded RSS fetches/title normalization, TV Manager rollback/dynamic protection/asynchronous inventory/cancel behavior, drawing allocation reuse and in-place blur.
+- Added JVM coverage for RSS title normalization, in-place blur and Binder-exception rollback decision/transaction behavior.
+- Visual design, SharedPreferences keys, SDK levels, dependencies, wallpaper packaging, permanent signing key and physical-device state are unchanged.
+- Local Gradle tasks have not been run in the current execution environment (Gradle is unavailable and the repository clone could not resolve GitHub). GitHub Actions PR CI `50681900187` passed `testDebugUnitTest`, `lintDebug`, `assembleDebug`, Debug metadata and 20 wallpaper checks; signed Release verification was skipped as expected for a PR.
+- No physical TV test, signed Release build or OTA publication is claimed.
+

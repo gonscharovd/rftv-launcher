@@ -23,13 +23,25 @@ class ScreensaverDashboardRepositoryTest {
     fun newsFeedsAreMergedDeduplicatedAndLimitedToHeadlines() {
         val merged = ScreensaverDashboardRepository.mergeNewsFeeds(
             listOf(
-                listOf("Главная новость - Источник A", "Важная новость"),
-                listOf("Главная новость - Источник B", "Ещё одна новость", "Новости"),
+                listOf("Главная новость", "Важная новость"),
+                listOf("Главная новость", "Ещё одна новость", "Новости"),
                 listOf("Третья лента сообщает", "Ещё одна новость")
             ),
             limit = 3
         )
         assertEquals(listOf("Главная новость", "Третья лента сообщает", "Важная новость"), merged)
+    }
+
+    @Test
+    fun googleNewsSourceSuffixIsRemovedButEditorialHyphensArePreserved() {
+        assertEquals(
+            "Заголовок - с важным дефисом",
+            ScreensaverDashboardRepository.normalizeNewsTitle("Заголовок - с важным дефисом", false)
+        )
+        assertEquals(
+            "Главная новость",
+            ScreensaverDashboardRepository.normalizeNewsTitle("Главная новость - РИА Новости", true)
+        )
     }
 
     @Test

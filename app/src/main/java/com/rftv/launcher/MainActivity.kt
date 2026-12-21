@@ -204,7 +204,6 @@ class MainActivity : Activity() {
     private var glassBackdropLoadingKey: String? = null
     private var activeGlassBackdropView: ImageView? = null
     private var activeGlassBackdropKey: String? = null
-    private var homeHeroBackdropView: ImageView? = null
     private var homeDockBackdropView: ImageView? = null
     private var dockGlassBackdropBitmap: Bitmap? = null
     private var dockBackdropGeneration = 0
@@ -262,6 +261,8 @@ class MainActivity : Activity() {
     private var settingsSidebarView: View? = null
     private var settingsShellView: View? = null
     private var settingsHeaderTextView: TextView? = null
+    private var settingsBrandTextView: TextView? = null
+    private var settingsCaptionTextView: TextView? = null
     private var settingsDetailRefresh: (() -> Unit)? = null
     private var settingsContentColumnView: View? = null
     private var settingsEntryFocusView: View? = null
@@ -291,6 +292,7 @@ class MainActivity : Activity() {
     private var appDetailsReturnFocusPackage: String? = null
     private var otaStatusView: TextView? = null
     private var otaUpdateButtonView: TextView? = null
+    private var otaProgressView: android.widget.ProgressBar? = null
     private val idleScreensaverTask = object : Runnable {
         override fun run() {
             if (page == "home" && screensaverTimeoutMinutes > 0 &&
@@ -514,6 +516,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
                 prefs.edit().remove("ota_install_pending_permission").apply()
                 handler.post {
+                    if (activityDestroyed || isFinishing || isDestroyed) return@post
                     if (apk.isFile && apk.length() > 100_000L) {
                         otaStatus = "Разрешение получено · продолжаем установку"
                         installOta(apk)
@@ -535,9 +538,12 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        tvManagerInventoryGeneration++
         settingsDetailRefresh = null
         settingsShellView = null
         settingsHeaderTextView = null
+        settingsBrandTextView = null
+        settingsCaptionTextView = null
         settingsSidebarView = null
         settingsContentColumnView = null
         settingsEntryFocusView = null
@@ -555,10 +561,8 @@ class MainActivity : Activity() {
         // Drop every ImageView's drawable reference before releasing its backing Bitmap.
         // The views may still be attached to the outgoing Activity window during onDestroy.
         activeGlassBackdropView?.setImageDrawable(null)
-        homeHeroBackdropView?.setImageDrawable(null)
         homeDockBackdropView?.setImageDrawable(null)
         activeGlassBackdropView = null
-        homeHeroBackdropView = null
         homeDockBackdropView = null
         wallpaperExecutor.shutdownNow()
         synchronized(pendingWallpaperDeliveryLock) {
@@ -592,6 +596,9 @@ class MainActivity : Activity() {
         otaReleaseFuture = null
         otaDownloadFuture = null
         otaConnection.getAndSet(null)?.disconnect()
+        otaStatusView = null
+        otaUpdateButtonView = null
+        otaProgressView = null
         networkExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
         super.onDestroy()
@@ -1323,7 +1330,6 @@ class MainActivity : Activity() {
         homeWallpaperTasks.cancel()
         activeGlassBackdropView = null
         setActiveGlassBackdropKey(null)
-        homeHeroBackdropView = null
         invalidateDockGlassBackdrop()
         homeDockBackdropView = null
         wallpaperBitmapSelectionKey = null
@@ -2670,6 +2676,7 @@ class MainActivity : Activity() {
         }
         otaStatusView = status
         otaUpdateButtonView = updateButton
+        otaProgressView = progress
         body.addView(updateButton, LinearLayout.LayoutParams(-1, dp(54)))
         body.addView(glassButton("Проверить обновления") {
             checkForUpdates(status, updateButton)
@@ -2679,6 +2686,13 @@ class MainActivity : Activity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         checkForUpdates(status, updateButton)
+    }
+
+    private fun postOtaCallback(action: () -> Unit) {
+        handler.post {
+            if (activityDestroyed || isFinishing || isDestroyed) return@post
+            action()
+        }
     }
 
     private fun checkForUpdates(statusView: TextView, updateButton: TextView) {
@@ -2747,32 +2761,28 @@ class MainActivity : Activity() {
                     .putString("ota_tag", tag)
                     .putString("ota_changelog", notes)
                     .apply()
-                handler.post {
+                postOtaCallback {
                     otaCheckInProgress = false
-                    if (isFinishing || isDestroyed) return@post
                     otaStatus = if (comparison > 0) {
                         "Доступно обновление $tag"
                     } else {
                         "Установлена последняя версия $installedVersion"
                     }
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
-                        val activeStatus = otaStatusView ?: statusView
+                        (otaStatusView ?: statusView).text = otaStatus
                         val activeButton = otaUpdateButtonView ?: updateButton
-                        activeStatus.text = otaStatus
                         activeButton.text = if (comparison > 0) "Скачать и установить $tag" else "Обновлений нет"
                         activeButton.isEnabled = comparison > 0
                         activeButton.alpha = if (comparison > 0) 1f else 0.55f
                     }
                 }
             } catch (error: Exception) {
-                handler.post {
+                postOtaCallback {
                     otaCheckInProgress = false
-                    if (isFinishing || isDestroyed) return@post
                     otaStatus = "Не удалось проверить обновления: ${error.message ?: "ошибка сети"}"
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
-                        val activeStatus = otaStatusView ?: statusView
+                        (otaStatusView ?: statusView).text = otaStatus
                         val activeButton = otaUpdateButtonView ?: updateButton
-                        activeStatus.text = otaStatus
                         activeButton.isEnabled = false
                         activeButton.alpha = 0.55f
                     }
@@ -2783,7 +2793,6 @@ class MainActivity : Activity() {
             }
         }
     }
-
     private fun downloadLatestAndInstall(
         statusView: TextView,
         progressView: android.widget.ProgressBar
@@ -2792,6 +2801,8 @@ class MainActivity : Activity() {
             statusView.text = "Обновление уже выполняется."
             return
         }
+        otaStatusView = statusView
+        otaProgressView = progressView
         otaInProgress = true
         otaProgress = 0
         otaStatus = "Ищем последний стабильный релиз GitHub…"
@@ -2850,25 +2861,27 @@ class MainActivity : Activity() {
                     .putString("ota_tag", tag)
                     .putString("ota_changelog", notes)
                     .apply()
-                handler.post {
-                    if (isFinishing || isDestroyed) {
-                        otaInProgress = false
-                        return@post
-                    }
+                postOtaCallback {
                     otaStatus = "Найден стабильный релиз $tag · загружаем APK…"
-                    statusView.text = otaStatus
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                        (otaStatusView ?: statusView).text = otaStatus
+                    }
                     downloadOta(verifiedApkUrl, verifiedDigest) { value, message ->
                         otaProgress = value
                         otaStatus = message
-                        statusView.text = message
-                        progressView.progress = value
+                        if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                            (otaStatusView ?: statusView).text = message
+                            (otaProgressView ?: progressView).progress = value
+                        }
                     }
                 }
-            } catch (e: Exception) {
-                handler.post {
+            } catch (error: Exception) {
+                postOtaCallback {
                     otaInProgress = false
-                    otaStatus = "Не удалось начать обновление: ${e.message ?: "ошибка сети"}"
-                    statusView.text = otaStatus
+                    otaStatus = "Не удалось начать обновление: ${error.message ?: "ошибка сети"}"
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                        (otaStatusView ?: statusView).text = otaStatus
+                    }
                 }
             } finally {
                 otaConnection.compareAndSet(connection, null)
@@ -2876,7 +2889,6 @@ class MainActivity : Activity() {
             }
         }
     }
-
     private fun sha256(file: File): String {
         val digest = java.security.MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
@@ -2961,6 +2973,8 @@ class MainActivity : Activity() {
             val apk = pendingOtaApk()
             val directory = apk.parentFile ?: filesDir
             val temporary = File(directory, "rftv-update.apk.part")
+            var lastPercent = -1
+            var lastProgressAt = 0L
             try {
                 apk.delete()
                 temporary.delete()
@@ -2987,7 +3001,18 @@ class MainActivity : Activity() {
                             if (received > 250L * 1024L * 1024L) throw IllegalStateException("APK превышает допустимый размер 250 МБ")
                             output.write(buffer, 0, count)
                             val percent = if (total > 0) (received * 100 / total).toInt().coerceIn(0, 99) else 0
-                            handler.post { update(percent, "Загрузка OTA: ${if (percent > 0) "$percent%" else "получено ${received / 1024} КБ"}") }
+                            val now = System.currentTimeMillis()
+                            val shouldPost = if (total > 0) {
+                                percent != lastPercent
+                            } else {
+                                now - lastProgressAt >= 150L
+                            }
+                            if (shouldPost) {
+                                lastPercent = percent
+                                lastProgressAt = now
+                                val message = "Загрузка OTA: ${if (percent > 0) "$percent%" else "получено ${received / 1024} КБ"}"
+                                postOtaCallback { update(percent, message) }
+                            }
                         }
                     }
                 }
@@ -2998,72 +3023,83 @@ class MainActivity : Activity() {
                 }
                 verifyDownloadedApk(temporary)
                 if (!temporary.renameTo(apk)) throw IllegalStateException("Не удалось сохранить проверенный APK")
-                handler.post {
+                postOtaCallback {
                     otaProgress = 100
                     otaStatus = "Проверки пройдены · запускаем системный установщик"
                     update(100, otaStatus)
                     installOta(apk)
                 }
-            } catch (e: Exception) {
+            } catch (error: Exception) {
                 temporary.delete()
                 apk.delete()
-                handler.post {
-                    otaStatus = "OTA отменено: ${e.message ?: "проверка или загрузка не удалась"}"
+                postOtaCallback {
+                    otaStatus = "OTA отменено: ${error.message ?: "проверка или загрузка не удалась"}"
                     update(otaProgress, otaStatus)
                 }
             } finally {
                 otaConnection.compareAndSet(connection, null)
                 connection?.disconnect()
-                handler.post { otaInProgress = false }
+                postOtaCallback { otaInProgress = false }
             }
         }
     }
-
     private fun pendingOtaApk(): File =
         File(getExternalFilesDir(null) ?: filesDir, "rftv-update.apk")
 
     private fun installOta(apk: File) {
-        try {
-            if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-                prefs.edit().putBoolean("ota_install_pending_permission", true).apply()
-                otaStatus = "Разреши установку неизвестных приложений для RFTV. После возврата установка продолжится автоматически."
-                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:$packageName")))
-                return
-            }
-            prefs.edit().remove("ota_install_pending_permission").apply()
-            val installer = packageManager.packageInstaller
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            params.setAppPackageName(packageName)
-            val sessionId = installer.createSession(params)
-            installer.openSession(sessionId).use { session ->
-                apk.inputStream().use { input ->
-                    session.openWrite("rftv-update", 0, apk.length()).use { output ->
-                        input.copyTo(output)
-                        session.fsync(output)
-                    }
-                }
-                val callback = Intent(this, OtaInstallReceiver::class.java)
-                val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-                    (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_MUTABLE else 0)
-                val pending = PendingIntent.getBroadcast(this, sessionId, callback, pendingFlags)
-                session.commit(pending.intentSender)
-            }
-            otaStatus = "Пакет передан установщику Android"
-        } catch (e: Exception) {
-            otaStatus = "Не удалось запустить установку: ${e.message ?: "ошибка"}"
+        // Permission checks and the system permission screen must remain on the UI thread.
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            prefs.edit().putBoolean("ota_install_pending_permission", true).apply()
+            otaStatus = "Разреши установку неизвестных приложений для RFTV. После возврата установка продолжится автоматически."
+            otaStatusView?.text = otaStatus
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
         }
-        handler.post {
-            if (!isFinishing && page == "panel" && settingsNavigationActive && settingsHubVisible) {
-                refreshSettingsDetail()
+        prefs.edit().remove("ota_install_pending_permission").apply()
+        otaStatus = "Подготавливаем установку обновления…"
+        otaStatusView?.text = otaStatus
+        networkExecutor.submit {
+            try {
+                val installer = packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setAppPackageName(packageName)
+                val sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    apk.inputStream().use { input ->
+                        session.openWrite("rftv-update", 0, apk.length()).use { output ->
+                            input.copyTo(output)
+                            session.fsync(output)
+                        }
+                    }
+                    val callback = Intent(applicationContext, OtaInstallReceiver::class.java)
+                    val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                        (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                    val pending = PendingIntent.getBroadcast(applicationContext, sessionId, callback, pendingFlags)
+                    session.commit(pending.intentSender)
+                }
+                postOtaCallback {
+                    otaStatus = "Пакет передан установщику Android"
+                    otaStatusView?.text = otaStatus
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
+                }
+            } catch (error: Exception) {
+                postOtaCallback {
+                    otaStatus = "Не удалось запустить установку: ${error.message ?: "ошибка"}"
+                    otaStatusView?.text = otaStatus
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
+                }
             }
         }
     }
-
     private fun showLauncherSettings() {
         settingsDetailRefresh = null
         settingsShellView = null
         settingsHeaderTextView = null
+        settingsBrandTextView = null
+        settingsCaptionTextView = null
+        otaStatusView = null
+        otaUpdateButtonView = null
+        otaProgressView = null
         panelBackStack.clear()
         // Hide Control Center before capture so the Settings backdrop contains the Home wallpaper,
         // not a screenshot of the panel that is being replaced.
@@ -3098,14 +3134,18 @@ class MainActivity : Activity() {
             background = RftvDesignSystem.settingsSidebarSurface(this@MainActivity, isDarkTheme())
             setPadding(0, 0, 0, 0)
         }
-        sidebar.addView(TextView(this).apply {
+        val brandTitle = TextView(this).apply {
             text = "RFTV"; textSize = sp(RftvDesignSystem.Size.SETTINGS_BRAND_TEXT_SP); typeface = Typeface.DEFAULT_BOLD
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme())); setPadding(dp(10), dp(4), dp(10), dp(2))
-        })
-        sidebar.addView(TextView(this).apply {
+        }
+        settingsBrandTextView = brandTitle
+        sidebar.addView(brandTitle)
+        val sidebarCaption = TextView(this).apply {
             text = "НАСТРОЙКИ"; textSize = sp(RftvDesignSystem.Size.SETTINGS_CAPTION_TEXT_SP); letterSpacing = .14f
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme())); setPadding(dp(10), 0, dp(10), dp(18))
-        })
+        }
+        settingsCaptionTextView = sidebarCaption
+        sidebar.addView(sidebarCaption)
         // The navigation list must scroll independently on compact TV panels;
         // otherwise the last sections can be clipped on high-density 720p TVs.
         val navigationScroll = ScrollView(this).apply {
@@ -3376,6 +3416,8 @@ class MainActivity : Activity() {
         settingsShellView?.background = RftvDesignSystem.settingsShellSurface(this, isDarkTheme())
         settingsSidebarView?.background = RftvDesignSystem.settingsSidebarSurface(this, isDarkTheme())
         settingsHeaderTextView?.setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+        settingsBrandTextView?.setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+        settingsCaptionTextView?.setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
         val updatedScroll = settingsContentColumnView
             ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")
         updatedScroll?.post {
@@ -3388,60 +3430,17 @@ class MainActivity : Activity() {
         settingsDetailRefresh = null
         settingsShellView = null
         settingsHeaderTextView = null
+        settingsBrandTextView = null
+        settingsCaptionTextView = null
         settingsSidebarView = null
         settingsContentColumnView = null
         settingsEntryFocusView = null
         settingsNavViews.clear()
+        otaStatusView = null
+        otaUpdateButtonView = null
+        otaProgressView = null
     }
-    private fun showWallpaperQuickSettings() {
-        showPanel("Обои") { body ->
-            body.addView(infoCard(
-                "ДНЕВНАЯ ТЕМА",
-                "Обои ${wallpaperLight + 1} из ${lightWallpapers.size}",
-                if (lightCarousel) "Карусель включена · интервал ${carouselIntervalMinutes} мин."
-                else "Используется выбранная фотография"
-            ))
-            body.addView(controlTile("Следующие дневные обои", "Переключить дневной фон") {
-                wallpaperLight = (wallpaperLight + 1) % lightWallpapers.size
-                prefs.edit().putInt("wallpaper_light", wallpaperLight).apply()
-                showWallpaperQuickSettings()
-            }, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile(
-                if (lightCarousel) "Отключить дневную карусель" else "Включить дневную карусель",
-                "Автоматическая смена только в светлое время"
-            ) {
-                lightCarousel = !lightCarousel
-                prefs.edit().putBoolean("wallpaper_light_carousel", lightCarousel).apply()
-                showWallpaperQuickSettings()
-            }, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(14) })
-
-            body.addView(infoCard(
-                "НОЧНАЯ ТЕМА",
-                "Обои ${wallpaperDark + 1} из ${darkWallpapers.size}",
-                if (darkCarousel) "Карусель включена · интервал ${carouselIntervalMinutes} мин."
-                else "Используется выбранная фотография"
-            ))
-            body.addView(controlTile("Следующие ночные обои", "Переключить ночной фон") {
-                wallpaperDark = (wallpaperDark + 1) % darkWallpapers.size
-                prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
-                showWallpaperQuickSettings()
-            }, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile(
-                if (darkCarousel) "Отключить ночную карусель" else "Включить ночную карусель",
-                "Автоматическая смена только в тёмное время"
-            ) {
-                darkCarousel = !darkCarousel
-                prefs.edit().putBoolean("wallpaper_dark_carousel", darkCarousel).apply()
-                showWallpaperQuickSettings()
-            }, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(14) })
-
-            body.addView(glassButton("Все настройки обоев и интервала") {
-                showLauncherSettings()
-            }, LinearLayout.LayoutParams(-2, dp(48)))
-        }
-    }
-
-    private fun showAppCatalog() {
+        private fun showAppCatalog() {
         val visibleApps = installedApps
             .filter { it.packageName !in hiddenPackages }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
@@ -3688,7 +3687,7 @@ class MainActivity : Activity() {
                     settingsDetailScrollY = settingsContentColumnView
                         ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
                     settingsReturnFocusTag = "launcher-scale-$percent"
-                    refreshSettingsDetail()
+                    showLauncherSettings()
                 }
             }
             scaleRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -4053,13 +4052,13 @@ class MainActivity : Activity() {
                     .filter { it.packageName != packageName }
                 val disabled = apps.count { isPackageDisabled(it.packageName, it.enabled) }
                 runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" ||
+                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
                         activePanelTitle != "TV Manager") return@runOnUiThread
                     renderTvManager(apps, disabled)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel" &&
+                    if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel" &&
                         activePanelTitle == "TV Manager") {
                         showPanel("TV Manager") { body ->
                             body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
@@ -4127,13 +4126,13 @@ class MainActivity : Activity() {
                 val installedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
                 runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" ||
+                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
                         activePanelTitle != "Данные по ТВ") return@runOnUiThread
                     renderTvDeviceInfo(installedApps)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel" &&
+                    if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel" &&
                         activePanelTitle == "Данные по ТВ") {
                         showPanel("Данные по ТВ") { body ->
                             body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
@@ -4346,7 +4345,7 @@ class MainActivity : Activity() {
                         )
                     }.sortedBy { it.label.lowercase(Locale.getDefault()) }
                     runOnUiThread {
-                        if (generation != tvManagerInventoryGeneration ||
+                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                             page != "panel" || activePanelTitle != "Установленные пакеты") return@runOnUiThread
                         rows = loadedRows
                         loaded = true
@@ -4354,7 +4353,7 @@ class MainActivity : Activity() {
                     }
                 } catch (error: Exception) {
                     runOnUiThread {
-                        if (generation != tvManagerInventoryGeneration ||
+                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                             page != "panel" || activePanelTitle != "Установленные пакеты") return@runOnUiThread
                         scanError = error.message ?: "PackageManager недоступен"
                         loaded = true
@@ -4380,7 +4379,7 @@ class MainActivity : Activity() {
                     PackageManager.GET_RECEIVERS or PackageManager.GET_ACTIVITIES
             )
         } catch (_: Exception) {
-            runOnUiThread { if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel") navigateBack() }
+            runOnUiThread { if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel") navigateBack() }
             return@execute
         }
         val requested = packageInfo.requestedPermissions ?: emptyArray()
@@ -4442,7 +4441,7 @@ class MainActivity : Activity() {
         }
 
         runOnUiThread {
-            if (generation != tvManagerInventoryGeneration || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
+            if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
             showPanel("Пакет · $appLabel") { body ->
             body.addView(infoCard(
                 "АНАЛИЗ RFTV · $analysisSeverity",
@@ -4500,7 +4499,7 @@ class MainActivity : Activity() {
             }
         } catch (error: Exception) {
             runOnUiThread {
-                if (generation == tvManagerInventoryGeneration && !isFinishing && !isDestroyed && page == "panel") {
+                if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel") {
                     showPanel("Пакет · ${app.packageName}") { body ->
                         body.addView(infoCard("ОШИБКА АНАЛИЗА", "Не удалось получить сведения",
                             error.message ?: "PackageManager недоступен"))
@@ -4635,7 +4634,8 @@ class MainActivity : Activity() {
         val matched = TvManagerProfiles.matchingProfiles()
         val profile = matched.firstOrNull()
         val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
-        val autoCandidates = tvManagerController.automaticCandidates()
+        val generation = ++tvManagerInventoryGeneration
+        val automaticSummary = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         showPanel("Очистка ТВ") { body ->
             body.addView(infoCard("АВТО-ОПРЕДЕЛЕНИЕ",
                 "${Build.MANUFACTURER} ${Build.MODEL}",
@@ -4644,13 +4644,7 @@ class MainActivity : Activity() {
                 profile?.title ?: "Точного профиля нет",
                 if (profile == null) "Для этой конфигурации нет проверенного профиля. Автоматическое отключение запрещено. Донорские профили Sber для Android 11/13 не подходят Android 9."
                 else "${profile.androidLabel}\nИсточник: ${profile.sourceUrl}\nСовпадение аппаратных идентификаторов и API подтверждено."))
-            body.addView(infoCard("АВТОМАТИЧЕСКАЯ ОЧИСТКА",
-                if (autoCandidates.isNotEmpty() && channelReady) "Доступна после предпросмотра" else "Пока недоступна",
-                when {
-                    autoCandidates.isEmpty() -> "В точном профиле нет пакетов, прошедших все проверки: подтверждённая необязательность, высокая уверенность и проверенные зависимости. Автоматически ничего не отключается."
-                    !channelReady -> "Профиль найден, но Shizuku privileged channel не подключён."
-                    else -> "Кандидатов: ${autoCandidates.size}. Будет показан полный список, затем каждое изменение пройдёт с snapshot, проверкой и общим откатом при первой ошибке."
-                }))
+            body.addView(automaticSummary)
             body.addView(glassButton("Открыть автоматическую очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvAutomaticCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             body.addView(infoCard("РУЧНАЯ ОЧИСТКА",
@@ -4673,56 +4667,82 @@ class MainActivity : Activity() {
             body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
+        tvManagerExecutor.execute {
+            val candidates = try { tvManagerController.automaticCandidates() } catch (_: Exception) { emptyList() }
+            runOnUiThread {
+                if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                    page != "panel" || activePanelTitle != "Очистка ТВ") return@runOnUiThread
+                automaticSummary.removeAllViews()
+                automaticSummary.addView(infoCard("АВТОМАТИЧЕСКАЯ ОЧИСТКА",
+                    if (candidates.isNotEmpty() && channelReady) "Доступна после предпросмотра" else "Пока недоступна",
+                    when {
+                        candidates.isEmpty() -> "В точном профиле нет пакетов, прошедших все проверки: подтверждённая необязательность, высокая уверенность и проверенные зависимости. Автоматически ничего не отключается."
+                        !channelReady -> "Профиль найден, но Shizuku privileged channel не подключён."
+                        else -> "Кандидатов: ${candidates.size}. Будет показан полный список, затем каждое изменение пройдёт с snapshot, проверкой и общим откатом при первой ошибке."
+                    }))
+            }
+        }
     }
-
     private fun showTvAutomaticCleanup() {
-        val candidates = tvManagerController.automaticCandidates()
+        val generation = ++tvManagerInventoryGeneration
         val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
+        val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        resultContainer.addView(infoCard("СТРОГАЯ ПРОВЕРКА", "Проверяем кандидатов…",
+            "Сканирование профиля и текущего состояния пакетов выполняется в фоне."))
         showPanel("Автоматическая очистка") { body ->
-            body.addView(infoCard("СТРОГАЯ ПРОВЕРКА",
-                if (candidates.isEmpty()) "Нет разрешённых кандидатов" else "Подтверждено кандидатов: ${candidates.size}",
-                "Нужны точное совпадение профиля, явная отметка optional, высокая уверенность и проверенные зависимости. Списки CleanYourTV не считаются автоматически безопасными для другой модели или прошивки."))
-            if (candidates.isNotEmpty()) {
-                candidates.forEach { candidate ->
-                    body.addView(infoCard(
-                        candidate.label,
-                        candidate.packageName,
-                        "${candidate.profileNote ?: "Нет подтверждённого описания"}\nРиск профиля: ${candidate.profileRisk ?: "Не оценён"} · Уверенность: ${candidate.confidence}\nЗависимости проверены: ${candidate.dependenciesVerified} · Необязательный пакет: ${candidate.verifiedOptional}\nСистемное приложение: ${candidate.isSystemApp}\n${candidate.decision.reason}"
-                    ))
-                }
-            }
-            if (candidates.isNotEmpty() && channelReady) {
-                body.addView(glassButton("Подтвердить и запустить очистку") {
-                    val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
-                    AlertDialog.Builder(ContextThemeWrapper(this, R.style.RftvDialogTheme))
-                        .setTitle("Запустить автоматическую очистку?")
-                        .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
-                        .setNegativeButton("Отмена", null)
-                        .setPositiveButton("Запустить") { _, _ ->
-                            tvManagerExecutor.execute {
-                                val result = tvManagerController.disableAutomaticBatch(true)
-                                runOnUiThread {
-                                    val details = if (result.rollbackMessages.isEmpty()) "" else "\n" + result.rollbackMessages.joinToString("\n")
-                                    Toast.makeText(this, result.message + details, Toast.LENGTH_LONG).show()
-                                    showTvAutomaticCleanup()
-                                }
-                            }
-                        }.show()
-                }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
-            } else if (candidates.isNotEmpty()) {
-                body.addView(infoCard("НЕТ ДОСТУПА",
-                    "Подключи Shizuku",
-                    "Привилегированный канал не подключён; операции заблокированы."))
-            } else {
-                body.addView(infoCard("АВТОМАТИЧЕСКИЙ РЕЖИМ НЕДОСТУПЕН",
-                    "Профиль не подтверждает безопасные кандидаты",
-                    "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
-            }
+            body.addView(resultContainer)
             body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
+        tvManagerExecutor.execute {
+            val candidates = try { tvManagerController.automaticCandidates() } catch (_: Exception) { emptyList() }
+            runOnUiThread {
+                if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                    page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
+                resultContainer.removeAllViews()
+                resultContainer.addView(infoCard("СТРОГАЯ ПРОВЕРКА",
+                    if (candidates.isEmpty()) "Нет разрешённых кандидатов" else "Подтверждено кандидатов: ${candidates.size}",
+                    "Нужны точное совпадение профиля, явная отметка optional, высокая уверенность и проверенные зависимости. Списки CleanYourTV не считаются автоматически безопасными для другой модели или прошивки."))
+                if (candidates.isNotEmpty()) {
+                    candidates.forEach { candidate ->
+                        resultContainer.addView(infoCard(
+                            candidate.label,
+                            candidate.packageName,
+                            "${candidate.profileNote ?: "Нет подтверждённого описания"}\nРиск профиля: ${candidate.profileRisk ?: "Не оценён"} · Уверенность: ${candidate.confidence}\nЗависимости проверены: ${candidate.dependenciesVerified} · Необязательный пакет: ${candidate.verifiedOptional}\nСистемное приложение: ${candidate.isSystemApp}\n${candidate.decision.reason}"
+                        ))
+                    }
+                }
+                if (candidates.isNotEmpty() && channelReady) {
+                    resultContainer.addView(glassButton("Подтвердить и запустить очистку") {
+                        val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
+                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                            .setTitle("Запустить автоматическую очистку?")
+                            .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
+                            .setNegativeButton("Отмена", null)
+                            .setPositiveButton("Запустить") { _, _ ->
+                                tvManagerExecutor.execute {
+                                    val result = tvManagerController.disableAutomaticBatch(true)
+                                    runOnUiThread {
+                                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                            page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
+                                        val details = if (result.rollbackMessages.isEmpty()) "" else "\n" + result.rollbackMessages.joinToString("\n")
+                                        Toast.makeText(this, result.message + details, Toast.LENGTH_LONG).show()
+                                        showTvAutomaticCleanup()
+                                    }
+                                }
+                            }.show()
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
+                } else if (candidates.isNotEmpty()) {
+                    resultContainer.addView(infoCard("НЕТ ДОСТУПА", "Подключи Shizuku",
+                        "Привилегированный канал не подключён; операции заблокированы."))
+                } else {
+                    resultContainer.addView(infoCard("АВТОМАТИЧЕСКИЙ РЕЖИМ НЕДОСТУПЕН",
+                        "Профиль не подтверждает безопасные кандидаты",
+                        "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
+                }
+            }
+        }
     }
-
     private fun showTvManualCleanup() {
         data class PackageRow(
             val app: ApplicationInfo,
@@ -4834,44 +4854,56 @@ class MainActivity : Activity() {
                             else -> "Отключить ${app.packageName}"
                         }
                     }
+                    var restoringToggle = false
+                    fun resetToggle(button: android.widget.CompoundButton) {
+                        restoringToggle = true
+                        button.isChecked = !disabled
+                        restoringToggle = false
+                        button.isEnabled = true
+                    }
                     toggle.setOnCheckedChangeListener { button, checked ->
+                        if (restoringToggle) return@setOnCheckedChangeListener
                         tvManagerFocusPackage = app.packageName
                         button.isEnabled = false
                         if (!checked && !disabled) {
                             val warning = preview?.decision?.reason ?: "Назначение пакета не подтверждено."
-                            AlertDialog.Builder(ContextThemeWrapper(this, R.style.RftvDialogTheme))
+                            AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Отключить пакет вручную?")
                                 .setMessage("$label\n${app.packageName}\n\n$warning\n\nВозможные последствия: приложение или зависимые функции ТВ могут перестать работать. Данные не удаляются. RFTV сохранит исходное состояние и попытается откатить изменение при ошибке.")
-                                .setNegativeButton("Отмена") { _, _ -> showTvManualCleanup() }
+                                .setNegativeButton("Отмена") { _, _ -> resetToggle(button) }
                                 .setPositiveButton("Отключить") { _, _ ->
                                     tvManagerExecutor.execute {
                                         val result = tvManagerController.disable(
                                             app.packageName, PackageOperationPolicy.Mode.MANUAL, true
                                         )
                                         runOnUiThread {
+                                            if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                                page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
                                             Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
                                             showTvManualCleanup()
                                         }
                                     }
-                                }.setOnCancelListener { showTvManualCleanup() }
+                                }.setOnCancelListener { resetToggle(toggle) }
                                 .show()
                         } else if (checked && disabled && owned != null) {
-                            AlertDialog.Builder(ContextThemeWrapper(this, R.style.RftvDialogTheme))
+                            AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Восстановить пакет?")
                                 .setMessage("$label\n${app.packageName}\n\nRFTV вернёт точное сохранённое состояние: ${owned.originalEnabledSetting}.")
-                                .setNegativeButton("Отмена") { _, _ -> showTvManualCleanup() }
+                                .setNegativeButton("Отмена") { _, _ -> resetToggle(button) }
                                 .setPositiveButton("Восстановить") { _, _ ->
                                     tvManagerExecutor.execute {
                                         val result = tvManagerController.restore(app.packageName)
                                         runOnUiThread {
+                                            if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                                page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
                                             Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
                                             showTvManualCleanup()
                                         }
                                     }
-                                }.setOnCancelListener { showTvManualCleanup() }
+                                }.setOnCancelListener { resetToggle(toggle) }
                                 .show()
                         } else {
-                            showTvManualCleanup()
+                            resetToggle(button)
                         }
                     }
                     row.addView(toggle)
@@ -4884,7 +4916,7 @@ class MainActivity : Activity() {
                     }
                     if (owned != null && !disabled && channelReady) {
                         list.addView(glassButton("Проверить и вернуть исходное состояние") {
-                            AlertDialog.Builder(ContextThemeWrapper(this, R.style.RftvDialogTheme))
+                            AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Завершить незавершённую операцию?")
                                 .setMessage("${app.packageName}\nRFTV сохранил исходный snapshot, но текущее состояние не подтверждено. Команда вернёт сохранённое состояние и проверит результат.")
                                 .setNegativeButton("Отмена", null)
@@ -4892,6 +4924,8 @@ class MainActivity : Activity() {
                                     tvManagerExecutor.execute {
                                         val result = tvManagerController.restore(app.packageName)
                                         runOnUiThread {
+                                            if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                                page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
                                             Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
                                             showTvManualCleanup()
                                         }
@@ -4934,7 +4968,7 @@ class MainActivity : Activity() {
                         PackageRow(app, label, preview, disabled, snapshots[app.packageName])
                     }.sortedBy { it.label.lowercase(Locale.getDefault()) }
                     runOnUiThread {
-                        if (generation != tvManagerInventoryGeneration ||
+                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                             page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
                         rows = loadedRows
                         inventoryLoaded = true
@@ -4942,7 +4976,7 @@ class MainActivity : Activity() {
                     }
                 } catch (error: Exception) {
                     runOnUiThread {
-                        if (generation != tvManagerInventoryGeneration ||
+                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                             page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
                         scanError = error.message ?: "PackageManager недоступен"
                         inventoryLoaded = true
@@ -4955,92 +4989,89 @@ class MainActivity : Activity() {
 
     private fun showTvDisabledPackages() {
         val generation = ++tvManagerInventoryGeneration
-        val owned = tvManagerController.activeSnapshots().associateBy { it.packageName }
+        val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        resultContainer.addView(infoCard("СКАНИРОВАНИЕ", "Проверяем состояние пакетов",
+            "Чтение PackageManager и журнала RFTV выполняется в фоне."))
         showPanel("Отключённые пакеты") { body ->
-            body.addView(infoCard("ИЗМЕНЕНИЯ RFTV",
-                "${owned.size} сохранённых исходных состояний",
-                "Можно восстановить только пакеты, которые RFTV изменил и для которых сохранил snapshot. Восстановление выполняется в обратном порядке; ранее отключённые пользователем пакеты не затрагиваются."))
-            if (owned.isNotEmpty()) {
-                body.addView(glassButton("Восстановить все изменения RFTV") {
-                    AlertDialog.Builder(ContextThemeWrapper(this, R.style.RftvDialogTheme))
-                        .setTitle("Восстановить все пакеты RFTV?")
-                        .setMessage("Будет восстановлено ${owned.size} сохранённых состояний. Пакеты, отключённые до RFTV, не затрагиваются.")
-                        .setNegativeButton("Отмена", null)
-                        .setPositiveButton("Восстановить все") { _, _ ->
-                            tvManagerExecutor.execute {
-                                val results = tvManagerController.restoreAll()
-                                val success = results.count { it.success }
-                                val failed = results.size - success
-                                runOnUiThread {
-                                    Toast.makeText(
-                                        this,
-                                        "Восстановлено: $success · ошибок: $failed",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                    showTvDisabledPackages()
-                                }
-                            }
-                        }.show()
-                }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(10) })
-            }
-            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
-            list.addView(infoCard("СКАНИРОВАНИЕ", "Проверяем состояние пакетов", "Чтение PackageManager выполняется в фоне."))
-            body.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
+            body.addView(resultContainer)
             body.addView(glassButton("Назад") { navigateBack() },
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
-
-            tvManagerExecutor.execute {
-                val disabled = try {
-                    packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-                        .filter { app ->
-                            app.packageName != packageName && isPackageDisabled(app.packageName, app.enabled)
-                        }
-                        .map { app ->
-                            val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
-                            app to label
-                        }
-                } catch (_: Exception) {
-                    emptyList()
-                }
-                runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration ||
-                        page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
-                    list.removeAllViews()
-                    list.addView(infoCard("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ",
-                        disabled.size.toString(),
-                        "Состояние отражает PackageManager. Только пакеты с подтверждённым snapshot RFTV можно восстановить отсюда."))
-                    if (disabled.isEmpty()) {
-                        list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
+        }
+        tvManagerExecutor.execute {
+            val owned = try { tvManagerController.activeSnapshots().associateBy { it.packageName } } catch (_: Exception) { emptyMap() }
+            val disabled = try {
+                packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .filter { app -> app.packageName != packageName && isPackageDisabled(app.packageName, app.enabled) }
+                    .map { app ->
+                        val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
+                        app to label
                     }
-                    disabled.forEach { (app, label) ->
-                        val snapshot = owned[app.packageName]
-                        list.addView(infoCard(label, app.packageName,
-                            if (snapshot != null) "Отключено RFTV · исходное состояние: ${snapshot.originalEnabledSetting}"
-                            else "Отключено до RFTV или другим способом · восстановление заблокировано."))
-                        if (snapshot != null) {
-                            list.addView(glassButton("Восстановить исходное состояние") {
-                                AlertDialog.Builder(ContextThemeWrapper(this, R.style.RftvDialogTheme))
-                                    .setTitle("Восстановить пакет?")
-                                    .setMessage("$label\n${app.packageName}\nRFTV вернёт сохранённое состояние ${snapshot.originalEnabledSetting}.")
-                                    .setNegativeButton("Отмена", null)
-                                    .setPositiveButton("Восстановить") { _, _ ->
-                                        tvManagerExecutor.execute {
-                                            val result = tvManagerController.restore(app.packageName)
-                                            runOnUiThread {
-                                                Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
-                                                showTvDisabledPackages()
-                                            }
+            } catch (_: Exception) { emptyList() }
+            runOnUiThread {
+                if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                    page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
+                resultContainer.removeAllViews()
+                resultContainer.addView(infoCard("ИЗМЕНЕНИЯ RFTV",
+                    "${owned.size} сохранённых исходных состояний",
+                    "Можно восстановить только пакеты, которые RFTV изменил и для которых сохранил snapshot. Восстановление выполняется в обратном порядке; ранее отключённые пользователем пакеты не затрагиваются."))
+                if (owned.isNotEmpty()) {
+                    resultContainer.addView(glassButton("Восстановить все изменения RFTV") {
+                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                            .setTitle("Восстановить все пакеты RFTV?")
+                            .setMessage("Будет восстановлено ${owned.size} сохранённых состояний. Пакеты, отключённые до RFTV, не затрагиваются.")
+                            .setNegativeButton("Отмена", null)
+                            .setPositiveButton("Восстановить все") { _, _ ->
+                                tvManagerExecutor.execute {
+                                    val results = tvManagerController.restoreAll()
+                                    val success = results.count { it.success }
+                                    val failed = results.size - success
+                                    runOnUiThread {
+                                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                            page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
+                                        Toast.makeText(this, "Восстановлено: $success · ошибок: $failed", Toast.LENGTH_LONG).show()
+                                        showTvDisabledPackages()
+                                    }
+                                }
+                            }.show()
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(10) })
+                }
+                val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
+                list.addView(infoCard("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ",
+                    disabled.size.toString(),
+                    "Состояние отражает PackageManager. Только пакеты с подтверждённым snapshot RFTV можно восстановить отсюда."))
+                if (disabled.isEmpty()) {
+                    list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
+                }
+                disabled.forEach { (app, label) ->
+                    val snapshot = owned[app.packageName]
+                    list.addView(infoCard(label, app.packageName,
+                        if (snapshot != null) "Отключено RFTV · исходное состояние: ${snapshot.originalEnabledSetting}"
+                        else "Отключено до RFTV или другим способом · восстановление заблокировано."))
+                    if (snapshot != null) {
+                        list.addView(glassButton("Восстановить исходное состояние") {
+                            AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                                .setTitle("Восстановить пакет?")
+                                .setMessage("$label\n${app.packageName}\nRFTV вернёт сохранённое состояние ${snapshot.originalEnabledSetting}.")
+                                .setNegativeButton("Отмена", null)
+                                .setPositiveButton("Восстановить") { _, _ ->
+                                    tvManagerExecutor.execute {
+                                        val result = tvManagerController.restore(app.packageName)
+                                        runOnUiThread {
+                                            if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                                page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
+                                            Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
+                                            showTvDisabledPackages()
                                         }
-                                    }.show()
-                            }, LinearLayout.LayoutParams(-2, dp(44)).apply { bottomMargin = dp(8) })
-                        }
+                                    }
+                                }.show()
+                        }, LinearLayout.LayoutParams(-2, dp(44)).apply { bottomMargin = dp(8) })
                     }
                 }
+                resultContainer.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
             }
         }
     }
-
     private fun showTvOperationLog() {
         val entries = tvManagerController.journal()
         showPanel("Журнал операций") { body ->
@@ -5534,11 +5565,9 @@ class MainActivity : Activity() {
     private fun refreshGlassBackdrop() {
         val selectionKey = activeGlassBackdropKey ?: lastAppliedWallpaperKey ?: return
         val overlayBackdrop = activeGlassBackdropView
-        val homeBackdrop = homeHeroBackdropView
-        if (overlayBackdrop == null && homeBackdrop == null) return
+        if (overlayBackdrop == null) return
         if (glassBackdropCacheKey == selectionKey && glassBackdropBitmap?.isRecycled == false) {
             overlayBackdrop?.setImageBitmap(glassBackdropBitmap)
-            homeBackdrop?.setImageBitmap(glassBackdropBitmap)
             return
         }
         if (glassBackdropLoadingKey == selectionKey) return
@@ -5587,7 +5616,6 @@ class MainActivity : Activity() {
                 if (activeGlassBackdropKey == selectionKey) {
                     activeGlassBackdropView?.setImageBitmap(blurred)
                 }
-                homeHeroBackdropView?.setImageBitmap(blurred)
             }
         }
     }

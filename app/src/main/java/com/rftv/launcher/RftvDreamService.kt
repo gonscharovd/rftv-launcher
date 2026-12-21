@@ -44,7 +44,8 @@ class RftvDreamService : DreamService() {
                 lastDashboardRefreshAt = System.currentTimeMillis()
                 refreshOnlineContent(refreshWallpaper = wallpaperChanged, forceDashboard = forceDashboard)
             }
-            handler.postDelayed(this, 60_000L)
+            val delay = (60_000L - (System.currentTimeMillis() % 60_000L)).coerceAtLeast(1_000L)
+            handler.postDelayed(this, delay)
         }
     }
 
@@ -124,6 +125,14 @@ class RftvDreamService : DreamService() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_VOLUME_DOWN,
+            KeyEvent.KEYCODE_VOLUME_MUTE,
+            KeyEvent.KEYCODE_POWER,
+            KeyEvent.KEYCODE_SLEEP,
+            KeyEvent.KEYCODE_WAKEUP -> return super.dispatchKeyEvent(event)
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_BACK -> finish()

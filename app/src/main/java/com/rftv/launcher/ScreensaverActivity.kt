@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Full-screen dashboard screensaver. Any remote key dismisses it. */
+/** Full-screen dashboard screensaver. Back/Home dismiss it; other remote input is ignored. */
 class ScreensaverActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(4)
@@ -63,7 +63,6 @@ class ScreensaverActivity : Activity() {
         )
         applyScreensaverBrightness()
         buildScreen()
-        loadCurrentWallpaper()
         renderDashboard(readCachedDashboard())
     }
 
@@ -110,6 +109,14 @@ class ScreensaverActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_VOLUME_DOWN,
+            KeyEvent.KEYCODE_VOLUME_MUTE,
+            KeyEvent.KEYCODE_POWER,
+            KeyEvent.KEYCODE_SLEEP,
+            KeyEvent.KEYCODE_WAKEUP -> return super.dispatchKeyEvent(event)
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_BACK -> finish()
