@@ -59,12 +59,13 @@
 - Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. PR #90 is merged at main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; PR CI `50616509714` and Main CI `50616776000` passed. Per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup are included. No thread/heap reduction is claimed without measurements.
 - Deferred requirement: screensaver burn-in clock drift. Configurable weather location and HOME launcher discovery are implemented on PR #115 and await merge/Release/physical acceptance. Physical testing remains pending.
 
-## Next work — physical acceptance after stable v0.9.23
+## Next work — physical acceptance and final polish after stable v0.9.26
 
-1. Complete PR #115 CI, merge, main signed Release verification and Publisher; verify all four v0.9.23 assets and APK identity.
-2. Owner installs stable v0.9.23 through the in-app OTA updater; never install Debug APK.
-3. Check both themes, Dock/catalog, Settings scrolling, System city/geolocation/HOME picker, six-line screensaver news, currency freshness, DPAD/OK/Back and settings preservation using `DEVICE_TESTING.md`.
-4. Record only observed TV results; no physical acceptance is claimed until the owner reports it.
+1. PR #125 is merged; stable v0.9.26 is published and its signed APK, permanent certificate, SHA-256 and four Release assets were verified by CI/Publisher.
+2. PR #126 contains the RAM focus/GC correction and documentation sync. Its latest-head CI must pass before merge; do not install Debug APK.
+3. Continue the source-level audit. Confirmed next fix: both manual ScreensaverActivity and system RftvDreamService currently swallow OK/DPAD instead of dismissing on ordinary remote key input, contrary to the project requirement that any button ends the screensaver.
+4. After the final stable Release, owner installs through in-app OTA and checks `DEVICE_TESTING.md`; physical DPAD, visuals, heap/FPS and OEM behavior remain unverified until owner reports them.
+5. Keep TV Manager initial Sber validation read-only; exact SDX-50U4123B / StarOS 1.103.91 profile and privileged local ADB behavior are not physically validated.
 
 ## PR #111 — UI, App Management and Screensaver v0.9.21 (merged and released)
 
