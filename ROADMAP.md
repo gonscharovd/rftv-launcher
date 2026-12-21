@@ -8,7 +8,7 @@
 - Последний стабильный Release: [v0.9.23](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.23), versionCode `35`, stable (`draft=false`, `prerelease=false`), четыре assets.
 - APK: `com.rftv.launcher`, versionName `0.9.23`, versionCode `35`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `8,043,559` bytes; SHA-256 `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #113/#114 merged; ветка `feat/system-settings-weather-home-launcher` совпадает с main и незавершённых изменений не содержит.
+- PR #113/#114 merged; ветка `feat/system-settings-weather-home-launcher` superseded by PR #115 and is no longer the source of truth.
 - PR #115 merged. Main CI `50748021942` и Publisher `50748381405` завершились SUCCESS; стабильный Release опубликован. Физическая приёмка на Sber ожидается.
 - PR #115: выбор города и разовая геолокация; системный выбор HOME; корректная изоляция погодного кэша по координатам; шесть новостей на всю высоту блока; маркировка устаревших курсов; fail-closed TV Manager при повреждённом журнале или неполной проверке PackageManager.
 - CI для итогового SHA PR #115 — обязательный gate; Release signing/Publisher выполняются только после merge. Физическая приёмка на Sber остаётся за владельцем.
