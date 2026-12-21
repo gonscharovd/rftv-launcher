@@ -2,9 +2,9 @@
 
 ## Status
 
-**Development priority: active.** The current TV Manager uses the built-in `LocalAdbShellBridge` as its primary package-operation provider. Shizuku is not a user prerequisite and is not required by the current UI. Legacy Shizuku integration remains optional compatibility code only. The first target-device check remains read-only.
+**Stable implementation: v0.9.26.** The current TV Manager uses the built-in `LocalAdbShellBridge` as its primary package-operation provider. Shizuku is not a user prerequisite and is not required by the current UI. Legacy Shizuku integration remains optional compatibility code only. The first target-device check remains read-only.
 
-This document defines the implementation boundary for reversible package management. The original v0.9.0 implementation used a Shizuku UserService. The current feature branch replaces Shizuku as the normal user path with an embedded pure Kotlin/JVM ADB host client, while retaining durable snapshots/journal, a transactional per-package controller, manual cleanup UI and automatic batch safety gates. Automatic cleanup remains unavailable until a target-specific profile validates the full device fingerprint, optional packages and dependencies.
+This document defines the implementation boundary for reversible package management. The original v0.9.0 implementation used a Shizuku UserService. The stable implementation replaces Shizuku as the normal user path with an embedded pure Kotlin/JVM ADB host client, while retaining durable snapshots/journal, a transactional per-package controller, manual cleanup UI and automatic batch safety gates. Automatic cleanup remains unavailable until a target-specific profile validates the full device fingerprint, optional packages and dependencies.
 
 The local ADB bridge and package-operation flow have not yet been physically tested on Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / MT9632. The first device test must be read-only.
 
