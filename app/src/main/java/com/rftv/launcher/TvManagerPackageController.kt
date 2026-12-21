@@ -490,8 +490,7 @@ internal class TvManagerPackageController(
     private fun isHardProtected(packageName: String): Boolean {
         val id = packageName.lowercase()
         if (id == appContext.packageName || PackageAnalysisPolicy.isProtectedPackage(id)) return true
-        val dynamicProtection = dynamicProtectedPackages ?: return true
-        if (packageName in dynamicProtection) return true
+        if (TvManagerDynamicProtectionPolicy.isProtected(packageName, dynamicProtectedPackages)) return true
 
         // These platform identities are hard-deny rules, independent of donor profiles.
         return try {
