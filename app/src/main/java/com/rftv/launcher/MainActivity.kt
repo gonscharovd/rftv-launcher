@@ -5268,7 +5268,7 @@ class MainActivity : Activity() {
                     page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
                 resultContainer.removeAllViews()
                 resultContainer.addView(infoCard(
-                    if (scanError != null) "ЖУРНАЛ НЕДОСТУПЕН" else "СТРОГАЯ ПРОВЕРКА",
+                    if (scanError != null) "ПРОВЕРКА НЕДОСТУПНА" else "СТРОГАЯ ПРОВЕРКА",
                     when {
                         scanError != null -> "Автоматическая очистка заблокирована"
                         candidates.isEmpty() -> "Нет разрешённых кандидатов"
