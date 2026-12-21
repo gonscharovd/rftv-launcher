@@ -353,6 +353,7 @@ internal object ScreensaverDashboardRepository {
                 contentType.isBlank() ||
                     contentType.contains("xml") ||
                     contentType.contains("json") ||
+                    contentType.contains("javascript") ||
                     contentType.startsWith("text/plain")
             ) { "Unexpected content type " + contentType + " for " + address }
 
