@@ -302,7 +302,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - **Release certificate SHA-256:** `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — постоянный сертификат.
 - **Сверка CI → Release:** publisher скачал signed artifact именно из Android CI run #42619490305, сверил его SHA-256, метаданные, сертификат и размер; затем сверил digest/size загруженного Release APK с проверенным артефактом до публикации stable. Publish workflow завершился успешно.
 - **OTA endpoint:** `/releases/latest` сейчас возвращает `v0.8.0`, draft=false, prerelease=false. Клиент RFTV читает этот endpoint, требует SHA-256 из asset digest, проверяет package, увеличенный versionCode, сертификат установленного приложения и наличие ARMv7 ABI при наличии native-библиотек, затем передаёт APK штатному Android PackageInstaller.
-- **Физическая приёмка:** НЕ ПРОВЕДЕНА. Никакие DPAD/OEM/blur/performance/DreamService/Shizuku/OTA-install  на физическом ТВ не отмечаются пройденными без подтверждения владельца.
+- **Физическая приёмка:** НЕ ПРОВЕДЕНА. Никакие DPAD/OEM/blur/performance/DreamService/Local ADB/OTA-install проверки на физическом ТВ не отмечаются пройденными без подтверждения владельца.
 
 Этот раздел — исторический аудит v0.8.0. Текущий стабильный релиз и физический статус приведены в начале документа.
 
@@ -514,7 +514,7 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - Риск UI-задержек от синхронного `loadInstalledApps()` подтверждён и устранён PR #94: PackageManager enumeration, launch intent, labels и icons теперь загружаются в фоне; latest-wins cancellation и сохранение фокуса покрыты JVM tests. Startup latency/jank на устройстве не измерялись.
 - Подтверждён риск лишней фоновой работы: один wallpaper executor обслуживает фотообои и миниатюры. Проверки tag/generation не дают показать устаревший результат, но не отменяют уже поставленные задачи `loadPhoto`; после быстрой смены обоев старые задачи могут всё ещё читать/декодировать файлы или завершать загрузку. Это не измеренный дефект скорости. Нужен отдельный per-target cancellable coordinator с тестами владения Bitmap до изменения.
 - `loadCatalogIcon()` уже выполняет получение/растеризацию иконок вне UI-потока с LruCache. Weather и TV Manager также используют фоновые executor'ы. Screensaver dashboard запускает четыре независимых источника параллельно; его вызовы из Activity/DreamService идут с фоновых worker'ов. Существующие тайм-ауты и cache/fallback сохранены.
-- В Gradle обнаружены только необходимые runtime-зависимости Shizuku API/provider (TV Manager) и JUnit для тестов; доказательств безопасного удаления зависимостей нет.
+- Runtime-зависимости включают Kadb + чисто JVM SPAKE2 для локального ADB, Shizuku API/provider только для необязательной legacy-совместимости и JUnit для тестов. Shizuku не является требованием UI.
 - Изменение кода ограничено удалением неиспользуемого helper. UI, фокус/DPAD, навигация, wallpapers, TV Manager, настройки, OTA, версия приложения и signing configuration не менялись. Новых тестов для чистого удаления метода не требовалось; обязательные CI проверки выполняются на PR.
 - Ограничения: CI не измеряет startup latency, frame pacing, heap или количество пакетов на реальном ТВ. Нет instrumented/UI/DPAD tests. Физическое тестирование Sber не проводилось.
 
