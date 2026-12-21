@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-SOURCE = Path("app/src/main/java/com/rftv/launcher/MainActivity.kt")
+SOURCE = Path("app/src/main/java/com/rftv/launcher/WallpaperCatalog.kt")
 MAX_BYTES = 24 * 1024 * 1024
 MIN_WIDTH = 1000
 MIN_HEIGHT = 500
@@ -21,7 +21,7 @@ def main() -> int:
     groups: list[tuple[str, str]] = []
     for name in ("lightPhotos", "darkPhotos"):
         match = re.search(
-            rf"private val {name}\s*=\s*listOf\((.*?)^\s*\)",
+            rf"val {name}\s*=\s*listOf\((.*?)^\s*\)",
             source,
             flags=re.DOTALL | re.MULTILINE,
         )
