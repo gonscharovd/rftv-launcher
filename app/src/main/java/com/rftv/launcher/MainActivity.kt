@@ -5351,7 +5351,10 @@ class MainActivity : Activity() {
         val panelBackground = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(RftvDesignSystem.ColorTokens.PANEL_BACKDROP_GRADIENT_START, RftvDesignSystem.ColorTokens.PANEL_BACKDROP_GRADIENT_END)
+                intArrayOf(
+                    RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.PANEL_BACKDROP_GRADIENT_START, divisor = 2),
+                    RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.PANEL_BACKDROP_GRADIENT_END, divisor = 2)
+                )
             )
         }
         val shell = LinearLayout(this).apply {
