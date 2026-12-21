@@ -4,7 +4,7 @@
 
 ## Текущее состояние
 
-- Актуальный main: `d4308014743148d45eb4a421bc9fa29bd3dcba39`; PR #117 merged (squash). PR #15 остаётся открытым и не затрагивался.
+- Release source commit после PR #117: `d4308014743148d45eb4a421bc9fa29bd3dcba39`; PR #121 — docs-only и не меняет runtime. PR #15 остаётся открытым и не затрагивался.
 - Последний стабильный Release: [v0.9.24](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.24), versionCode `36`, stable (`draft=false`, `prerelease=false`), четыре assets.
 - APK: `com.rftv.launcher`, versionName `0.9.24`, versionCode `36`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `12,311,034` bytes; SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — совпадает с v0.9.23.
