@@ -3,6 +3,7 @@ name: Update CleanYourTV reference catalogue
 on:
   push:
     branches:
+      - main
       - feat/tv-manager-traffic-light
   schedule:
     - cron: "23 4 * * 1"
