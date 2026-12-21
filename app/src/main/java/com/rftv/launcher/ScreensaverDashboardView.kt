@@ -57,9 +57,8 @@ internal class ScreensaverDashboardView(private val context: Context) {
         val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(context)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
         val newsCardHeightDp = (screenHeightDp - 80 - topCardHeightDp).coerceIn(220, 620)
-        // Compact cards show five headlines on 720p and up to seven on taller displays.
-        // The ScrollView keeps the full list reachable when the viewport is shorter.
-        newsVisibleLimit = ((newsCardHeightDp - 58) / 50).coerceIn(5, 7)
+        // Seven compact headlines fit in the 16:9 dashboard card at the shared 960×540 grid.
+        newsVisibleLimit = 7
         root = FrameLayout(context).apply {
             setBackground(
                 GradientDrawable(
@@ -245,21 +244,21 @@ internal class ScreensaverDashboardView(private val context: Context) {
 
     private fun newsItem(value: String): TextView = TextView(context).apply {
         text = value
-        textSize = sp(13f)
+        textSize = sp(12f)
         setTextColor(Color.WHITE)
         maxLines = 2
         ellipsize = android.text.TextUtils.TruncateAt.END
         includeFontPadding = false
         setLineSpacing(dp(2).toFloat(), 1f)
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(10), dp(5), dp(10), dp(5))
+        setPadding(dp(10), dp(3), dp(10), dp(3))
         background = RftvDesignSystem.surface(
             context,
             Color.argb(48, 240, 247, 255),
             18
         )
-        val params = LinearLayout.LayoutParams(-1, dp(50))
-        params.bottomMargin = dp(6)
+        val params = LinearLayout.LayoutParams(-1, dp(36))
+        params.bottomMargin = dp(3)
         layoutParams = params
     }
 
