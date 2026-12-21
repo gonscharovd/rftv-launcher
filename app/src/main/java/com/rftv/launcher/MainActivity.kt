@@ -4641,7 +4641,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel" &&
                         activePanelTitle == "Данные по ТВ") {
-                        showPanel("Данные по ТВ") { body ->
+                        showPanel("Данные по ТВ", fullScreen = true) { body ->
                             body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
                                 error.message ?: "Не удалось получить список пакетов"))
                         }
@@ -4664,7 +4664,7 @@ class MainActivity : Activity() {
             uptime / 86400, (uptime % 86400) / 3600, (uptime % 3600) / 60)
         val systemApps = installedApps.filter { it.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
         val userApps = installedApps.filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
-        showPanel("Данные по ТВ") { body ->
+        showPanel("Данные по ТВ", fullScreen = true) { body ->
             body.addView(infoCard("УСТРОЙСТВО", "${Build.MANUFACTURER} ${Build.MODEL}",
                 "Brand: ${Build.BRAND}\nDevice: ${Build.DEVICE}\nProduct: ${Build.PRODUCT}\nBoard: ${Build.BOARD}\nHardware: ${Build.HARDWARE}"))
             body.addView(infoCard("СИСТЕМА", "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}",
