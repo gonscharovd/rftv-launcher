@@ -47,7 +47,7 @@
 - MainActivity was 5,133 lines before the runtime audit. PR #92 removed one unused 15-line helper; PR #94 added a focused async catalog loader/coordinator and lifecycle handling. Current main MainActivity is 5,821 lines (after PR #106); the earlier 5,379-line count described the PR #98 audit baseline. No wholesale extraction or UI changes were made. PR #92 CI `50619651488`/Main CI `50619937628` and PR #94 CI `50622906136`/Main CI `50623244247` passed.
 - Confirmed: inspected executor lifecycle shutdown paths exist; network repositories use timeouts/size limits/fallback; backup and cleartext traffic are disabled.
 - Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. PR #90 is merged at main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; PR CI `50616509714` and Main CI `50616776000` passed. Per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup are included. No thread/heap reduction is claimed without measurements.
-- Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
+- Deferred requirement: screensaver burn-in clock drift. Configurable weather location and HOME launcher discovery are implemented on PR #115 and await merge/Release/physical acceptance. Physical testing remains pending.
 
 ## Next work — physical acceptance after stable v0.9.23
 
