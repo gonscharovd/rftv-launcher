@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.9.25] — 2026-12-21 — pending CI / stable Release
+
+- Control Center: смена темы больше не захватывает старые обои в стеклянный blur; после загрузки новой фотографии фон обновляется, фокус остаётся на выборе темы.
+- Источник сигнала открывает компактный список доступных TV Input источников; обновлена пиктограмма. Текст «Настройки ТВ» не обрезается.
+- Исправлены контраст выбранного пункта боковой навигации светлой темы и DPAD-переходы по разделам «Внешний вид» и «Система».
+- Убраны дублирующие заголовки и видимые кнопки Back/Close во вторичных панелях; аппаратная кнопка Back сохранена. Фокус в списке приложений больше не перекрывает кнопку настроек.
+- Заставка: скорректирована высота новостных строк с учётом внутренних отступов карточки.
+- TV Manager сокращён до трёх разделов: автоматическая очистка (только предпросмотр кандидатов), ручная очистка (иконки, светофор, статус и сортировка GREEN → YELLOW → RED), данные по ТВ (характеристики, ADB, безопасное восстановление snapshots RFTV).
+- Ручной жёлтый статус различает наблюдения на других конфигурациях и отсутствие точного подтверждения. Массовое восстановление требует проверенного журнала и shell-доступа; исходно отключённые пользователем пакеты не затрагиваются.
+- Package: `com.rftv.launcher`, versionName `0.9.25`, versionCode `37`. Подписанный Release и его SHA-256 будут добавлены после Main CI и Publisher verification.
+
+## [0.9.24] — 2026-12-21 — stable Release
+
+- PR #117 merged (squash): встроенный LocalAdbShellBridge на чистом Kotlin/JVM, без native `.so`; Android 11+ Wireless debugging pairing с повторным подключением по сохранённой identity; Android 7–10 — OEM-зависимый loopback `127.0.0.1:5555`.
+- UID ADB bridge проверяется фактической командой `id -u`; принимаются только наблюдённые UID 0/2000. Root не запрашивается и не включается.
+- TV Manager: полный reference catalogue CleanYourTV объединён с двумя curated Sber profiles; donor data остаётся справочной и не повышает пакет до GREEN. Добавлены package index и кэширование dynamic protection snapshot на один scan.
+- Wallpaper URLs вынесены из MainActivity в WallpaperCatalog; CI упаковывает 20 фото один раз, затем валидирует локальные assets через Pillow.
+- Stable Release: [v0.9.24](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.24), package `com.rftv.launcher`, versionCode `36`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent.
+- APK size `12,311,034` bytes; SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Main CI `50785581553` и Publisher `50786102811` — SUCCESS; APK v2 signature, package/version/SDK, ABI, SHA-256 и Release asset size проверены. Четыре Release assets опубликованы (`draft=false`, `prerelease=false`).
+- Физическая приёмка на Sber TV ожидает OTA-установку владельцем. Android 11+ pairing не проверен на физическом устройстве.
+
 ## [0.9.23] — 2026-12-21 — stable Release
 
 - Новый раздел «Система»: ручной поиск города, разовое определение местоположения с runtime permission и список доступных HOME-приложений со штатным переходом в настройки выбора лаунчера.
