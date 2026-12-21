@@ -49,9 +49,9 @@ internal object RftvDesignSystem {
         const val HOME_WEATHER_DARK_RESTING_FILL = 0xAA2B3038.toInt()
         const val HOME_WEATHER_DARK_RESTING_STROKE_ALPHA = 134
         const val HOME_WEATHER_DARK_RESTING_TEXT = 0xFFFFFFFF.toInt()
-        const val HOME_WEATHER_DARK_FOCUSED_FILL = 0xC8FFFFFF.toInt()
+        const val HOME_WEATHER_DARK_FOCUSED_FILL = 0x00000000.toInt()
         const val HOME_WEATHER_DARK_FOCUSED_STROKE_ALPHA = 220
-        const val HOME_WEATHER_DARK_FOCUSED_TEXT = 0xFF17191F.toInt()
+        const val HOME_WEATHER_DARK_FOCUSED_TEXT = 0xFFFFFFFF.toInt()
         const val HOME_WEATHER_LIGHT_RESTING_FILL = 0xA8E5E9EE.toInt()
         const val HOME_WEATHER_LIGHT_RESTING_STROKE_ALPHA = 128
         const val HOME_WEATHER_LIGHT_RESTING_TEXT = 0xFF182330.toInt()
