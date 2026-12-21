@@ -451,6 +451,8 @@ internal class TvManagerPackageController(
         return OperationResult(true, "Исходное состояние пакета восстановлено и проверено.")
     }
 
+    fun integrityVerified(): Boolean = store.integrityVerified()
+
     fun activeSnapshots(): List<TvManagerOperationStore.Snapshot> =
         store.activeSnapshots().sortedByDescending { it.createdAt }
 
