@@ -4450,7 +4450,7 @@ class MainActivity : Activity() {
             }
             loadPhoto(index, dark, preview, thumbnail = true)
             previewFrame.addView(preview, FrameLayout.LayoutParams(-1, -1))
-            val indicatorColor = if (isDarkTheme()) Color.WHITE else 0xFF263747.toInt()
+            val indicatorColor: Int = if (isDarkTheme()) Color.WHITE else 0xFF263747.toInt()
             val indicator = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -4624,7 +4624,7 @@ class MainActivity : Activity() {
 
     private fun showTvDeviceInfo() {
         val generation = ++tvManagerInventoryGeneration
-        showPanel("Данные по ТВ") { body ->
+        showPanel("Данные по ТВ", fullScreen = true) { body ->
             body.addView(infoCard("ПРИЛОЖЕНИЯ", "Сканирование…",
                 "Получаем системные и пользовательские пакеты в фоне."))
         }
@@ -4809,7 +4809,7 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
             render("")
-            body.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
+            body.addView(list, LinearLayout.LayoutParams(-1, -2))
             body.addView(glassButton("Экспортировать полный список") {
                 if (!loaded || scanError != null) {
                     Toast.makeText(this, scanError ?: "Список пакетов ещё загружается.", Toast.LENGTH_LONG).show()
@@ -5305,7 +5305,7 @@ class MainActivity : Activity() {
 
         val generation = ++tvManagerInventoryGeneration
         val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
-        showPanel("Ручная очистка") { body ->
+        showPanel("Ручная очистка", fullScreen = true, showHeader = false) { body ->
             body.addView(infoCard("ПЕРЕД ИЗМЕНЕНИЕМ",
                 if (channelReady) "ADB shell подключён · UID $tvManagerShellUid" else "Локальный ADB не подключён",
                 "Каждое изменение выполняется отдельно. Сначала сохраняется исходное состояние, затем меняется пакет и проверяется результат. При ошибке выполняется попытка отката. Уже отключённые до RFTV пакеты не включаются в список восстановления."))
@@ -5324,7 +5324,9 @@ class MainActivity : Activity() {
             }
             body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(8) })
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
+            // The panel already owns the vertical ScrollView. Keep the package list
+            // in that same scroll hierarchy to avoid a fixed-height nested scroller
+            // fighting the outer panel on TV resolutions.
             var rows: List<PackageRow> = emptyList()
             var inventoryLoaded = false
             var scanError: String? = null
@@ -5386,9 +5388,8 @@ class MainActivity : Activity() {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
                         setPadding(dp(12), dp(8), dp(12), dp(8))
-                        background = roundedGlass(
-                            Color.argb(RftvDesignSystem.GlassAlpha.CARD_SURFACE, 255, 255, 255),
-                            RftvDesignSystem.Radius.CONTROL
+                        background = RftvDesignSystem.interactiveSurface(
+                            this@MainActivity, false, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
                         )
                         isFocusable = false
                     }
@@ -5417,7 +5418,15 @@ class MainActivity : Activity() {
                         isFocusable = true
                         isFocusableInTouchMode = true
                         isClickable = true
-                        contentDescription = "Подробности пакета $label"
+                        contentDescription = "Подробности пакета $label. OK — открыть"
+                        setOnFocusChangeListener { view, focused ->
+                            row.background = RftvDesignSystem.interactiveSurface(
+                                this@MainActivity, focused, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
+                            )
+                            setTextColor(if (focused) RftvDesignSystem.focusedText(isDarkTheme())
+                                else RftvDesignSystem.primaryText(isDarkTheme()))
+                            RftvDesignSystem.applyFocusScale(row, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                        }
                         setOnClickListener {
                             tvManagerFocusPackage = app.packageName
                             navigateToNestedPanel({ showTvManualCleanup() }) { showTvPackageDetails(app) }
@@ -5507,8 +5516,14 @@ class MainActivity : Activity() {
                             resetToggle(button)
                         }
                     }
+                    toggle.setOnFocusChangeListener { _, focused ->
+                        row.background = RftvDesignSystem.interactiveSurface(
+                            this@MainActivity, focused, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
+                        )
+                        RftvDesignSystem.applyFocusScale(row, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                    }
                     row.addView(toggle)
-                    list.addView(row, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(6) })
+                    list.addView(row, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(8) })
                     loadCatalogIcon(app.packageName, packageIcon)
                     if (tvManagerFocusPackage == app.packageName) {
                         titleView.post {
