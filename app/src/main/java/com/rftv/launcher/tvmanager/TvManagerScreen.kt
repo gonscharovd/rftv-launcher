@@ -23,8 +23,9 @@ internal class TvManagerScreen(
     private val darkTheme: Boolean,
     private val deviceTitle: String,
     private val deviceSummary: String,
-    private val shizukuConnected: Boolean,
+    private val connectionStatus: String,
     private val storeIntegrityVerified: Boolean,
+    private val onConnect: () -> Unit,
     private val onAutomatic: () -> Unit,
     private val onManual: () -> Unit,
     private val onDisabled: () -> Unit,
@@ -80,12 +81,16 @@ internal class TvManagerScreen(
         )
 
         root.addView(text(
-            if (shizukuConnected) "Shizuku подключён · UID подтверждён"
-            else "Shizuku не подключён · операции отключения недоступны",
+            connectionStatus,
             12f,
             RftvDesignSystem.secondaryText(darkTheme),
             Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        ), LinearLayout.LayoutParams(-1, dp(36)))
+        ), LinearLayout.LayoutParams(-1, dp(42)))
+        addTile(
+            "Подключить локальный ADB",
+            "Android 11+: сопряжение по Wi‑Fi · Android 7–10: проверка 127.0.0.1:5555",
+            onConnect
+        )
         val back = tile("Назад", "Вернуться в настройки", onBack)
         root.addView(back, LinearLayout.LayoutParams(-1, dp(54)).apply {
             topMargin = dp(4)
