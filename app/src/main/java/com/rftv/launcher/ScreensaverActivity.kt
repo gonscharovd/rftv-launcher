@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Full-screen dashboard screensaver. Back/Home dismiss it; other remote input is ignored. */
+/** Full-screen dashboard screensaver. Ordinary remote input dismisses it; system power keys stay with Android. */
 class ScreensaverActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(4)
