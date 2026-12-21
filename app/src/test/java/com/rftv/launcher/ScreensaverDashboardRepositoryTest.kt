@@ -54,6 +54,21 @@ class ScreensaverDashboardRepositoryTest {
     }
 
     @Test
+    fun unifiedNewsFeedInterleavesRussiaAndWorldAndShowsSixItems() {
+        val merged = ScreensaverDashboardRepository.mergeNewsFeeds(
+            listOf(
+                listOf("Россия 1", "Россия 2", "Россия 3", "Россия 4"),
+                listOf("Мир 1", "Мир 2", "Мир 3", "Мир 4")
+            ),
+            limit = 6
+        )
+        assertEquals(
+            listOf("Россия 1", "Мир 1", "Россия 2", "Мир 2", "Россия 3", "Мир 3"),
+            merged
+        )
+    }
+
+    @Test
     fun googleNewsSourceSuffixIsRemovedButEditorialHyphensArePreserved() {
         assertEquals(
             "Заголовок - с важным дефисом",

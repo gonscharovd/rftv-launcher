@@ -23,14 +23,13 @@ internal class ScreensaverDashboardView(private val context: Context) {
     lateinit var wallpaper: ImageView
         private set
     private lateinit var clock: TextView
-    private lateinit var date: TextView
     private lateinit var calendar: LinearLayout
     private var calendarKey = ""
-    private var newsVisibleLimit = 3
+    private val newsVisibleLimit = 6
+    private var newsItemHeightDp = 42
     private lateinit var rates: TextView
     private lateinit var weather: TextView
-    private lateinit var russiaList: LinearLayout
-    private lateinit var worldList: LinearLayout
+    private lateinit var newsList: LinearLayout
 
     init {
         buildScreen()
@@ -40,8 +39,6 @@ internal class ScreensaverDashboardView(private val context: Context) {
     fun updateClock() {
         val now = Date()
         clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-        date.text = SimpleDateFormat("EEE, d MMM", Locale("ru"))
-            .format(now).replaceFirstChar { it.uppercase() }
         updateCalendar()
     }
 
@@ -49,16 +46,16 @@ internal class ScreensaverDashboardView(private val context: Context) {
         if (!::weather.isInitialized) return
         weather.text = data.weather.ifBlank { "Погодные данные пока недоступны" }
         rates.text = data.rates.ifBlank { "Курсы ЦБ РФ пока недоступны" }
-        addNewsItems(russiaList, data.russia, "Российская лента пока недоступна")
-        addNewsItems(worldList, data.world, "Мировая лента пока недоступна")
+        val combinedNews = ScreensaverDashboardRepository.mergeNewsFeeds(
+            listOf(data.russia, data.world),
+            limit = newsVisibleLimit
+        )
+        addNewsItems(newsList, combinedNews, "Новости пока недоступны")
     }
 
     private fun buildScreen() {
         val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(context)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
-        val newsCardHeightDp = (screenHeightDp - 80 - topCardHeightDp).coerceIn(220, 620)
-        // Seven compact headlines fit in the 16:9 dashboard card at the shared 960×540 grid.
-        newsVisibleLimit = 7
         root = FrameLayout(context).apply {
             setBackground(
                 GradientDrawable(
@@ -108,21 +105,12 @@ internal class ScreensaverDashboardView(private val context: Context) {
             setTextColor(Color.WHITE)
             setShadowLayer(12f, 0f, 2f, Color.argb(150, 0, 0, 0))
         }
-        date = TextView(context).apply {
-            textSize = sp(13f)
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setTextColor(Color.argb(220, 255, 255, 255))
-            setPadding(0, dp(2), 0, 0)
-        }
         val clockColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(2), 0)
         }
-        clockColumn.addView(clock, LinearLayout.LayoutParams(-1, -2))
-        clockColumn.addView(date, LinearLayout.LayoutParams(-1, -2))
+        clockColumn.addView(clock, LinearLayout.LayoutParams(-1, -1))
         calendar = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -137,7 +125,11 @@ internal class ScreensaverDashboardView(private val context: Context) {
 
         val ratesCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
         ratesCard.addView(cardCaption("КУРСЫ ЦБ РФ"))
-        rates = cardValue("USD  — ₽\nEUR  — ₽").apply { textSize = sp(19f) }
+        rates = cardValue("USD  — ₽\nEUR  — ₽").apply {
+            textSize = sp(19f)
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+        }
         ratesCard.addView(rates, LinearLayout.LayoutParams(-1, 0, 1f))
         topRow.addView(ratesCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1f).apply {
             rightMargin = dp(12)
@@ -159,40 +151,21 @@ internal class ScreensaverDashboardView(private val context: Context) {
         topRow.addView(weatherCard, LinearLayout.LayoutParams(0, dp(topCardHeightDp), 1f))
         content.addView(topRow, LinearLayout.LayoutParams(-1, dp(topCardHeightDp)))
 
-        val newsRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
-        }
-        val russiaCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
-        russiaCard.addView(sectionHeading("РОССИЯ"))
-        val russiaScroll = ScrollView(context).apply {
+        val newsCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
+        newsCard.addView(sectionHeading("НОВОСТИ"))
+        val newsScroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
         }
-        russiaList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        russiaScroll.addView(russiaList)
-        russiaCard.addView(russiaScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        newsRow.addView(russiaCard, LinearLayout.LayoutParams(0, 0, 1f).apply {
-            height = dp(newsCardHeightDp)
-            rightMargin = dp(12)
+        newsList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        newsScroll.addView(newsList)
+        newsCard.addView(newsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val newsCardHeightDp = (screenHeightDp - 34 - topCardHeightDp - 18 - 30).coerceAtLeast(220)
+        newsItemHeightDp = ((newsCardHeightDp - 54) / newsVisibleLimit).coerceIn(36, 70)
+        content.addView(newsCard, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp)).apply {
             topMargin = dp(18)
         })
-
-        val worldCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
-        worldCard.addView(sectionHeading("МИР"))
-        val worldScroll = ScrollView(context).apply {
-            isVerticalScrollBarEnabled = false
-            clipToPadding = false
-        }
-        worldList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        worldScroll.addView(worldList)
-        worldCard.addView(worldScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        newsRow.addView(worldCard, LinearLayout.LayoutParams(0, 0, 1f).apply {
-            height = dp(newsCardHeightDp)
-            leftMargin = dp(12)
-            topMargin = dp(18)
-        })
-        content.addView(newsRow, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp + 18)))
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
     }
 
@@ -257,7 +230,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
             Color.argb(48, 240, 247, 255),
             18
         )
-        val params = LinearLayout.LayoutParams(-1, dp(36))
+        val params = LinearLayout.LayoutParams(-1, dp(newsItemHeightDp))
         params.bottomMargin = dp(3)
         layoutParams = params
     }

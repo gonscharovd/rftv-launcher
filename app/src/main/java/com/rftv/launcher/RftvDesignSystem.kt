@@ -38,10 +38,10 @@ internal object RftvDesignSystem {
         const val INTERACTIVE_RESTING_STROKE_LIGHT = 0x8094A5B6.toInt()
         const val CONTROL_CENTER_TILE_RESTING_STROKE_DARK = 0x86FFFFFF.toInt()
         const val CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT = 0x8094A5B6.toInt()
-        const val DOCK_TOOLTIP_DARK_FILL = 0xEB1C1E24.toInt()
+        const val DOCK_TOOLTIP_DARK_FILL = 0xAA1C1E24.toInt()
         const val DOCK_TOOLTIP_DARK_STROKE = 0x2EFFFFFF
         const val DOCK_TOOLTIP_DARK_TEXT = 0xFFFFFFFF.toInt()
-        const val DOCK_TOOLTIP_LIGHT_FILL = 0xF2F7FAFD.toInt()
+        const val DOCK_TOOLTIP_LIGHT_FILL = 0xA8F7FAFD.toInt()
         const val DOCK_TOOLTIP_LIGHT_STROKE = 0x668294A6
         const val DOCK_TOOLTIP_LIGHT_TEXT = 0xFF182330.toInt()
         // Home actions sit directly on photography: keep both variants translucent while
@@ -49,13 +49,13 @@ internal object RftvDesignSystem {
         const val HOME_WEATHER_DARK_RESTING_FILL = 0xAA2B3038.toInt()
         const val HOME_WEATHER_DARK_RESTING_STROKE_ALPHA = 134
         const val HOME_WEATHER_DARK_RESTING_TEXT = 0xFFFFFFFF.toInt()
-        const val HOME_WEATHER_DARK_FOCUSED_FILL = 0xC8FFFFFF.toInt()
+        const val HOME_WEATHER_DARK_FOCUSED_FILL = HOME_WEATHER_DARK_RESTING_FILL
         const val HOME_WEATHER_DARK_FOCUSED_STROKE_ALPHA = 220
-        const val HOME_WEATHER_DARK_FOCUSED_TEXT = 0xFF17191F.toInt()
+        const val HOME_WEATHER_DARK_FOCUSED_TEXT = 0xFFFFFFFF.toInt()
         const val HOME_WEATHER_LIGHT_RESTING_FILL = 0xA8E5E9EE.toInt()
         const val HOME_WEATHER_LIGHT_RESTING_STROKE_ALPHA = 128
         const val HOME_WEATHER_LIGHT_RESTING_TEXT = 0xFF182330.toInt()
-        const val HOME_WEATHER_LIGHT_FOCUSED_FILL = 0xD8FFFFFF.toInt()
+        const val HOME_WEATHER_LIGHT_FOCUSED_FILL = HOME_WEATHER_LIGHT_RESTING_FILL
         const val HOME_WEATHER_LIGHT_FOCUSED_STROKE_ALPHA = 204
         const val HOME_WEATHER_LIGHT_FOCUSED_TEXT = 0xFF182330.toInt()
         const val LIGHT_SETTINGS_SHELL_START = 0xE8EEF2F6.toInt()
@@ -126,7 +126,7 @@ internal object RftvDesignSystem {
         const val CONTROL_CENTER_TILE_FOCUSED_END = 0xF7FFFFFF.toInt()
         const val CONTROL_CENTER_ICON = 0xFFFFFFFF.toInt()
         const val CONTROL_CENTER_SUBTITLE = 0xB8FFFFFF.toInt()
-        const val CONTROL_CENTER_FOCUSED_TEXT = 0xFF17191F.toInt()
+        const val CONTROL_CENTER_FOCUSED_TEXT = 0xFFFFFFFF.toInt()
         const val SCREENSAVER_GRADIENT_START = 0xFF151A22.toInt()
         const val SCREENSAVER_GRADIENT_MID = 0xFF0F141C.toInt()
         const val SCREENSAVER_GRADIENT_END = 0xFF080B10.toInt()
@@ -570,11 +570,10 @@ internal object RftvDesignSystem {
 
     fun interactiveSurface(context: Context, focused: Boolean, radiusDp: Int, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
-        when {
-            dark && focused -> intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
-            dark -> intArrayOf(ColorTokens.INTERACTIVE_RESTING_TOP, ColorTokens.INTERACTIVE_RESTING_BOTTOM)
-            focused -> intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
-            else -> intArrayOf(ColorTokens.LIGHT_INTERACTIVE_RESTING_TOP, ColorTokens.LIGHT_INTERACTIVE_RESTING_BOTTOM)
+        if (dark) {
+            intArrayOf(ColorTokens.INTERACTIVE_RESTING_TOP, ColorTokens.INTERACTIVE_RESTING_BOTTOM)
+        } else {
+            intArrayOf(ColorTokens.LIGHT_INTERACTIVE_RESTING_TOP, ColorTokens.LIGHT_INTERACTIVE_RESTING_BOTTOM)
         },
         radiusDp,
         if (focused) focusOutlineColor(dark) else if (dark) ColorTokens.INTERACTIVE_RESTING_STROKE_DARK else ColorTokens.INTERACTIVE_RESTING_STROKE_LIGHT,
@@ -597,9 +596,10 @@ internal object RftvDesignSystem {
 
     fun dockTileSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable =
         GradientDrawable().apply {
-            setColor(if (!focused) Color.TRANSPARENT else if (dark) ColorTokens.DOCK_TILE_FOCUSED else ColorTokens.LIGHT_DOCK_TILE_FOCUSED)
+            // Focus is represented only by the theme outline; never invert the tile fill.
+            setColor(Color.TRANSPARENT)
             cornerRadius = dp(context, Radius.DOCK_TILE).toFloat()
-            if (focused) setStroke(dp(context, 2), if (dark) ColorTokens.DOCK_TILE_FOCUSED_STROKE else ColorTokens.LIGHT_DOCK_TILE_FOCUSED_STROKE)
+            if (focused) setStroke(dp(context, Size.FOCUS_OUTLINE_STROKE), focusOutlineColor(dark))
         }
 
     fun controlCenterSurface(context: Context, dark: Boolean = true): LayerDrawable =
