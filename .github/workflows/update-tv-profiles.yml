@@ -49,11 +49,17 @@ jobs:
           assert data["profileCount"] >= 400
           assert len(data["profiles"]) == data["profileCount"]
           assert len(data["commonPackages"]) == data["packageCount"]
+          all_lists = [
+              profile.get("packages", [])
+              + [package for variant in profile.get("additionalLists", [])
+                 for package in variant.get("packages", [])]
+              for profile in data["profiles"]
+          ]
           assert all(not p.get("verifiedOptional", False)
                      and not p.get("confidenceHigh", False)
                      and not p.get("dependenciesVerified", False)
-                     for profile in data["profiles"]
-                     for p in profile["packages"])
+                     for packages in all_lists for p in packages)
+          assert all(item["description"] for item in data["commonPackages"])
           assert "MIT License" in Path("app/src/main/assets/tv_manager/LICENSE").read_text(encoding="utf-8")
           print(f"Validated {data['profileCount']} profiles and {data['packageCount']} distinct package observations")
           PY
