@@ -10,8 +10,8 @@ import org.junit.Test;
 public class AdbSpake2CompatibilityTest {
     @Test
     public void aliceAndBobDeriveTheSameAesKeyForTheAdbPairingNames() {
-        byte[] clientName = "adb pair client\u0000".getBytes(StandardCharsets.UTF_8);
-        byte[] serverName = "adb pair server\u0000".getBytes(StandardCharsets.UTF_8);
+        byte[] clientName = withTerminatingNul("adb pair client");
+        byte[] serverName = withTerminatingNul("adb pair server");
         byte[] password = "123456".getBytes(StandardCharsets.UTF_8);
         Spake2Context alice = new Spake2Context(Spake2Role.Alice, clientName, serverName);
         Spake2Context bob = new Spake2Context(Spake2Role.Bob, serverName, clientName);
@@ -23,5 +23,12 @@ public class AdbSpake2CompatibilityTest {
             alice.destroy();
             bob.destroy();
         }
+    }
+
+    private static byte[] withTerminatingNul(String value) {
+        byte[] text = value.getBytes(StandardCharsets.UTF_8);
+        byte[] result = java.util.Arrays.copyOf(text, text.length + 1);
+        result[result.length - 1] = 0;
+        return result;
     }
 }
