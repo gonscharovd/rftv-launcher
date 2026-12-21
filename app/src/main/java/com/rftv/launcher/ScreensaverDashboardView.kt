@@ -26,6 +26,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
     private lateinit var calendar: LinearLayout
     private var calendarKey = ""
     private val newsVisibleLimit = 6
+    private var newsItemHeightDp = 42
     private lateinit var rates: TextView
     private lateinit var weather: TextView
     private lateinit var newsList: LinearLayout
@@ -55,7 +56,6 @@ internal class ScreensaverDashboardView(private val context: Context) {
     private fun buildScreen() {
         val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(context)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
-        val newsCardHeightDp = (screenHeightDp - 80 - topCardHeightDp).coerceIn(220, 620)
         root = FrameLayout(context).apply {
             setBackground(
                 GradientDrawable(
@@ -162,6 +162,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         newsScroll.addView(newsList)
         newsCard.addView(newsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val newsCardHeightDp = (screenHeightDp - 34 - topCardHeightDp - 18 - 30).coerceAtLeast(220)
+        newsItemHeightDp = ((newsCardHeightDp - 54) / newsVisibleLimit).coerceIn(36, 70)
         content.addView(newsCard, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp)).apply {
             topMargin = dp(18)
         })
@@ -229,7 +230,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
             Color.argb(48, 240, 247, 255),
             18
         )
-        val params = LinearLayout.LayoutParams(-1, dp(36))
+        val params = LinearLayout.LayoutParams(-1, dp(newsItemHeightDp))
         params.bottomMargin = dp(3)
         layoutParams = params
     }
