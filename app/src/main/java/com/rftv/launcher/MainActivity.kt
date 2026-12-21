@@ -43,6 +43,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.FrameLayout
 import java.io.File
@@ -271,6 +272,7 @@ class MainActivity : Activity() {
     private var settingsDetailRefresh: (() -> Unit)? = null
     private var settingsContentColumnView: View? = null
     private var settingsEntryFocusView: View? = null
+    private var settingsDetailFocusListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
     private val settingsNavViews = mutableListOf<View>()
     private var packageReceiverRegistered = false
     private var themeMode = 2 // 0 light, 1 dark, 2 automatic
@@ -546,6 +548,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        clearSettingsViewReferences()
         tvManagerInventoryGeneration++
         settingsDetailRefresh = null
         settingsShellView = null
@@ -3276,13 +3279,6 @@ class MainActivity : Activity() {
             settingsSelectedIndex = selectedIndex
             refreshNavigation()
             detail.removeAllViews()
-            val section = sections[selectedIndex]
-            val label = when (selectedIndex) {
-                0 -> "ВНЕШНИЙ ВИД"
-                1 -> "УПРАВЛЕНИЕ ПРИЛОЖЕНИЯМИ"
-                2 -> "TV MANAGER"
-                else -> "СИСТЕМА И ОБНОВЛЕНИЯ"
-            }
             header.visibility = View.GONE
             when (selectedIndex) {
                 0 -> addWallpaperSettings(detail)
@@ -3395,6 +3391,29 @@ class MainActivity : Activity() {
         shell.scaleY = 0.985f
         root.addView(shell, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        settingsDetailFocusListener?.let { previous ->
+            if (root.viewTreeObserver.isAlive) {
+                root.viewTreeObserver.removeOnGlobalFocusChangeListener(previous)
+            }
+        }
+        val focusScrollListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focused ->
+            if (focused != null && isDescendantOf(focused, detailScroll)) {
+                detailScroll.post {
+                    if (focused.parent == null || !isDescendantOf(focused, detailScroll)) return@post
+                    val rect = Rect(0, 0, focused.width, focused.height)
+                    detailScroll.offsetDescendantRectToMyCoords(focused, rect)
+                    val top = detailScroll.scrollY
+                    val bottom = top + detailScroll.height
+                    when {
+                        rect.top < top + dp(12) -> detailScroll.scrollTo(0, (rect.top - dp(12)).coerceAtLeast(0))
+                        rect.bottom > bottom - dp(12) ->
+                            detailScroll.scrollTo(0, rect.bottom - detailScroll.height + dp(12))
+                    }
+                }
+            }
+        }
+        root.viewTreeObserver.addOnGlobalFocusChangeListener(focusScrollListener)
+        settingsDetailFocusListener = focusScrollListener
         shell.animate()
             .alpha(1f)
             .scaleX(1f)
@@ -3442,6 +3461,12 @@ class MainActivity : Activity() {
         }
     }
     private fun clearSettingsViewReferences() {
+        settingsDetailFocusListener?.let { listener ->
+            if (::root.isInitialized && root.viewTreeObserver.isAlive) {
+                root.viewTreeObserver.removeOnGlobalFocusChangeListener(listener)
+            }
+        }
+        settingsDetailFocusListener = null
         settingsDetailRefresh = null
         settingsShellView = null
         settingsHeaderTextView = null
