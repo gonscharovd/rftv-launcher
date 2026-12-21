@@ -84,7 +84,7 @@ public final class LocalAdbShellBridge {
         if (Build.VERSION.SDK_INT < 30) return connectLegacy();
         try {
             configurePersistentIdentity();
-            Endpoint connect = discover(CONNECT_SERVICE, 8);
+            Endpoint connect = discover(CONNECT_SERVICE, 4);
             if (connect == null) {
                 status = "ADB не подключён. Включи «Отладку по Wi‑Fi» и выполни сопряжение один раз.";
                 return false;
@@ -141,7 +141,7 @@ public final class LocalAdbShellBridge {
         Class<?> adbClass = Class.forName("com.flyfishxu.kadb.Kadb");
         Constructor<?> constructor = adbClass.getConstructor(
                 String.class, int.class, int.class, int.class);
-        Object candidate = constructor.newInstance(host, port, 3500, 7000);
+        Object candidate = constructor.newInstance(host, port, 2000, 4000);
         try {
             Object response = adbClass.getMethod("shell", String.class)
                     .invoke(candidate, "echo RFTV_ADB_READY");
