@@ -81,6 +81,26 @@ public final class LocalAdbShellBridge {
         }
     }
 
+    /** Reconnect after a previous successful pairing without asking for the code again. */
+    public boolean connectPaired() {
+        if (Build.VERSION.SDK_INT < 30) return connectLegacy();
+        try {
+            configurePersistentIdentity();
+            Endpoint connect = discover(CONNECT_SERVICE, 8);
+            if (connect == null) {
+                status = "ADB не подключён. Включи «Отладку по Wi‑Fi» и выполни сопряжение один раз.";
+                return false;
+            }
+            connectTo(connect.host, connect.port);
+            status = "Локальный ADB подключён · сохранённый ключ подтверждён";
+            return true;
+        } catch (Throwable error) {
+            disconnectClient();
+            status = "Локальный ADB пока недоступен. Анализ пакетов и светофор продолжают работать.";
+            return false;
+        }
+    }
+
     /** Android 11+: discover the pairing endpoint, pair with the six-digit code, then connect. */
     public boolean pairAndConnect(String pairingCode) {
         if (Build.VERSION.SDK_INT < 30) {
