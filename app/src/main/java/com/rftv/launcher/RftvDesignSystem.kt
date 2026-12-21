@@ -482,7 +482,8 @@ internal object RftvDesignSystem {
     }
 
     fun searchFieldFill(dark: Boolean): Int =
-        if (dark) 0x30FFFFFF else 0xB8FFFFFF.toInt()
+        if (dark) reduceAlpha(0x30FFFFFF, divisor = 2)
+        else reduceAlpha(0xB8FFFFFF.toInt(), divisor = 2)
 
     fun focusOutlineColor(dark: Boolean): Int = if (dark) ColorTokens.FOCUS_OUTLINE_DARK else ColorTokens.FOCUS_OUTLINE_LIGHT
 
