@@ -16,7 +16,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
+import java.net.Socket;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -69,8 +71,15 @@ public final class LocalAdbShellBridge {
             return false;
         }
         try {
+            // Probe first so a closed OEM port fails immediately without RSA key generation.
+            // A short connect timeout also bounds firmware builds that silently drop loopback SYNs.
+            if (!isLoopbackAdbPortOpen()) {
+                status = "Локальное отключение недоступно на этой прошивке. Анализ пакетов и светофор продолжают работать.";
+                return false;
+            }
             configurePersistentIdentity();
-            connectTo("127.0.0.1", 5555);
+            // Kadb retries a failed connection five times; keep each loopback attempt short.
+            connectTo("127.0.0.1", 5555, 250, 750);
             status = "Локальный ADB подключён · UID shell";
             return true;
         } catch (Throwable error) {
@@ -138,11 +147,24 @@ public final class LocalAdbShellBridge {
         status = "Локальный ADB отключён. Анализ пакетов и светофор доступны.";
     }
 
+    private boolean isLoopbackAdbPortOpen() {
+        try (Socket probe = new Socket()) {
+            probe.connect(new InetSocketAddress("127.0.0.1", 5555), 250);
+            return probe.isConnected();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private void connectTo(String host, int port) throws Exception {
+        connectTo(host, port, 2000, 4000);
+    }
+
+    private void connectTo(String host, int port, int connectTimeoutMs, int socketTimeoutMs) throws Exception {
         Class<?> adbClass = Class.forName("com.flyfishxu.kadb.Kadb");
         Constructor<?> constructor = adbClass.getConstructor(
                 String.class, int.class, int.class, int.class);
-        Object candidate = constructor.newInstance(host, port, 2000, 4000);
+        Object candidate = constructor.newInstance(host, port, connectTimeoutMs, socketTimeoutMs);
         try {
             Object response = adbClass.getMethod("shell", String.class)
                     .invoke(candidate, "echo RFTV_ADB_READY");
