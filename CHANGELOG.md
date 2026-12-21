@@ -1,8 +1,26 @@
 # Changelog
 
-## 0.9.20 — техническая стабилизация (Release candidate)
+## 0.9.21 — UI, управление приложениями и заставка (candidate)
 
-- Candidate versionName `0.9.20`, versionCode `32`; stable v0.9.19/versionCode31 остаётся текущим до прохождения main CI и проверки подписанного APK.
+- Candidate versionName `0.9.21`, versionCode `33`; stable v0.9.20/versionCode32 остаётся текущим до прохождения PR/Main CI, проверки подписанного APK и Publisher.
+- Dock long-press: переместить → убрать из избранного → настройки приложения.
+- All Apps long-press: добавить/убрать избранное → скрыть → настройки приложения.
+- Settings → Applications: отдельная таблица установленных приложений с иконкой, датой установки, размером APK/split APK и шестерёнкой системных настроек; Hidden Apps — только иконки, восстановление через long-press.
+- Убраны дублирующие заголовок/плашка в Appearance, Applications и Settings → TV Manager; «О системе» переименован в «О лаунчере». Внутренняя реализация TV Manager не меняется.
+- Исправлена прокрутка правой области Settings вслед за DPAD-фокусом.
+- Общий коэффициент прозрачности стеклянных поверхностей усилен в обеих темах; заставка стала прозрачнее.
+- Курсы валют: официальный CBR XML primary, JSON mirror fallback; XML parser учитывает Nominal. News pipeline и карточки увеличены до семи заголовков.
+- PR #111; CI pending. No stable APK published for this candidate.
+
+## [0.9.20] — 2026-12-21 — stable Release
+
+- Исправлены lifecycle/OTA/TV Manager issues из PR #110; versionName `0.9.20`, versionCode `32`.
+- PR CI `50704292686`, Main CI `50704930652`, Publisher `50705298768` — SUCCESS.
+- Stable Release [v0.9.20](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.20), package `com.rftv.launcher`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent.
+- APK: 8,023,731 bytes; SHA-256 `56dd4e8c571517090d4f63ca37a1f2a84ae569255dfc709e637539246819d0dc`.
+- Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` unchanged; four Release assets published.
+- Owner confirms v0.9.20 installation; full physical UI/DPAD/screensaver acceptance remains pending.
+
 
 - Исправлена гонка загрузки обоев в ScreensaverActivity: запуск загрузки выполняется после перехода Activity в active/resumed state.
 - Системные клавиши громкости и питания передаются Android в обоих screensaver wrappers; Back/Home остаются единственными клавишами закрытия заставки.
