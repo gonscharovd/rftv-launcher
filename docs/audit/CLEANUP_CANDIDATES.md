@@ -11,7 +11,7 @@
 
 **Исправление в PR #117:** добавлена проверка наличия сохранённой identity, повторное подключение без нового кода, выполнение `id -u` и принятие только UID 0/2000. UID передаётся в контроллер по фактическому результату. Добавлены unit tests для парсера UID. UI callback защищён от завершённой Activity; executor останавливается перед отключением моста.
 
-**Проверка:** изменения на ветке PR #117; CI на финальном SHA должен быть зелёным до merge. Физическое pairing на Android 11+ не подтверждено. На Android 9 ожидается только legacy loopback TCP/5555 при условии, что OEM уже предоставляет такой endpoint; иначе остаётся read-only анализ.
+**Проверка:** PR #117 merged squash; финальный PR CI и Main CI прошли. Release v0.9.24 опубликован. Физическое pairing на Android 11+ не подтверждено. На Android 9 ожидается только legacy loopback TCP/5555 при условии, что OEM уже предоставляет такой endpoint; иначе остаётся read-only анализ.
 
 ### P0.2 — безопасность TV Manager
 
@@ -23,7 +23,7 @@
 - неизвестные зависимости не трактовать как безопасные;
 - Android 9 не считать совместимым с Android 11/13 donor profiles.
 
-PR #117 нельзя считать физически проверенным из-за успешного CI. Его traffic-light, bridge и package-operation flow должны оставаться непроверенными на реальном ТВ до подтверждения пользователя. После аудита добавлены reconnect по сохранённой identity, проверка фактического UID и тесты; текущий head `85c80f5d75822d714524bd2a29bdf364ce01a6b9` ожидает итоговый Android CI.
+PR #117 прошёл автоматические проверки, но не считается физически проверенным. Его traffic-light, bridge и package-operation flow должны оставаться непроверенными на реальном ТВ до подтверждения пользователя. После аудита добавлены reconnect по сохранённой identity, проверка фактического UID и тесты; PR #117 merged; Main CI `50785581553` и Publisher `50786102811` — SUCCESS.
 
 ### P0.3 — потеря двух Sber reference profiles при загрузке новой базы
 
@@ -41,7 +41,7 @@ PR #117 уже переносит метаданные 20 фото в `Wallpaper
 
 ### P1.2 — двойная загрузка 20 фотографий в CI
 
-Android CI скачивает 20 URL в `check_wallpaper_urls.py`, проверяет полный decode через Pillow, а затем Gradle `packageWallpapers` скачивает те же 20 URL ещё раз для APK. Удалять полную проверку нельзя: она проверяет декодирование и размеры. Исправлено в PR #117: Gradle сначала скачивает и упаковывает изображения, затем Python запускается с `--assets-dir` и проверяет те же локальные файлы полным Pillow decode. Прямая network validation сохранена для ручного запуска без аргумента. Таким образом, CI больше не скачивает 20 фото дважды. Итоговый CI на head `85c80f5d75822d714524bd2a29bdf364ce01a6b9` ещё выполняется.
+Android CI скачивает 20 URL в `check_wallpaper_urls.py`, проверяет полный decode через Pillow, а затем Gradle `packageWallpapers` скачивает те же 20 URL ещё раз для APK. Удалять полную проверку нельзя: она проверяет декодирование и размеры. Исправлено в PR #117: Gradle сначала скачивает и упаковывает изображения, затем Python запускается с `--assets-dir` и проверяет те же локальные файлы полным Pillow decode. Прямая network validation сохранена для ручного запуска без аргумента. Таким образом, CI больше не скачивает 20 фото дважды. Финальный PR CI, Main CI и Publisher прошли; Release v0.9.24 опубликован и проверен.
 
 ### P1.3 — повторный поиск в TV Manager reference catalogue
 
@@ -120,7 +120,7 @@ Gradle wrapper в репозитории отсутствует; CI явно с�
 - `stabilization/v0.9.23-polish`
 - `ui/weather-input-visual-audit-v0.9.15`
 
-Остальные проверенные ветки в основном имеют уникальные commits (ahead_by > 0) и diverged history. Их нельзя удалять только по возрасту или названию. PR #15, #117, #118 и текущую рабочую ветку сохранить.
+Остальные проверенные ветки в основном имеют уникальные commits (ahead_by > 0) и diverged history. Их нельзя удалять только по возрасту или названию. PR #15 оставить открытым и не трогать. PR #117, #118 и #120 merged; их ветки технически безопасны к удалению, как и merged revert branch #119.
 
 Инструмент GitHub, доступный в этой сессии, не предоставляет операцию удаления branch ref. Поэтому эти 14 веток классифицированы как safe-to-delete, но не удалены. Не создавать обходной workflow с широкими правами только ради удаления веток.
 
@@ -132,3 +132,22 @@ Gradle wrapper в репозитории отсутствует; CI явно с�
 - `LatestRequestTask` и `LatestTaskSlot`: разные cancellation/resource ownership contracts.
 - `ScreensaverActivity` и `RftvDreamService`: ручной и системный entry points.
 - Существующие resource XML и styles: связи подтверждены.
+
+
+## 9. Итог Release v0.9.24
+
+- PR #117 merged squash в main `d4308014743148d45eb4a421bc9fa29bd3dcba39`.
+- Main CI `50785581553` и Publisher `50786102811` — SUCCESS.
+- Stable Release `v0.9.24`, versionCode `36`, APK `12,311,034` bytes, SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`.
+- Сертификат совпадает с постоянным Release key; APK Signature Scheme v2 verified; native libraries отсутствуют.
+- Физическое тестирование на Sber не выполнялось.
+
+## 10. Финальная классификация веток
+
+К 14 исходным safe-to-delete branches добавились 4 merged branches:
+- `feat/tv-manager-traffic-light` (PR #117);
+- `docs/repository-optimization-plan` (PR #118);
+- `revert/restore-main-after-audit-doc-commit` (PR #119);
+- `chore/repository-optimization-v0.9.24` (PR #120).
+
+Все 18 refs технически безопасны к удалению, поскольку их изменения уже находятся в main. GitHub connector в этой сессии не предоставляет branch-delete operation; refs не удалялись. PR #15 и ветки с уникальными commits сохранены.
