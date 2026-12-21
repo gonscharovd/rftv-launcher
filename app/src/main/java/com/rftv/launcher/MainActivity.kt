@@ -147,7 +147,7 @@ class MainActivity : Activity() {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             if (localAdbShellBridge.isConnected()) {
                 tvManagerShellService = localAdbShellBridge.binderService
-                tvManagerShellUid = 2000
+                tvManagerShellUid = localAdbShellBridge.connectedUid
             } else {
                 val remote = ITvManagerShellService.Stub.asInterface(service)
                 tvManagerShellService = remote
@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         override fun onServiceDisconnected(name: ComponentName?) {
             if (localAdbShellBridge.isConnected()) {
                 tvManagerShellService = localAdbShellBridge.binderService
-                tvManagerShellUid = 2000
+                tvManagerShellUid = localAdbShellBridge.connectedUid
             } else {
                 tvManagerShellService = null
                 tvManagerShellUid = -1
@@ -554,6 +554,7 @@ class MainActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         Shizuku.removeRequestPermissionResultListener(tvManagerShizukuPermissionListener)
         TvManagerShizukuBridge.unbind(this, tvManagerShizukuConnection)
+        tvManagerAdbExecutor.shutdownNow()
         localAdbShellBridge.disconnect()
         tvManagerShellService = null
         if (packageReceiverRegistered) {
@@ -605,7 +606,6 @@ class MainActivity : Activity() {
         otaProgressView = null
         networkExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
-        tvManagerAdbExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -5033,66 +5033,80 @@ class MainActivity : Activity() {
 
     private fun connectTvManagerAdb() {
         if (Build.VERSION.SDK_INT >= 30) {
-            val codeInput = android.widget.EditText(this).apply {
-                hint = "000000"
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER
-                filters = arrayOf(android.text.InputFilter.LengthFilter(6))
-                setSingleLine(true)
-                textSize = sp(24f)
-                gravity = Gravity.CENTER
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
-            }
-            AlertDialog.Builder(this)
-                .setTitle("Сопряжение ADB по Wi‑Fi")
-                .setMessage("Открой на ТВ «Для разработчиков → Отладка по Wi‑Fi → Сопряжение с помощью кода». RFTV автоматически найдёт адрес и порт. Введи шестизначный код с экрана ТВ.")
-                .setView(codeInput)
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton("Сопрячь", null)
-                .create().also { dialog ->
-                    dialog.setOnShowListener {
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                            val code = codeInput.text?.toString().orEmpty()
-                            if (!code.matches(Regex("[0-9]{6}"))) {
-                                codeInput.error = "Нужно ровно 6 цифр"
-                                return@setOnClickListener
-                            }
-                            dialog.dismiss()
-                            tvManagerAdbExecutor.execute {
-                                val ready = localAdbShellBridge.pairAndConnect(code)
-                                runOnUiThread {
-                                    if (ready) {
-                                        tvManagerShellService = localAdbShellBridge.binderService
-                                        tvManagerShellUid = 2000
-                                    } else {
-                                        tvManagerShellService = null
-                                        tvManagerShellUid = -1
-                                    }
-                                    Toast.makeText(this, localAdbShellBridge.status,
-                                        Toast.LENGTH_LONG).show()
-                                    refreshTvManagerScreen()
-                                }
-                            }
+            if (localAdbShellBridge.hasPersistentIdentity()) {
+                // Reuse the saved host identity first; request a new pairing code only if
+                // the previous trust relationship is no longer available.
+                tvManagerAdbExecutor.execute {
+                    val ready = localAdbShellBridge.connectPaired()
+                    runOnUiThread {
+                        completeTvManagerAdbConnection(ready)
+                        if (!ready && !activityDestroyed && !isFinishing && !isDestroyed) {
+                            showTvManagerAdbPairingDialog()
                         }
                     }
-                    dialog.show()
                 }
-        } else {
-            tvManagerAdbExecutor.execute {
-                val ready = localAdbShellBridge.connectLegacy()
-                runOnUiThread {
-                    if (ready) {
-                        tvManagerShellService = localAdbShellBridge.binderService
-                        tvManagerShellUid = 2000
-                    } else {
-                        tvManagerShellService = null
-                        tvManagerShellUid = -1
-                    }
-                    Toast.makeText(this, localAdbShellBridge.status, Toast.LENGTH_LONG).show()
-                    refreshTvManagerScreen()
-                }
+            } else {
+                showTvManagerAdbPairingDialog()
             }
+            return
         }
+
+        tvManagerAdbExecutor.execute {
+            val ready = localAdbShellBridge.connectLegacy()
+            runOnUiThread { completeTvManagerAdbConnection(ready) }
+        }
+    }
+
+    private fun showTvManagerAdbPairingDialog() {
+        val codeInput = android.widget.EditText(this).apply {
+            hint = "000000"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+            setSingleLine(true)
+            textSize = sp(24f)
+            gravity = Gravity.CENTER
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+            setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Сопряжение ADB по Wi‑Fi")
+            .setMessage("Открой на ТВ «Для разработчиков → Отладка по Wi‑Fi → Сопряжение с помощью кода». RFTV автоматически найдёт адрес и порт. Введи шестизначный код с экрана ТВ.")
+            .setView(codeInput)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Сопрячь", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val code = codeInput.text?.toString().orEmpty()
+                        if (!code.matches(Regex("[0-9]{6}"))) {
+                            codeInput.error = "Нужно ровно 6 цифр"
+                            return@setOnClickListener
+                        }
+                        dialog.dismiss()
+                        tvManagerAdbExecutor.execute {
+                            val ready = localAdbShellBridge.pairAndConnect(code)
+                            runOnUiThread { completeTvManagerAdbConnection(ready) }
+                        }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun completeTvManagerAdbConnection(ready: Boolean) {
+        if (activityDestroyed || isFinishing || isDestroyed) {
+            if (ready) localAdbShellBridge.disconnect()
+            return
+        }
+        if (ready) {
+            tvManagerShellService = localAdbShellBridge.binderService
+            tvManagerShellUid = localAdbShellBridge.connectedUid
+        } else {
+            tvManagerShellService = null
+            tvManagerShellUid = -1
+        }
+        Toast.makeText(this, localAdbShellBridge.status, Toast.LENGTH_LONG).show()
+        refreshTvManagerScreen()
     }
 
     private fun bindTvManagerShizukuService() {
@@ -5133,7 +5147,7 @@ class MainActivity : Activity() {
                 if (adbDebuggingEnabled) "ADB Debugging включён" else "ADB Debugging выключен",
                 "Это только системный индикатор отладки. RFTV не изменяет этот параметр."))
             body.addView(infoCard("ЛОКАЛЬНЫЙ ADB RFTV",
-                if (adbConnected) "Подключён · UID shell" else "Не подключён",
+                if (adbConnected) "Подключён · UID ${localAdbShellBridge.connectedUid}" else "Не подключён",
                 localAdbShellBridge.status))
             body.addView(glassButton(
                 if (adbConnected) "Переподключить ADB" else "Подключить локальный ADB"
