@@ -540,7 +540,8 @@ internal object RftvDesignSystem {
         strokeWidthDp: Int = 1
     ): LayerDrawable {
         val translucentColors = IntArray(colors.size) { index -> reduceAlpha(colors[index]) }
-        val base = gradientSurface(context, translucentColors, radiusDp, strokeColor, strokeWidthDp)
+        val translucentStroke = reduceAlpha(strokeColor, divisor = 2)
+        val base = gradientSurface(context, translucentColors, radiusDp, translucentStroke, strokeWidthDp)
         if (colors.none { (it ushr 24 and 0xFF) > 0 }) {
             return LayerDrawable(arrayOf(base))
         }
