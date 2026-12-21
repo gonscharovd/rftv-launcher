@@ -5504,12 +5504,12 @@ class MainActivity : Activity() {
             val disabledRead = try {
                 val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
-                val unknownCount = apps.count { isPackageDisabled(it.packageName, it.enabled) == null }
-                val disabledApps = apps.filter { isPackageDisabled(it.packageName, it.enabled) == true }
-                    .map { app ->
-                        val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
-                        app to label
-                    }
+                val states = apps.map { app -> app to isPackageDisabled(app.packageName, app.enabled) }
+                val unknownCount = states.count { it.second == null }
+                val disabledApps = states.filter { it.second == true }.map { (app, _) ->
+                    val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
+                    app to label
+                }
                 Triple(disabledApps, unknownCount, null)
             } catch (error: Exception) {
                 Triple(emptyList<Pair<ApplicationInfo, String>>(), 0, error)
