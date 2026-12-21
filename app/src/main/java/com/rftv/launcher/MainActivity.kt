@@ -4034,9 +4034,10 @@ class MainActivity : Activity() {
                         })
                         loadCatalogIcon(app.packageName, icon)
                     }
-                    if (focusPackage != null) {
+                    val targetFocusPackage = focusPackage ?: apps.firstOrNull()?.packageName
+                    if (targetFocusPackage != null) {
                         body.post {
-                            body.findViewWithTag<View>(focusPackage)?.requestFocus()
+                            body.findViewWithTag<View>(targetFocusPackage)?.requestFocus()
                         }
                     }
                 }
