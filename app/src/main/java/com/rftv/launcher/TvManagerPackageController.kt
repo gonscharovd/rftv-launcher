@@ -56,6 +56,7 @@ internal class TvManagerPackageController(
         val isSystemApp: Boolean,
         val isSuspended: Boolean,
         val isProtected: Boolean,
+        val trafficLight: PackageTrafficLightPolicy.Status,
         val profileMatched: Boolean,
         val verifiedOptional: Boolean,
         val profileNote: String?,
@@ -164,6 +165,47 @@ internal class TvManagerPackageController(
         val profileEntry = profileEntries[packageName]
         val exactProfile = profileEntry != null
         val protected = isHardProtected(packageName)
+        val packageInfo = try {
+            packageManager.getPackageInfo(packageName, 0)
+        } catch (_: Exception) {
+            return null
+        }
+        val referenceEntryExists = TvManagerProfiles.all.any { profile ->
+            profile.packages.any { it.packageId == packageName }
+        }
+        val trafficLight = PackageTrafficLightPolicy.classify(
+            PackageTrafficLightPolicy.Facts(
+                isRftv = packageName == appContext.packageName,
+                isHomeLauncher = packageName in (dynamicProtectedPackages ?: emptySet()),
+                isSystemUi = packageName.equals("com.android.systemui", true),
+                isSettings = packageName.equals("com.android.settings", true),
+                isPackageInstallerOrManager = packageName in setOf(
+                    "com.android.packageinstaller", "com.google.android.packageinstaller",
+                    "com.android.permissioncontroller", "com.android.packageinstaller"
+                ),
+                isNetworkOrConnectivity = packageName.contains("wifi", true) ||
+                    packageName.contains("connectivity", true) ||
+                    packageName.contains("networkstack", true),
+                isBluetooth = packageName.contains("bluetooth", true),
+                isRemoteOrInput = packageName.contains("remote", true) ||
+                    packageName.contains("input", true) ||
+                    packageName.contains("irservice", true),
+                isInputMethod = packageName.contains("ime", true) ||
+                    packageName in (dynamicProtectedPackages ?: emptySet()),
+                providesTvInputService = tvInputServicePackages?.contains(packageName) ?: true,
+                sharedUserId = packageInfo.sharedUserId,
+                isPersistent = app.flags and ApplicationInfo.FLAG_PERSISTENT != 0,
+                isActiveScreensaver = packageName in (dynamicProtectedPackages ?: emptySet()),
+                isCriticalOemOrSoc = protected,
+                hardProtectedByPlatformPolicy = protected,
+                exactProfileMatched = exactProfile,
+                verifiedOptional = profileEntry?.verifiedOptional == true,
+                confidenceHigh = profileEntry?.confidenceHigh == true,
+                dependenciesVerified = profileEntry?.dependenciesVerified == true,
+                knownOnOtherModels = referenceEntryExists && !exactProfile,
+                isSystemPackage = app.flags and ApplicationInfo.FLAG_SYSTEM != 0
+            )
+        )
         val uid = serviceUidProvider()
         val accessMode = when (uid) {
             0 -> PackageOperationPolicy.AccessMode.SHIZUKU_ROOT
@@ -224,6 +266,7 @@ internal class TvManagerPackageController(
             isSystemApp = app.flags and ApplicationInfo.FLAG_SYSTEM != 0,
             isSuspended = suspended,
             isProtected = protected,
+            trafficLight = trafficLight,
             profileMatched = exactProfile,
             verifiedOptional = profileEntry?.verifiedOptional == true,
             profileNote = profileEntry?.note,
@@ -249,7 +292,7 @@ internal class TvManagerPackageController(
         return profileEntries.values
             .filter { it.verifiedOptional && it.confidenceHigh && it.dependenciesVerified }
             .mapNotNull { preview(it.packageId, PackageOperationPolicy.Mode.AUTOMATIC) }
-            .filter { it.decision.allowed }
+            .filter { it.trafficLight == PackageTrafficLightPolicy.Status.GREEN && it.decision.allowed }
     }
 
     /** Applies a fully previewed automatic batch; any failure rolls back in reverse order. */

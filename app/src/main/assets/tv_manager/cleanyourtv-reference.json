@@ -1,0 +1,572 @@
+{
+  "schemaVersion": 1,
+  "source": "https://github.com/Gathin23/cleanyourtv",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Gathin",
+  "importedAt": "2026-12-21",
+  "safetyNote": "Reference-only observations. No package is marked safe by this imported dataset. Exact device/firmware validation and explicit dependency review are required before GREEN.",
+  "profiles": [
+    {
+      "id": "sber-at30a6",
+      "title": "Sber Salute TV 43″ · CVTE / Amlogic T962D4",
+      "board": [
+        "TP.T962D4.PC756"
+      ],
+      "device": [
+        "at30a6"
+      ],
+      "sdk": 33,
+      "android": "StarOS 1.101 · Android 13",
+      "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/sber-salute-tv-at30a6",
+      "notes": "Профиль проверен автором CleanYourTV на конкретной плате и прошивке. 26 пакетов в списке; отключение, не удаление. Службу ru.sberdevices.services и системные компоненты оставляют включёнными.",
+      "packages": [
+        {
+          "packageName": "ru.sberdevices.music",
+          "label": "Zvuk / музыка",
+          "group": "Контент",
+          "description": "Обновление приложения может продолжать занимать место в /data.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starlivetv",
+          "label": "StarLiveTv",
+          "group": "Контент",
+          "description": "Онлайн-каналы Sber.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.startube",
+          "label": "Startube",
+          "group": "Контент",
+          "description": "Обёртка YouTube от Sber; может переустанавливаться службой платформы.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.videos",
+          "label": "Видео",
+          "group": "Контент",
+          "description": "Каталог видео.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.sberplay",
+          "label": "SberPlay",
+          "group": "Контент",
+          "description": "Игры Sber.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.subscriptions",
+          "label": "SberPrime",
+          "group": "Контент",
+          "description": "Подписки; платформа может вернуть пакет.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starkidsroom.prod",
+          "label": "Детская комната",
+          "group": "Контент",
+          "description": "Детский раздел.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.parentcontrol",
+          "label": "Родительский контроль",
+          "group": "Контент",
+          "description": "Отключение лишает функций родительского контроля.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starprofile",
+          "label": "Профили",
+          "group": "Контент",
+          "description": "Управление профилями пользователей.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.smarthome.promo",
+          "label": "Промо умного дома",
+          "group": "Контент",
+          "description": "Промо-компонент.",
+          "risk": "Низкий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "com.salute.star",
+          "label": "Умный дом",
+          "group": "Контент",
+          "description": "Приложение умного дома.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starbrowser",
+          "label": "Браузер Salute",
+          "group": "Контент",
+          "description": "Браузер.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starmarket",
+          "label": "Магазин приложений Sber",
+          "group": "Магазин",
+          "description": "Нужен для установки и обновления приложений Sber.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.tv",
+          "label": "Настройка провайдеров",
+          "group": "ТВ-функции",
+          "description": "В профиле HDMI продолжал работать, но ТВ-гид Sber может зависеть от пакета.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starscreensaver",
+          "label": "Заставка Sber",
+          "group": "Экран ожидания",
+          "description": "Перед отключением нужно назначить другую DreamService.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.survey",
+          "label": "Опросы",
+          "group": "Служебное",
+          "description": "Опросы.",
+          "risk": "Низкий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.openbeta",
+          "label": "Open Beta",
+          "group": "Служебное",
+          "description": "Программа бета-тестирования.",
+          "risk": "Низкий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.bugreporter",
+          "label": "Отчёты об ошибках",
+          "group": "Служебное",
+          "description": "Отправка диагностических отчётов.",
+          "risk": "Низкий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starcleaner",
+          "label": "StarCleaner",
+          "group": "Служебное",
+          "description": "Штатный экран очистки памяти.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.rcfupdater",
+          "label": "Обновление пульта",
+          "group": "Пульт",
+          "description": "В профиле пульт продолжал работать, но обновление прошивки пульта отключается.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.gamepad.service",
+          "label": "Служба геймпада",
+          "group": "Периферия",
+          "description": "Служба игрового контроллера.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.huaweicast",
+          "label": "Huawei Cast",
+          "group": "Трансляция",
+          "description": "Приём трансляций Huawei.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "com.maxhub.screenshare.server.tv",
+          "label": "MHshare",
+          "group": "Трансляция",
+          "description": "Приём трансляций MAXHUB.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "com.screenshare.platform",
+          "label": "ScreenShare",
+          "group": "Трансляция",
+          "description": "Платформа приёма трансляций.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "com.cvte.dssshare.dlna",
+          "label": "DLNA renderer",
+          "group": "Трансляция",
+          "description": "DLNA-приёмник; в тесте это обычное приложение.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starlauncher",
+          "label": "Штатный лаунчер Sber",
+          "group": "Оболочка",
+          "description": "В примере его отключали только после передачи роли Home новому лаунчеру. Не отключать вслепую.",
+          "risk": "Критический",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        }
+      ]
+    },
+    {
+      "id": "sber-pb766",
+      "title": "Sber Salute TV 32″ · CVTE / MediaTek MT9256",
+      "board": [
+        "TPD.MT9216.PB766"
+      ],
+      "device": [
+        "MD_CVTE_OVERSEA_MT9256_11_0_1GB_STARKOS"
+      ],
+      "sdk": 30,
+      "android": "StarOS 1.103 · Android 11",
+      "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/sber-salute-tv-pb766",
+      "notes": "Другой профиль Sber на MediaTek. 27 пакетов в списке. Штатный лаунчер в тесте оставляли включённым; несколько приложений платформа повторно включала после перезагрузки.",
+      "packages": [
+        {
+          "packageName": "ru.sberdevices.survey",
+          "label": "Опросы",
+          "group": "Служебное",
+          "description": "Опросы.",
+          "risk": "Низкий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.bugreporter",
+          "label": "Отчёты об ошибках",
+          "group": "Служебное",
+          "description": "Диагностика.",
+          "risk": "Низкий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starcleaner",
+          "label": "StarCleaner",
+          "group": "Служебное",
+          "description": "Штатный экран очистки памяти.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.rcfupdater",
+          "label": "Обновление пульта",
+          "group": "Пульт",
+          "description": "Пакет мог повторно включаться после перезагрузки.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starprofile",
+          "label": "Профили",
+          "group": "Контент",
+          "description": "Профили пользователей.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.openbeta",
+          "label": "Open Beta",
+          "group": "Служебное",
+          "description": "Программа бета-тестирования.",
+          "risk": "Низкий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.tv",
+          "label": "Настройка провайдеров",
+          "group": "ТВ-функции",
+          "description": "В тесте HDMI оставался доступен.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starscreensaver",
+          "label": "Заставка Sber",
+          "group": "Экран ожидания",
+          "description": "Сначала назначить альтернативную заставку.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.music",
+          "label": "Zvuk / музыка",
+          "group": "Контент",
+          "description": "Музыкальное приложение.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.videos",
+          "label": "Видео",
+          "group": "Контент",
+          "description": "Каталог видео.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starlivetv",
+          "label": "StarLiveTv",
+          "group": "Контент",
+          "description": "Онлайн-каналы.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.sberplay",
+          "label": "SberPlay",
+          "group": "Контент",
+          "description": "Игры.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.subscriptions",
+          "label": "SberPrime",
+          "group": "Контент",
+          "description": "Платформа могла повторно включить пакет.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starbrowser",
+          "label": "Браузер Salute",
+          "group": "Контент",
+          "description": "Браузер.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.starkidsroom.prod",
+          "label": "Детская комната",
+          "group": "Контент",
+          "description": "Детский раздел.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.parentcontrol",
+          "label": "Родительский контроль",
+          "group": "Контент",
+          "description": "Отключение лишает функций родительского контроля.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.sberdevices.smarthome.promo",
+          "label": "Промо умного дома",
+          "group": "Контент",
+          "description": "Промо-компонент.",
+          "risk": "Низкий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "com.salute.star",
+          "label": "Умный дом",
+          "group": "Контент",
+          "description": "Приложение умного дома.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "com.mediatek.androidbox",
+          "label": "WFDSinkTest / Miracast",
+          "group": "Трансляция",
+          "description": "Приёмник Miracast.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.more.play",
+          "label": "Okko",
+          "group": "Видео",
+          "description": "В тесте пакет повторно устанавливался платформой.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.mts.mtstv",
+          "label": "KION",
+          "group": "Видео",
+          "description": "Онлайн-кинотеатр.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.ivi.client",
+          "label": "Иви",
+          "group": "Видео",
+          "description": "Онлайн-кинотеатр.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "com.vgtrk.smotrim",
+          "label": "Смотрим",
+          "group": "Видео",
+          "description": "Онлайн-видео.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "ru.tv1.android.tv",
+          "label": "Первый канал",
+          "group": "Видео",
+          "description": "Приложение телеканала.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "tv.lfstrm.smotreshka_stb",
+          "label": "Смотрёшка",
+          "group": "Видео",
+          "description": "ТВ-сервис.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "com.yandex.browser.tv",
+          "label": "Яндекс Браузер",
+          "group": "Контент",
+          "description": "Браузер.",
+          "risk": "Средний",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        },
+        {
+          "packageName": "org.videolan.vlc",
+          "label": "VLC",
+          "group": "Медиа",
+          "description": "Встроенный видеоплеер; USB-видео в тесте продолжало работать через другой системный плеер.",
+          "risk": "Высокий",
+          "verifiedOptional": false,
+          "confidenceHigh": false,
+          "dependenciesVerified": false
+        }
+      ]
+    }
+  ]
+}
