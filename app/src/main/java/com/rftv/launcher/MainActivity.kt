@@ -4534,40 +4534,19 @@ class MainActivity : Activity() {
 
     private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int, unknownStates: Int, integrityOk: Boolean) {
         showPanel("TV Manager") { body ->
-            if (!integrityOk) {
-                body.addView(infoCard(
-                    "ЖУРНАЛ НЕДОСТУПЕН",
-                    "Операции TV Manager заблокированы",
-                    "Не удалось проверить сохранённые состояния или журнал. Данные не считаются пустыми; новые изменения и восстановление недоступны."
-                ))
-            }
-            body.addView(infoCard(
-                "ЦЕНТР УПРАВЛЕНИЯ ТВ",
-                "${Build.MANUFACTURER} ${Build.MODEL}",
-                "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\nУстановлено пакетов: ${apps.size} · отключено: $disabled · неизвестно: $unknownStates"
-            ))
-            body.addView(controlTile("Данные по ТВ", "Характеристики устройства и установленные пакеты") {
-                navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() }
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("Очистка ТВ", "Подбор профиля и безопасный предварительный анализ") {
-                navigateToNestedPanel({ showTvManager() }) { showTvCleanup() }
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("Отключённые пакеты", "Состояние и доступность восстановления") {
-                navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() }
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("Журнал операций", "История действий TV Manager") {
-                navigateToNestedPanel({ showTvManager() }) { showTvOperationLog() }
-            }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
-            body.addView(infoCard(
-                "РЕЖИМ БЕЗОПАСНОСТИ",
-                if (!integrityOk) "Диагностика доступна · операции заблокированы: журнал недоступен"
-                else if (tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000))
-                    "Диагностика доступна · ручные операции доступны через Shizuku"
-                else "Диагностика доступна · изменение пакетов заблокировано",
-                "Автоматический режим включается только при точном профиле и явно проверенных пакетах. Ручной режим требует отдельного подтверждения каждого изменения. Защищённые компоненты недоступны для переключения."
-            ))
-            body.addView(glassButton("Назад") { navigateBack() },
-                LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
+            val screen = TvManagerScreen(
+                context = this,
+                darkTheme = isDarkTheme(),
+                deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
+                deviceSummary = "Установлено пакетов: ${apps.size} · отключено: $disabled · неизвестно: $unknownStates",
+                shizukuConnected = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000),
+                storeIntegrityVerified = integrityOk,
+                onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
+                onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
+                onDisabled = { navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() } },
+                onBack = { navigateBack() }
+            ).build()
+            body.addView(screen, LinearLayout.LayoutParams(-1, -1))
         }
     }
 
