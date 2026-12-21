@@ -169,3 +169,25 @@ val packageWallpapers by tasks.registering {
 tasks.named("preBuild").configure {
     dependsOn(packageWallpapers)
 }
+
+// Keep the launcher ABI-independent: the embedded ADB transport must not add native .so files.
+val verifyDebugApkHasNoNativeLibraries by tasks.registering {
+    doLast {
+        val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk").get().asFile
+        check(apk.isFile) { "Debug APK was not produced: $apk" }
+        java.util.zip.ZipFile(apk).use { archive ->
+            val nativeLibraries = archive.entries().asSequence()
+                .map { it.name }
+                .filter { it.startsWith("lib/") && it.endsWith(".so") }
+                .toList()
+            check(nativeLibraries.isEmpty()) {
+                "Unexpected native libraries in ABI-independent APK: ${nativeLibraries.joinToString()}"
+            }
+        }
+    }
+}
+
+tasks.named("assembleDebug").configure {
+    finalizedBy(verifyDebugApkHasNoNativeLibraries)
+}
+
