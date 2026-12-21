@@ -4238,27 +4238,11 @@ class MainActivity : Activity() {
         }
         body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
 
-        body.addView(sectionLabel("ДНЕВНЫЕ ОБОИ · ${wallpaperLight + 1}/${lightWallpapers.size} · ${lightCarouselEnabledWallpapers.size} в карусели"))
+        body.addView(sectionLabel("СВЕТЛЫЕ ОБОИ"))
         body.addView(wallpaperPicker(false))
-        body.addView(glassButton(if (lightCarousel) "Дневная карусель: ВКЛ" else "Дневная карусель: ВЫКЛ") {
-            lightCarousel = !lightCarousel
-            prefs.edit().putBoolean("wallpaper_light_carousel", lightCarousel).apply()
-            handler.removeCallbacks(carouselTask)
-            handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
-            settingsReturnFocusTag = "wallpaper-light-carousel"
-            refreshSettingsDetail()
-        }.apply { tag = "wallpaper-light-carousel" }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
-        body.addView(sectionLabel("НОЧНЫЕ ОБОИ · ${wallpaperDark + 1}/${darkWallpapers.size} · ${darkCarouselEnabledWallpapers.size} в карусели"))
+        body.addView(sectionLabel("ТЁМНЫЕ ОБОИ"))
         body.addView(wallpaperPicker(true))
-        body.addView(glassButton(if (darkCarousel) "Ночная карусель: ВКЛ" else "Ночная карусель: ВЫКЛ") {
-            darkCarousel = !darkCarousel
-            prefs.edit().putBoolean("wallpaper_dark_carousel", darkCarousel).apply()
-            handler.removeCallbacks(carouselTask)
-            handler.postDelayed(carouselTask, carouselIntervalMinutes * 60_000L)
-            settingsReturnFocusTag = "wallpaper-dark-carousel"
-            refreshSettingsDetail()
-        }.apply { tag = "wallpaper-dark-carousel" }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
 
         body.addView(sectionLabel("ИНТЕРВАЛ СМЕНЫ ОБОЕВ"))
         val intervalRow = LinearLayout(this).apply {
@@ -4407,36 +4391,9 @@ class MainActivity : Activity() {
         body.addView(screensaverIntervals, LinearLayout.LayoutParams(-1, dp(54)))
     }
 
-    private fun toggleWallpaperCarouselItem(dark: Boolean, index: Int) {
-        val current = if (dark) darkCarouselEnabledWallpapers else lightCarouselEnabledWallpapers
-        val updated = WallpaperCarouselPolicy.toggleEnabled(current, index, if (dark) darkWallpapers.size else lightWallpapers.size)
-        if (dark) {
-            darkCarouselEnabledWallpapers = updated.toMutableSet()
-            prefs.edit().putStringSet("wallpaper_dark_carousel_items", updated.map { it.toString() }.toMutableSet()).apply()
-            if (wallpaperDark !in updated) {
-                wallpaperDark = WallpaperCarouselPolicy.nextEnabledIndex(wallpaperDark, updated, darkWallpapers.size)
-                prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
-            }
-        } else {
-            lightCarouselEnabledWallpapers = updated.toMutableSet()
-            prefs.edit().putStringSet("wallpaper_light_carousel_items", updated.map { it.toString() }.toMutableSet()).apply()
-            if (wallpaperLight !in updated) {
-                wallpaperLight = WallpaperCarouselPolicy.nextEnabledIndex(wallpaperLight, updated, lightWallpapers.size)
-                prefs.edit().putInt("wallpaper_light", wallpaperLight).apply()
-            }
-        }
-        lastAppliedWallpaperKey = null
-        applyWallpaper()
-        settingsDetailScrollY = settingsContentColumnView
-            ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
-        settingsReturnFocusTag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
-        refreshSettingsDetail()
-    }
-
     private fun wallpaperPicker(dark: Boolean): HorizontalScrollView {
         val palettes = if (dark) darkWallpapers else lightWallpapers
         val selected = if (dark) wallpaperDark else wallpaperLight
-        val enabled = if (dark) darkCarouselEnabledWallpapers else lightCarouselEnabledWallpapers
         val picker = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -4449,78 +4406,19 @@ class MainActivity : Activity() {
             clipChildren = false
         }
         palettes.forEachIndexed { index, colors ->
+            val selectedWallpaper = index == selected
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
-                tag = "wallpaper-carousel-${if (dark) "dark" else "light"}-$index"
-                contentDescription = "Обои ${index + 1}. OK — включить или исключить из карусели"
-                setPadding(dp(5), dp(5), dp(5), dp(5))
-                background = optionSurface(false, index == selected, RftvDesignSystem.Radius.CARD)
-                setOnFocusChangeListener { view, focused ->
-                    view.background = optionSurface(focused, index == selected, RftvDesignSystem.Radius.CARD)
-                }
-                setOnClickListener { toggleWallpaperCarouselItem(dark, index) }
-            }
-            val isEnabled = index in enabled
-            val previewFrame = FrameLayout(this).apply {
-                isFocusable = false
-                isClickable = true
-                setOnClickListener { toggleWallpaperCarouselItem(dark, index) }
-            }
-            val preview = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(colors[0], colors[1], colors[2])
-                ).apply { cornerRadius = dp(10).toFloat() }
-                isFocusable = false
-            }
-            loadPhoto(index, dark, preview, thumbnail = true)
-            previewFrame.addView(preview, FrameLayout.LayoutParams(-1, -1))
-            val indicatorColor = if (isDarkTheme()) Color.WHITE else 0xFF263747.toInt()
-            val indicator = FrameLayout(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0x66000000)
-                    setStroke(dp(2), indicatorColor)
-                }
-                isFocusable = false
-                isClickable = false
-            }
-            if (isEnabled) {
-                indicator.addView(View(this).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(indicatorColor)
-                    }
-                }, FrameLayout.LayoutParams(dp(7), dp(7), Gravity.CENTER))
-            }
-            previewFrame.addView(indicator, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(6)
-                rightMargin = dp(6)
-            })
-            item.addView(previewFrame, LinearLayout.LayoutParams(dp(116), dp(66)))
-            val selectLabel = TextView(this).apply {
-                text = if (index == selected) "Текущие обои" else "Выбрать обои ${index + 1}"
-                textSize = sp(RftvDesignSystem.Size.WALLPAPER_INDEX_SP)
-                gravity = Gravity.CENTER
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                maxLines = 1
-                setPadding(0, dp(4), 0, dp(2))
                 tag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
-                isFocusable = true
-                isFocusableInTouchMode = true
-                isClickable = true
-                background = RftvDesignSystem.interactiveSurface(
-                    this@MainActivity, false, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                )
+                contentDescription = "Обои ${index + 1}${if (selectedWallpaper) ", выбраны" else ""}. OK — выбрать"
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                background = optionSurface(false, selectedWallpaper, RftvDesignSystem.Radius.CARD)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = RftvDesignSystem.interactiveSurface(
-                        this@MainActivity, focused, RftvDesignSystem.Radius.BUTTON, isDarkTheme()
-                    )
+                    view.background = optionSurface(focused, index == (if (dark) wallpaperDark else wallpaperLight), RftvDesignSystem.Radius.CARD)
                 }
                 setOnClickListener {
                     if (dark) {
@@ -4538,8 +4436,44 @@ class MainActivity : Activity() {
                     refreshSettingsDetail()
                 }
             }
-            item.addView(selectLabel, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
-            row.addView(item, LinearLayout.LayoutParams(dp(138), dp(120)).apply {
+            val previewFrame = FrameLayout(this).apply {
+                isFocusable = false
+                isClickable = false
+            }
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(colors[0], colors[1], colors[2])
+                ).apply { cornerRadius = dp(10).toFloat() }
+                isFocusable = false
+            }
+            loadPhoto(index, dark, preview, thumbnail = true)
+            previewFrame.addView(preview, FrameLayout.LayoutParams(-1, -1))
+            val indicatorColor = if (isDarkTheme()) Color.WHITE else 0xFF263747.toInt()
+            val indicator = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0x99000000)
+                    setStroke(dp(2), indicatorColor)
+                }
+                isFocusable = false
+                isClickable = false
+            }
+            if (selectedWallpaper) {
+                indicator.addView(View(this).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(indicatorColor)
+                    }
+                }, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.CENTER))
+            }
+            previewFrame.addView(indicator, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(6)
+                rightMargin = dp(6)
+            })
+            item.addView(previewFrame, LinearLayout.LayoutParams(dp(116), dp(66)))
+            row.addView(item, LinearLayout.LayoutParams(dp(126), dp(78)).apply {
                 rightMargin = dp(8)
             })
         }
