@@ -12,7 +12,7 @@ class SettingsNavigationSpecTest {
 
     @Test
     fun missingFutureIconUsesSafeFallbackInsteadOfThrowing() {
-        assertEquals("info", SettingsNavigationSpec.iconFor(6))
+        assertEquals("info", SettingsNavigationSpec.iconFor(5))
     }
 
     @Test
