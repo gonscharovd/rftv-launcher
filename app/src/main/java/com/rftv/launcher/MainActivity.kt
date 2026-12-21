@@ -829,7 +829,10 @@ class MainActivity : Activity() {
         val nextIndex = SettingsFocusNavigationPolicy.nearestIndex(currentIndex, bounds, direction)
             ?: return false
         val target = targets.getOrNull(nextIndex) ?: return false
-        if (!target.requestFocus()) return false
+
+        // Reveal an off-screen control before requesting focus. On some Android TV
+        // builds requestFocus() on a clipped descendant fails or leaves the detail
+        // ScrollView at its previous position, making lower settings unreachable.
         var scroll: ScrollView? = null
         var ancestor: View? = target
         while (ancestor != null) {
@@ -839,13 +842,19 @@ class MainActivity : Activity() {
         if (scroll != null) {
             val rect = Rect(0, 0, target.width, target.height)
             scroll.offsetDescendantRectToMyCoords(target, rect)
-            val visibleTop = scroll.scrollY
-            val visibleBottom = visibleTop + scroll.height
+            val visibleTop = scroll.scrollY + dp(12)
+            val visibleBottom = scroll.scrollY + scroll.height - dp(12)
             when {
-                rect.top < visibleTop -> scroll.scrollTo(0, rect.top.coerceAtLeast(0))
-                rect.bottom > visibleBottom -> scroll.scrollTo(0, (rect.bottom - scroll.height).coerceAtLeast(0))
+                rect.top < visibleTop -> scroll.scrollTo(0, (rect.top - dp(12)).coerceAtLeast(0))
+                rect.bottom > visibleBottom ->
+                    scroll.scrollTo(0, (rect.bottom - scroll.height + dp(12)).coerceAtLeast(0))
             }
-        } else {
+        }
+        if (!target.requestFocus()) {
+            target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
+            return false
+        }
+        if (scroll == null) {
             target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
         }
         return true
