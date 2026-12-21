@@ -21,7 +21,8 @@ internal object CleanYourTvReferenceDatabase {
         val packages: List<PackageReference>
     )
 
-    fun load(context: Context): List<ProfileReference> = try {
+    fun load(context: Context): List<ProfileReference> {
+        return try {
         val raw = context.applicationContext.assets.open("tv_manager/cleanyourtv-reference.json")
             .bufferedReader(Charsets.UTF_8).use { it.readText() }
         val root = JSONObject(raw)
@@ -57,8 +58,9 @@ internal object CleanYourTvReferenceDatabase {
                 ))
             }
         }
-    } catch (_: Exception) {
-        emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")

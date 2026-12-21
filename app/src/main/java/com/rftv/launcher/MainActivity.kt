@@ -5165,7 +5165,7 @@ class MainActivity : Activity() {
                     }
                 }
                 if (candidates.isNotEmpty() && channelReady) {
-                    resultContainer.addView(glassButton("Подтвердить и запустить очистку") {
+                    resultContainer.addView(glassButton("Отключить безопасные пакеты") {
                         val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
                         AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                             .setTitle("Запустить автоматическую очистку?")
@@ -5237,6 +5237,8 @@ class MainActivity : Activity() {
             var rows: List<PackageRow> = emptyList()
             var inventoryLoaded = false
             var scanError: String? = null
+
+            var selectedTrafficFilter = "Все"
 
             fun render(query: String) {
                 list.removeAllViews()
@@ -5352,7 +5354,8 @@ class MainActivity : Activity() {
                             val observedOn = preview?.referenceModels?.takeIf { it.isNotEmpty() }
                                 ?.joinToString() ?: "Неизвестный пакет: нет подтверждённых наблюдений CleanYourTV."
                             val warning = (preview?.decision?.reason ?: "Назначение пакета не подтверждено.") +
-                                "\nСветофор: $trafficLabel. Наблюдался на: $observedOn."
+                                "\nСветофор: $trafficLabel. Наблюдался на: $observedOn." +
+                                "\nОписание: ${preview?.profileNote ?: "В базе нет подтверждённого описания."}"
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Отключить пакет вручную?")
                                 .setMessage("$label\n${app.packageName}\n\n$warning\n\nВозможные последствия: приложение или зависимые функции ТВ могут перестать работать. Данные не удаляются. RFTV сохранит исходное состояние и попытается откатить изменение при ошибке.")
@@ -5422,7 +5425,6 @@ class MainActivity : Activity() {
                 }
             }
 
-            var selectedTrafficFilter = "Все"
             val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
                 filterRow.addView(glassButton(filter) {
