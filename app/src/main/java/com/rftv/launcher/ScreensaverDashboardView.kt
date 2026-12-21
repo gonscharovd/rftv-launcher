@@ -161,11 +161,9 @@ internal class ScreensaverDashboardView(private val context: Context) {
         newsList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         newsScroll.addView(newsList)
         newsCard.addView(newsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val newsTopMargin = dp(18)
-        val newsBottomSpace = dp(30)
-        val newsHeight = (screenHeightDp - dp(34 + topCardHeightDp + 18 + 30)).coerceAtLeast(dp(220))
-        content.addView(newsCard, LinearLayout.LayoutParams(-1, newsHeight).apply {
-            topMargin = newsTopMargin
+        val newsCardHeightDp = (screenHeightDp - 34 - topCardHeightDp - 18 - 30).coerceAtLeast(220)
+        content.addView(newsCard, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp)).apply {
+            topMargin = dp(18)
         })
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
     }
