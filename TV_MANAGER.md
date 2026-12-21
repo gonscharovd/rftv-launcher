@@ -29,13 +29,11 @@ Package dependencies are not fully resolvable through PackageManager on all supp
 
 Reference data adapted from [Gathin23/CleanYourTV](https://github.com/Gathin23/cleanyourtv), distributed under the MIT License.
 
-Imported reference profiles:
-- [Sber Salute TV 43-inch, CVTE / Amlogic T962D4, StarOS 1.101 / Android 13](https://github.com/Gathin23/cleanyourtv/tree/main/examples/sber-salute-tv-at30a6)
-- [Sber Salute TV 32-inch, CVTE / MediaTek MT9256, StarOS 1.103 / Android 11](https://github.com/Gathin23/cleanyourtv/tree/main/examples/sber-salute-tv-pb766)
+The generated `app/src/main/assets/tv_manager/tv_profiles.json` catalogue is built from all upstream `examples/*/tv.json` model records and their `debloat*.txt` package lists. The primary list and additional variant lists remain separate. The top-level `commonPackages` index aggregates package observations across models and records exactly where each package appeared.
 
-Package identifiers and device notes are reference material. The upstream repository remains the source of truth for current lists, full test reports and command scripts. RFTV summaries do not claim that a package is safe on another model.
+The importer is `scripts/import_cleanyourtv.py`. The scheduled/manual GitHub Actions workflow `.github/workflows/update-tv-profiles.yml` refreshes the data weekly and opens or updates a reviewable PR. It copies the upstream MIT `LICENSE` verbatim and regenerates `NOTICE`.
 
-The upstream MIT notice is reproduced in THIRD_PARTY_NOTICES.md and bundled with the JSON reference asset under `app/src/main/assets/tv_manager/`.
+Package identifiers and device notes are reference material. A package appearing in a donor debloat list is not universally safe and does not grant RFTV GREEN status. Imported safety flags remain false; exact device matching, platform RED protection and independent dependency verification remain mandatory. RFTV summaries do not claim that a package is safe on another model.
 
 ## Exact profile matching
 
