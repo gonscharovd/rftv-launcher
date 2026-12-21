@@ -37,7 +37,7 @@ TV Manager presents three user-facing sections: Automatic cleanup, Manual cleanu
 
 Developer options and the global ADB debugging toggle are not themselves a grant of shell privileges to an ordinary application. RFTV must show the exact missing step/provider. On Android 9, local ADB over TCP is firmware-dependent; RFTV does not enable it or change system settings. If the loopback listener is absent, package changes remain locked and analysis continues normally.
 
-If no exact profile exists, the firmware is outside the tested range, or the privileged channel cannot perform the operation, automatic cleanup is unavailable. The user can still open Manual cleanup.
+If no exact profile exists, the firmware is outside the tested range, or the privileged channel cannot perform the operation, automatic cleanup is unavailable. Manual cleanup remains available for read-only inventory and analysis; LOW-confidence/unknown candidates remain locked.
 
 ### Manual cleanup
 
