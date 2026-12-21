@@ -14,7 +14,7 @@ Weather belongs beside the clock. The city and provider configuration must be ch
 
 The screensaver is available from Control Center and, where supported by firmware, as Android DreamService. It shows clock/date, weather, CBR currency rates and Russia/world news. The screensaver clock slowly shifts within a small safe area to reduce static-pixel burn-in. Only Back or Home dismisses the manual and RFTV DreamService screensaver; other remote keys do not dismiss it.
 
-TV Manager uses the built-in local ADB client for reversible package operations, with fail-closed snapshots and journal integrity. Android 11+ supports Wireless debugging pairing in RFTV; Android 7–10 probes the local `127.0.0.1:5555` endpoint. If unavailable, package changes stay locked while package analysis and the traffic light remain available. Shizuku is not required in the UI. See [TV_MANAGER.md](TV_MANAGER.md).
+TV Manager uses the built-in local ADB client for reversible package operations, with fail-closed snapshots and journal integrity. Android 11+ supports Wireless debugging pairing in RFTV; the app-private identity is reused on reconnect and the actual shell UID is verified. Android 7–10 probes the local `127.0.0.1:5555` endpoint. If unavailable, package changes stay locked while package analysis and the traffic light remain available. Shizuku is not required in the UI. See [TV_MANAGER.md](TV_MANAGER.md).
 
 ## Implemented features (stable v0.9.24)
 
@@ -64,13 +64,13 @@ gradle --no-daemon assembleDebug
 
 Debug APK: app/build/outputs/apk/debug/app-debug.apk
 
-Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.23 uses versionCode 35. Its signed APK is 8,043,559 bytes with SHA-256 `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
+Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.24 uses versionCode 36. Its signed APK is 12,311,034 bytes with SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
 
 GitHub Actions builds pushes to main and feature/** branches and pull requests targeting main.
 
 ## Important prototype limitations
 
-- The stable v0.9.23 build uses the shared Open-Meteo → MET Norway → wttr.in weather fallback with a saved city/coordinate/time-zone selection (default Chelyabinsk), Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple Russia/World headline feeds. Location detection is one-shot and user-initiated; manual city selection remains available when permission is denied or OEM geolocation is unavailable. HOME launcher discovery uses PackageManager and delegates default selection to Android/StarOS. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and unified six-headline News layout.
+- The stable v0.9.24 build uses the shared Open-Meteo → MET Norway → wttr.in weather fallback with a saved city/coordinate/time-zone selection (default Chelyabinsk), Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple Russia/World headline feeds. Location detection is one-shot and user-initiated; manual city selection remains available when permission is denied or OEM geolocation is unavailable. HOME launcher discovery uses PackageManager and delegates default selection to Android/StarOS. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and unified six-headline News layout.
 - All 20 wallpaper photos are bundled in the APK and restored to private storage. First-run display and carousel selection do not require Unsplash to be reachable from the TV.
 - Liquid Glass surfaces use layered translucent fills, highlights, strokes and a blurred backdrop. Android 9 uses an asynchronously generated, downsampled snapshot blur; newer Android versions may use native blur APIs with a compatible fallback. The effect is evaluated on the target TV rather than disabled by assumption.
 - Brightness, Wi-Fi and Bluetooth entries open Android settings. Direct toggles depend on StarOS permissions and firmware APIs and are not claimed to work universally.
@@ -105,6 +105,6 @@ The visual shell and follow-up polish were merged in PRs [#43](https://github.co
 **Automated verification:** historical v0.9.6 CI and Publisher succeeded. Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or stable Release; never install a Debug APK on the TV.
 
 
-## v0.9.23 release verification
+## v0.9.24 release verification
 
 PR #115 is merged. Main CI and Publisher verified the signed Release APK, permanent certificate, SHA-256, ABI independence and all four Release assets. Physical Sber TV acceptance remains pending.
