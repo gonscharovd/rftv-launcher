@@ -5574,17 +5574,20 @@ class MainActivity : Activity() {
                         list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
                     }
                 }
-                disabled.forEach { (app, label) ->
-                    val snapshot = owned[app.packageName]
-                    list.addView(infoCard(label, app.packageName,
-                        if (!integrityOk) "Не удалось проверить журнал; происхождение отключения неизвестно."
-                        else if (snapshot != null) "Отключено RFTV · исходное состояние: ${snapshot.originalEnabledSetting}"
-                        else "Отключено до RFTV или другим способом · восстановление заблокировано."))
-                    if (snapshot != null) {
+                val rftvDisabled = disabled.filter { (app, _) -> integrityOk && owned.containsKey(app.packageName) }
+                val previouslyDisabled = disabled.filter { (app, _) -> !integrityOk || app.packageName !in owned }
+                fun addDisabledEntry(app: ApplicationInfo, label: String, snapshot: TvManagerOperationStore.Snapshot?) {
+                    val detail = when {
+                        !integrityOk -> "Происхождение неизвестно: журнал RFTV не прошёл проверку. Восстановление заблокировано."
+                        snapshot != null -> "Отключено через RFTV · дата: ${android.text.format.DateFormat.format("dd.MM.yyyy HH:mm", snapshot.createdAt)} · исходное состояние: ${snapshot.originalEnabledSetting}"
+                        else -> "Отключено ранее системой или пользователем · только просмотр. RFTV не будет включать этот пакет."
+                    }
+                    list.addView(infoCard(label, app.packageName, detail))
+                    if (snapshot != null && integrityOk) {
                         list.addView(glassButton("Восстановить исходное состояние") {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Восстановить пакет?")
-                                .setMessage("$label\n${app.packageName}\nRFTV вернёт сохранённое состояние ${snapshot.originalEnabledSetting}.")
+                                .setMessage("$label\\n${app.packageName}\\nRFTV вернёт сохранённое состояние ${snapshot.originalEnabledSetting}.")
                                 .setNegativeButton("Отмена", null)
                                 .setPositiveButton("Восстановить") { _, _ ->
                                     tvManagerExecutor.execute {
@@ -5599,6 +5602,17 @@ class MainActivity : Activity() {
                                 }.show()
                         }, LinearLayout.LayoutParams(-2, dp(44)).apply { bottomMargin = dp(8) })
                     }
+                }
+                if (rftvDisabled.isNotEmpty()) {
+                    list.addView(sectionLabel("ОТКЛЮЧЕНО ЧЕРЕЗ RFTV"))
+                    rftvDisabled.forEach { (app, label) -> addDisabledEntry(app, label, owned[app.packageName]) }
+                }
+                if (previouslyDisabled.isNotEmpty()) {
+                    list.addView(sectionLabel(
+                        if (integrityOk) "ОТКЛЮЧЕНО РАНЕЕ СИСТЕМОЙ / ПОЛЬЗОВАТЕЛЕМ"
+                        else "ПРОИСХОЖДЕНИЕ ОТКЛЮЧЕНИЯ НЕ УСТАНОВЛЕНО"
+                    ))
+                    previouslyDisabled.forEach { (app, label) -> addDisabledEntry(app, label, null) }
                 }
                 resultContainer.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
             }

@@ -79,6 +79,7 @@ internal class TvManagerPackageController(
     private val matchingProfiles by lazy {
         TvManagerProfiles.matchingProfiles()
     }
+    private val referenceProfiles by lazy { CleanYourTvReferenceDatabase.load(appContext) }
     private val profileEntries by lazy {
         matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
     }
@@ -171,10 +172,13 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return null
         }
-        val referenceProfiles = TvManagerProfiles.all.filter { profile ->
-            profile.packages.any { it.packageId == packageName }
+        val referenceProfilesForPackage = referenceProfiles.filter { profile ->
+            profile.packages.any { it.packageName == packageName }
         }
-        val referenceEntryExists = referenceProfiles.isNotEmpty()
+        val referenceEntry = referenceProfilesForPackage.firstNotNullOfOrNull { profile ->
+            profile.packages.firstOrNull { it.packageName == packageName }
+        }
+        val referenceEntryExists = referenceProfilesForPackage.isNotEmpty()
         val trafficLight = PackageTrafficLightPolicy.classify(
             PackageTrafficLightPolicy.Facts(
                 isRftv = packageName == appContext.packageName,
@@ -269,11 +273,11 @@ internal class TvManagerPackageController(
             isSuspended = suspended,
             isProtected = protected,
             trafficLight = trafficLight,
-            referenceModels = referenceProfiles.map { it.title },
+            referenceModels = referenceProfilesForPackage.map { it.title },
             profileMatched = exactProfile,
             verifiedOptional = profileEntry?.verifiedOptional == true,
-            profileNote = profileEntry?.note,
-            profileRisk = profileEntry?.risk,
+            profileNote = profileEntry?.note ?: referenceEntry?.description,
+            profileRisk = profileEntry?.risk ?: referenceEntry?.observedRisk,
             confidence = if (profileEntry?.confidenceHigh == true) {
                 PackageOperationPolicy.Confidence.HIGH
             } else {
