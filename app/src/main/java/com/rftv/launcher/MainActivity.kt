@@ -4983,6 +4983,7 @@ class MainActivity : Activity() {
     private fun refreshTvManagerScreen() {
         if (page != "panel") return
         when {
+            activePanelTitle == "TV Manager" -> showTvManager()
             activePanelTitle == "ADB и разрешения" -> showTvAdb()
             activePanelTitle == "Очистка ТВ" -> showTvCleanup()
             activePanelTitle.startsWith("Ручная очистка") -> showTvManualCleanup()
