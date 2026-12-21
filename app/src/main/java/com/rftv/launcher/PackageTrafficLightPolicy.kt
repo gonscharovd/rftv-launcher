@@ -1,8 +1,13 @@
 package com.rftv.launcher
 
 /**
- * Deterministic three-state package policy. RED always wins; donor/reference
- * records can never override a platform protection signal.
+ * Deterministic package traffic-light classification.
+ *
+ * RED is an absolute platform protection state. Reference data can never override it.
+ * GREEN requires an exact model/firmware profile, package membership in that profile,
+ * and independent safety/dependency verification. All other packages remain YELLOW.
+ *
+ * This policy only classifies packages; it does not authorize or execute package changes.
  */
 internal object PackageTrafficLightPolicy {
     enum class Status { RED, YELLOW, GREEN }
@@ -23,17 +28,37 @@ internal object PackageTrafficLightPolicy {
         val isActiveScreensaver: Boolean = false,
         val isCriticalOemOrSoc: Boolean = false,
         val hardProtectedByPlatformPolicy: Boolean = false,
-        val exactProfileMatched: Boolean = false,
+
+        /** True only when manufacturer, model and firmware match a tv_profiles.json profile. */
+        val exactModelFirmwareProfileMatched: Boolean = false,
+
+        /** True only when this package is in that exact profile's package list. */
+        val packageInExactProfile: Boolean = false,
+
+        /** Independent RFTV validation; upstream observations alone must not set these. */
         val verifiedOptional: Boolean = false,
         val confidenceHigh: Boolean = false,
         val dependenciesVerified: Boolean = false,
-        val verifiedSafeBloatware: Boolean = false,
-        val knownOnOtherModels: Boolean = false,
-        val isSystemPackage: Boolean = false
+
+        /** Reference-only observation on another model. It never grants GREEN. */
+        val knownOnOtherModels: Boolean = false
     )
 
     fun classify(facts: Facts): Status {
-        if (facts.isRftv ||
+        if (isRed(facts)) return Status.RED
+
+        val exactProfilePackageVerified =
+            facts.exactModelFirmwareProfileMatched &&
+                facts.packageInExactProfile &&
+                facts.verifiedOptional &&
+                facts.confidenceHigh &&
+                facts.dependenciesVerified
+
+        return if (exactProfilePackageVerified) Status.GREEN else Status.YELLOW
+    }
+
+    private fun isRed(facts: Facts): Boolean =
+        facts.isRftv ||
             facts.isHomeLauncher ||
             facts.isSystemUi ||
             facts.isSettings ||
@@ -48,20 +73,6 @@ internal object PackageTrafficLightPolicy {
             facts.isActiveScreensaver ||
             facts.isCriticalOemOrSoc ||
             facts.hardProtectedByPlatformPolicy
-        ) return Status.RED
-
-        val exactProfileSafe = facts.exactProfileMatched &&
-            facts.verifiedOptional &&
-            facts.confidenceHigh &&
-            facts.dependenciesVerified
-        val reviewedBloatwareSafe = facts.verifiedSafeBloatware &&
-            facts.dependenciesVerified
-        if (exactProfileSafe || reviewedBloatwareSafe) return Status.GREEN
-
-        // Any imported observation on a different model and any unknown system
-        // package is explicitly cautionary, never silently safe.
-        return Status.YELLOW
-    }
 
     fun label(status: Status): String = when (status) {
         Status.RED -> "Красный"
