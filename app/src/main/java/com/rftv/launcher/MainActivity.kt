@@ -2227,6 +2227,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHiddenAppsPage(focusPackage: String? = null) {
+        // Keep the original compact panel size; only suppress the duplicate subsection title.
         showPanel("Скрытые приложения", showHeader = false) { body -> showHiddenApps(body) }
         if (focusPackage != null) {
             root.post {
