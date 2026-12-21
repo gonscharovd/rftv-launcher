@@ -29,6 +29,15 @@ public class LocalAdbShellBridgeTest {
     }
 
     @Test
+    public void shellUidParserAcceptsOnlyRootAndAdbShell() {
+        assertEquals(2000, LocalAdbShellBridge.parseShellUid("2000\\n"));
+        assertEquals(0, LocalAdbShellBridge.parseShellUid("0\\n"));
+        assertEquals(-1, LocalAdbShellBridge.parseShellUid("1000"));
+        assertEquals(-1, LocalAdbShellBridge.parseShellUid("uid=2000(shell)"));
+        assertEquals(-1, LocalAdbShellBridge.parseShellUid(null));
+    }
+
+    @Test
     public void hardProtectedPlatformPackagesCannotBeDisabled() {
         assertTrue(LocalAdbShellBridge.isHardProtectedPackage("com.rftv.launcher"));
         assertTrue(LocalAdbShellBridge.isHardProtectedPackage("com.android.systemui"));
