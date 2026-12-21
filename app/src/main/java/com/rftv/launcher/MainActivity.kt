@@ -4454,7 +4454,7 @@ class MainActivity : Activity() {
             val indicator = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(0x99000000)
+                    setColor(0x99000000.toInt())
                     setStroke(dp(2), indicatorColor)
                 }
                 isFocusable = false
@@ -5570,7 +5570,7 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
             render("")
-            body.addView(scroll, LinearLayout.LayoutParams(-1, dp(390)))
+            body.addView(list, LinearLayout.LayoutParams(-1, -2))
             tvManagerExecutor.execute {
                 try {
                     tvManagerController.refreshProtectionSnapshot()
