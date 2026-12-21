@@ -49,7 +49,7 @@ All fields must be explicitly present in a reviewed profile. Empty manufacturer/
 
 A profile match alone is not permission to disable packages. Every automatic candidate must additionally be explicitly marked optional, have high-confidence analysis, have verified dependencies and pass the protected-package policy.
 
-The primary RFTV target, Sber SDX-50U4123B on Android 9 / API 28 with MediaTek MT9632 / ARMv7, does not match either imported donor profile. Its exact build fingerprint and package inventory have not yet been validated. Automatic cleanup is therefore unavailable on this target; manual cleanup is the only supported selection mode once local ADB is connected.
+The primary RFTV target, Sber SDX-50U4123B on Android 9 / API 28 with MediaTek MT9632 / ARMv7, does not match any imported reference profile, including the two curated Sber entries; their hardware and firmware identifiers differ. Its exact build fingerprint and package inventory have not yet been validated. Automatic cleanup is therefore unavailable on this target; manual cleanup is the only supported selection mode once local ADB is connected.
 
 ## Privileged access
 
