@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased — техническая стабилизация (feature branch)
+## 0.9.20 — техническая стабилизация (Release candidate)
+
+- Candidate versionName `0.9.20`, versionCode `32`; stable v0.9.19/versionCode31 остаётся текущим до прохождения main CI и проверки подписанного APK.
 
 - Исправлена гонка загрузки обоев в ScreensaverActivity: запуск загрузки выполняется после перехода Activity в active/resumed state.
 - Системные клавиши громкости и питания передаются Android в обоих screensaver wrappers; Back/Home остаются единственными клавишами закрытия заставки.
@@ -11,7 +13,7 @@
 - TV Manager: Binder ambiguity вызывает немедленную проверку и откат, dynamic HOME/Settings/IME/TV input protection вычисляется заново, инвентаризация/снимки не читаются на UI thread; отмена Switch confirmation сохраняет текущий список и скролл.
 - Убраны аллокации Paint/Path/RectF из draw callbacks; blur использует in-place буфер, сохраняя копирующий API для тестов.
 - Удалены подтверждённые неиспользуемые wallpaper quick settings и Home hero backdrop references.
-- PR #110 CI `50681576451`: Unit Tests, Android Lint, Debug build/metadata и 20 wallpaper checks — SUCCESS; Signed Release verification skipped for PR.
+- PR #110 CI `50681900187` на итоговом head: Unit Tests, Android Lint, Debug build/metadata и 20 wallpaper checks — SUCCESS; Signed Release verification skipped for PR.
 
 ## [0.9.19] — 2026-12-20 — stable Release
 
