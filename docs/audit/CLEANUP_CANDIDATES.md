@@ -97,7 +97,7 @@ Gradle wrapper в репозитории отсутствует; CI явно с�
 ## P3 — документация
 
 - Синхронизировать stale SHA в `ROADMAP.md` и `docs/UI_AUDIT.md` с итоговым main после merge.
-- Согласовать TV_MANAGER.md/TV_MANAGER_BRIDGE.md с фактическим bridge после merge PR #117.
+- [x] Согласовать TV_MANAGER.md/TV_MANAGER_BRIDGE.md с фактическим bridge после merge PR #117; проверить unsupported Device Owner/External ADB как future-only.
 - Проверить release/version claims в README/CHANGELOG только после создания Release.
 - Не помечать TV Manager или Android 11+ pairing как физически протестированные.
 
