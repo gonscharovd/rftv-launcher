@@ -129,6 +129,9 @@ class MainActivity : Activity() {
     @Volatile private var tvManagerShellUid: Int = -1
     private var tvManagerFocusPackage: String? = null
     private var tvManagerInventoryGeneration: Int = 0
+    private var tvManagerAnalysisComplete = false
+    private var tvManagerSafePackageCount = 0
+    private var tvManagerDisabledPackageCount = 0
     private val tvManagerShizukuPermissionListener =
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == TvManagerShizukuBridge.REQUEST_CODE) {
@@ -3505,7 +3508,7 @@ class MainActivity : Activity() {
         val sections = listOf(
             Triple("Внешний вид", "Тема, обои, Dock и заставка", { }),
             Triple("Приложения", "Все приложения и скрытые", { }),
-            Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager() }),
+            Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager(resetAnalysis = true) }),
             Triple("О лаунчере", "Версия и OTA-обновления", { }),
             Triple("Система", "Погода и лаунчер по умолчанию", { })
         )
@@ -4509,52 +4512,64 @@ class MainActivity : Activity() {
         return picker
     }
 
-    private fun showTvManager() {
+    private fun showTvManager(resetAnalysis: Boolean = false) {
+        if (resetAnalysis) {
+            tvManagerAnalysisComplete = false
+            tvManagerSafePackageCount = 0
+            tvManagerDisabledPackageCount = 0
+        }
+        renderTvManager(
+            analyzed = tvManagerAnalysisComplete,
+            safeCount = tvManagerSafePackageCount,
+            disabledCount = tvManagerDisabledPackageCount,
+            integrityOk = tvManagerController.integrityVerified()
+        )
+    }
+
+    private fun analyzeTvManager() {
         val generation = ++tvManagerInventoryGeneration
         showPanel("TV Manager") { body ->
-            body.addView(infoCard("СКАНИРОВАНИЕ ПАКЕТОВ", "Получаем список приложений…",
-                "Запрос PackageManager выполняется в фоновом потоке."))
+            body.addView(infoCard(
+                "АНАЛИЗ ПАКЕТОВ",
+                "Проверяем установленные приложения…",
+                "Читаем PackageManager и проверяем профиль безопасности. Изменения пакетов не выполняются."
+            ))
         }
         tvManagerExecutor.execute {
             try {
-                if (!localAdbShellBridge.isConnected()) {
-                    val adbReady = if (Build.VERSION.SDK_INT >= 30) {
-                        localAdbShellBridge.connectPaired()
-                    } else {
-                        localAdbShellBridge.connectLegacy()
-                    }
-                    if (adbReady) {
-                        tvManagerShellService = localAdbShellBridge.binderService
-                        tvManagerShellUid = 2000
-                    } else {
-                        // Do not retain a stale Binder channel after an OEM loopback probe fails.
-                        tvManagerShellService = null
-                        tvManagerShellUid = -1
-                    }
-                }
-                if (localAdbShellBridge.isConnected()) {
-                    tvManagerShellService = localAdbShellBridge.binderService
-                    tvManagerShellUid = 2000
-                }
+                // Analysis is read-only. ADB pairing/connection is requested only when
+                // the user enters a package operation that actually needs shell access.
                 val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
                 val packageStates = apps.map { isPackageDisabled(it.packageName, it.enabled) }
                 val disabled = packageStates.count { it == true }
                 val unknownStates = packageStates.count { it == null }
+                val safeCount = tvManagerController.automaticCandidates().size
                 val integrityOk = tvManagerController.integrityVerified()
                 runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
-                        activePanelTitle != "TV Manager") return@runOnUiThread
-                    renderTvManager(apps, disabled, unknownStates, integrityOk)
+                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                        page != "panel" || activePanelTitle != "TV Manager") return@runOnUiThread
+                    tvManagerAnalysisComplete = true
+                    tvManagerSafePackageCount = safeCount
+                    tvManagerDisabledPackageCount = disabled
+                    renderTvManager(
+                        analyzed = true,
+                        safeCount = safeCount,
+                        disabledCount = disabled,
+                        integrityOk = integrityOk
+                    )
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel" &&
-                        activePanelTitle == "TV Manager") {
+                    if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed &&
+                        page == "panel" && activePanelTitle == "TV Manager") {
                         showPanel("TV Manager") { body ->
-                            body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
-                                error.message ?: "Не удалось получить список пакетов"))
-                            body.addView(glassButton("Назад") { navigateBack() },
+                            body.addView(infoCard(
+                                "ОШИБКА АНАЛИЗА",
+                                "Список пакетов недоступен",
+                                error.message ?: "Не удалось получить список пакетов"
+                            ))
+                            body.addView(glassButton("Повторить анализ") { analyzeTvManager() },
                                 LinearLayout.LayoutParams(-2, dp(48)))
                         }
                     }
@@ -4563,20 +4578,27 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int, unknownStates: Int, integrityOk: Boolean) {
+    private fun renderTvManager(
+        analyzed: Boolean,
+        safeCount: Int,
+        disabledCount: Int,
+        integrityOk: Boolean
+    ) {
         showPanel("TV Manager") { body ->
+            val connected = localAdbShellBridge.isConnected()
             val screen = TvManagerScreen(
                 context = this,
                 darkTheme = isDarkTheme(),
                 deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
-                deviceSummary = "Установлено пакетов: ${apps.size} · отключено: $disabled · неизвестно: $unknownStates",
-                connectionStatus = localAdbShellBridge.status,
+                connectionStatus = if (connected) "Подключён · UID shell" else "Не подключён · анализ доступен",
                 storeIntegrityVerified = integrityOk,
-                onConnect = { connectTvManagerAdb() },
+                analyzed = analyzed,
+                safePackageCount = safeCount,
+                disabledPackageCount = disabledCount,
+                onAnalyze = { analyzeTvManager() },
                 onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
                 onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
-                onDisabled = { navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() } },
-                onBack = { navigateBack() }
+                onDisabled = { navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() } }
             ).build()
             body.addView(screen, LinearLayout.LayoutParams(-1, -1))
         }
