@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-21. Актуальный main: `7758595887b4ec45c44e22318f384e9eb953fd7c`; PR #109 слит, stable v0.9.19/versionCode31 опубликован. Текущая работа выполняется в отдельной feature-ветке `fix/stabilization-lifecycle-ota-tvmanager` от main; она не меняет визуальный дизайн, SharedPreferences keys, SDK, зависимости, OTA signing key или продуктовую концепцию. PR #15 не затрагивается. Физическая приёмка v0.9.19 на Sber ещё не подтверждена.
+Последняя сверка: 2026-12-21. Актуальный main: `ef95a255557b929b0a4f783f735c10b1abae6bf6`; PR #110 слит, stable v0.9.20/versionCode32 опубликован и установлен владельцем. Текущая работа — PR #111 в отдельной feature-ветке `ui/app-management-glass-screensaver-v0.9.21` от main. Кандидат versionName `0.9.21` / versionCode `33`; CI ещё выполняется. PR #15 не затрагивается. Внутренние операции TV Manager, SharedPreferences keys, SDK, dependencies, OTA verification и постоянный signing key остаются вне изменений. Полная физическая приёмка UI/DPAD/заставки ещё не подтверждена.
 
 ## Репозиторий и стек
 
@@ -12,12 +12,12 @@
 
 ## Latest stable Release
 
-- [v0.9.19](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.19), versionName `0.9.19`, versionCode `31`, stable (`draft=false`, `prerelease=false`).
+- [v0.9.20](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.20), versionName `0.9.20`, versionCode `32`, stable (`draft=false`, `prerelease=false`).
 - Package `com.rftv.launcher`; minSdk `24`; targetSdk `28`; compileSdk `35`; no native libraries (ABI-independent).
-- APK size: 8,020,143 bytes; APK SHA-256: `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`; APK Signature Scheme v2 valid.
-- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; matches the established permanent Release certificate.
-- PR #109 CI `50663799179`, Main CI `50675561552` and Publisher `50675854459` succeeded. Signed Release artifact identity, checksum and signature were verified before publication.
-- Physical acceptance on Sber SDX-50U4123B is pending owner OTA installation of v0.9.19 and feedback.
+- APK size: 8,023,731 bytes; APK SHA-256: `56dd4e8c571517090d4f63ca37a1f2a84ae569255dfc709e637539246819d0dc`.
+- Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- PR #110 CI `50704292686`, Main CI `50704930652` and Publisher `50705298768` succeeded; all four stable Release assets are present. Owner confirms v0.9.20 installation.
+- Full physical UI/DPAD/screensaver acceptance on Sber SDX-50U4123B remains pending.
 
 ## Merged design improvements through v0.9.15
 
@@ -47,12 +47,13 @@
 - Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. PR #90 is merged at main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; PR CI `50616509714` and Main CI `50616776000` passed. Per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup are included. No thread/heap reduction is claimed without measurements.
 - Deferred requirements: configurable weather location/providers and screensaver burn-in clock drift. Physical testing remains paused.
 
-## Next work
+## Current work — PR #111 / v0.9.21
 
-1. Owner installs stable v0.9.19 through the in-app OTA updater and completes the physical acceptance checklist in `DEVICE_TESTING.md`; do not start new user-facing feature work until feedback arrives.
-2. On feedback, reproduce and fix only confirmed regressions; preserve the stable OTA/signing contract.
-3. Verify About/OTA displays v0.9.19, stable-release check reports current version, and settings remain preserved after update.
-4. Keep TV Manager package classification/operation changes deferred until launcher UI/navigation/screensaver acceptance is complete.
+1. Finish PR #111 CI for the final head: Unit Tests, Android Lint, Debug build/metadata and all 20 wallpaper checks.
+2. Fix any CI findings; only after PR CI passes, merge PR #111 and verify Main CI's signed Release artifact.
+3. Verify APK package/versionCode/versionName/ABI/size/SHA-256 and the permanent Release certificate; check the four Release assets and Publisher before considering v0.9.21 published.
+4. After the owner installs stable v0.9.21 through OTA, complete the physical checklist in `DEVICE_TESTING.md`: app menus/table/hidden restore, Appearance scrolling, light/dark glass, DPAD focus, screensaver rates/news and OTA/settings preservation.
+5. Keep TV Manager internal implementation deferred until launcher UI/navigation/screensaver acceptance is complete.
 
 ## Boundaries
 
