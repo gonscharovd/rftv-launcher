@@ -133,7 +133,7 @@ Kadb's Android implementation uses Java/Kotlin cryptography and the platform Con
 
 ## SPAKE2-Java ADB pairing dependency
 
-Kadb 1.2.1 uses the pure-Java SPAKE2 implementation for the Android Wireless debugging pairing protocol:
+Kadb 1.2.1 uses the SPAKE2 API for Android Wireless debugging pairing. RFTV excludes the optional Android-specific artifact and supplies the upstream pure-JVM implementation:
 
 - Project: [flyfishxu/spake2-java](https://github.com/flyfishxu/spake2-java)
 - Copyright: Copyright (c) 2021 Muntashir Al-Islam
