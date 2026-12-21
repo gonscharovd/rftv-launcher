@@ -14,14 +14,12 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.net.InetAddress;
-import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.math.BigInteger;
 
 import kotlin.ResultKt;
 import kotlin.coroutines.Continuation;
@@ -200,50 +198,53 @@ public final class LocalAdbShellBridge {
     }
 
     private void configurePersistentIdentity() throws Exception {
-        File keyFile = new File(context.getFilesDir(), KEY_FILE);
-        File parent = keyFile.getParentFile();
-        if (parent == null) throw new IllegalStateException("Не удалось создать каталог ключа ADB");
-        if (!parent.exists() && !parent.mkdirs()) throw new IllegalStateException("Не удалось создать каталог ключа ADB");
-
-        Class<?> storeClass = Class.forName("com.flyfishxu.kadb.cert.KadbPrivateKeyStore");
-        InvocationHandler handler = (proxy, method, args) -> {
-            switch (method.getName()) {
-                case "readPrivateKeyPem":
-                    if (!keyFile.isFile()) return null;
-                    try (FileInputStream input = new FileInputStream(keyFile);
-                         ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                        byte[] buffer = new byte[4096];
-                        int count;
-                        while ((count = input.read(buffer)) >= 0) output.write(buffer, 0, count);
-                        return output.toByteArray();
-                    }
-                case "writePrivateKeyPemAtomic":
-                    byte[] data = (byte[]) args[0];
-                    File temp = new File(parent, keyFile.getName() + ".tmp");
-                    try (FileOutputStream output = new FileOutputStream(temp)) {
-                        output.write(data);
-                        output.getFD().sync();
-                    }
-                    Os.chmod(temp.getAbsolutePath(), OsConstants.S_IRUSR | OsConstants.S_IWUSR);
-                    Os.rename(temp.getAbsolutePath(), keyFile.getAbsolutePath());
-                    return null;
-                case "clear":
-                    if (keyFile.exists() && !keyFile.delete()) throw new IllegalStateException("Не удалось удалить ключ ADB");
-                    return null;
-                case "toString": return "RFTV private ADB key store";
-                case "hashCode": return System.identityHashCode(proxy);
-                case "equals": return proxy == args[0];
-                default: return null;
-            }
-        };
-        Object store = Proxy.newProxyInstance(storeClass.getClassLoader(),
-                new Class<?>[]{storeClass}, handler);
+        File directory = new File(context.getFilesDir(), "adb");
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw new IllegalStateException("Не удалось создать каталог ключа ADB");
+        }
+        File certificateFile = new File(directory, "adbcert");
+        File privateKeyFile = new File(directory, "adbkey");
         Class<?> certClass = Class.forName("com.flyfishxu.kadb.cert.KadbCert");
         Object certSingleton = certClass.getField("INSTANCE").get(null);
-        Class<?> policyClass = Class.forName("com.flyfishxu.kadb.cert.KadbCertPolicy");
-        Object policy = policyClass.getConstructor().newInstance();
-        certClass.getMethod("configure", storeClass, policyClass, java.util.List.class)
-                .invoke(certSingleton, store, policy, Collections.emptyList());
+
+        if (certificateFile.isFile() && privateKeyFile.isFile()) {
+            certClass.getMethod("set", byte[].class, byte[].class).invoke(
+                    certSingleton, readBytes(certificateFile), readBytes(privateKeyFile));
+            return;
+        }
+
+        long expiresAt = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(3650);
+        certClass.getMethod("get", int.class, String.class, String.class, String.class,
+                String.class, String.class, String.class, long.class, BigInteger.class)
+                .invoke(certSingleton, 2048, "RFTV Launcher", "RFTV", "Android",
+                        "", "", "US", expiresAt, BigInteger.ONE);
+        Object pair = certClass.getMethod("getOrError").invoke(certSingleton);
+        byte[] certificate = (byte[]) pair.getClass().getMethod("getFirst").invoke(pair);
+        byte[] privateKey = (byte[]) pair.getClass().getMethod("getSecond").invoke(pair);
+        writeBytesAtomic(certificateFile, certificate);
+        writeBytesAtomic(privateKeyFile, privateKey);
+        Os.chmod(certificateFile.getAbsolutePath(), OsConstants.S_IRUSR | OsConstants.S_IWUSR);
+        Os.chmod(privateKeyFile.getAbsolutePath(), OsConstants.S_IRUSR | OsConstants.S_IWUSR);
+    }
+
+    private static byte[] readBytes(File file) throws Exception {
+        try (FileInputStream input = new FileInputStream(file);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) >= 0) output.write(buffer, 0, count);
+            return output.toByteArray();
+        }
+    }
+
+    private static void writeBytesAtomic(File destination, byte[] bytes) throws Exception {
+        File temporary = new File(destination.getParentFile(), destination.getName() + ".tmp");
+        try (FileOutputStream output = new FileOutputStream(temporary)) {
+            output.write(bytes);
+            output.getFD().sync();
+        }
+        Os.chmod(temporary.getAbsolutePath(), OsConstants.S_IRUSR | OsConstants.S_IWUSR);
+        Os.rename(temporary.getAbsolutePath(), destination.getAbsolutePath());
     }
 
     private Endpoint discover(String serviceType, int timeoutSeconds) throws Exception {
