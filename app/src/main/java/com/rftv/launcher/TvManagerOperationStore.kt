@@ -75,12 +75,10 @@ internal class TvManagerOperationStore(context: Context) {
     }
 
     @Synchronized
-    fun integrityVerified(): Boolean = try {
-        validateSnapshots(readSnapshots())
-        validateJournal(readJournal())
-        true
-    } catch (_: Exception) {
-        false
+    fun integrityVerified(): Boolean {
+        val snapshotsValid = runCatching { validateSnapshots(readSnapshots()) }.isSuccess
+        val journalValid = runCatching { validateJournal(readJournal()) }.isSuccess
+        return TvManagerStoreIntegrityPolicy.canMutate(snapshotsValid, journalValid)
     }
 
     @Synchronized
