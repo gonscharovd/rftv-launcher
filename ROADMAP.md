@@ -7,11 +7,13 @@
 - Последний стабильный Release: [v0.9.26](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.26), versionName `0.9.26`, versionCode `38`, stable (`draft=false`, `prerelease=false`), четыре assets.
 - APK: `com.rftv.launcher`, minSdk `24`, targetSdk `28`, compileSdk `35`, ABI-independent (native libraries отсутствуют). Размер `12,309,222` bytes; SHA-256 `fcb27900de6ad432227d95275e65e3aea503d83d94048830f077c743830ff120`.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — совпадает с предыдущими стабильными версиями.
-- PR #125 merged в `main` commit `c4fb9d52705a156dd0715465dd9e4ec856b66d91`. PR CI `50824578597`, Main CI `50831327975` и Publisher `50831951284` — SUCCESS. Все 20 wallpaper assets, JVM tests, Android Lint, Debug metadata, signed Release, checksum и сертификат проверены.
+- PR #125 merged в `main` commit `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; PR CI `50824578597`, Main CI `50831327975` и Publisher `50831951284` — SUCCESS.
+- PR #126 merged в `main` commit `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`; PR latest-head CI `50836274187` и Main CI `50836752896` — SUCCESS. Publisher `50837425562` — SUCCESS, duplicate v0.9.26 publish skipped because versionCode 38 is already stable. Main CI signed artifact (version 0.9.26/code 38) was verified but is not published; do not install it.
+- Stable v0.9.26 still has four verified assets, 20 wallpaper assets, permanent certificate and APK SHA-256 recorded above.
 - PR #125 упрощает выбор обоев (две строки Light/Dark с radio-индикатором, выбор OK на карточке) и исправляет геометрию/фокус TV Manager Manual Cleanup и TV Data.
 - Физическая установка/приёмка v0.9.26 на Sber SDX-50U4123B ещё не подтверждена.
 - PR #15 остаётся открытым и не затрагивался.
-- Актуальная ветка комплексного аудита: `feature/audit-product-polish-v0.9.26`. В ней выполняется source-level аудит и отдельная точечная оптимизация Control Center; эти изменения пока не входят в опубликованный v0.9.26.
+- Текущая ветка полировки: `fix/screensaver-dismiss-tvmanager-confidence-v0.9.27`, основана на `a130db01`. В ней исправляются закрытие заставки с пульта и запрет ручного отключения LOW-confidence/unknown пакетов.
 - На базе main после PR #125: 49 production Kotlin files, 1 production Java file, 38 JVM test files, 0 Android instrumentation test files. `MainActivity.kt` — 6,485 строк на merge commit PR #125; шесть executor pools закрываются в `onDestroy`.
 - TV Manager: Sber SDX-50U4123B / Android 9 / MT9632 не имеет подтверждённого exact profile; automatic cleanup не должен предлагать GREEN-кандидатов без точного профиля и проверенных зависимостей.
 - Release/OTA не считать физически принятыми: OTA-установка и тест пультом на Sber ожидают подтверждения владельца.
