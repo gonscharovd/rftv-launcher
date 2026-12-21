@@ -1,8 +1,12 @@
 # Changelog
 
-## 0.9.21 — UI, управление приложениями и заставка (candidate)
+## [0.9.21] — 2026-12-21 — stable Release
 
-- Candidate versionName `0.9.21`, versionCode `33`; stable v0.9.20/versionCode32 остаётся текущим до прохождения PR/Main CI, проверки подписанного APK и Publisher.
+- Stable versionName `0.9.21`, versionCode `33`; PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` — SUCCESS.
+- Stable Release [v0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21), package `com.rftv.launcher`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent.
+- APK: 8,029,535 bytes; SHA-256 `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`; APK Signature Scheme v2 verified.
+- Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` unchanged; four Release assets published (`draft=false`, `prerelease=false`).
+- Physical installation/acceptance of v0.9.21 on Sber remains pending owner OTA installation and feedback.
 - Dock long-press: переместить → убрать из избранного → настройки приложения.
 - All Apps long-press: добавить/убрать избранное → скрыть → настройки приложения.
 - Settings → Applications: отдельная таблица установленных приложений с иконкой, датой установки, размером APK/split APK и шестерёнкой системных настроек; Hidden Apps — только иконки, восстановление через long-press.

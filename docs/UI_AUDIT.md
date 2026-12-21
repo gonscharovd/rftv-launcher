@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Current confirmed base: `main` at `ef95a255557b929b0a4f783f735c10b1abae6bf6` after PR #110. Stable v0.9.20/versionCode32 is published and installed by the owner. Current UI feature branch: `ui/app-management-glass-screensaver-v0.9.21`, based on that main. Changes are source-level candidates pending CI and owner TV validation. PR #15 is untouched.
+Current confirmed base: `main` at `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7` after PR #111. Stable v0.9.21/versionCode33 is published and verified. PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` succeeded. Owner installation and physical UI/DPAD/screensaver validation of v0.9.21 are pending. PR #15 is untouched.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -598,7 +598,7 @@ Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18 (histo
 
 ## 18. Owner UI feedback — app actions, Settings list, glass opacity and screensaver v0.9.21
 
-Baseline: main `ef95a255557b929b0a4f783f735c10b1abae6bf6`, stable v0.9.20/versionCode32. Feature branch `ui/app-management-glass-screensaver-v0.9.21`.
+Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versionCode33. PR #111 merged.
 
 ### Requested behavior and source changes
 
@@ -619,6 +619,7 @@ Baseline: main `ef95a255557b929b0a4f783f735c10b1abae6bf6`, stable v0.9.20/versio
 
 - Added currency parser cases (comma decimal, nominal conversion and invalid input) and seven-headline merge coverage.
 - Updated design-system assertions for the shared alpha divisor and resulting dark/light fill alpha.
-- CI, lint and Debug build are pending at this checkpoint. No stable APK has been built or published for this feature branch.
-- No physical screenshots, real remote DPAD run, app install/uninstall/storage screen validation, screensaver network test or Sber performance measurement is claimed.
+- PR CI `50733529978` and Main CI `50733902817` passed unit tests, Android lint, Debug build/metadata and all 20 wallpaper checks. Signed Release verification passed; Publisher `50734264466` published stable v0.9.21.
+- Stable Release [v0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21) is `draft=false`, `prerelease=false`, with four assets. Signed APK size 8,029,535 bytes; SHA-256 `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. The GitHub APK asset digest matches the signed CI artifact.
+- No physical screenshots, real remote DPAD run, app install/uninstall/storage screen validation, screensaver network test or Sber performance measurement is claimed; owner physical acceptance remains pending.
 - TV Manager package analysis/disable/restore code, OTA verification, permanent signing key, SDK/ABI, dependencies, wallpaper content and user data remain outside scope.

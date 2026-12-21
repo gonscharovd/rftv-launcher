@@ -1,6 +1,6 @@
 # RFTV Launcher
 
-**Current stable release: [0.9.20](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.20) · versionCode 32 · 8,023,731 bytes.** Signed APK SHA-256: `56dd4e8c571517090d4f63ca37a1f2a84ae569255dfc709e637539246819d0dc`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. The owner has installed v0.9.20; full physical UI/DPAD/screensaver acceptance is pending. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+**Current stable release: [0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21) · versionCode 33 · 8,029,535 bytes.** Signed APK SHA-256: `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. The owner has installed v0.9.20. Stable v0.9.21 is published; its physical UI/DPAD/screensaver acceptance is pending. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
 
 A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direction.
 
@@ -16,7 +16,7 @@ The screensaver is available from Control Center and, where supported by firmwar
 
 TV Manager is retained as an existing, lower-priority subsystem. Do not expand it while the primary launcher work is in progress. Its future safety requirements are documented in [TV_MANAGER.md](TV_MANAGER.md).
 
-## Implemented features (stable v0.9.20)
+## Implemented features (stable v0.9.21)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
 - Home screen with full-screen photographic wallpaper, clock/date, compact weather status pill, five-day forecast overlay and Control Center entry point.
@@ -34,7 +34,7 @@ TV Manager is retained as an existing, lower-priority subsystem. Do not expand i
 - All Apps uses a responsive four-column maximum icon grid in a 52%-width panel over the blurred Home snapshot; Hidden Apps is an icon-only restore grid. Control Center also blurs the full-screen snapshot while remaining a right-side panel.
 - Overlay diagnostics are retained as an in-memory ring buffer for internal performance review (last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes and heap deltas); this is not a separate user-facing Settings tab and is not written to disk.
 - Manual screensaver and Android DreamService use the active Home wallpaper with a blurred backdrop, a smaller clock beside a current-month calendar, weather, CBR currency rates and separate Russia/World headline columns. Headlines are interleaved from multiple RSS sources, refreshed on open and every 15 minutes. Only Back/Home dismisses the RFTV screensaver. Burn-in prevention by slow clock movement is not implemented.
-- Long-pressing a Dock/catalog app opens Android application details, where the OS exposes uninstall/cache/storage actions. RFTV does not directly uninstall apps; installed-app inventory and focus refresh on return.
+- Dock long-press opens Move / Remove from favourites / App settings. All Apps long-press opens Add/remove favourite / Hide / App settings. Settings → Applications has a separate installed-app table (icon, first-install date, APK size, system settings gear) and an icon-only Hidden Apps list restored by long-press. APK size excludes private app data/cache.
 - Settings uses larger vector navigation icons, outline-only focus with theme-readable text, distinct selected fills, vertical/horizontal DPAD viewport scrolling, one-step Back navigation and Home-to-launcher behavior. It has no close X/bottom key hints, two Applications entries (All Apps/Hidden Apps), and direct System/OTA content with stable-release checking on entry.
 - Appearance offers TV/System or RFTV screensaver source and RFTV window brightness (TV default/10/50/100%). Android Dream selection/disable remains subject to OEM settings permissions; external TV screensaver brightness is controlled by firmware.
 
