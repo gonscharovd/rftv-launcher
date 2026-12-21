@@ -80,7 +80,9 @@ dependencies {
     // Pure Kotlin/JVM ADB host and Android 11+ wireless pairing; no ABI-specific .so is bundled.
     // Pure Kotlin/JVM ADB host; replace Kadb's optional Android SPAKE2 artifact with its pure-JVM implementation.
     implementation("com.flyfishxu:kadb:1.2.1") {
-        exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2")
+        // Kadb's Android wrapper transitively brings spake2-android, which duplicates
+        // the pure-JVM classes below. Keep only the JVM implementation (no JNI/.so).
+        exclude(group = "com.github.MuntashirAkon.spake2-java", module = "spake2-android")
     }
     implementation("com.github.MuntashirAkon:spake2-java:7615ddd680")
     testImplementation("junit:junit:4.13.2")
