@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-21. Актуальный main: `ef95a255557b929b0a4f783f735c10b1abae6bf6`; PR #110 слит, stable v0.9.20/versionCode32 опубликован и установлен владельцем. Текущая работа — PR #111 в отдельной feature-ветке `ui/app-management-glass-screensaver-v0.9.21` от main. Кандидат versionName `0.9.21` / versionCode `33`; CI ещё выполняется. PR #15 не затрагивается. Внутренние операции TV Manager, SharedPreferences keys, SDK, dependencies, OTA verification и постоянный signing key остаются вне изменений. Полная физическая приёмка UI/DPAD/заставки ещё не подтверждена.
+Последняя сверка: 2026-12-21. Актуальный main: `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`; PR #111 merged, stable v0.9.21/versionCode33 опубликован. PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` — SUCCESS. Пользователь подтвердил установку v0.9.20; установка и физическая приёмка v0.9.21 на ТВ ещё не подтверждены. PR #15 не затрагивался. Внутренние операции TV Manager, SharedPreferences keys, SDK, dependencies, OTA verification и постоянный signing key остались вне изменений.
 
 ## Репозиторий и стек
 
@@ -12,11 +12,11 @@
 
 ## Latest stable Release
 
-- [v0.9.20](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.20), versionName `0.9.20`, versionCode `32`, stable (`draft=false`, `prerelease=false`).
+- [v0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21), versionName `0.9.21`, versionCode `33`, stable (`draft=false`, `prerelease=false`).
 - Package `com.rftv.launcher`; minSdk `24`; targetSdk `28`; compileSdk `35`; no native libraries (ABI-independent).
-- APK size: 8,023,731 bytes; APK SHA-256: `56dd4e8c571517090d4f63ca37a1f2a84ae569255dfc709e637539246819d0dc`.
+- APK size: 8,029,535 bytes; APK SHA-256: `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`.
 - Permanent signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #110 CI `50704292686`, Main CI `50704930652` and Publisher `50705298768` succeeded; all four stable Release assets are present. Owner confirms v0.9.20 installation.
+- PR #111 CI `50733529978`, Main CI `50733902817` and Publisher `50734264466` succeeded; all four stable Release assets are present and the APK asset digest matches the signed CI APK. Owner has not yet confirmed v0.9.21 installation.
 - Full physical UI/DPAD/screensaver acceptance on Sber SDX-50U4123B remains pending.
 
 ## Merged design improvements through v0.9.15
@@ -183,12 +183,23 @@
 - All 20 photo wallpapers, local cache, preference keys, favorites/hidden app keys, OTA signature/SHA-256 implementation and TV Manager safety policies were unchanged.
 - No physical TV test or RAM/FPS/latency measurement is claimed.
 
-## PR #110 — technical stabilization (open)
+## PR #110 — technical stabilization (merged)
 
-- Feature branch `fix/stabilization-lifecycle-ota-tvmanager` starts from main `7758595887b4ec45c44e22318f384e9eb953fd7c`; PR #110 is open. Candidate versionName/versionCode `0.9.20`/`32`; stable v0.9.19/code31 remains current until Main CI, signed APK verification and Publisher succeed.
+- PR #110 merged into main and shipped as stable v0.9.20/versionCode32. Main CI `50704930652`, signed APK verification and Publisher `50705298768` succeeded.
 - Changes cover screensaver lifecycle/system-key delegation, minute-aligned DreamService clock, Settings scale/theme refresh, OTA installer I/O/progress/lifecycle, bounded RSS fetches/title normalization, TV Manager rollback/dynamic protection/asynchronous inventory/cancel behavior, drawing allocation reuse and in-place blur.
 - Added JVM coverage for RSS title normalization, in-place blur and Binder-exception rollback decision/transaction behavior.
 - Visual design, SharedPreferences keys, SDK levels, dependencies, wallpaper packaging, permanent signing key and physical-device state are unchanged.
 - Local Gradle tasks have not been run in the current execution environment (Gradle is unavailable and the repository clone could not resolve GitHub). GitHub Actions PR CI `50681900187` passed `testDebugUnitTest`, `lintDebug`, `assembleDebug`, Debug metadata and 20 wallpaper checks; signed Release verification was skipped as expected for a PR.
 - No physical TV test, signed Release build or OTA publication is claimed.
 
+
+
+## PR #111 — UI, App Management and Screensaver v0.9.21 (merged and released)
+
+- PR #111 merged to main as `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`; stable Release [v0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21) published.
+- PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` all SUCCESS. Main CI passed unit tests, Android lint, Debug build/metadata, all 20 wallpaper checks and signed Release verification.
+- Signed APK: package `com.rftv.launcher`, versionName `0.9.21`, versionCode `33`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent, APK Signature Scheme v2; size 8,029,535 bytes; SHA-256 `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`.
+- Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched; all four Release assets are present, stable, and the APK asset digest matches the verified CI artifact.
+- Dock/App actions, Settings All Apps table, Hidden Apps long-press restore, Settings header/card cleanup, About rename, focus-driven Settings scroll, shared light/dark glass opacity, CBR rates fallback and seven-item news changes are in stable.
+- TV Manager package-operation implementation, OTA verification/signing key, SDK/ABI, dependencies, SharedPreferences keys and user data were not changed.
+- Owner physical installation/acceptance of v0.9.21 remains pending.
