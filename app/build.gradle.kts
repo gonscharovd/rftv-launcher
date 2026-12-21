@@ -79,7 +79,7 @@ val generatedWallpaperAssets = layout.buildDirectory.dir("generated/rftv-wallpap
 android.sourceSets.getByName("main").assets.srcDir(generatedWallpaperAssets)
 
 val packageWallpapers by tasks.registering {
-    val wallpaperSource = layout.projectDirectory.file("src/main/java/com/rftv/launcher/MainActivity.kt")
+    val wallpaperSource = layout.projectDirectory.file("src/main/java/com/rftv/launcher/WallpaperCatalog.kt")
     val donorLicense = rootProject.file("third_party/tvos-launcher/LICENSE")
     val donorNotice = rootProject.file("third_party/tvos-launcher/NOTICE")
     val notices = rootProject.file("THIRD_PARTY_NOTICES.md")

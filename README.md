@@ -102,9 +102,7 @@ The visual shell and follow-up polish were merged in PRs [#43](https://github.co
 - All seven existing AlertDialogs use one dark glass theme; secondary panels and Settings use lightweight reveal transitions.
 - Existing Dock, catalog, TV Manager, screensaver and OTA behavior are preserved.
 
-**Automated verification:** main Android CI #49994780577 and Publisher #49995207573 succeeded. The published APK asset digest matches the verified CI APK SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`; size 9,809,588 bytes. The permanent certificate SHA-256 is `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. It contains the 20 photo wallpapers and no native libraries.
-
-Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.
+**Automated verification:** historical v0.9.6 CI and Publisher succeeded. Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or stable Release; never install a Debug APK on the TV.
 
 
 ## v0.9.23 release verification

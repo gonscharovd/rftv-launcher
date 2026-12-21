@@ -23,6 +23,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
     lateinit var wallpaper: ImageView
         private set
     private lateinit var clock: TextView
+    private lateinit var clockDriftTarget: View
     private lateinit var calendar: LinearLayout
     private var calendarKey = ""
     private val newsVisibleLimit = 6
@@ -41,6 +42,16 @@ internal class ScreensaverDashboardView(private val context: Context) {
         val now = Date()
         clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
         updateCalendar()
+        // Small, slow offsets keep the clock inside its glass card's safe area.
+        val phase = (Calendar.getInstance().get(Calendar.MINUTE) / 15) % 4
+        val offsets = arrayOf(0 to 0, 5 to 0, 5 to 4, 0 to 4)
+        val (x, y) = offsets[phase]
+        clockDriftTarget.animate().cancel()
+        clockDriftTarget.animate()
+            .translationX(dp(x).toFloat())
+            .translationY(dp(y).toFloat())
+            .setDuration(60_000L)
+            .start()
     }
 
     fun renderDashboard(data: ScreensaverDashboardRepository.Snapshot) {
@@ -117,6 +128,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
             setPadding(dp(12), 0, dp(2), 0)
         }
         clockColumn.addView(clock, LinearLayout.LayoutParams(-1, -1))
+        clockDriftTarget = clockColumn
         calendar = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
