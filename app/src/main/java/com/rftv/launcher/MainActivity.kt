@@ -225,6 +225,7 @@ class MainActivity : Activity() {
     private var otaDownloadFuture: Future<*>? = null
     private val otaConnection = AtomicReference<HttpURLConnection?>()
     private val tvManagerExecutor = Executors.newSingleThreadExecutor()
+    private val tvManagerAdbExecutor = Executors.newSingleThreadExecutor()
     private val tvManagerController by lazy {
         TvManagerPackageController(
             this,
@@ -595,6 +596,7 @@ class MainActivity : Activity() {
         otaProgressView = null
         networkExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
+        tvManagerAdbExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -5020,7 +5022,7 @@ class MainActivity : Activity() {
                                 return@setOnClickListener
                             }
                             dialog.dismiss()
-                            tvManagerExecutor.execute {
+                            tvManagerAdbExecutor.execute {
                                 val ready = localAdbShellBridge.pairAndConnect(code)
                                 runOnUiThread {
                                     if (ready) {
@@ -5040,7 +5042,7 @@ class MainActivity : Activity() {
                     dialog.show()
                 }
         } else {
-            tvManagerExecutor.execute {
+            tvManagerAdbExecutor.execute {
                 val ready = localAdbShellBridge.connectLegacy()
                 runOnUiThread {
                     if (ready) {
