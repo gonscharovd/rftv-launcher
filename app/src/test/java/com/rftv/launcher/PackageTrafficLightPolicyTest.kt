@@ -4,88 +4,119 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PackageTrafficLightPolicyTest {
-    private val green = PackageTrafficLightPolicy.Facts(
-        exactProfileMatched = true,
+    private val independentlyVerifiedExactProfilePackage = PackageTrafficLightPolicy.Facts(
+        exactModelFirmwareProfileMatched = true,
+        packageInExactProfile = true,
         verifiedOptional = true,
         confidenceHigh = true,
         dependenciesVerified = true
     )
 
     @Test
-    fun everyCriticalSignalHasAbsoluteRedPriorityOverExactGreenProfile() {
+    fun everyCriticalSignalIsRedEvenWhenExactProfileMarksPackageGreen() {
         val critical = listOf(
-            green.copy(isRftv = true),
-            green.copy(isHomeLauncher = true),
-            green.copy(isSystemUi = true),
-            green.copy(isSettings = true),
-            green.copy(isPackageInstallerOrManager = true),
-            green.copy(isNetworkOrConnectivity = true),
-            green.copy(isBluetooth = true),
-            green.copy(isRemoteOrInput = true),
-            green.copy(isInputMethod = true),
-            green.copy(providesTvInputService = true),
-            green.copy(sharedUserId = "android.uid.system"),
-            green.copy(isPersistent = true),
-            green.copy(isActiveScreensaver = true),
-            green.copy(isCriticalOemOrSoc = true),
-            green.copy(hardProtectedByPlatformPolicy = true)
+            independentlyVerifiedExactProfilePackage.copy(isRftv = true),
+            independentlyVerifiedExactProfilePackage.copy(isHomeLauncher = true),
+            independentlyVerifiedExactProfilePackage.copy(isSystemUi = true),
+            independentlyVerifiedExactProfilePackage.copy(isSettings = true),
+            independentlyVerifiedExactProfilePackage.copy(isPackageInstallerOrManager = true),
+            independentlyVerifiedExactProfilePackage.copy(isNetworkOrConnectivity = true),
+            independentlyVerifiedExactProfilePackage.copy(isBluetooth = true),
+            independentlyVerifiedExactProfilePackage.copy(isRemoteOrInput = true),
+            independentlyVerifiedExactProfilePackage.copy(isInputMethod = true),
+            independentlyVerifiedExactProfilePackage.copy(providesTvInputService = true),
+            independentlyVerifiedExactProfilePackage.copy(sharedUserId = "android.uid.system"),
+            independentlyVerifiedExactProfilePackage.copy(isPersistent = true),
+            independentlyVerifiedExactProfilePackage.copy(isActiveScreensaver = true),
+            independentlyVerifiedExactProfilePackage.copy(isCriticalOemOrSoc = true),
+            independentlyVerifiedExactProfilePackage.copy(hardProtectedByPlatformPolicy = true)
         )
-        critical.forEach { assertEquals(PackageTrafficLightPolicy.Status.RED, PackageTrafficLightPolicy.classify(it)) }
+
+        critical.forEach { facts ->
+            assertEquals(PackageTrafficLightPolicy.Status.RED, PackageTrafficLightPolicy.classify(facts))
+        }
     }
 
     @Test
-    fun exactProfileRequiresAllThreeIndependentSafetyAssertions() {
-        assertEquals(PackageTrafficLightPolicy.Status.GREEN, PackageTrafficLightPolicy.classify(green))
-        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, PackageTrafficLightPolicy.classify(green.copy(exactProfileMatched = false)))
-        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, PackageTrafficLightPolicy.classify(green.copy(verifiedOptional = false)))
-        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, PackageTrafficLightPolicy.classify(green.copy(confidenceHigh = false)))
-        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, PackageTrafficLightPolicy.classify(green.copy(dependenciesVerified = false)))
-    }
-
-    @Test
-    fun safeBloatwareStillRequiresVerifiedDependencies() {
+    fun exactModelFirmwareAndPackageMembershipAreRequiredForGreen() {
         assertEquals(
             PackageTrafficLightPolicy.Status.GREEN,
-            PackageTrafficLightPolicy.classify(PackageTrafficLightPolicy.Facts(verifiedSafeBloatware = true, dependenciesVerified = true))
+            PackageTrafficLightPolicy.classify(independentlyVerifiedExactProfilePackage)
         )
         assertEquals(
             PackageTrafficLightPolicy.Status.YELLOW,
-            PackageTrafficLightPolicy.classify(PackageTrafficLightPolicy.Facts(verifiedSafeBloatware = true))
+            PackageTrafficLightPolicy.classify(
+                independentlyVerifiedExactProfilePackage.copy(exactModelFirmwareProfileMatched = false)
+            )
+        )
+        assertEquals(
+            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.classify(
+                independentlyVerifiedExactProfilePackage.copy(packageInExactProfile = false)
+            )
         )
     }
 
     @Test
-    fun otherModelReferencesAndUnknownSystemPackagesRemainYellow() {
+    fun exactProfileStillNeedsIndependentOptionalityConfidenceAndDependencyChecks() {
         assertEquals(
             PackageTrafficLightPolicy.Status.YELLOW,
-            PackageTrafficLightPolicy.classify(PackageTrafficLightPolicy.Facts(knownOnOtherModels = true))
+            PackageTrafficLightPolicy.classify(
+                independentlyVerifiedExactProfilePackage.copy(verifiedOptional = false)
+            )
         )
         assertEquals(
             PackageTrafficLightPolicy.Status.YELLOW,
-            PackageTrafficLightPolicy.classify(PackageTrafficLightPolicy.Facts(isSystemPackage = true))
+            PackageTrafficLightPolicy.classify(
+                independentlyVerifiedExactProfilePackage.copy(confidenceHigh = false)
+            )
         )
-        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, PackageTrafficLightPolicy.classify(PackageTrafficLightPolicy.Facts()))
+        assertEquals(
+            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.classify(
+                independentlyVerifiedExactProfilePackage.copy(dependenciesVerified = false)
+            )
+        )
     }
 
     @Test
-    fun redAlwaysWinsWhenAllGreenAndOtherModelSignalsConflict() {
-        val conflict = green.copy(
-            isCriticalOemOrSoc = true,
-            knownOnOtherModels = true,
-            verifiedSafeBloatware = true
+    fun packageObservedOnOtherModelsIsYellowAndNeverGreenByThatObservation() {
+        assertEquals(
+            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.classify(
+                PackageTrafficLightPolicy.Facts(knownOnOtherModels = true)
+            )
         )
-        assertEquals(PackageTrafficLightPolicy.Status.RED, PackageTrafficLightPolicy.classify(conflict))
     }
 
     @Test
-    fun systemUidComparisonIsCaseInsensitiveAndOtherSharedUidsDoNotBecomeRedByUidAlone() {
+    fun unknownPackageIsYellow() {
+        assertEquals(
+            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.classify(PackageTrafficLightPolicy.Facts())
+        )
+    }
+
+    @Test
+    fun systemUidIsRedButOtherSharedUidAloneDoesNotChangeClassification() {
         assertEquals(
             PackageTrafficLightPolicy.Status.RED,
-            PackageTrafficLightPolicy.classify(green.copy(sharedUserId = "ANDROID.UID.SYSTEM"))
+            PackageTrafficLightPolicy.classify(
+                independentlyVerifiedExactProfilePackage.copy(sharedUserId = "ANDROID.UID.SYSTEM")
+            )
         )
         assertEquals(
             PackageTrafficLightPolicy.Status.GREEN,
-            PackageTrafficLightPolicy.classify(green.copy(sharedUserId = "com.vendor.shared"))
+            PackageTrafficLightPolicy.classify(
+                independentlyVerifiedExactProfilePackage.copy(sharedUserId = "com.vendor.shared")
+            )
         )
+    }
+
+    @Test
+    fun labelUsesExpectedRussianNames() {
+        assertEquals("Красный", PackageTrafficLightPolicy.label(PackageTrafficLightPolicy.Status.RED))
+        assertEquals("Жёлтый", PackageTrafficLightPolicy.label(PackageTrafficLightPolicy.Status.YELLOW))
+        assertEquals("Зелёный", PackageTrafficLightPolicy.label(PackageTrafficLightPolicy.Status.GREEN))
     }
 }
