@@ -4594,7 +4594,7 @@ class MainActivity : Activity() {
                 context = this,
                 darkTheme = isDarkTheme(),
                 deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
-                connectionStatus = if (connected) "Подключён · UID shell" else "Не подключён · анализ доступен",
+                connectionStatus = if (connected) "Подключён · UID shell" else "Не подключён · доступен только просмотр",
                 storeIntegrityVerified = integrityOk,
                 onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
                 onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
@@ -5417,6 +5417,16 @@ class MainActivity : Activity() {
                         PackageTrafficLightPolicy.Status.GREEN -> 0xFF55B982.toInt()
                     }
                     val suspended = preview?.isSuspended == true
+                    val trafficContext = when {
+                        trafficLight == PackageTrafficLightPolicy.Status.GREEN ->
+                            "Подтверждён для этой модели и прошивки"
+                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW &&
+                            !preview?.referenceModels.isNullOrEmpty() ->
+                            "Есть справочные наблюдения на других конфигурациях"
+                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW ->
+                            "Нет точного подтверждения для этой модели"
+                        else -> "Системный или защищённый компонент"
+                    }
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
@@ -5433,6 +5443,16 @@ class MainActivity : Activity() {
                             setColor(trafficColor)
                         }
                     }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { rightMargin = dp(10) })
+                    val packageIcon = ImageView(this).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        background = appIconImageMask()
+                        clipToOutline = true
+                        contentDescription = label
+                        isFocusable = false
+                    }
+                    row.addView(createAppIconFrame(packageIcon), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                        rightMargin = dp(10)
+                    })
                     val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     val titleView = TextView(this).apply {
                         text = label
@@ -5449,7 +5469,7 @@ class MainActivity : Activity() {
                         }
                     }
                     val detailView = TextView(this).apply {
-                        text = "${app.packageName}\n$trafficLabel · ${if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное" else "Пользовательское"} · ${when { suspended -> "Приостановлено системой"; disabled -> "Отключено"; else -> "Включено" }} · ${when { protected -> "Защищено"; owned != null -> "Изменено RFTV"; preview?.profileMatched == true -> "Точный профиль"; else -> "Нет точного профиля" }} · ${if (preview?.decision?.requiresExplicitWarning == true) "Требуется предупреждение" else "Подробнее — OK"}"
+                        text = "${app.packageName}\n$trafficLabel · $trafficContext · ${if (suspended) "Приостановлено" else if (disabled) "Отключено" else "Включено"}"
                         textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP)
                         setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                         maxLines = 2
@@ -5534,6 +5554,7 @@ class MainActivity : Activity() {
                     }
                     row.addView(toggle)
                     list.addView(row, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(6) })
+                    loadCatalogIcon(app.packageName, packageIcon)
                     if (tvManagerFocusPackage == app.packageName) {
                         titleView.post {
                             titleView.requestFocus()
