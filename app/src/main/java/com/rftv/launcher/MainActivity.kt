@@ -5496,14 +5496,18 @@ class MainActivity : Activity() {
             val owned = if (integrityOk) try {
                 tvManagerController.activeSnapshots().associateBy { it.packageName }
             } catch (_: Exception) { emptyMap() } else emptyMap()
-            val disabled = try {
+            val disabledRead = try {
                 packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { app -> app.packageName != packageName && isPackageDisabled(app.packageName, app.enabled) }
                     .map { app ->
                         val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
                         app to label
-                    }
-            } catch (_: Exception) { emptyList() }
+                    } to null
+            } catch (error: Exception) {
+                emptyList<Pair<ApplicationInfo, String>>() to error
+            }
+            val disabled = disabledRead.first
+            val disabledReadError = disabledRead.second
             runOnUiThread {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
@@ -5542,11 +5546,19 @@ class MainActivity : Activity() {
                 }
                 val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
-                list.addView(infoCard("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ",
-                    disabled.size.toString(),
-                    "Состояние отражает PackageManager. Только пакеты с подтверждённым snapshot RFTV можно восстановить отсюда."))
-                if (disabled.isEmpty()) {
-                    list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
+                if (disabledReadError != null) {
+                    list.addView(infoCard(
+                        "СПИСОК НЕДОСТУПЕН",
+                        "PackageManager не вернул данные",
+                        "Ошибка чтения не считается пустым списком. Повторная проверка возможна после восстановления доступа к системной информации."
+                    ))
+                } else {
+                    list.addView(infoCard("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ",
+                        disabled.size.toString(),
+                        "Состояние отражает PackageManager. Только пакеты с подтверждённым snapshot RFTV можно восстановить отсюда."))
+                    if (disabled.isEmpty()) {
+                        list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
+                    }
                 }
                 disabled.forEach { (app, label) ->
                     val snapshot = owned[app.packageName]
