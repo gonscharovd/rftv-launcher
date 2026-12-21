@@ -1,7 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Release source commit: `f3b9ed68c18c2aef117077b6f4ea1975aa3f009f` after PR #123. PR #121 (v0.9.24 documentation sync) and PR #123 (TV acceptance fixes) are merged. Stable v0.9.25/versionCode37 is published and verified. MainActivity currently owns six distinct executors (wallpaper, glass blur, app icons, network, TV Manager operations and ADB connection); all six are shut down in `onDestroy`. No executor consolidation was justified. Main CI `50798229495` and Publisher `50798668334` succeeded; APK is ABI-independent and signed by the unchanged permanent certificate. Physical TV acceptance remains pending OTA installation. PR #15 is untouched.
+Current stable baseline: PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; stable v0.9.26/versionCode38 is published and verified. PR CI `50824578597`, Main CI `50831327975` and Publisher `50831951284` succeeded. APK is ABI-independent and signed by the unchanged permanent certificate. MainActivity owns six distinct Activity executors; all six have explicit shutdown paths in `onDestroy`. The independent screensaver dashboard repository also owns a process-lifetime shared executor. Physical TV acceptance remains pending OTA installation. PR #15 is untouched.
+
+This audit now includes a source-level follow-up after v0.9.26: RAM refresh focus restoration/forced-GC removal (PR #126), plus a confirmed screensaver remote-dismissal discrepancy queued for the next implementation block. See section 19 for the detailed evidence and verification boundary.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The earlier independent audit was documentation-only; the v0.9.25 user-facing corrections are recorded below and in the Sber acceptance checklist.
 
@@ -679,3 +681,45 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 - Auto batch candidate selection requires GREEN policy in addition to the existing PackageOperationPolicy decision. Existing snapshots, read-back verification and reverse-order rollback remain in TvManagerPackageController.
 - Disabled list separates RFTV-owned snapshots (date + original state + individual/restore-all) from packages disabled before RFTV (read-only). Integrity failure blocks recovery actions.
 - Visual/DPAD acceptance remains pending physical Sber testing. CI is not yet complete.
+
+
+## 19. Комплексный source-level аудит после v0.9.26 — 2026-12-21
+
+### База и автоматическая проверка
+
+- PR #125 merged в main: `c4fb9d52705a156dd0715465dd9e4ec856b66d91`.
+- Stable Release [v0.9.26](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.26), versionCode 38. Main CI `50831327975` и Publisher `50831951284` — SUCCESS; PR CI `50824578597` — SUCCESS.
+- Signed APK: package `com.rftv.launcher`, minSdk 24, targetSdk 28, compileSdk 35, ABI-independent, 20 wallpaper assets. Размер 12,309,222 bytes; SHA-256 `fcb27900de6ad432227d95275e65e3aea503d83d94048830f077c743830ff120`. Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` совпадает.
+- Инвентаризация merge commit: 49 Kotlin production files, 1 Java production file, 38 JVM test files, 0 Android instrumentation tests. `MainActivity.kt` — 6,485 строк на main; шесть executor pools (wallpaper, glass blur, app icons, network, TV Manager и local ADB) имеют явные shutdown paths в `onDestroy`.
+- Feature branch для аудита: `feature/audit-product-polish-v0.9.26`, основана на merge commit PR #125. Новые изменения аудита не входят в опубликованный v0.9.26.
+
+### PR #125 — визуальные изменения, вошедшие в v0.9.26
+
+- Appearance: две строки выбора — светлые и тёмные обои; выбранная карточка отмечается radio-индикатором; OK на карточке выбирает изображение. Существующие preference keys и индексы сохранены.
+- TV Manager Manual Cleanup: полноэкранная панель без верхнего заголовка; список встроен в единый ScrollView вместо фиксированного вложенного 390dp ScrollView. Индикация фокуса добавлена для package row и Switch.
+- TV Manager TV Data: панель переведена в полноэкранную геометрию, чтобы вместить системные сведения.
+- Источники проверены; реальная визуальная приёмка и DPAD на Sber не выполнены.
+
+### Source-level проверка навигации и производительности
+
+- Control Center использует явную 4×2 DPAD focus graph. Theme tile сохраняет собственный tag для восстановления фокуса после перестроения панели.
+- Найден дефект RAM tile: после обновления показателя Control Center перестраивался без стабильного tag для RAM-плитки, поэтому фокус мог возвращаться на Wi-Fi. Дополнительно обработчик принудительно вызывал `System.runFinalization()` и `Runtime.gc()`, что могло вызывать ненужную паузу на слабом TV CPU.
+- Исправление в feature branch commit `088a5daa29f63c367263901bc09b5f0fd4e0e8c3`: убраны принудительные GC-вызовы, добавлен стабильный tag `control-center-ram` и явное восстановление фокуса на RAM tile после обновления. Feature CI на runtime commit `088a5daa29f63c367263901bc09b5f0fd4e0e8c3` (`50831950148`) и latest-head CI `50833068375` завершились SUCCESS: JVM tests, Android Lint и Debug verification прошли.
+- Жизненный цикл MainActivity проверен на source level: callbacks удаляются, LocationListener снимается, receiver unregister, ADB disconnect, pending wallpaper/blur Bitmap ownership очищается, все шесть executor pools завершаются. Это source review, не измерение heap/FPS.
+- Wallpaper pipeline использует локальные bundled assets, файловый кэш, ограничение HTTP размера/таймаутов, временный файл с атомарным commit, latest-task cancellation и отдельный pending Bitmap registry. Не найдено оснований для общего переписывания pipeline.
+- Screensaver Activity/DreamService имеют разные системные entry points; общая session guard предотвращает одновременный запуск. Полное визуальное совпадение нельзя подтвердить без экрана ТВ.
+
+### TV Manager — source-level безопасность
+
+- Preview блокирует мутации при повреждении snapshot/journal, недоступном PackageManager, недопустимом package ID и неподтверждённом service UID.
+- Перед отключением snapshot синхронно сохраняется и читается обратно; операция выполняется только после явного preview/confirmation; результат проверяется через PackageManager read-back; ошибка вызывает rollback.
+- Restore ограничен активным RFTV snapshot и возвращает точный исходный enabledSetting. Пакеты, отключённые до RFTV, не попадают в RFTV-owned restore list.
+- Automatic candidates требуют verifiedOptional + high confidence + verified dependencies, GREEN traffic-light и разрешённого PackageOperationPolicy. Неуспешная batch операция откатывает уже применённые изменения в обратном порядке.
+- Ошибка определения dynamic protection или TV Input services трактуется fail-closed. Exact profile для Sber SDX-50U4123B / Android 9 / MT9632 не подтверждён; автоматическая очистка на этом устройстве должна оставаться недоступной.
+- Это статический анализ исходников и JVM policy tests. Привилегированные package operations на физическом Sber не запускались.
+
+### Ограничения и дальнейшая проверка
+
+- Android instrumentation/screenshot/DPAD test suite отсутствует. JVM tests не моделируют реальное Android focus engine, OEM key routing, Activity window geometry, GPU frame pacing и TV firmware.
+- Не измерялись heap/native heap, cold/warm startup, frame time, blur latency, network retry cadence или энергопотребление на устройстве.
+- Следующие этапы: завершить CI feature branch; продолжить экранный source review и безопасные точечные исправления; подготовить отдельный PR; после стабильного Release выполнить физическую приёмку по `DEVICE_TESTING.md`.

@@ -1,6 +1,6 @@
 # RFTV Launcher
 
-**Current stable release: [0.9.25](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.25) · versionCode 37 · 12,310,842 bytes.** [Download signed APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.25/app-release.apk). SHA-256: `ea3fddcb121b234607183ae5e019083406f9686fef5443c565fdbdc09f517f0c`. Permanent Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Stable v0.9.25 is published; physical UI/DPAD/TV Manager acceptance on Sber remains pending OTA. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+**Current stable release: [0.9.26](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.26) · versionCode 38 · 12,309,222 bytes.** [Download signed APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.26/app-release.apk). SHA-256: `fcb27900de6ad432227d95275e65e3aea503d83d94048830f077c743830ff120`. Permanent Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Stable v0.9.26 is published; physical UI/DPAD/TV Manager acceptance on Sber remains pending OTA. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
 
 A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direction.
 
@@ -16,7 +16,7 @@ The screensaver is available from Control Center and, where supported by firmwar
 
 TV Manager uses the built-in local ADB client for reversible package operations, with fail-closed snapshots and journal integrity. Android 11+ supports Wireless debugging pairing in RFTV; the app-private identity is reused on reconnect and the actual shell UID is verified. Android 7–10 probes the local `127.0.0.1:5555` endpoint. If unavailable, package changes stay locked while package analysis and the traffic light remain available. Shizuku is not required in the UI. See [TV_MANAGER.md](TV_MANAGER.md).
 
-## Implemented features (stable v0.9.25)
+## Implemented features (stable v0.9.26)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
 - Home screen with full-screen photographic wallpaper, clock/date, compact weather status pill, five-day forecast overlay and Control Center entry point.
@@ -24,6 +24,7 @@ TV Manager uses the built-in local ADB client for reversible package operations,
 - Dock and catalog refresh automatically after app installation, removal or replacement, without restarting the launcher; focus and favorite ordering are preserved.
 - 10 real daytime and 10 real nighttime landscape photographs from Unsplash remain bundled for first-run/offline display.
 - Separate day/night wallpaper selection and carousel modes, with a configurable 1–60 minute interval.
+- Appearance wallpaper picker presents two horizontal Light/Dark photo rows with a radio indicator on the selected image; OK selects the card directly while preserving existing wallpaper/carousel preferences.
 - Wallpaper photographs are validated and packaged at build time, then restored into app-private cache; TV runtime access to Unsplash is not required.
 - Responsive right-side Liquid Glass Control Center with adaptive width, larger TV-readable labels, vector icons, grouped Wi-Fi/Bluetooth, theme, RAM, screensaver, launcher settings and a runtime-discovered TV input source picker; it stays clear of the Dock.
 - Shared launcher scale control (90/95/100/105/110%) is persisted and applies to Home, Settings and both screensaver paths; Dock width remains adaptive.

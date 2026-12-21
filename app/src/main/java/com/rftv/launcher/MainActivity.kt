@@ -2430,12 +2430,13 @@ class MainActivity : Activity() {
         }.apply { tag = "control-center-theme" }
         val ramInfo = readRamUsage()
         val ram = makeTile("memory", "RAM · ${ramInfo.first}%", ramInfo.second, ramInfo.first) {
-            System.runFinalization()
-            Runtime.getRuntime().gc()
+            // Refresh the metric without forcing a stop-the-world GC on a low-power TV.
+            // The stable tag lets showControlCenter restore focus to this tile after rebuilding.
+            controlCenterFocusRestoreTag = "control-center-ram"
             handler.postDelayed({
                 if (root.findViewWithTag<View>("rftv-control-center") != null) showControlCenter()
             }, 500)
-        }
+        }.apply { tag = "control-center-ram" }
         val saver = makeTile("clock", "Заставка", "") { showScreensaver() }
         val launcherSettings = makeTile("settings", "Настройки\nлаунчера", "") { showLauncherSettings() }
         val tvSettings = makeTile("tv", "Настройки ТВ", "") { openSettings(Settings.ACTION_SETTINGS) }
