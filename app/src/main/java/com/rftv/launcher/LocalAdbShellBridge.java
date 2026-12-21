@@ -16,6 +16,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -268,7 +269,8 @@ public final class LocalAdbShellBridge {
                     @Override public void onResolveFailed(NsdServiceInfo ignored, int errorCode) { }
                     @Override public void onServiceResolved(NsdServiceInfo info) {
                         InetAddress address = info.getHost();
-                        if (address != null && endpoint.compareAndSet(null,
+                        // This app pairs with its own adbd, never with an unrelated device on the LAN.
+                        if (address != null && isLocalAddress(address) && endpoint.compareAndSet(null,
                                 new Endpoint(address.getHostAddress(), info.getPort()))) {
                             resolved.countDown();
                         }
@@ -289,6 +291,22 @@ public final class LocalAdbShellBridge {
             try { nsd.stopServiceDiscovery(listenerRef.get()); } catch (Throwable ignored) { }
             if (multicast != null && multicast.isHeld()) multicast.release();
         }
+    }
+
+    private static boolean isLocalAddress(InetAddress candidate) {
+        try {
+            java.util.Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces != null && interfaces.hasMoreElements()) {
+                NetworkInterface network = interfaces.nextElement();
+                java.util.Enumeration<InetAddress> addresses = network.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    if (candidate.equals(addresses.nextElement())) return true;
+                }
+            }
+        } catch (Exception ignored) {
+            // Fail closed: never pair with a non-local mDNS endpoint.
+        }
+        return false;
     }
 
     private String executePackageState(String packageName, int enabledState, int userId) {
