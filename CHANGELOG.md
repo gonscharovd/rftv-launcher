@@ -1,12 +1,17 @@
 # Changelog
 
-## [0.9.26] — 2026-12-21 — pending verification
+## [0.9.26] — 2026-12-21 — stable Release
 
 - В настройках «Внешний вид» убраны отдельные кнопки включения дневной и ночной карусели и подписи «Выбрать обои».
 - Светлые и тёмные обои представлены двумя отдельными горизонтальными рядами миниатюр. Текущие обои отмечены круглым radio-индикатором прямо на превью; выбор выполняется нажатием на саму миниатюру.
 - Сохранены существующие ключи настроек, выбранные индексы обоев, расписание/интервал и ранее сохранённое состояние карусели.
 - Package: `com.rftv.launcher`, versionName `0.9.26`, versionCode `38`.
 - TV Manager: в ручной очистке усилена индикация фокуса на названии пакета и переключателе; список переведён в общий вертикальный скролл панели вместо вложенной области фиксированной высоты. Заголовок ручной очистки убран из верхней шапки. Экран «Данные по ТВ» переведён в увеличенную полноэкранную компоновку для предотвращения тесного размещения карточек.
+
+- Stable Release: [v0.9.26](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.26), package `com.rftv.launcher`, versionCode `38`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent.
+- APK size `12,309,222` bytes; SHA-256 `fcb27900de6ad432227d95275e65e3aea503d83d94048830f077c743830ff120`.
+- Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` unchanged; APK Signature Scheme v2 verified; no native libraries.
+- PR CI `50824578597`, Main CI `50831327975` and Publisher `50831951284` — SUCCESS; all four stable Release assets verified and published (`draft=false`, `prerelease=false`).
 
 
 ## [0.9.25] — 2026-12-21 — stable Release
