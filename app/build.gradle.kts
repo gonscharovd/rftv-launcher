@@ -78,8 +78,11 @@ dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
     // Pure Kotlin/JVM ADB host and Android 11+ wireless pairing; no ABI-specific .so is bundled.
-    // Pure Kotlin/JVM ADB host and Android 11+ wireless pairing; no ABI-specific .so is bundled.
-    implementation("com.flyfishxu:kadb:1.2.1")
+    // Pure Kotlin/JVM ADB host; replace Kadb's optional Android SPAKE2 artifact with its pure-JVM implementation.
+    implementation("com.flyfishxu:kadb:1.2.1") {
+        exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2")
+    }
+    implementation("com.github.MuntashirAkon:spake2-java:0.9.0")
     testImplementation("junit:junit:4.13.2")
 }
 
