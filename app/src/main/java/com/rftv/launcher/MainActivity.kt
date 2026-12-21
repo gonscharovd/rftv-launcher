@@ -4821,6 +4821,7 @@ class MainActivity : Activity() {
 
             tvManagerExecutor.execute {
                 try {
+                    tvManagerController.refreshProtectionSnapshot()
                     val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                         .filter { it.packageName != packageName }
                     val loadedRows = apps.map { app ->
@@ -4878,6 +4879,7 @@ class MainActivity : Activity() {
         }
         tvManagerExecutor.execute {
             try {
+        tvManagerController.refreshProtectionSnapshot()
         val packageInfo = try {
             packageManager.getPackageInfo(
                 app.packageName,
@@ -5542,6 +5544,7 @@ class MainActivity : Activity() {
 
             tvManagerExecutor.execute {
                 try {
+                    tvManagerController.refreshProtectionSnapshot()
                     val snapshots = tvManagerController.activeSnapshots().associateBy { it.packageName }
                     val loadedApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                         .filter { it.packageName != packageName }
