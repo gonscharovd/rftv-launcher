@@ -2,7 +2,7 @@
 
 ## Priority and current implementation status
 
-**Priority: active development.** The current feature branch introduces a three-state traffic-light policy, a bundled CleanYourTV reference asset, a three-mode TV Manager entry screen and a separated view of RFTV-owned versus previously disabled packages. Package operations remain fail-closed and use the built-in local ADB bridge; Android 11+ uses Wireless debugging pairing, Android 7–10 probes loopback TCP 5555. If the OEM firmware does not expose a usable ADB endpoint, analysis and the traffic light remain available in read-only mode.
+**Current stable implementation: v0.9.26.** The three-state traffic-light policy, bundled CleanYourTV reference asset, three-mode TV Manager entry screen and separated view of RFTV-owned versus previously disabled packages are merged into main and included in the stable Release. Package operations remain fail-closed and use the built-in local ADB bridge; Android 11+ uses Wireless debugging pairing, Android 7–10 probes loopback TCP 5555. If the OEM firmware does not expose a usable ADB endpoint, analysis and the traffic light remain available in read-only mode.
 
 
 
@@ -17,9 +17,9 @@ Existing implementation shipped in **RFTV Launcher v0.9.0** (versionCode 12), me
 - Automatic batch orchestration with fail-fast behavior and reverse-order rollback. It remains unavailable until an exact tested profile explicitly marks optional packages, high confidence and verified dependencies.
 - No package was disabled during development. Physical device testing has not yet been performed; the first target-device validation must remain read-only.
 
-## v0.9.25 interface structure and acceptance rules
+## v0.9.26 interface structure and acceptance rules
 
-The v0.9.25 TV Manager entry surface contains exactly three user-facing sections:
+The v0.9.26 TV Manager entry surface contains exactly three user-facing sections:
 
 1. **Automatic cleanup** — performs a read-only candidate scan and displays only GREEN candidates that pass exact model/firmware matching, high-confidence analysis, dependency verification and protected-package checks. Entering the screen never disables packages.
 2. **Manual cleanup** — searchable package inventory with app icon, package name, traffic-light indicator and enabled/disabled status. Rows are sorted GREEN, then YELLOW, then RED. GREEN means verified for the exact device/firmware; YELLOW means reference observations exist on other configurations or no exact confirmation exists; RED means system/protected and cannot be disabled.
@@ -30,6 +30,8 @@ Bulk restoration is intentionally limited to packages with intact, verified RFTV
 On the confirmed Sber SDX-50U4123B / StarOS 1.103.91 target, no exact imported profile match exists. Therefore, an empty GREEN automatic-cleanup result is expected and correct until the exact firmware and inventory are independently reviewed. YELLOW is not a claim that a package is safe on this target.
 
 Secondary panels rely on the physical Back key; redundant visible Back/Close buttons have been removed. First physical acceptance must remain read-only.
+
+In v0.9.26, Manual cleanup is presented as a full-screen panel without a duplicate top header. The package inventory is part of the panel's single vertical ScrollView (no nested fixed-height package scroller), and both the package row and Switch expose a visible focus treatment. TV data also uses the full-screen panel geometry to avoid crowding long device-information content. These changes passed CI; physical Sber layout/DPAD acceptance remains pending.
 
 ## Package analysis: evidence and limits
 
