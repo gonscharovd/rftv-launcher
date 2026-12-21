@@ -60,7 +60,9 @@ internal object CleanYourTvReferenceDatabase {
             val assetNames = listOf("tv_profiles.json", "cleanyourtv-reference.json")
                 .filter { it in names }
             val commonPackages = mutableMapOf<String, PackageReference>()
-            val catalogues = assetNames.mapNotNull { assetName ->
+            val catalogues = mutableListOf<List<ProfileReference>>()
+
+            assetNames.forEach { assetName ->
                 try {
                     val raw = assets.open("tv_manager/$assetName")
                         .bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -69,11 +71,11 @@ internal object CleanYourTvReferenceDatabase {
                     if (schemaVersion !in setOf(1, 2) ||
                         root.optString("license") != "MIT" ||
                         !root.optString("source").startsWith("https://github.com/Gathin23/cleanyourtv")
-                    ) return@mapNotNull null
+                    ) return@forEach
 
                     appendObjectPackages(root.optJSONArray("commonPackages"), commonPackages)
-                    val profiles = root.optJSONArray("profiles") ?: return@mapNotNull null
-                    buildList {
+                    val profiles = root.optJSONArray("profiles") ?: return@forEach
+                    val parsedProfiles = buildList<ProfileReference> {
                         for (index in 0 until profiles.length()) {
                             val profile = profiles.optJSONObject(index) ?: continue
                             val entries = mutableListOf<PackageReference>()
@@ -98,8 +100,9 @@ internal object CleanYourTvReferenceDatabase {
                             ))
                         }
                     }
+                    catalogues += parsedProfiles
                 } catch (_: Exception) {
-                    null
+                    // One malformed reference asset must not hide the other catalogue.
                 }
             }
             mergeProfiles(catalogues)
