@@ -127,3 +127,16 @@ RFTV uses the pure Kotlin/JVM ADB client library for local shell transport and A
 - RFTV integration: `app/src/main/java/com/rftv/launcher/LocalAdbShellBridge.java`
 
 Kadb's Android implementation uses Java/Kotlin cryptography and the platform Conscrypt provider; RFTV does not package an ADB executable or ABI-specific native ADB libraries. The Kadb Apache-2.0 license is preserved in `third_party/kadb/LICENSE`.
+
+
+## SPAKE2-Java pairing implementation
+
+Kadb's Android wireless-pairing implementation depends on the pure-Java SPAKE2 implementation:
+
+- Project: [flyfishxu/spake2-java](https://github.com/flyfishxu/spake2-java)
+- Copyright: Copyright (c) 2021 Muntashir Al-Islam
+- License: GNU Lesser General Public License v3.0 (LGPL-3.0)
+- Maven coordinate: `com.github.flyfishxu.spake2-java:spake2:0.0.5` (transitive dependency of Kadb 1.2.1)
+- License text: `third_party/spake2-java/LICENSE`
+
+The SPAKE2-Java source is available from the upstream repository. RFTV does not modify that library. The ADB client and SPAKE2 implementation are Java/Kotlin bytecode and do not bundle native ADB or SPAKE2 `.so` libraries.
