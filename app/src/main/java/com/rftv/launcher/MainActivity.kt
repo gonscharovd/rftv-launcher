@@ -1,6 +1,7 @@
 package com.rftv.launcher
 
 import android.app.Activity
+import android.Manifest
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.app.PendingIntent
@@ -109,6 +110,8 @@ class MainActivity : Activity() {
         var screenshotBitmapBytes: Int = 0
     )
 
+    private val weatherLocationPermissionRequest = 7401
+    private var locationListenerReference: android.location.LocationListener? = null
     private lateinit var prefs: SharedPreferences
     private lateinit var root: FrameLayout
     private lateinit var dock: FrameLayout
@@ -1417,7 +1420,7 @@ class MainActivity : Activity() {
             isFocusable = true
             isFocusableInTouchMode = true
             isClickable = true
-            contentDescription = "Погода в Челябинске. OK — прогноз"
+            contentDescription = "Погода. OK — прогноз"
             setOnClickListener { showWeather() }
             setOnFocusChangeListener { view, focused ->
                 val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
@@ -1431,7 +1434,7 @@ class MainActivity : Activity() {
             }
         }
         homeWeatherText = TextView(this).apply {
-            text = "Челябинск\nПолучаем погоду…"
+            text = RftvWeatherRepository.selectedLocation(this@MainActivity).name + "\nПолучаем погоду…"
             textSize = sp(RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP)
             setTextColor(weatherPillColors.restingText)
             // Match the Home clock face; the glass pill needs almost no text halo.
@@ -1852,7 +1855,7 @@ class MainActivity : Activity() {
     private fun refreshHomeWeather() {
         if (!::homeWeatherText.isInitialized) return
         val cached = RftvWeatherRepository.cached(this)
-        homeWeatherText.text = cached?.summary ?: "Челябинск\nПолучаем погоду…"
+        homeWeatherText.text = cached?.summary ?: (RftvWeatherRepository.selectedLocation(this).name + "\nПолучаем погоду…")
         networkExecutor.execute {
             val result = try {
                 RftvWeatherRepository.load(this@MainActivity, force = false)
@@ -1863,7 +1866,7 @@ class MainActivity : Activity() {
             handler.post {
                 if (!isFinishing && page == "home" && ::homeWeatherText.isInitialized) {
                     homeWeatherText.text = result?.summary ?: cached?.summary
-                        ?: "Челябинск\nПогода временно недоступна"
+                        ?: (RftvWeatherRepository.selectedLocation(this@MainActivity).name + "\nПогода временно недоступна")
                 }
             }
         }
@@ -1891,7 +1894,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             val placeText = TextView(this).apply {
-                text = "Челябинск"
+                text = RftvWeatherRepository.selectedLocation(this@MainActivity).name
                 textSize = sp(18f)
                 setTextColor(secondary)
             }
@@ -2680,6 +2683,275 @@ class MainActivity : Activity() {
     }
 
 
+    private fun addSystemSettings(body: LinearLayout) {
+        val selected = RftvWeatherRepository.selectedLocation(this)
+        body.addView(sectionLabel("ПОГОДА"))
+        body.addView(infoCard("ТЕКУЩИЙ ГОРОД", selected.name,
+            "Погода на главном экране и в заставке использует выбранные координаты."))
+        body.addView(controlTile("Выбрать город", "Найти населённый пункт вручную") {
+            showWeatherCitySearchDialog()
+        }.apply { tag = "system-weather-city" },
+            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+        body.addView(controlTile("Определить местоположение", "Разовый запрос координат по разрешению Android") {
+            requestWeatherLocationPermission()
+        }.apply { tag = "system-weather-location" },
+            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+        body.addView(controlTile("Обновить погоду", "Загрузить данные для выбранного города") {
+            refreshSelectedWeather()
+        }.apply { tag = "system-weather-refresh" },
+            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(14) })
+
+        body.addView(sectionLabel("ЛАУНЧЕР ПО УМОЛЧАНИЮ"))
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val homeApps = try {
+            packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .mapNotNull { resolve ->
+                    val info = resolve.activityInfo ?: return@mapNotNull null
+                    val label = try { resolve.loadLabel(packageManager).toString() } catch (_: Exception) { info.packageName }
+                    label + " · " + info.packageName
+                }.distinct().sorted()
+        } catch (error: Exception) {
+            Log.w("RFTVSettings", "Unable to enumerate HOME activities", error)
+            emptyList()
+        }
+        body.addView(infoCard("НАЙДЕННЫЕ HOME-ПРИЛОЖЕНИЯ",
+            if (homeApps.isEmpty()) "Список недоступен" else "Найдено: " + homeApps.size,
+            if (homeApps.isEmpty()) "Прошивка не предоставила список HOME-приложений."
+            else homeApps.joinToString("\\n")))
+        body.addView(controlTile("Открыть системный выбор лаунчера",
+            "Подтверждение выполняется средствами Android/прошивки") {
+            openHomeLauncherSettings()
+        }.apply { tag = "system-home-picker" },
+            LinearLayout.LayoutParams(-1, dp(64)))
+        body.addView(TextView(this).apply {
+            text = "RFTV не назначает себя лаунчером программно. Если StarOS не предоставляет системный экран выбора, назначение нужно выполнить в настройках телевизора."
+            textSize = sp(13f)
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+            setPadding(dp(4), dp(12), dp(4), 0)
+            isFocusable = false
+        })
+    }
+
+    private fun showWeatherCitySearchDialog() {
+        val input = android.widget.EditText(this).apply {
+            hint = "Например, Екатеринбург"
+            singleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+        }
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+            .setTitle("Выбрать город")
+            .setView(input)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Найти", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val query = input.text?.toString()?.trim().orEmpty()
+                if (query.length < 2) {
+                    input.error = "Введи название города"
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                val appContext = applicationContext
+                networkExecutor.execute {
+                    val results = try { RftvWeatherRepository.searchLocations(appContext, query) }
+                    catch (error: Exception) {
+                        Log.w("RFTVWeather", "City search failed", error)
+                        emptyList()
+                    }
+                    handler.post {
+                        if (activityDestroyed || isFinishing) return@post
+                        if (results.isEmpty()) {
+                            Toast.makeText(this, "Город не найден или нет подключения", Toast.LENGTH_LONG).show()
+                            return@post
+                        }
+                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                            .setTitle("Выбери населённый пункт")
+                            .setItems(results.map { it.name }.toTypedArray()) { _, index ->
+                                results.getOrNull(index)?.let { applyWeatherLocation(it) }
+                            }
+                            .setNegativeButton("Отмена", null)
+                            .show()
+                    }
+                }
+            }
+        }
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun requestWeatherLocationPermission() {
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            requestPermissions(arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ), weatherLocationPermissionRequest)
+        } else requestCurrentWeatherLocation()
+    }
+
+    private fun requestCurrentWeatherLocation() {
+        val manager = getSystemService(LOCATION_SERVICE) as? android.location.LocationManager
+        if (manager == null) {
+            Toast.makeText(this, "Служба местоположения недоступна", Toast.LENGTH_LONG).show()
+            return
+        }
+        val providers = listOf(
+            android.location.LocationManager.NETWORK_PROVIDER,
+            android.location.LocationManager.GPS_PROVIDER
+        )
+        val provider = providers.firstOrNull {
+            try { manager.isProviderEnabled(it) } catch (_: Exception) { false }
+        }
+        if (provider == null) {
+            Toast.makeText(this, "Включи определение местоположения в настройках ТВ", Toast.LENGTH_LONG).show()
+            return
+        }
+        val lastKnown = try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null }
+        if (lastKnown != null && System.currentTimeMillis() - lastKnown.time in 0..1_800_000L) {
+            saveDetectedWeatherLocation(lastKnown)
+            return
+        }
+        lateinit var timeout: Runnable
+        val listener = object : android.location.LocationListener {
+            override fun onLocationChanged(location: android.location.Location) {
+                handler.removeCallbacks(timeout)
+                try { manager.removeUpdates(this) } catch (_: Exception) { }
+                if (locationListenerReference === this) locationListenerReference = null
+                saveDetectedWeatherLocation(location)
+            }
+            @Deprecated("Deprecated in Android")
+            override fun onStatusChanged(providerName: String?, status: Int, extras: android.os.Bundle?) = Unit
+            override fun onProviderEnabled(providerName: String) = Unit
+            override fun onProviderDisabled(providerName: String) = Unit
+        }
+        timeout = Runnable {
+            try { manager.removeUpdates(listener) } catch (_: Exception) { }
+            if (locationListenerReference === listener) locationListenerReference = null
+            Toast.makeText(this, "Не удалось получить координаты. Выбери город вручную.", Toast.LENGTH_LONG).show()
+        }
+        locationListenerReference = listener
+        try {
+            manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+            handler.postDelayed(timeout, 15_000L)
+            Toast.makeText(this, "Определяем местоположение…", Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            handler.removeCallbacks(timeout)
+            try { manager.removeUpdates(listener) } catch (_: Exception) { }
+            locationListenerReference = null
+            Log.w("RFTVWeather", "Location request failed", error)
+            Toast.makeText(this, "Не удалось определить местоположение. Выбери город вручную.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun saveDetectedWeatherLocation(location: android.location.Location) {
+        val appContext = applicationContext
+        networkExecutor.execute {
+            val city = try {
+                @Suppress("DEPRECATION")
+                android.location.Geocoder(appContext, Locale("ru"))
+                    .getFromLocation(location.latitude, location.longitude, 1)
+                    ?.firstOrNull()
+                    ?.let { it.locality ?: it.subLocality ?: it.subAdminArea ?: it.adminArea }
+            } catch (error: Exception) {
+                Log.w("RFTVWeather", "Reverse geocoding failed", error)
+                null
+            }
+            val selected = RftvWeatherRepository.Location(
+                city?.takeIf { it.isNotBlank() } ?: "Моё местоположение",
+                location.latitude,
+                location.longitude,
+                java.util.TimeZone.getDefault().id
+            )
+            saveWeatherLocationAndRefresh(selected)
+        }
+    }
+
+    private fun applyWeatherLocation(location: RftvWeatherRepository.Location) {
+        saveWeatherLocationAndRefresh(location)
+    }
+
+    private fun saveWeatherLocationAndRefresh(location: RftvWeatherRepository.Location) {
+        val appContext = applicationContext
+        networkExecutor.execute {
+            val saved = RftvWeatherRepository.setLocation(appContext, location)
+            if (saved) ScreensaverDashboardRepository.invalidateWeather(appContext)
+            val snapshot = if (saved) try {
+                RftvWeatherRepository.load(appContext, force = true)
+            } catch (error: Exception) {
+                Log.w("RFTVWeather", "Weather refresh after location change failed", error)
+                null
+            } else null
+            handler.post {
+                if (activityDestroyed || isFinishing) return@post
+                if (!saved) {
+                    Toast.makeText(this, "Не удалось сохранить город", Toast.LENGTH_LONG).show()
+                    return@post
+                }
+                homeWeatherTextSafeUpdate(snapshot, location.name)
+                Toast.makeText(this, "Город погоды: " + location.name, Toast.LENGTH_SHORT).show()
+                if (settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 4) {
+                    settingsReturnFocusTag = "system-weather-city"
+                    refreshSettingsDetail()
+                }
+            }
+        }
+    }
+
+    private fun homeWeatherTextSafeUpdate(snapshot: RftvWeatherRepository.Snapshot?, fallbackName: String) {
+        if (::homeWeatherText.isInitialized) {
+            homeWeatherText.text = snapshot?.summary ?: (fallbackName + "\\nПогода временно недоступна")
+        }
+    }
+
+    private fun refreshSelectedWeather() {
+        val appContext = applicationContext
+        networkExecutor.execute {
+            val result = try { RftvWeatherRepository.load(appContext, force = true) }
+            catch (error: Exception) {
+                Log.w("RFTVWeather", "Manual weather refresh failed", error)
+                null
+            }
+            handler.post {
+                if (activityDestroyed || isFinishing) return@post
+                homeWeatherTextSafeUpdate(result, RftvWeatherRepository.selectedLocation(this).name)
+                Toast.makeText(this, if (result != null) "Погода обновлена" else "Не удалось обновить погоду", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun openHomeLauncherSettings() {
+        val candidates = listOf(
+            Intent("android.settings.HOME_SETTINGS"),
+            Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS"),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                if (packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                    startActivity(intent)
+                    return
+                }
+            } catch (error: Exception) {
+                Log.w("RFTVSettings", "HOME settings intent unavailable", error)
+            }
+        }
+        Toast.makeText(this, "Системный выбор лаунчера недоступен в прошивке. Открой настройки ТВ вручную.", Toast.LENGTH_LONG).show()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != weatherLocationPermissionRequest) return
+        if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) requestCurrentWeatherLocation()
+        else Toast.makeText(this, "Разрешение не предоставлено. Можно выбрать город вручную.", Toast.LENGTH_LONG).show()
+    }
+
     private fun addAboutSystemSettings(body: LinearLayout) {
         val installedInfo = packageManager.getPackageInfo(packageName, 0)
         val installedVersion = installedInfo.versionName ?: "неизвестно"
@@ -3239,7 +3511,8 @@ class MainActivity : Activity() {
             Triple("Внешний вид", "Тема, обои, Dock и заставка", { }),
             Triple("Приложения", "Все приложения и скрытые", { }),
             Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager() }),
-            Triple("О лаунчере", "Версия и OTA-обновления", { })
+            Triple("О лаунчере", "Версия и OTA-обновления", { }),
+            Triple("Система", "Погода и лаунчер по умолчанию", { })
         )
         val navItems = mutableListOf<LinearLayout>()
         settingsNavViews.clear()
@@ -3331,7 +3604,8 @@ class MainActivity : Activity() {
                         "История действий TV Manager"
                     ) { showTvOperationLog() }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
-                else -> addAboutSystemSettings(detail)
+                3 -> addAboutSystemSettings(detail)
+                else -> addSystemSettings(detail)
             }
             val firstRight = findFirstFocusable(detail)
             settingsEntryFocusView = firstRight
