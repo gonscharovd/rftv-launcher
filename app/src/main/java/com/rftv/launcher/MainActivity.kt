@@ -560,6 +560,12 @@ class MainActivity : Activity() {
         settingsContentColumnView = null
         settingsEntryFocusView = null
         settingsNavViews.clear()
+        locationListenerReference?.let { listener ->
+            try {
+                (getSystemService(LOCATION_SERVICE) as? android.location.LocationManager)?.removeUpdates(listener)
+            } catch (_: Exception) { }
+            locationListenerReference = null
+        }
         handler.removeCallbacksAndMessages(null)
         Shizuku.removeRequestPermissionResultListener(tvManagerShizukuPermissionListener)
         TvManagerShizukuBridge.unbind(this, tvManagerShizukuConnection)
@@ -2798,10 +2804,15 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Служба местоположения недоступна", Toast.LENGTH_LONG).show()
             return
         }
-        val providers = listOf(
+        locationListenerReference?.let { previous ->
+            try { manager.removeUpdates(previous) } catch (_: Exception) { }
+            locationListenerReference = null
+        }
+        val hasFineLocation = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val providers = if (hasFineLocation) listOf(
             android.location.LocationManager.NETWORK_PROVIDER,
             android.location.LocationManager.GPS_PROVIDER
-        )
+        ) else listOf(android.location.LocationManager.NETWORK_PROVIDER)
         val provider = providers.firstOrNull {
             try { manager.isProviderEnabled(it) } catch (_: Exception) { false }
         }
