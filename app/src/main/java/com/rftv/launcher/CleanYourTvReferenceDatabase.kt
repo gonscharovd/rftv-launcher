@@ -41,17 +41,20 @@ internal object CleanYourTvReferenceDatabase {
                 root.optString("license") != "MIT" ||
                 !root.optString("source").startsWith("https://github.com/Gathin23/cleanyourtv")
             ) return emptyList()
+
+            val commonPackages = mutableMapOf<String, PackageReference>()
+            appendObjectPackages(root.optJSONArray("commonPackages"), commonPackages)
             val profiles = root.optJSONArray("profiles") ?: return emptyList()
             buildList {
                 for (index in 0 until profiles.length()) {
                     val profile = profiles.optJSONObject(index) ?: continue
                     val entries = mutableListOf<PackageReference>()
-                    appendPackages(profile.optJSONArray("packages"), entries)
+                    appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
                     if (schemaVersion >= 2) {
                         val variants = profile.optJSONArray("additionalLists")
                         for (variantIndex in 0 until (variants?.length() ?: 0)) {
                             val variant = variants?.optJSONObject(variantIndex) ?: continue
-                            appendPackages(variant.optJSONArray("packages"), entries)
+                            appendPackages(variant.optJSONArray("packages"), entries, commonPackages)
                         }
                     }
                     add(ProfileReference(
@@ -68,18 +71,55 @@ internal object CleanYourTvReferenceDatabase {
         }
     }
 
-    private fun appendPackages(array: JSONArray?, target: MutableList<PackageReference>) {
+    private fun appendObjectPackages(
+        array: JSONArray?,
+        target: MutableMap<String, PackageReference>
+    ) {
         for (index in 0 until (array?.length() ?: 0)) {
             val item = array?.optJSONObject(index) ?: continue
             val packageName = item.optString("packageName")
             if (!PACKAGE_NAME.matches(packageName)) continue
-            target += PackageReference(
+            target[packageName] = PackageReference(
                 packageName = packageName,
                 label = item.optString("label", packageName),
                 group = item.optString("group"),
                 description = item.optString("description"),
-                observedRisk = item.optString("risk", "Проверить")
+                observedRisk = item.optString("risk", "Не оценён")
             )
+        }
+    }
+
+    private fun appendPackages(
+        array: JSONArray?,
+        target: MutableList<PackageReference>,
+        commonPackages: Map<String, PackageReference>
+    ) {
+        for (index in 0 until (array?.length() ?: 0)) {
+            when (val item = array?.opt(index)) {
+                is String -> {
+                    if (PACKAGE_NAME.matches(item)) {
+                        target += commonPackages[item] ?: PackageReference(
+                            packageName = item,
+                            label = item,
+                            group = "Другое",
+                            description = "Назначение не установлено по справочнику.",
+                            observedRisk = "Не оценён"
+                        )
+                    }
+                }
+                is JSONObject -> {
+                    val packageName = item.optString("packageName")
+                    if (PACKAGE_NAME.matches(packageName)) {
+                        target += PackageReference(
+                            packageName = packageName,
+                            label = item.optString("label", packageName),
+                            group = item.optString("group"),
+                            description = item.optString("description"),
+                            observedRisk = item.optString("risk", "Не оценён")
+                        )
+                    }
+                }
+            }
         }
     }
 
