@@ -55,6 +55,13 @@ internal object ScreensaverDashboardRepository {
         val updatedAt: Long
     )
 
+    fun invalidateWeather(context: Context) {
+        context.applicationContext.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE).edit()
+            .remove("weather")
+            .remove("weather_at")
+            .apply()
+    }
+
     fun readCached(context: Context): Snapshot {
         val cache = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
         return Snapshot(
