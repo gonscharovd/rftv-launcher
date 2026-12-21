@@ -7,29 +7,28 @@ import com.rftv.launcher.SettingsFocusNavigationPolicy
 
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.view.KeyEvent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * TV Manager's three-mode entry surface. Package inventory and mutations stay in
- * MainActivity's existing background executor/controller until their workflows
- * are moved behind this view boundary.
+ * TV Manager home surface. It deliberately performs no package scan or ADB connection:
+ * the first user action is the explicit "Анализ" request.
  */
 internal class TvManagerScreen(
     private val context: android.content.Context,
     private val darkTheme: Boolean,
     private val deviceTitle: String,
-    private val deviceSummary: String,
     private val connectionStatus: String,
     private val storeIntegrityVerified: Boolean,
-    private val onConnect: () -> Unit,
+    private val analyzed: Boolean,
+    private val safePackageCount: Int,
+    private val disabledPackageCount: Int,
+    private val onAnalyze: () -> Unit,
     private val onAutomatic: () -> Unit,
     private val onManual: () -> Unit,
-    private val onDisabled: () -> Unit,
-    private val onBack: () -> Unit
+    private val onDisabled: () -> Unit
 ) {
     fun build(): View {
         val root = LinearLayout(context).apply {
@@ -37,24 +36,35 @@ internal class TvManagerScreen(
             isFocusable = false
         }
         root.addView(text(
-            "ЦЕНТР УПРАВЛЕНИЯ ТВ",
+            "TV MANAGER",
             18f,
             RftvDesignSystem.primaryText(darkTheme),
             Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        ), LinearLayout.LayoutParams(-1, dp(34)))
+        ), LinearLayout.LayoutParams(-1, dp(36)))
         root.addView(text(
-            "$deviceTitle\n$deviceSummary",
+            deviceTitle,
             13f,
             RftvDesignSystem.secondaryText(darkTheme),
             Typeface.create("sans-serif", Typeface.NORMAL)
-        ), LinearLayout.LayoutParams(-1, dp(54)))
+        ), LinearLayout.LayoutParams(-1, dp(34)))
+
+        root.addView(info(
+            "Локальный ADB: $connectionStatus",
+            if (connectionStatus.contains("подключ", true) &&
+                !connectionStatus.contains("не подключ", true)) 0xFF55B982.toInt()
+            else RftvDesignSystem.secondaryText(darkTheme)
+        ), LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(8)
+        })
 
         root.addView(info(
             if (storeIntegrityVerified) "Журнал и snapshots проверены"
             else "Операции заблокированы: журнал недоступен",
             if (storeIntegrityVerified) 0xFF55B982.toInt()
             else RftvDesignSystem.ColorTokens.RISK_CRITICAL
-        ), LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        ), LinearLayout.LayoutParams(-1, dp(44)).apply {
+            bottomMargin = dp(12)
+        })
 
         val tiles = mutableListOf<View>()
         fun addTile(title: String, description: String, action: () -> Unit) {
@@ -64,37 +74,31 @@ internal class TvManagerScreen(
                 bottomMargin = dp(8)
             })
         }
-        addTile(
-            "Автоочистка",
-            "Только зелёные пакеты, подтверждённые для точной модели и прошивки",
-            onAutomatic
-        )
-        addTile(
-            "Ручное отключение",
-            "Полный список пакетов со светофором, поиском и предупреждениями",
-            onManual
-        )
-        addTile(
-            "Отключённые пакеты",
-            "Восстановление только изменений, сохранённых RFTV",
-            onDisabled
-        )
 
-        root.addView(text(
-            connectionStatus,
-            12f,
-            RftvDesignSystem.secondaryText(darkTheme),
-            Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        ), LinearLayout.LayoutParams(-1, dp(42)))
-        addTile(
-            "Подключить локальный ADB",
-            "Android 11+: сопряжение по Wi‑Fi · Android 7–10: проверка 127.0.0.1:5555",
-            onConnect
-        )
-        val back = tile("Назад", "Вернуться в настройки", onBack)
-        root.addView(back, LinearLayout.LayoutParams(-1, dp(54)).apply {
-            topMargin = dp(4)
-        })
+        if (!analyzed) {
+            addTile(
+                "Анализ",
+                "Проверить установленные пакеты и их безопасность",
+                onAnalyze
+            )
+        } else {
+            addTile(
+                "Отключить безопасные ($safePackageCount)",
+                "Показать подтверждённые зелёные пакеты и отключить одним действием",
+                onAutomatic
+            )
+            addTile(
+                "Выбрать вручную",
+                "Все пакеты · светофор · поиск и фильтр",
+                onManual
+            )
+            addTile(
+                "Отключённые ($disabledPackageCount)",
+                "RFTV: восстановление · ранее отключённые: просмотр",
+                onDisabled
+            )
+        }
+
         root.post { tiles.firstOrNull()?.requestFocus() }
         return root
     }
