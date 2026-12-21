@@ -110,15 +110,16 @@ def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, A
     model = re.sub(rf"^{re.escape(manufacturer)}\s+", "", title, flags=re.IGNORECASE).strip() or title
     os_label = str(tv.get("os") or "").strip()
     android = first_match((r"(Android\s*(?:TV\s*)?\d+(?:\.\d+)?)",), os_label + "\n" + headers)
-    board = first_match((
+    board = str(tv.get("board") or first_match((
         r"(?:CVTE\s+)?board\s*[:=]?\s*([^,;\)\n]+)",
         r"\bboard\s+([A-Za-z0-9_.-]+)",
-        r"\b(\w+\.\w+\.\w+)\b",
-    ), headers)
-    firmware = first_match((
-        r"(?:firmware|build(?:\s+fingerprint)?)\s*[:=]\s*([^,;\n]+)",
-        r"((?:StarOS|Fire\s*OS|Google\s*TV|Android\s*TV)\s+[\w.\-/]+)",
-    ), headers)
+    ), headers)).strip()
+    firmware = str(tv.get("firmware") or tv.get("build") or first_match((
+        r"(?:firmware|build(?:\s+fingerprint)?)\s*[:=]?\s*([^,;\n]+)",
+    ), headers)).strip()
+    if not firmware:
+        vendor_os = re.search(r"(?:StarOS|Fire\s*OS)\s+[\w.\-/]+", os_label, re.IGNORECASE)
+        firmware = vendor_os.group(0) if vendor_os else ""
     device = first_match((r"\b(?:device|codename)\s*[:=]?\s*([A-Za-z0-9_.-]+)",), headers)
     soc = first_match((
         r"\b(Amlogic\s+[A-Za-z0-9_-]+|MediaTek\s+[A-Za-z0-9_-]+|Realtek\s+[A-Za-z0-9_-]+|Allwinner\s+[A-Za-z0-9_-]+|Rockchip\s+[A-Za-z0-9_-]+)\b",
@@ -133,7 +134,7 @@ def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, A
         "device": device or None,
         "android": os_label or android,
         "androidVersion": android or None,
-        "firmware": firmware or os_label or None,
+        "firmware": firmware or None,
         "source": f"{SOURCE_URL}/tree/main/examples/{slug}",
         "notes": str(tv.get("notes") or "").strip(),
     }
