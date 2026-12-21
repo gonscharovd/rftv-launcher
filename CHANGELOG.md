@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.24] — 2026-12-21 — stable Release
+
+- PR #117 merged (squash): встроенный LocalAdbShellBridge на чистом Kotlin/JVM, без native `.so`; Android 11+ Wireless debugging pairing с повторным подключением по сохранённой identity; Android 7–10 — OEM-зависимый loopback `127.0.0.1:5555`.
+- UID ADB bridge проверяется фактической командой `id -u`; принимаются только наблюдённые UID 0/2000. Root не запрашивается и не включается.
+- TV Manager: полный reference catalogue CleanYourTV объединён с двумя curated Sber profiles; donor data остаётся справочной и не повышает пакет до GREEN. Добавлены package index и кэширование dynamic protection snapshot на один scan.
+- Wallpaper URLs вынесены из MainActivity в WallpaperCatalog; CI упаковывает 20 фото один раз, затем валидирует локальные assets через Pillow.
+- Stable Release: [v0.9.24](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.24), package `com.rftv.launcher`, versionCode `36`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent.
+- APK size `12,311,034` bytes; SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Main CI `50785581553` и Publisher `50786102811` — SUCCESS; APK v2 signature, package/version/SDK, ABI, SHA-256 и Release asset size проверены. Четыре Release assets опубликованы (`draft=false`, `prerelease=false`).
+- Физическая приёмка на Sber TV ожидает OTA-установку владельцем. Android 11+ pairing не проверен на физическом устройстве.
+
 ## [0.9.23] — 2026-12-21 — stable Release
 
 - Новый раздел «Система»: ручной поиск города, разовое определение местоположения с runtime permission и список доступных HOME-приложений со штатным переходом в настройки выбора лаунчера.
