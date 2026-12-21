@@ -191,23 +191,30 @@ internal object ScreensaverDashboardRepository {
     }
 
     private fun fetchRates(): String {
+        // Prefer the Central Bank's official XML feed. The third-party JSON mirror
+        // remains a fallback for OEM/network environments where the XML host is blocked.
         return try {
-            val payload = JSONObject(read("https://www.cbr-xml-daily.ru/daily_json.js"))
-            val values = payload.getJSONObject("Valute")
-            val usd = values.getJSONObject("USD").getDouble("Value")
-            val eur = values.getJSONObject("EUR").getDouble("Value")
-            formatRates(usd, eur)
+            fetchRatesXml()
         } catch (interrupted: InterruptedException) {
             throw interrupted
-        } catch (jsonError: Exception) {
+        } catch (xmlError: Exception) {
             try {
-                fetchRatesXml()
+                fetchRatesJson()
             } catch (interrupted: InterruptedException) {
                 throw interrupted
-            } catch (xmlError: Exception) {
-                throw IllegalStateException("Не удалось получить курсы ЦБ РФ из JSON и XML", xmlError)
+            } catch (jsonError: Exception) {
+                throw IllegalStateException("Не удалось получить курсы ЦБ РФ из XML и JSON", jsonError)
             }
         }
+    }
+
+    private fun fetchRatesJson(): String {
+        val payload = JSONObject(read("https://www.cbr-xml-daily.ru/daily_json.js"))
+        val values = payload.getJSONObject("Valute")
+        val usd = values.getJSONObject("USD").getDouble("Value")
+        val eur = values.getJSONObject("EUR").getDouble("Value")
+        check(usd > 0.0 && eur > 0.0) { "CBR JSON response has invalid USD/EUR values" }
+        return formatRates(usd, eur)
     }
 
     private fun fetchRatesXml(): String {
@@ -216,6 +223,7 @@ internal object ScreensaverDashboardRepository {
         parser.setInput(StringReader(xml))
         var currency = ""
         var value = ""
+        var nominal = "1"
         var usd = 0.0
         var eur = 0.0
         var event = parser.eventType
@@ -224,17 +232,27 @@ internal object ScreensaverDashboardRepository {
             if (event == XmlPullParser.START_TAG) {
                 when (parser.name) {
                     "CharCode" -> currency = parser.nextText()
+                    "Nominal" -> nominal = parser.nextText()
                     "Value" -> value = parser.nextText()
                 }
             } else if (event == XmlPullParser.END_TAG && parser.name == "Valute") {
-                val parsed = value.replace(',', '.').toDoubleOrNull()
+                val parsed = parseCurrencyRate(value, nominal)
                 if (currency == "USD" && parsed != null) usd = parsed
                 if (currency == "EUR" && parsed != null) eur = parsed
+                currency = ""
+                value = ""
+                nominal = "1"
             }
             event = parser.next()
         }
         check(usd > 0.0 && eur > 0.0) { "CBR XML response has no USD/EUR values" }
         return formatRates(usd, eur)
+    }
+
+    internal fun parseCurrencyRate(value: String, nominal: String): Double? {
+        val amount = value.trim().replace(',', '.').toDoubleOrNull() ?: return null
+        val units = nominal.trim().toDoubleOrNull()?.takeIf { it > 0.0 } ?: return null
+        return (amount / units).takeIf { it > 0.0 && it.isFinite() }
     }
 
     internal fun formatRates(usd: Double, eur: Double): String {
@@ -279,7 +297,7 @@ internal object ScreensaverDashboardRepository {
                 Log.w(TAG, "News source failed: $address", error)
             }
         }
-        val merged = mergeNewsFeeds(results, limit = 5)
+        val merged = mergeNewsFeeds(results, limit = 7)
         check(merged.isNotEmpty()) { "All news sources failed: ${feedUrls.joinToString()}" }
         return merged
     }
@@ -291,7 +309,7 @@ internal object ScreensaverDashboardRepository {
         val titles = mutableListOf<String>()
         var inItem = false
         var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT && titles.size < 5) {
+        while (event != XmlPullParser.END_DOCUMENT && titles.size < 7) {
             if (event == XmlPullParser.START_TAG) {
                 if (parser.name == "item") inItem = true
                 if (inItem && parser.name == "title") {
