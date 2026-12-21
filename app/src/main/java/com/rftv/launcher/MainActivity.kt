@@ -2741,7 +2741,7 @@ class MainActivity : Activity() {
     private fun showWeatherCitySearchDialog() {
         val input = android.widget.EditText(this).apply {
             hint = "Например, Екатеринбург"
-            singleLine = true
+            setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
         }
