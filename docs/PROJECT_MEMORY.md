@@ -31,7 +31,7 @@
 - Confirmed Control Center RAM tile issue: forced GC/finalization on tile click could cause a pause; missing stable focus tag could return focus to Wi-Fi after metric refresh. PR #126 removed forced GC and restores focus to RAM tile. PR CI `50836274187` and Main CI `50836752896` passed. The new signed Main CI artifact is not published because it retains versionCode 38.
 - TV Manager package operations remain fail-closed and snapshot/read-back/rollback based. Exact Sber SDX-50U4123B / Android 9 / MT9632 profile is not validated; automatic GREEN candidates must remain unavailable.
 - PR #127 corrected screensaver dismissal for ordinary remote input and denied LOW-confidence/unknown package mutations in Manual mode. JVM tests and Main CI passed. Physical DPAD/volume behavior remains unverified.
-- Current follow-up: when the operation journal is corrupt but snapshots are readable, per-package preview returns null and the manual list can misleadingly render entries as RED/protected; automatic cleanup can report an empty candidate set. The current branch makes integrity failure explicit and blocks these screens rather than misclassifying the data.
+- Current follow-up: when the operation journal is corrupt but snapshots are readable, per-package preview returns null and the manual list can misleadingly render entries as RED/protected; automatic cleanup can report an empty candidate set. The current branch makes integrity failure explicit, blocks these screens, and rechecks the gate at disable, single-restore and restore-all entry points.
 
 ## Merged design improvements through v0.9.22
 
