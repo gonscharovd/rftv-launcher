@@ -24,6 +24,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         private set
     private lateinit var clock: TextView
     private lateinit var clockDriftTarget: View
+    private var clockDriftPhase = -1
     private lateinit var calendar: LinearLayout
     private var calendarKey = ""
     private val newsVisibleLimit = 6
@@ -44,14 +45,17 @@ internal class ScreensaverDashboardView(private val context: Context) {
         updateCalendar()
         // Small, slow offsets keep the clock inside its glass card's safe area.
         val phase = (Calendar.getInstance().get(Calendar.MINUTE) / 15) % 4
-        val offsets = arrayOf(0 to 0, 5 to 0, 5 to 4, 0 to 4)
-        val (x, y) = offsets[phase]
-        clockDriftTarget.animate().cancel()
-        clockDriftTarget.animate()
-            .translationX(dp(x).toFloat())
-            .translationY(dp(y).toFloat())
-            .setDuration(60_000L)
-            .start()
+        if (phase != clockDriftPhase) {
+            clockDriftPhase = phase
+            val offsets = arrayOf(0 to 0, 5 to 0, 5 to 4, 0 to 4)
+            val (x, y) = offsets[phase]
+            clockDriftTarget.animate().cancel()
+            clockDriftTarget.animate()
+                .translationX(dp(x).toFloat())
+                .translationY(dp(y).toFloat())
+                .setDuration(60_000L)
+                .start()
+        }
     }
 
     fun renderDashboard(data: ScreensaverDashboardRepository.Snapshot) {
