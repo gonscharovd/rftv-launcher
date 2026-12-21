@@ -509,8 +509,6 @@ class MainActivity : Activity() {
                         val target = returnPackage?.let { dockContent.findViewWithTag<View>(it) }
                         if (target?.requestFocus() != true) focusFirstApp()
                     }
-                } else if (page == "panel" && activePanelTitle == "Все приложения") {
-                    showInstalledAppsTable(returnPackage)
                 }
             }
         }
@@ -938,7 +936,9 @@ class MainActivity : Activity() {
         val previousCatalogOrder = previousApps.filter { it.packageName !in hiddenPackages }
             .map { it.packageName }
         val focusedView = currentFocus
-        val focusedPackage = focusedView?.tag as? String
+        val focusedPackage = if (page == "panel" && activePanelTitle == "Все приложения") {
+            appDetailsReturnFocusPackage ?: (focusedView?.tag as? String)
+        } else focusedView?.tag as? String
         val wasHome = page == "home"
         val focusWasInDock = wasHome && focusedView != null &&
             ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
