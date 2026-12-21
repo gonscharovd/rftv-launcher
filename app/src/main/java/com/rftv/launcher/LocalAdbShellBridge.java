@@ -66,6 +66,8 @@ public final class LocalAdbShellBridge {
 
     /** Android 7–10: connect only to an already enabled local adbd TCP listener. */
     public boolean connectLegacy() {
+        // The UI can request an explicit reconnect while an older transport is still cached.
+        disconnectClient();
         if (Build.VERSION.SDK_INT >= 30) {
             status = "На Android 11+ требуется сопряжение через «Отладку по Wi‑Fi».";
             return false;
