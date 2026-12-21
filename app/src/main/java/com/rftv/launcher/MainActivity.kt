@@ -4637,6 +4637,7 @@ class MainActivity : Activity() {
         val screenGeneration = tvManagerInventoryGeneration
         tvManagerExecutor.execute {
             val integrityOk = tvManagerController.integrityVerified()
+            val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
             val snapshots = if (integrityOk) {
                 try { tvManagerController.activeSnapshots() } catch (_: Exception) { emptyList() }
             } else emptyList()
@@ -4648,6 +4649,10 @@ class MainActivity : Activity() {
                 when {
                     !integrityOk -> Toast.makeText(
                         this, "Журнал RFTV не прошёл проверку. Восстановление заблокировано.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    !channelReady -> Toast.makeText(
+                        this, "Сначала подключи локальный ADB в разделе «Данные по ТВ».",
                         Toast.LENGTH_LONG
                     ).show()
                     snapshots.isEmpty() -> Toast.makeText(
@@ -4772,7 +4777,7 @@ class MainActivity : Activity() {
             body.addView(glassButton(
                 if (adbConnected) "Переподключить локальный ADB" else "Подключить локальный ADB"
             ) { connectTvManagerAdb() }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(8) })
-            body.addView(glassButton("Включить отключённые пакеты RFTV") {
+            body.addView(glassButton("Восстановить все пакеты, отключённые RFTV") {
                 restoreAllTvManagerPackagesFromDeviceInfo()
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Установленные пакеты", "Поиск, фильтр и цветовая классификация") {
