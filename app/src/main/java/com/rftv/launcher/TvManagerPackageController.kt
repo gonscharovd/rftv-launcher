@@ -104,62 +104,96 @@ internal class TvManagerPackageController(
     private val profileEntries by lazy {
         matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
     }
-    private val tvInputServicePackages: Set<String>?
-        get() = try {
-            packageManager.queryIntentServices(
-                android.content.Intent("android.media.tv.TvInputService"),
-                PackageManager.MATCH_DISABLED_COMPONENTS
-            ).mapNotNull { it.serviceInfo?.packageName }.toSet()
-        } catch (_: Exception) {
-            null
-        }
+    private data class ProtectionSnapshot(
+        val dynamicProtectedPackages: Set<String>?,
+        val tvInputServicePackages: Set<String>?
+    )
 
-    private val dynamicProtectedPackages: Set<String>?
-        get() {
-            val protected = mutableSetOf<String>()
-            try {
-                val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
-                    .addCategory(android.content.Intent.CATEGORY_HOME)
-                val homePackages = packageManager.queryIntentActivities(
-                    homeIntent, PackageManager.MATCH_DEFAULT_ONLY
-                ).mapNotNull { it.activityInfo?.packageName }
-                if (homePackages.isEmpty()) return null
-                protected.addAll(homePackages)
-            } catch (_: Exception) {
-                return null
+    private val protectionSnapshotLock = Any()
+    @Volatile
+    private var cachedProtectionSnapshot: ProtectionSnapshot? = null
+
+    private fun protectionSnapshot(): ProtectionSnapshot {
+        cachedProtectionSnapshot?.let { return it }
+        return synchronized(protectionSnapshotLock) {
+            cachedProtectionSnapshot ?: queryProtectionSnapshot().also {
+                cachedProtectionSnapshot = it
             }
-            try {
-                val settingsPackage = packageManager.resolveActivity(
-                    android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
-                    PackageManager.MATCH_DEFAULT_ONLY
-                )?.activityInfo?.packageName ?: return null
-                protected += settingsPackage
-            } catch (_: Exception) {
-                return null
-            }
-            try {
-                val resolver = appContext.contentResolver
-                val inputMethods = listOf(
-                    android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
-                    android.provider.Settings.Secure.ENABLED_INPUT_METHODS
-                )
-                inputMethods.forEach { key ->
-                    android.provider.Settings.Secure.getString(resolver, key)
-                        ?.split(':')
-                        ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
-                        ?.let(protected::addAll)
-                }
-                android.provider.Settings.Secure.getString(
-                    resolver,
-                    "screensaver_components"
-                )?.split(':')
+        }
+    }
+
+    /** Refresh once per inventory scan instead of repeating PackageManager queries per package. */
+    fun refreshProtectionSnapshot() {
+        synchronized(protectionSnapshotLock) {
+            cachedProtectionSnapshot = queryProtectionSnapshot()
+        }
+    }
+
+    private fun queryProtectionSnapshot() = ProtectionSnapshot(
+        dynamicProtectedPackages = queryDynamicProtectedPackages(),
+        tvInputServicePackages = queryTvInputServicePackages()
+    )
+
+    private fun queryTvInputServicePackages(): Set<String>? = try {
+        packageManager.queryIntentServices(
+            android.content.Intent("android.media.tv.TvInputService"),
+            PackageManager.MATCH_DISABLED_COMPONENTS
+        ).mapNotNull { it.serviceInfo?.packageName }.toSet()
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun queryDynamicProtectedPackages(): Set<String>? {
+        val protected = mutableSetOf<String>()
+        try {
+            val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME)
+            val homePackages = packageManager.queryIntentActivities(
+                homeIntent, PackageManager.MATCH_DEFAULT_ONLY
+            ).mapNotNull { it.activityInfo?.packageName }
+            if (homePackages.isEmpty()) return null
+            protected.addAll(homePackages)
+        } catch (_: Exception) {
+            return null
+        }
+        try {
+            val settingsPackage = packageManager.resolveActivity(
+                android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
+                PackageManager.MATCH_DEFAULT_ONLY
+            )?.activityInfo?.packageName ?: return null
+            protected += settingsPackage
+        } catch (_: Exception) {
+            return null
+        }
+        try {
+            val resolver = appContext.contentResolver
+            val inputMethods = listOf(
+                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
+                android.provider.Settings.Secure.ENABLED_INPUT_METHODS
+            )
+            inputMethods.forEach { key ->
+                android.provider.Settings.Secure.getString(resolver, key)
+                    ?.split(':')
                     ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
                     ?.let(protected::addAll)
-            } catch (_: Exception) {
-                return null
             }
-            return protected
+            android.provider.Settings.Secure.getString(
+                resolver,
+                "screensaver_components"
+            )?.split(':')
+                ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
+                ?.let(protected::addAll)
+        } catch (_: Exception) {
+            return null
         }
+        return protected.toSet()
+    }
+
+    private val tvInputServicePackages: Set<String>?
+        get() = protectionSnapshot().tvInputServicePackages
+
+    private val dynamicProtectedPackages: Set<String>?
+        get() = protectionSnapshot().dynamicProtectedPackages
 
     fun preview(
         packageName: String,
@@ -316,6 +350,7 @@ internal class TvManagerPackageController(
     )
 
     fun automaticCandidates(): List<Preview> {
+        refreshProtectionSnapshot()
         return profileEntries.values
             .filter { it.verifiedOptional && it.confidenceHigh && it.dependenciesVerified }
             .mapNotNull { preview(it.packageId, PackageOperationPolicy.Mode.AUTOMATIC) }
@@ -364,6 +399,7 @@ internal class TvManagerPackageController(
         mode: PackageOperationPolicy.Mode,
         warningConfirmed: Boolean
     ): OperationResult {
+        if (mode == PackageOperationPolicy.Mode.MANUAL) refreshProtectionSnapshot()
         val preview = preview(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
         if (!preview.decision.allowed) return OperationResult(false, preview.decision.reason)
