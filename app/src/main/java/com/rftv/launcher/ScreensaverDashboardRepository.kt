@@ -52,7 +52,8 @@ internal object ScreensaverDashboardRepository {
         val rates: String,
         val russia: List<String>,
         val world: List<String>,
-        val updatedAt: Long
+        val updatedAt: Long,
+        val ratesStale: Boolean
     )
 
     fun invalidateWeather(context: Context) {
@@ -79,7 +80,11 @@ internal object ScreensaverDashboardRepository {
                 cache.getLong("russia_at", 0L),
                 cache.getLong("world_at", 0L),
                 cache.getLong("dashboard_at", 0L)
-            ).maxOrNull() ?: 0L
+            ).maxOrNull() ?: 0L,
+            ratesStale = !isSourceFresh(
+                cache.getLong("rates_at", cache.getLong("dashboard_at", 0L)),
+                System.currentTimeMillis()
+            )
         )
     }
 
