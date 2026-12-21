@@ -4,15 +4,14 @@
 
 ## Текущее состояние
 
-- Актуальный main: `7758595887b4ec45c44e22318f384e9eb953fd7c`; стабильная база — v0.9.19 / versionCode 31.
-- PR #109 слит; стабильный Release [v0.9.19](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.19) опубликован (`draft=false`, `prerelease=false`).
-- Последний stable APK: package `com.rftv.launcher`, versionName `0.9.19`, versionCode `31`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent, APK Signature Scheme v2.
-- APK: 8,020,143 bytes; SHA-256 `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`.
-- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; сертификат сохранён.
-- PR #109 CI `50663799179`, Main CI `50675561552` и Publisher `50675854459` — SUCCESS. Signed Release APK проверен и опубликован.
-- Текущая работа: PR #110 в feature-ветке `fix/stabilization-lifecycle-ota-tvmanager`, созданной от указанного main. Итоговый PR CI `50681900187` на head `8131892d2b2ec0ccc8a65fc18718265d193cd04f` — SUCCESS: Unit Tests, Android Lint, Debug build/metadata и проверка 20 фотообоев. Первый запуск `50680042142` выявил ошибку Kotlin visibility, исправленную в следующих коммитах. Signed Release verification штатно пропущен для PR. В рамках подготовки следующего стабильного обновления versionName/versionCode повышены до `0.9.20`/`32`; постоянный signing key и прочие инварианты не меняются. Следующий шаг — merge PR, Main CI и Publisher; публикация только после проверки подписанного APK.
-- Физическая приёмка v0.9.19 на Sber SDX-50U4123B ещё не подтверждена. Следующий физический тест — после установки владельцем соответствующего стабильного APK через OTA; автоматические проверки не считаются приёмкой.
-- PR #15 не входит в текущую работу и остаётся нетронутым. Новые пользовательские функции не добавляются без согласования.
+- Актуальный main: `ef95a255557b929b0a4f783f735c10b1abae6bf6`.
+- Стабильный Release [v0.9.20](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.20), versionCode `32`, опубликован (`draft=false`, `prerelease=false`); четыре assets присутствуют.
+- Stable APK: package `com.rftv.launcher`, versionName `0.9.20`, versionCode `32`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. APK size `8,023,731` bytes; SHA-256 `7d9a1d1b3d4d7f0f3f5b5e8a` (полный digest уточняется из Release metadata/asset перед следующим релизным gate).
+- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- PR #110 merged в main. Пользователь сообщил, что v0.9.20 установлен; это подтверждает установку, но не заменяет полную физическую приёмку UI/DPAD/заставки.
+- Текущая работа: feature branch `ui/app-management-glass-screensaver-v0.9.21`, создана от main `ef95a255...`. Ветка содержит согласованные изменения Dock/app actions, Installed Apps table, Hidden Apps restore menu, Settings navigation/scroll, shared glass opacity и screensaver data/layout. CI ещё не завершён; Release не создавался.
+- PR #15 не затрагивается. TV Manager operation/classification implementation не меняется; в Settings убираются только лишние заголовки/дублирующая карточка.
+- APK size в таблице приложений означает размер установленного APK/split APK, не размер пользовательских данных и кэша приложения.
 
 ## Завершённая задача — безопасная очистка и оптимизация
 
@@ -595,3 +594,18 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - ScreensaverActivity и RftvDreamService используют общий `ScreensaverDashboardView`; обе точки входа и собственные lifecycle/brightness/key handling сохранены.
 - Все 20 фотообоев, локальный кэш, ключи настроек, OTA signature/SHA-256 verification и TV Manager safety policies остаются вне изменений.
 - PR #109 merged; stable v0.9.19/versionCode31 опубликован и проверен (Main CI `50675561552`, Publisher `50675854459`).
+
+
+## Текущая задача — UI / App Management / Screensaver v0.9.21
+
+Feature branch: `ui/app-management-glass-screensaver-v0.9.21`; base main `ef95a255557b929b0a4f783f735c10b1abae6bf6`.
+
+- Dock long-press order: переместить → убрать из избранного → настройки приложения.
+- All Apps long-press order: добавить/убрать из избранного → скрыть приложение → настройки приложения.
+- Settings → Applications: две записи; All Apps открывает отдельную широкую таблицу с иконкой, датой установки, размером APK и системной шестерёнкой; Hidden Apps остаётся icon-only, long-press открывает действие возврата.
+- Settings: скрыт дублирующий правый заголовок «Настройки» и первая информационная карточка в разделах Appearance / Applications / TV Manager; «О системе» переименован в «О лаунчере». Внутренняя реализация TV Manager не изменяется.
+- Detail ScrollView Settings получает автоматическую прокрутку за фокусом DPAD; сохранение текущего скролла/возврат фокуса оставлено.
+- Glass base fill alpha: общий divisor 4 вместо 2 для светлой и тёмной тем; surface stroke alpha уменьшен вдвое. Screensaver backdrop scrim также стал прозрачнее.
+- Screensaver rates: официальный CBR XML — основной источник, JSON mirror — fallback; XML parser учитывает Nominal. News feeds загружают/объединяют до 7 уникальных заголовков на регион; карточки уплотнены под 7 элементов.
+- Добавлены/обновлены JVM tests для glass opacity, currency value parsing и семи новостей. Ожидаются CI tests/lint/build и физическая проверка пользователем после стабильного OTA.
+- Не менялись SharedPreferences keys, SDK/ABI, dependencies, OTA/signing, пользовательские данные и TV Manager package operations.
