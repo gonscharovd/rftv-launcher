@@ -5620,7 +5620,15 @@ class MainActivity : Activity() {
                             setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED ||
                             (setting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
                         PackageRow(app, label, preview, disabled, snapshots[app.packageName])
-                    }.sortedBy { it.label.lowercase(Locale.getDefault()) }
+                    }.sortedWith(
+                        compareBy<PackageRow> {
+                            when (it.preview?.trafficLight) {
+                                PackageTrafficLightPolicy.Status.GREEN -> 0
+                                PackageTrafficLightPolicy.Status.YELLOW -> 1
+                                PackageTrafficLightPolicy.Status.RED, null -> 2
+                            }
+                        }.thenBy { it.label.lowercase(Locale.getDefault()) }
+                    )
                     runOnUiThread {
                         if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                             page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
