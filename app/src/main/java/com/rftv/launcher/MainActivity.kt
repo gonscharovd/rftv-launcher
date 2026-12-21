@@ -5558,11 +5558,26 @@ class MainActivity : Activity() {
         }
     }
     private fun showTvOperationLog() {
-        val entries = tvManagerController.journal()
+        val journalRead = try {
+            tvManagerController.journal() to null
+        } catch (error: Exception) {
+            Log.e("RFTVManager", "Operation journal is unreadable; keeping TV Manager mutations blocked", error)
+            emptyList<TvManagerOperationStore.JournalEntry>() to error
+        }
+        val entries = journalRead.first
+        val journalError = journalRead.second
         showPanel("Журнал операций") { body ->
-            body.addView(infoCard("ИСТОРИЯ", "${entries.size} записей",
-                "Журнал содержит сохранение исходного состояния, отключение, восстановление и результаты отката."))
-            if (entries.isEmpty()) body.addView(infoCard("История пуста", "Операций пока нет", ""))
+            if (journalError != null) {
+                body.addView(infoCard(
+                    "Журнал недоступен",
+                    "Операции TV Manager заблокированы",
+                    "Не удалось проверить целостность журнала. Он не считается пустым; восстановление и новые изменения заблокированы."
+                ))
+            } else {
+                body.addView(infoCard("ИСТОРИЯ", "${entries.size} записей",
+                    "Журнал содержит сохранение исходного состояния, отключение, восстановление и результаты отката."))
+                if (entries.isEmpty()) body.addView(infoCard("История пуста", "Операций пока нет", ""))
+            }
             entries.forEach { entry ->
                 body.addView(infoCard(
                     "${entry.action} · ${entry.packageName}",
