@@ -621,3 +621,14 @@ PR #111 merged в main commit `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`. PR CI 
 - JVM tests, lint, Debug build/metadata, 20 wallpaper checks, signed Release identity/certificate/SHA-256 and Publisher all passed.
 - Не менялись SharedPreferences keys, SDK/ABI, dependencies, OTA verification/signing key, пользовательские данные и TV Manager package operations.
 - Следующий gate: владелец устанавливает v0.9.21 через OTA и проверяет физический UI/DPAD/заставку.
+
+
+## 2026-12-21 — TV Manager traffic-light feature branch
+
+- Feature branch: `feat/tv-manager-traffic-light`, based on stable main `94f30182738b39ab7f632960861d600033b70a03`; PR #15 untouched.
+- Added `PackageTrafficLightPolicy`: RED platform protection is absolute; GREEN requires an exact profile plus explicit optionality, high confidence and verified dependencies (or reviewed safe-bloatware evidence plus dependency validation); all other packages remain YELLOW.
+- Added JVM policy tests for each RED signal, conflicting GREEN/RED evidence, exact-profile gates, dependency validation, unknown system packages and other-model references.
+- Bundled CleanYourTV reference data under `app/src/main/assets/tv_manager/` with MIT LICENSE/NOTICE. Current imported subset contains two curated Sber profiles (53 package observations); imported entries are reference-only and do not grant GREEN.
+- TV Manager root navigation is extracted to `tvmanager/TvManagerScreen.kt` with three DPAD sections. Manual list adds traffic-light badges, search filters and model-aware YELLOW confirmation; automatic candidates are now filtered through GREEN policy. Disabled packages are split by RFTV ownership; external/system-disabled packages remain read-only. Existing controller snapshot/read-back/rollback and store-integrity gates are retained.
+- Wallpaper metadata extracted to `WallpaperCatalog.kt`; Gradle packager reads the new file. Favorite-order null handling and bounded screensaver clock drift fixed.
+- Automated build/test/lint is pending PR CI; physical Shizuku/package testing is not performed.

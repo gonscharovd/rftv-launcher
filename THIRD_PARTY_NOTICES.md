@@ -32,7 +32,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-RFTV's catalogue is a reference adaptation, not an endorsement or guarantee that a package can safely be disabled on any device. Consult the upstream device report for the full test conditions and current instructions.
+RFTV's catalogue is a reference adaptation, not an endorsement or guarantee that a package can safely be disabled on any device. The current bundled JSON subset is stored at `app/src/main/assets/tv_manager/cleanyourtv-reference.json`; its sibling `LICENSE` and `NOTICE` assets preserve attribution in the APK. Consult the upstream device report for full test conditions and current instructions.
 
 ## Shizuku API
 

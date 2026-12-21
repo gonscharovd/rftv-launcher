@@ -655,3 +655,12 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 - ABI-independent; minSdk 24, targetSdk 28, compileSdk 35.
 - Stable Release is not draft/prerelease; four assets are present and Publisher verified APK size/digest against the signed build.
 - Physical Sber TV behavior is not covered by CI and awaits owner OTA acceptance.
+
+
+## TV Manager traffic-light branch — pending CI
+
+- Three-mode entry surface moved to `com.rftv.launcher.tvmanager.TvManagerScreen`, using RFTV glass surfaces and Settings focus navigation policy.
+- Manual package inventory now displays RED/YELLOW/GREEN labels and indicators, search/filter controls, and YELLOW warnings that cite the CleanYourTV model(s) or explicitly say the package is unknown. RED stays locked.
+- Auto batch candidate selection requires GREEN policy in addition to the existing PackageOperationPolicy decision. Existing snapshots, read-back verification and reverse-order rollback remain in TvManagerPackageController.
+- Disabled list separates RFTV-owned snapshots (date + original state + individual/restore-all) from packages disabled before RFTV (read-only). Integrity failure blocks recovery actions.
+- Visual/DPAD acceptance remains pending physical Sber testing. CI is not yet complete.
