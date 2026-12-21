@@ -40,7 +40,6 @@ import kotlin.coroutines.intrinsics.IntrinsicsKt;
 public final class LocalAdbShellBridge {
     private static final String PAIRING_SERVICE = "_adb-tls-pairing._tcp.";
     private static final String CONNECT_SERVICE = "_adb-tls-connect._tcp.";
-    private static final String KEY_FILE = "adb/adbkey";
     private static final String PACKAGE_PATTERN = "[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+";
 
     private final Context context;
@@ -48,9 +47,10 @@ public final class LocalAdbShellBridge {
     private volatile Object client;
     private volatile String status = "Локальный ADB ещё не проверялся";
     private volatile boolean connected;
+    private volatile int connectedUid = -1;
     private final ITvManagerShellService.Stub binder = new ITvManagerShellService.Stub() {
         @Override public void destroy() { disconnect(); }
-        @Override public int getUid() { return isConnected() ? 2000 : -1; }
+        @Override public int getUid() { return isConnected() ? connectedUid : -1; }
         @Override public String setEnabledSetting(String packageName, int enabledState, int userId) {
             return executePackageState(packageName, enabledState, userId);
         }
@@ -63,6 +63,16 @@ public final class LocalAdbShellBridge {
     public ITvManagerShellService getBinderService() { return binder; }
     public boolean isConnected() { return connected && client != null; }
     public String getStatus() { return status; }
+    public int getConnectedUid() { return isConnected() ? connectedUid : -1; }
+
+    /** True only when both halves of a previously persisted ADB identity exist. */
+    public boolean hasPersistentIdentity() {
+        File directory = new File(context.getFilesDir(), "adb");
+        File certificate = new File(directory, "adbcert");
+        File privateKey = new File(directory, "adbkey");
+        return certificate.isFile() && certificate.length() > 0 &&
+                privateKey.isFile() && privateKey.length() > 0;
+    }
 
     /** Android 7–10: connect only to an already enabled local adbd TCP listener. */
     public boolean connectLegacy() {
@@ -94,6 +104,10 @@ public final class LocalAdbShellBridge {
     /** Reconnect after a previous successful pairing without asking for the code again. */
     public boolean connectPaired() {
         if (Build.VERSION.SDK_INT < 30) return connectLegacy();
+        if (!hasPersistentIdentity()) {
+            status = "Сопряжение ещё не выполнено. Один раз введи шестизначный код с экрана «Отладка по Wi‑Fi».";
+            return false;
+        }
         try {
             configurePersistentIdentity();
             Endpoint connect = discover(CONNECT_SERVICE, 4);
@@ -168,6 +182,15 @@ public final class LocalAdbShellBridge {
                 String.class, int.class, int.class, int.class);
         Object candidate = constructor.newInstance(host, port, connectTimeoutMs, socketTimeoutMs);
         try {
+            Object uidResponse = adbClass.getMethod("shell", String.class)
+                    .invoke(candidate, "id -u");
+            String uidOutput = (String) uidResponse.getClass().getMethod("getAllOutput").invoke(uidResponse);
+            int uidExitCode = (Integer) uidResponse.getClass().getMethod("getExitCode").invoke(uidResponse);
+            int shellUid = uidExitCode == 0 ? parseShellUid(uidOutput) : -1;
+            if (shellUid != 0 && shellUid != 2000) {
+                throw new IllegalStateException("ADB подключён, но UID shell/root не подтверждён");
+            }
+
             Object response = adbClass.getMethod("shell", String.class)
                     .invoke(candidate, "echo RFTV_ADB_READY");
             String output = (String) response.getClass().getMethod("getAllOutput").invoke(response);
@@ -179,6 +202,7 @@ public final class LocalAdbShellBridge {
                 closeClientLocked();
                 client = candidate;
                 connected = true;
+                connectedUid = shellUid;
             }
         } catch (Throwable error) {
             try { adbClass.getMethod("close").invoke(candidate); } catch (Throwable ignored) { }
@@ -371,6 +395,19 @@ public final class LocalAdbShellBridge {
         return pairingCode != null && pairingCode.matches("[0-9]{6}");
     }
 
+    /** Accept only the two privileged Android identities supported by TV Manager. */
+    public static int parseShellUid(String output) {
+        if (output == null) return -1;
+        String value = output.trim();
+        if (!value.matches("[0-9]{1,6}")) return -1;
+        try {
+            int uid = Integer.parseInt(value);
+            return uid == 0 || uid == 2000 ? uid : -1;
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
+    }
+
     public static String packageCommandForState(int enabledState) {
         switch (enabledState) {
             case 0: return "default-state";
@@ -405,6 +442,7 @@ public final class LocalAdbShellBridge {
         synchronized (lock) {
             closeClientLocked();
             connected = false;
+            connectedUid = -1;
         }
     }
 
