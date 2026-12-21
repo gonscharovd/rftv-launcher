@@ -4586,7 +4586,8 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
             body.addView(infoCard(
                 "РЕЖИМ БЕЗОПАСНОСТИ",
-                if (tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000))
+                if (!integrityOk) "Диагностика доступна · операции заблокированы: журнал недоступен"
+                else if (tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000))
                     "Диагностика доступна · ручные операции доступны через Shizuku"
                 else "Диагностика доступна · изменение пакетов заблокировано",
                 "Автоматический режим включается только при точном профиле и явно проверенных пакетах. Ручной режим требует отдельного подтверждения каждого изменения. Защищённые компоненты недоступны для переключения."
