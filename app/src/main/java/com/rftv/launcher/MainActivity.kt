@@ -125,6 +125,7 @@ class MainActivity : Activity() {
     private lateinit var wallpaperView: ImageView
     private var lastAppliedWallpaperKey: String? = null
     @Volatile private var tvManagerShellService: ITvManagerShellService? = null
+    private val localAdbShellBridge by lazy { LocalAdbShellBridge(this) }
     @Volatile private var tvManagerShellUid: Int = -1
     private var tvManagerFocusPackage: String? = null
     private var tvManagerInventoryGeneration: Int = 0
@@ -543,6 +544,7 @@ class MainActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         Shizuku.removeRequestPermissionResultListener(tvManagerShizukuPermissionListener)
         TvManagerShizukuBridge.unbind(this, tvManagerShizukuConnection)
+        localAdbShellBridge.disconnect()
         tvManagerShellService = null
         if (packageReceiverRegistered) {
             try { unregisterReceiver(packageChangeReceiver) } catch (_: IllegalArgumentException) { }
@@ -4507,6 +4509,17 @@ class MainActivity : Activity() {
         }
         tvManagerExecutor.execute {
             try {
+                if (!localAdbShellBridge.isConnected()) {
+                    val adbReady = if (Build.VERSION.SDK_INT >= 30) {
+                        localAdbShellBridge.connectPaired()
+                    } else {
+                        localAdbShellBridge.connectLegacy()
+                    }
+                    if (adbReady) {
+                        tvManagerShellService = localAdbShellBridge.binderService
+                        tvManagerShellUid = 2000
+                    }
+                }
                 val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
                 val packageStates = apps.map { isPackageDisabled(it.packageName, it.enabled) }
@@ -4541,8 +4554,9 @@ class MainActivity : Activity() {
                 darkTheme = isDarkTheme(),
                 deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
                 deviceSummary = "Установлено пакетов: ${apps.size} · отключено: $disabled · неизвестно: $unknownStates",
-                shizukuConnected = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000),
+                connectionStatus = localAdbShellBridge.status,
                 storeIntegrityVerified = integrityOk,
+                onConnect = { connectTvManagerAdb() },
                 onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
                 onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
                 onDisabled = { navigateToNestedPanel({ showTvManager() }) { showTvDisabledPackages() } },
@@ -4978,30 +4992,68 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun connectTvManagerShizuku() {
-        if (!TvManagerShizukuBridge.isBinderReady()) {
-            val launch = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-            if (launch != null) {
-                startActivity(launch)
-            } else {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/guide/setup/")))
+    private fun connectTvManagerAdb() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val codeInput = android.widget.EditText(this).apply {
+                hint = "000000"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+                setSingleLine(true)
+                textSize = sp(24f)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             }
-            Toast.makeText(this, "Запусти Shizuku и вернись в RFTV", Toast.LENGTH_LONG).show()
-            return
-        }
-        if (!TvManagerShizukuBridge.isSupportedServer()) {
-            Toast.makeText(this, "Версия Shizuku API не поддерживается", Toast.LENGTH_LONG).show()
-            return
-        }
-        if (!TvManagerShizukuBridge.hasPermission()) {
-            try {
-                TvManagerShizukuBridge.requestPermission()
-            } catch (error: Exception) {
-                Toast.makeText(this, "Не удалось запросить доступ Shizuku: ${error.message}", Toast.LENGTH_LONG).show()
+            AlertDialog.Builder(this)
+                .setTitle("Сопряжение ADB по Wi‑Fi")
+                .setMessage("Открой на ТВ «Для разработчиков → Отладка по Wi‑Fi → Сопряжение с помощью кода». RFTV автоматически найдёт адрес и порт. Введи шестизначный код с экрана ТВ.")
+                .setView(codeInput)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Сопрячь", null)
+                .create().also { dialog ->
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val code = codeInput.text?.toString().orEmpty()
+                            if (!code.matches(Regex("[0-9]{6}"))) {
+                                codeInput.error = "Нужно ровно 6 цифр"
+                                return@setOnClickListener
+                            }
+                            dialog.dismiss()
+                            tvManagerExecutor.execute {
+                                val ready = localAdbShellBridge.pairAndConnect(code)
+                                runOnUiThread {
+                                    if (ready) {
+                                        tvManagerShellService = localAdbShellBridge.binderService
+                                        tvManagerShellUid = 2000
+                                    } else {
+                                        tvManagerShellService = null
+                                        tvManagerShellUid = -1
+                                    }
+                                    Toast.makeText(this, localAdbShellBridge.status,
+                                        Toast.LENGTH_LONG).show()
+                                    refreshTvManagerScreen()
+                                }
+                            }
+                        }
+                    }
+                    dialog.show()
+                }
+        } else {
+            tvManagerExecutor.execute {
+                val ready = localAdbShellBridge.connectLegacy()
+                runOnUiThread {
+                    if (ready) {
+                        tvManagerShellService = localAdbShellBridge.binderService
+                        tvManagerShellUid = 2000
+                    } else {
+                        tvManagerShellService = null
+                        tvManagerShellUid = -1
+                    }
+                    Toast.makeText(this, localAdbShellBridge.status, Toast.LENGTH_LONG).show()
+                    refreshTvManagerScreen()
+                }
             }
-            return
         }
-        bindTvManagerShizukuService()
     }
 
     private fun bindTvManagerShizukuService() {
@@ -5037,29 +5089,16 @@ class MainActivity : Activity() {
         } catch (_: Exception) { "Недоступен" }
 
         showPanel("ADB и разрешения") { body ->
-            val shizukuReady = TvManagerShizukuBridge.isSupportedServer()
-            val shizukuPermission = TvManagerShizukuBridge.hasPermission()
-            val shizukuConnected = tvManagerShellService != null &&
-                (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
-
+            val adbConnected = localAdbShellBridge.isConnected()
             body.addView(infoCard("СИСТЕМНЫЙ СТАТУС ADB",
                 if (adbDebuggingEnabled) "ADB Debugging включён" else "ADB Debugging выключен",
                 "Это только системный индикатор отладки. RFTV не изменяет этот параметр."))
-            body.addView(infoCard("ДОСТУП RFTV К ADB",
-                if (shizukuConnected) "Привилегированный канал подключён · UID $tvManagerShellUid" else "ADB Shell не получен",
-                if (shizukuConnected) "Shizuku UserService отвечает. Это подтверждает UID канала, но не означает, что любая команда управления пакетами разрешена прошивкой."
-                else access.details))
-            body.addView(infoCard("SHIZUKU",
-                when {
-                    shizukuConnected -> "Подключён"
-                    shizukuReady && shizukuPermission -> "Сервер готов · требуется подключить службу"
-                    shizukuReady -> "Сервер готов · ожидается разрешение RFTV"
-                    else -> "Сервер не обнаружен"
-                },
-                "Shizuku запускается отдельно. На Android до 11 для старта без root обычно нужен авторизованный ADB-хост; после перезагрузки службу может потребоваться запустить снова."))
+            body.addView(infoCard("ЛОКАЛЬНЫЙ ADB RFTV",
+                if (adbConnected) "Подключён · UID shell" else "Не подключён",
+                localAdbShellBridge.status))
             body.addView(glassButton(
-                if (shizukuConnected) "Переподключить Shizuku" else "Подключить Shizuku"
-            ) { connectTvManagerShizuku() }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
+                if (adbConnected) "Переподключить ADB" else "Подключить локальный ADB"
+            ) { connectTvManagerAdb() }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
             body.addView(infoCard("ЛОКАЛЬНЫЙ IP", ip,
                 "Сетевой адрес интерфейса устройства. Не является подтверждением подключения ADB."))
             body.addView(infoCard("ADB-ПОРТ", access.portLabel,
@@ -5069,11 +5108,11 @@ class MainActivity : Activity() {
                 if (access.systemInfoAvailable) "Доступно" else "Не подтверждено",
                 "Диагностика через публичные Android API."))
             body.addView(infoCard("ADB Shell",
-                if (access.shellAvailable) "Доступен" else "Нет доступа",
-                "Проверяется фактическое выполнение без изменения состояния устройства."))
+                if (adbConnected) "Доступен" else "Нет доступа",
+                "Проверяется фактическим выполнением команды без изменения состояния устройства."))
             body.addView(infoCard("Управление пакетами",
-                if (shizukuConnected) "Привилегированный канал подключён" else "Недоступно / не подтверждено",
-                "Наличие Shizuku подтверждает UID канала, но не гарантирует разрешение прошивки на конкретную команду. Первая операция выполняется отдельно, после сохранения исходного состояния и с проверкой результата."))
+                if (adbConnected) "Локальный ADB shell подключён" else "Недоступно / не подтверждено",
+                "Без ADB остаётся доступен анализ со светофором. Любое изменение пакета выполняется отдельно, после snapshot и с проверкой результата."))
             body.addView(infoCard("Root",
                 if (access.rootAvailable) "Обнаружен" else "Не обнаружен",
                 "Root не требуется для обычной диагностики и не предполагается автоматически."))
@@ -5102,12 +5141,12 @@ class MainActivity : Activity() {
             body.addView(glassButton("Открыть автоматическую очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvAutomaticCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             body.addView(infoCard("РУЧНАЯ ОЧИСТКА",
-                if (channelReady) "Привилегированный канал подключён" else "Требуется Shizuku",
+                if (channelReady) "Локальный ADB подключён" else "Требуется подключение локального ADB",
                 "Полный список приложений и системных пакетов. Защищённые компоненты заблокированы. Для неизвестных пакетов — отдельное предупреждение и подтверждение."))
             body.addView(glassButton("Открыть ручную очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvManualCleanup() } },
                 LinearLayout.LayoutParams(-2, dp(48)))
             if (!channelReady) {
-                body.addView(glassButton("Подключить Shizuku") { connectTvManagerShizuku() },
+                body.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
                     LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
             }
             body.addView(sectionLabel("КАТАЛОГ ПРОФИЛЕЙ"))
@@ -5131,7 +5170,7 @@ class MainActivity : Activity() {
                     if (candidates.isNotEmpty() && channelReady) "Доступна после предпросмотра" else "Пока недоступна",
                     when {
                         candidates.isEmpty() -> "В точном профиле нет пакетов, прошедших все проверки: подтверждённая необязательность, высокая уверенность и проверенные зависимости. Автоматически ничего не отключается."
-                        !channelReady -> "Профиль найден, но Shizuku privileged channel не подключён."
+                        !channelReady -> "Профиль найден, но локальный ADB не подключён."
                         else -> "Кандидатов: ${candidates.size}. Будет показан полный список, затем каждое изменение пройдёт с snapshot, проверкой и общим откатом при первой ошибке."
                     }))
             }
@@ -5187,9 +5226,9 @@ class MainActivity : Activity() {
                             }.show()
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
                 } else if (candidates.isNotEmpty()) {
-                    resultContainer.addView(infoCard("НЕТ ДОСТУПА", "Подключи Shizuku",
-                        "Привилегированный канал не подключён; операции заблокированы."))
-                    resultContainer.addView(glassButton("Подключить Shizuku") { connectTvManagerShizuku() },
+                    resultContainer.addView(infoCard("НЕТ ДОСТУПА", "Подключи локальный ADB",
+                        "Локальный ADB не подключён; операции заблокированы."))
+                    resultContainer.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
                         LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
                     resultContainer.addView(glassButton("Перейти к ручному отключению") {
                         navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
@@ -5218,10 +5257,10 @@ class MainActivity : Activity() {
         val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
         showPanel("Ручная очистка") { body ->
             body.addView(infoCard("ПЕРЕД ИЗМЕНЕНИЕМ",
-                if (channelReady) "Shizuku подключён · UID $tvManagerShellUid" else "Привилегированный канал не подключён",
+                if (channelReady) "ADB shell подключён · UID $tvManagerShellUid" else "Локальный ADB не подключён",
                 "Каждое изменение выполняется отдельно. Сначала сохраняется исходное состояние, затем меняется пакет и проверяется результат. При ошибке выполняется попытка отката. Уже отключённые до RFTV пакеты не включаются в список восстановления."))
             if (!channelReady) {
-                body.addView(glassButton("Подключить Shizuku") { connectTvManagerShizuku() },
+                body.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
                     LinearLayout.LayoutParams(-2, dp(48)))
             }
             val search = android.widget.EditText(this).apply {
