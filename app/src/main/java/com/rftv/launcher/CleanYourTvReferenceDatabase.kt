@@ -41,8 +41,12 @@ internal object CleanYourTvReferenceDatabase {
             if (!expectedManufacturer.equals(deviceManufacturer.trim(), ignoreCase = true)) return false
             if (!expectedModel.equals(deviceModel.trim(), ignoreCase = true)) return false
             if (!board.isNullOrBlank() && !board.equals(deviceBoard.trim(), ignoreCase = true)) return false
+            val firmwareToken = Regex(
+                "(?<![A-Za-z0-9._-])${Regex.escape(expectedFirmware)}(?![A-Za-z0-9._-])",
+                RegexOption.IGNORE_CASE
+            )
             return firmwareCandidates.any { candidate ->
-                candidate.isNotBlank() && candidate.contains(expectedFirmware, ignoreCase = true)
+                candidate.isNotBlank() && firmwareToken.containsMatchIn(candidate)
             }
         }
     }
