@@ -4535,12 +4535,14 @@ class MainActivity : Activity() {
             try {
                 val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
-                val disabled = apps.count { isPackageDisabled(it.packageName, it.enabled) }
+                val packageStates = apps.map { isPackageDisabled(it.packageName, it.enabled) }
+                val disabled = packageStates.count { it == true }
+                val unknownStates = packageStates.count { it == null }
                 val integrityOk = tvManagerController.integrityVerified()
                 runOnUiThread {
                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
                         activePanelTitle != "TV Manager") return@runOnUiThread
-                    renderTvManager(apps, disabled, integrityOk)
+                    renderTvManager(apps, disabled, unknownStates, integrityOk)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -4558,7 +4560,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int, integrityOk: Boolean) {
+    private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int, unknownStates: Int, integrityOk: Boolean) {
         showPanel("TV Manager") { body ->
             if (!integrityOk) {
                 body.addView(infoCard(
@@ -4570,7 +4572,7 @@ class MainActivity : Activity() {
             body.addView(infoCard(
                 "ЦЕНТР УПРАВЛЕНИЯ ТВ",
                 "${Build.MANUFACTURER} ${Build.MODEL}",
-                "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\nУстановлено пакетов: ${apps.size} · отключено: $disabled"
+                "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\nУстановлено пакетов: ${apps.size} · отключено: $disabled · неизвестно: $unknownStates"
             ))
             body.addView(controlTile("Данные по ТВ", "Характеристики устройства и установленные пакеты") {
                 navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() }
@@ -4597,7 +4599,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun isPackageDisabled(packageId: String, manifestEnabled: Boolean): Boolean {
+    private fun isPackageDisabled(packageId: String, manifestEnabled: Boolean): Boolean? {
         return try {
             when (packageManager.getApplicationEnabledSetting(packageId)) {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
@@ -4606,7 +4608,10 @@ class MainActivity : Activity() {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> false
                 else -> !manifestEnabled
             }
-        } catch (_: Exception) { !manifestEnabled }
+        } catch (error: Exception) {
+            Log.w("RFTVManager", "Unable to read enabled state for " + packageId, error)
+            null
+        }
     }
 
     private fun showTvDeviceInfo() {
@@ -4903,7 +4908,7 @@ class MainActivity : Activity() {
                 packageName = app.packageName,
                 label = appLabel,
                 isSystemApp = app.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                enabled = !isDisabled,
+                enabled = isDisabled == false,
                 requestedPermissions = requested.toList(),
                 serviceCount = packageInfo.services?.size ?: 0,
                 receiverCount = packageInfo.receivers?.size ?: 0,
@@ -4946,7 +4951,7 @@ class MainActivity : Activity() {
             body.addView(infoCard("ИДЕНТИФИКАЦИЯ", appLabel, app.packageName))
             body.addView(infoCard(
                 "СОСТОЯНИЕ",
-                if (isDisabled) "Отключено" else "Включено",
+                when (isDisabled) { true -> "Отключено"; false -> "Включено"; null -> "Не удалось определить" },
                 (if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное приложение" else "Пользовательское приложение") +
                     "\nUID: ${app.uid}\nУстановлено: $installTime\nОбновлено: $updateTime"
             ))
@@ -5498,7 +5503,7 @@ class MainActivity : Activity() {
             } catch (_: Exception) { emptyMap() } else emptyMap()
             val disabledRead = try {
                 packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-                    .filter { app -> app.packageName != packageName && isPackageDisabled(app.packageName, app.enabled) }
+                    .filter { app -> app.packageName != packageName && isPackageDisabled(app.packageName, app.enabled) == true }
                     .map { app ->
                         val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
                         app to label
