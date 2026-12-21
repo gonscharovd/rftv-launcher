@@ -107,7 +107,7 @@ public final class LocalAdbShellBridge {
             status = "Сопряжение по Wi‑Fi доступно начиная с Android 11.";
             return false;
         }
-        if (pairingCode == null || !pairingCode.matches("[0-9]{6}")) {
+        if (!isValidPairingCode(pairingCode)) {
             status = "Введи ровно 6 цифр кода сопряжения.";
             return false;
         }
@@ -297,14 +297,11 @@ public final class LocalAdbShellBridge {
             return "ERROR: недопустимый идентификатор пакета";
         }
         if (userId != 0) return "ERROR: поддерживается только основной пользователь Android (0)";
-        if (enabledState < 0 || enabledState > 4) return "ERROR: неизвестное состояние пакета";
-        if (enabledState >= 2 && isHardProtected(packageName)) {
+        String command = packageCommandForState(enabledState);
+        if (command == null) return "ERROR: неизвестное состояние пакета";
+        if (enabledState >= 2 && isHardProtectedPackage(packageName)) {
             return "ERROR: пакет запрещён политикой защиты TV Manager";
         }
-        String command = enabledState == 0 ? "default-state" :
-                enabledState == 1 ? "enable" :
-                enabledState == 2 ? "disable" :
-                enabledState == 3 ? "disable-user" : "disable-until-used";
         try {
             Object response = runShell("cmd package " + command + " --user 0 " + packageName);
             int exit = (Integer) response.getClass().getMethod("getExitCode").invoke(response);
@@ -327,7 +324,23 @@ public final class LocalAdbShellBridge {
         return current.getClass().getMethod("shell", String.class).invoke(current, command);
     }
 
-    private boolean isHardProtected(String packageName) {
+    public static boolean isValidPairingCode(String pairingCode) {
+        return pairingCode != null && pairingCode.matches("[0-9]{6}");
+    }
+
+    public static String packageCommandForState(int enabledState) {
+        switch (enabledState) {
+            case 0: return "default-state";
+            case 1: return "enable";
+            case 2: return "disable";
+            case 3: return "disable-user";
+            case 4: return "disable-until-used";
+            default: return null;
+        }
+    }
+
+    public static boolean isHardProtectedPackage(String packageName) {
+        if (packageName == null) return true;
         String id = packageName.toLowerCase(java.util.Locale.ROOT);
         return id.equals("com.rftv.launcher") ||
                 id.equals("com.android.systemui") ||
