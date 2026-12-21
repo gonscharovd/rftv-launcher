@@ -46,7 +46,7 @@ internal object RftvWeatherRepository {
     private val refreshGate = RequestExecutionGate()
 
     data class Location(val name: String, val latitude: Double, val longitude: Double, val timeZoneId: String) {
-        val key: String get() = locationKey(latitude, longitude)
+        val key: String get() = RftvWeatherRepository.locationKey(latitude, longitude)
     }
     private val defaultLocation = Location(DEFAULT_PLACE, DEFAULT_LAT, DEFAULT_LON, DEFAULT_TIME_ZONE)
 
@@ -54,10 +54,10 @@ internal object RftvWeatherRepository {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val lat = p.getString(LOCATION_LAT_KEY, null)?.toDoubleOrNull()
         val lon = p.getString(LOCATION_LON_KEY, null)?.toDoubleOrNull()
-        val name = p.getString(LOCATION_NAME_KEY, null)?.trim()
+        val name = p.getString(LOCATION_NAME_KEY, null)?.trim()?.takeIf { it.isNotBlank() }
         val zone = p.getString(LOCATION_TZ_KEY, null)?.trim()
         return if (lat != null && lon != null && lat.isFinite() && lon.isFinite() &&
-            lat in -90.0..90.0 && lon in -180.0..180.0 && !name.isNullOrBlank()
+            lat in -90.0..90.0 && lon in -180.0..180.0 && name != null
         ) Location(name, lat, lon, zone?.takeIf { it.isNotBlank() } ?: DEFAULT_TIME_ZONE) else defaultLocation
     }
 
