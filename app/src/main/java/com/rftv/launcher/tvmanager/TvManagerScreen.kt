@@ -22,13 +22,9 @@ internal class TvManagerScreen(
     private val deviceTitle: String,
     private val connectionStatus: String,
     private val storeIntegrityVerified: Boolean,
-    private val analyzed: Boolean,
-    private val safePackageCount: Int,
-    private val disabledPackageCount: Int,
-    private val onAnalyze: () -> Unit,
     private val onAutomatic: () -> Unit,
     private val onManual: () -> Unit,
-    private val onDisabled: () -> Unit
+    private val onData: () -> Unit
 ) {
     fun build(): View {
         val root = LinearLayout(context).apply {
@@ -75,29 +71,21 @@ internal class TvManagerScreen(
             })
         }
 
-        if (!analyzed) {
-            addTile(
-                "Анализ",
-                "Проверить установленные пакеты и их безопасность",
-                onAnalyze
-            )
-        } else {
-            addTile(
-                "Отключить безопасные ($safePackageCount)",
-                "Показать подтверждённые зелёные пакеты и отключить одним действием",
-                onAutomatic
-            )
-            addTile(
-                "Выбрать вручную",
-                "Все пакеты · светофор · поиск и фильтр",
-                onManual
-            )
-            addTile(
-                "Отключённые ($disabledPackageCount)",
-                "RFTV: восстановление · ранее отключённые: просмотр",
-                onDisabled
-            )
-        }
+        addTile(
+            "Автоматическая очистка",
+            "Проверить, есть ли зелёные пакеты для этой модели ТВ",
+            onAutomatic
+        )
+        addTile(
+            "Ручная очистка",
+            "Полный список пакетов со светофором и статусом",
+            onManual
+        )
+        addTile(
+            "Данные по ТВ",
+            "Характеристики устройства, ADB и восстановление пакетов",
+            onData
+        )
 
         root.post { tiles.firstOrNull()?.requestFocus() }
         return root
