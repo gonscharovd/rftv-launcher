@@ -188,20 +188,24 @@ internal class TvManagerOperationStore(context: Context) {
 
     private fun readSnapshots(): JSONObject {
         val raw = preferences.getString(KEY_ACTIVE, "{}") ?: "{}"
-        return try {
+        val parsed = try {
             JSONObject(raw)
         } catch (error: Exception) {
             throw IllegalStateException("Хранилище исходных состояний повреждено; операции заблокированы.", error)
         }
+        validateSnapshots(parsed)
+        return parsed
     }
 
     private fun readJournal(): JSONArray {
         val raw = preferences.getString(KEY_JOURNAL, "[]") ?: "[]"
-        return try {
+        val parsed = try {
             JSONArray(raw)
         } catch (error: Exception) {
             throw IllegalStateException("Журнал операций повреждён; операции заблокированы.", error)
         }
+        validateJournal(parsed)
+        return parsed
     }
 
     private fun validateSnapshots(active: JSONObject) {
