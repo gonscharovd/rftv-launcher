@@ -271,6 +271,9 @@ internal object RftvDesignSystem {
     }
 
     object GlassAlpha {
+        // One shared opacity scale for both themes. The previous material already
+        // halved token alpha; quartering it makes resting glass visibly clearer.
+        const val OPACITY_DIVISOR = 4
         const val BUTTON = 45
         const val BUTTON_FOCUSED = 120
         const val CONTROL_TILE = 38
@@ -508,7 +511,7 @@ internal object RftvDesignSystem {
     ): GradientDrawable = GradientDrawable().apply {
         setColor(reduceAlpha(fillColor))
         cornerRadius = dp(context, radiusDp).toFloat()
-        setStroke(dp(context, 1), Color.argb(strokeAlpha, 255, 255, 255))
+        setStroke(dp(context, 1), Color.argb(strokeAlpha / 2, 255, 255, 255))
     }
 
     fun gradientSurface(
@@ -666,7 +669,7 @@ internal object RftvDesignSystem {
             .start()
     }
 
-    internal fun reduceAlpha(color: Int, divisor: Int = 2): Int {
+    internal fun reduceAlpha(color: Int, divisor: Int = GlassAlpha.OPACITY_DIVISOR): Int {
         val alpha = (color ushr 24 and 0xFF) / divisor.coerceAtLeast(1)
         return (color and 0x00FFFFFF) or (alpha shl 24)
     }
