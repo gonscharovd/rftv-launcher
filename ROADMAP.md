@@ -6,7 +6,7 @@
 
 - Актуальный main: `ef95a255557b929b0a4f783f735c10b1abae6bf6`.
 - Стабильный Release [v0.9.20](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.20), versionCode `32`, опубликован (`draft=false`, `prerelease=false`); четыре assets присутствуют.
-- Stable APK: package `com.rftv.launcher`, versionName `0.9.20`, versionCode `32`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. APK size `8,023,731` bytes; SHA-256 `7d9a1d1b3d4d7f0f3f5b5e8a` (полный digest уточняется из Release metadata/asset перед следующим релизным gate).
+- Stable APK: package `com.rftv.launcher`, versionName `0.9.20`, versionCode `32`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. APK size `8,023,731` bytes; SHA-256 `56dd4e8c571517090d4f63ca37a1f2a84ae569255dfc709e637539246819d0dc`.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - PR #110 merged в main. Пользователь сообщил, что v0.9.20 установлен; это подтверждает установку, но не заменяет полную физическую приёмку UI/DPAD/заставки.
 - Текущая работа: feature branch `ui/app-management-glass-screensaver-v0.9.21`, создана от main `ef95a255...`. Ветка содержит согласованные изменения Dock/app actions, Installed Apps table, Hidden Apps restore menu, Settings navigation/scroll, shared glass opacity и screensaver data/layout. CI ещё не завершён; Release не создавался.
