@@ -4,15 +4,17 @@
 
 ## Текущее состояние
 
-- Актуальный main: `1e45c7d1cb028d31c9d580ce9107383864930a5a`; PR #115 merged (squash). PR #15 не затрагивался.
-- Последний стабильный Release: [v0.9.23](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.23), versionCode `35`, stable (`draft=false`, `prerelease=false`), четыре assets.
-- APK: `com.rftv.launcher`, versionName `0.9.23`, versionCode `35`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `8,043,559` bytes; SHA-256 `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`.
-- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- PR #113/#114 merged; ветка `feat/system-settings-weather-home-launcher` superseded by PR #115 and is no longer the source of truth.
-- PR #115 merged. Main CI `50748021942` и Publisher `50748381405` завершились SUCCESS; стабильный Release опубликован. Физическая приёмка на Sber ожидается.
-- PR #115: выбор города и разовая геолокация; системный выбор HOME; корректная изоляция погодного кэша по координатам; шесть новостей на всю высоту блока; маркировка устаревших курсов; fail-closed TV Manager при повреждённом журнале или неполной проверке PackageManager.
-- CI для итогового SHA PR #115 — обязательный gate; Release signing/Publisher выполняются только после merge. Физическая приёмка на Sber остаётся за владельцем.
-- APK size в таблице приложений означает размер APK/split APK, не размер пользовательских данных и кэша приложения.
+- Release source commit после PR #117: `d4308014743148d45eb4a421bc9fa29bd3dcba39`; PR #121 — docs-only и не меняет runtime. PR #15 остаётся открытым и не затрагивался.
+- Последний стабильный Release: [v0.9.24](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.24), versionCode `36`, stable (`draft=false`, `prerelease=false`), четыре assets.
+- APK: `com.rftv.launcher`, versionName `0.9.24`, versionCode `36`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `12,311,034` bytes; SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`.
+- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — совпадает с v0.9.23.
+- Main CI `50785581553` и Publisher `50786102811` завершились SUCCESS; подпись v2, metadata, checksum, ABI и Release assets проверены. Физическая приёмка на Sber ожидается.
+- PR #118 (план оптимизации), PR #120 (baseline/findings) и PR #117 (Local ADB/TV Manager) merged. PR #119 безопасно откатил два audit-файла, которые ошибочно попали в default branch из-за поведения create-file connector; runtime-код не затрагивался.
+- В PR #117: LocalAdbShellBridge без native `.so`, повторное подключение по сохранённой identity, проверка фактического UID, объединение CleanYourTV и curated Sber reference profiles, package index, кэш dynamic protection snapshot и устранение двойной загрузки wallpaper assets в CI.
+- Исходный аудит: 49 production Kotlin files, 37 JVM test files, 0 Android instrumentation test files, 6 Android resource files, 3 workflows; `MainActivity.kt` — 6,459 строк; Activity owns six distinct executors (wallpaper, blur, app icons, network, TV Manager and ADB), all shut down in `onDestroy`. Мёртвые private methods и неиспользуемые ресурсы не удалялись без доказательств. Большой split MainActivity отложен до физической приёмки.
+- 14 исходных веток имеют `ahead_by=0` и не связаны с открытыми PR; после merge добавились ещё 4 merged ветки, технически безопасные к удалению. GitHub connector не предоставляет branch-delete action, поэтому refs оставлены; PR #15 и все ветки с уникальными commits сохранены.
+- R8/minify, SDK levels, package name, SharedPreferences keys и постоянный signing key не менялись.
+
 
 ## 2026-12-21 — Большая стабилизация v0.9.23 (PR #115)
 

@@ -9,10 +9,10 @@
 
 - Открытые PR на момент исходной инвентаризации: #15, #117, #118. PR #118 впоследствии merged; PR #119 использован для безопасного отката двух audit-файлов, случайно попавших в default branch.
 - PR #15 — `docs/project-memory-system`; не изменять.
-- PR #117 — `feat/tv-manager-traffic-light`; после доработок 34 изменённых файла и 121 коммит в истории ветки, не влит. При интеграции предпочесть squash, чтобы не добавлять длинную несвязанную историю в main. Проверять diff и CI; при интеграции предпочесть squash, чтобы не добавлять длинную несвязанную историю в main.
-- PR #118 — документационный план оптимизации; merged в main. Текущий main после merge плана и безопасного revert: `375b76b3c17606f73d496e25260349a8b11c86e2`.
-- Последний стабильный Release: `v0.9.23`, не draft/prerelease.
-- Release APK: 8,043,559 байт; SHA-256 предыдущей проверки: `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`.
+- PR #117 — `feat/tv-manager-traffic-light`; 34 изменённых файла, 130 коммитов в исходной истории ветки; merged squash в `main` после успешного CI.
+- PR #118 — документационный план оптимизации; merged. PR #119 — безопасный revert двух audit-файлов, случайно созданных в default branch; merged. PR #120 — baseline/findings; merged. PR #117 — Local ADB/TV Manager; merged. Release source commit: `d4308014743148d45eb4a421bc9fa29bd3dcba39` (PR #121 docs-only).
+- Последний стабильный Release: `v0.9.24`, не draft/prerelease.
+- Release APK: 12,311,034 байт; SHA-256: `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`.
 - Main Android CI на baseline SHA: run `50749022335`, success. Успешны Source tests/Debug verification и Signed Release APK verification. CI проверил unit tests, lint, Debug и подписанный Release APK.
 
 ## 2. Инвентаризация
@@ -78,3 +78,13 @@
 Это зафиксированная исходная точка по GitHub tree, ключевым исходникам, Gradle, Manifest, тестам, workflows, открытым PR и Release. Физическое устройство не проверялось. Отсутствие Android instrumentation tests означает, что фокус/DPAD, OEM API и реальные package operations требуют отдельной проверки на ТВ.
 
 Никакие runtime-файлы main этим документом не изменялись.
+
+
+## 7. Итог после оптимизации и Release
+
+- Release source commit: `d4308014743148d45eb4a421bc9fa29bd3dcba39` (последующие docs-only изменения runtime не меняют).
+- Stable Release `v0.9.24`, versionCode `36`, APK `12,311,034` bytes, SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`.
+- Постоянный certificate SHA-256 совпадает с v0.9.23: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK Signature Scheme v2 verified; APK ABI-independent.
+- Main CI `50785581553` и Publisher `50786102811` — success; Release assets проверены по digest и размеру.
+- После PR #117 в main 49 Kotlin production files, 37 JVM test files, 0 Android instrumentation tests, 6 resource files, 3 workflows; `MainActivity.kt` — 6,459 строк.
+- Физическая приёмка на Sber SDX-50U4123B не выполнялась. OTA installation и UI/DPAD/TV Manager acceptance ожидают владельца.
