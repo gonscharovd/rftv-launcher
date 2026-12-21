@@ -135,10 +135,10 @@ Kadb's Android implementation uses Java/Kotlin cryptography and the platform Con
 
 Kadb 1.2.1 uses the SPAKE2 API for Android Wireless debugging pairing. RFTV excludes the optional Android-specific artifact and supplies the upstream pure-JVM implementation:
 
-- Project: [flyfishxu/spake2-java](https://github.com/flyfishxu/spake2-java)
+- Project: [MuntashirAkon/spake2-java](https://github.com/MuntashirAkon/spake2-java)
 - Copyright: Copyright (c) 2021 Muntashir Al-Islam
 - License: GNU Lesser General Public License v3.0 (LGPL-3.0)
-- Maven coordinate: `com.github.flyfishxu.spake2-java:spake2:0.0.5` (transitive dependency of Kadb 1.2.1)
+- Maven coordinate: `com.github.MuntashirAkon:spake2-java:0.9.0` (pure-JVM SPAKE2 implementation selected for RFTV)
 - License texts: `third_party/spake2-java/LICENSE` and `third_party/spake2-java/GPL-3.0.txt`
 - Upstream source: the tagged dependency source in the linked repository.
 
