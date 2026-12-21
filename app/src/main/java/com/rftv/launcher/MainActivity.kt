@@ -3117,6 +3117,12 @@ class MainActivity : Activity() {
         }
     }
     private fun showLauncherSettings() {
+        settingsDetailFocusListener?.let { listener ->
+            if (::root.isInitialized && root.viewTreeObserver.isAlive) {
+                root.viewTreeObserver.removeOnGlobalFocusChangeListener(listener)
+            }
+        }
+        settingsDetailFocusListener = null
         settingsDetailRefresh = null
         settingsShellView = null
         settingsHeaderTextView = null
