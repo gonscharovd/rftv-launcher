@@ -5502,17 +5502,21 @@ class MainActivity : Activity() {
                 tvManagerController.activeSnapshots().associateBy { it.packageName }
             } catch (_: Exception) { emptyMap() } else emptyMap()
             val disabledRead = try {
-                packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-                    .filter { app -> app.packageName != packageName && isPackageDisabled(app.packageName, app.enabled) == true }
+                val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .filter { it.packageName != packageName }
+                val unknownCount = apps.count { isPackageDisabled(it.packageName, it.enabled) == null }
+                val disabledApps = apps.filter { isPackageDisabled(it.packageName, it.enabled) == true }
                     .map { app ->
                         val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
                         app to label
-                    } to null
+                    }
+                Triple(disabledApps, unknownCount, null)
             } catch (error: Exception) {
-                emptyList<Pair<ApplicationInfo, String>>() to error
+                Triple(emptyList<Pair<ApplicationInfo, String>>(), 0, error)
             }
             val disabled = disabledRead.first
-            val disabledReadError = disabledRead.second
+            val disabledUnknownCount = disabledRead.second
+            val disabledReadError = disabledRead.third
             runOnUiThread {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
@@ -5558,10 +5562,17 @@ class MainActivity : Activity() {
                         "Ошибка чтения не считается пустым списком. Повторная проверка возможна после восстановления доступа к системной информации."
                     ))
                 } else {
+                    if (disabledUnknownCount > 0) {
+                        list.addView(infoCard(
+                            "ЧАСТЬ СОСТОЯНИЙ НЕ ПРОЧИТАНА",
+                            disabledUnknownCount.toString() + " пакетов",
+                            "Список отключённых пакетов неполный: PackageManager не подтвердил состояние части приложений."
+                        ))
+                    }
                     list.addView(infoCard("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ",
                         disabled.size.toString(),
                         "Состояние отражает PackageManager. Только пакеты с подтверждённым snapshot RFTV можно восстановить отсюда."))
-                    if (disabled.isEmpty()) {
+                    if (disabled.isEmpty() && disabledUnknownCount == 0) {
                         list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
                     }
                 }
