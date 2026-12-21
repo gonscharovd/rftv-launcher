@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Current stable baseline: PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; stable v0.9.26/versionCode38 is published and verified. PR #126 merged as `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`; PR CI `50836274187`, Main CI `50836752896` and Publisher `50837425562` succeeded (Publisher skipped duplicate v0.9.26 release). PR #127 merged as `092dd17e1ae785cfac6844e3cf72150a19e0191f`; PR CI `50838269000`, Main CI `50838825567` and Publisher `50839452387` succeeded (Publisher skipped duplicate v0.9.26 release). APK is ABI-independent and signed by the unchanged permanent certificate. MainActivity owns six distinct Activity executors; all six have explicit shutdown paths in `onDestroy`. The independent screensaver dashboard repository also owns a process-lifetime shared executor. Physical TV acceptance remains pending OTA installation. PR #15 is untouched.
+Current stable baseline: PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; stable v0.9.26/versionCode38 is published and verified. PR #126 merged as `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`; PR CI `50836274187`, Main CI `50836752896` and Publisher `50837425562` succeeded (Publisher skipped duplicate v0.9.26 release). PR #127 merged as `092dd17e1ae785cfac6844e3cf72150a19e0191f`; PR CI `50838269000`, Main CI `50838825567` and Publisher `50839452387` succeeded (Publisher skipped duplicate v0.9.26 release). APK is ABI-independent and signed by the unchanged permanent certificate. MainActivity owns six distinct Activity executors; all six have explicit shutdown paths in `onDestroy`. The independent screensaver dashboard repository also owns a process-lifetime shared executor. Physical TV acceptance remains pending OTA installation. PR #15 is untouched. PR #128 merged as `83e62e0a0ebed50e39043349d471574a2c7463c5`; PR CI `50840400327`, Main CI `50841070145` and Publisher `50841621459` succeeded (Publisher skipped duplicate v0.9.26 release).
 
 This audit now includes a source-level follow-up after v0.9.26: RAM refresh focus restoration/forced-GC removal (PR #126), plus a confirmed screensaver remote-dismissal discrepancy queued for the next implementation block. See section 19 for the detailed evidence and verification boundary.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
@@ -742,3 +742,12 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 - Current fix: Manual cleanup performs an explicit snapshot+journal integrity gate before rendering package rows; Automatic and cleanup summary screens preserve integrity/scan errors and show an explicit blocked state instead of claiming there are no safe candidates. The controller also checks integrity at manual/automatic disable, single restore and restore-all entry points, returning an explicit error instead of allowing recovery against a corrupt journal. Operation-log screen remains the diagnostic source.
 - Existing `TvManagerStoreIntegrityPolicyTest` verifies that both snapshot and journal validity are required for mutation. The UI error path itself still requires physical/Android UI acceptance.
 - No package operation, snapshot or journal content was changed by this audit. CI for this branch is pending.
+
+
+## 22. Release candidate v0.9.27
+
+- Branch: `release/v0.9.27`, based on main `83e62e0a0ebed50e39043349d471574a2c7463c5`.
+- Version bump: versionName `0.9.27`, versionCode `39`; package, minSdk/targetSdk/compileSdk, ABI, preferences, OTA contract and permanent signing key unchanged.
+- Changelog consolidates PR #126 (RAM focus/GC), PR #127 (screensaver remote dismissal and low-confidence TV Manager lock) and PR #128 (snapshot/journal integrity status and mutation/restore gates).
+- Stable v0.9.26 remains the latest published Release until this candidate passes PR CI, Main CI signed artifact verification and Publisher. No Debug APK is to be installed.
+- Physical visual, DPAD, volume-key, Sber OEM and TV Manager acceptance remain pending owner OTA installation.

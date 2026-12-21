@@ -10,12 +10,16 @@
 - PR #125 merged в `main` commit `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; PR CI `50824578597`, Main CI `50831327975` и Publisher `50831951284` — SUCCESS.
 - PR #126 merged в `main` commit `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`; PR latest-head CI `50836274187` и Main CI `50836752896` — SUCCESS. Publisher `50837425562` — SUCCESS, duplicate v0.9.26 publish skipped because versionCode 38 is already stable.
 - PR #127 merged в `main` commit `092dd17e1ae785cfac6844e3cf72150a19e0191f`; PR latest-head CI `50838269000` и Main CI `50838825567` — SUCCESS. Publisher `50839452387` — SUCCESS, duplicate v0.9.26 publish skipped. Signed Main artifact was verified (12,230,785 bytes; SHA-256 `59750259925b928a605492e6a0bd510ce1ab1abdaf21dea910e82bd20f09a555`; permanent certificate unchanged) but is not published; do not install it.
+- PR #128 merged в `main` commit `83e62e0a0ebed50e39043349d471574a2c7463c5`; PR latest-head CI `50840400327`, Main CI `50841070145` и Publisher `50841621459` — SUCCESS. Publisher correctly skipped duplicate v0.9.26 publishing (versionCode 38 remains stable).
+- Release candidate branch `release/v0.9.27` bumps versionName to `0.9.27` and versionCode to `39`. Changelog is prepared; signed Release/OTA verification will run after merge. Do not treat the candidate as published.
 - Stable v0.9.26 still has four verified assets, 20 wallpaper assets, permanent certificate and APK SHA-256 recorded above.
 - PR #125 упрощает выбор обоев (две строки Light/Dark с radio-индикатором, выбор OK на карточке) и исправляет геометрию/фокус TV Manager Manual Cleanup и TV Data.
 - Физическая установка/приёмка v0.9.26 на Sber SDX-50U4123B ещё не подтверждена.
 - PR #15 остаётся открытым и не затрагивался.
 - PR #127 already merged: screensaver dismisses on ordinary remote input; Manual TV Manager blocks LOW-confidence/unknown packages.
-- Текущая ветка: `fix/tvmanager-integrity-feedback-v0.9.27`, основана на `092dd17e`. В ней устраняется misleading UI при повреждённом snapshot/journal.
+- PR #127 already merged: screensaver dismisses on ordinary remote input; Manual TV Manager blocks LOW-confidence/unknown packages.
+- PR #128 already merged: snapshot/journal integrity failures are explicit in cleanup UI and block disable/restore paths.
+- Текущая ветка релиза: `release/v0.9.27`, основана на `83e62e0a`; versionCode 39 / versionName 0.9.27 pending signed Release verification.
 - На базе main после PR #125: 49 production Kotlin files, 1 production Java file, 38 JVM test files, 0 Android instrumentation test files. `MainActivity.kt` — 6,485 строк на merge commit PR #125; шесть executor pools закрываются в `onDestroy`.
 - TV Manager: Sber SDX-50U4123B / Android 9 / MT9632 не имеет подтверждённого exact profile; automatic cleanup не должен предлагать GREEN-кандидатов без точного профиля и проверенных зависимостей.
 - Release/OTA не считать физически принятыми: OTA-установка и тест пультом на Sber ожидают подтверждения владельца.

@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-21. Актуальный main: `092dd17e1ae785cfac6844e3cf72150a19e0191f`; PR #127 merged. Stable v0.9.26/versionCode38 остаётся последним опубликованным релизом и проверен Publisher. PR #15 остаётся открытым и не затрагивался. Физическая приёмка v0.9.26 на Sber владельцем ещё не подтверждена.
+Последняя сверка: 2026-12-21. Актуальный main: `83e62e0a0ebed50e39043349d471574a2c7463c5`; PR #128 merged. Stable v0.9.26/versionCode38 остаётся последним опубликованным релизом и проверен Publisher. Release candidate `release/v0.9.27` uses versionCode39/versionName0.9.27; not yet published. PR #15 остаётся открытым и не затрагивался. Физическая приёмка v0.9.26 на Sber владельцем ещё не подтверждена.
 
 ## Репозиторий и стек
 
@@ -19,13 +19,15 @@
 - PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; PR CI `50824578597`, Main CI `50831327975` and Publisher `50831951284` succeeded. All four assets match the verified signed APK; all 20 wallpaper assets are present.
 - PR #126 merged as `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`. PR latest-head CI `50836274187`, Main CI `50836752896` and Publisher `50837425562` succeeded; duplicate v0.9.26 publishing was correctly skipped.
 - PR #127 merged as `092dd17e1ae785cfac6844e3cf72150a19e0191f`. PR latest-head CI `50838269000`, Main CI `50838825567` and Publisher `50839452387` succeeded. Main CI built and verified a signed v0.9.26 artifact (12,230,785 bytes, SHA-256 `59750259925b928a605492e6a0bd510ce1ab1abdaf21dea910e82bd20f09a555`, permanent certificate unchanged); Publisher correctly skipped publishing because stable versionCode 38 already exists. This newer artifact is not a published Release and must not be installed.
+- PR #128 merged as `83e62e0a0ebed50e39043349d471574a2c7463c5`. PR latest-head CI `50840400327`, Main CI `50841070145` and Publisher `50841621459` succeeded; duplicate v0.9.26 publishing was correctly skipped. The new controller guards block manual/automatic disable, single restore and restore-all if snapshot or journal integrity fails.
+- Current release branch: `release/v0.9.27`, versionCode `39`, versionName `0.9.27`. Changelog entry prepared; signed Release and OTA publication pending.
 - Appearance wallpaper picker now uses two Light/Dark rows with selected radio indicator and card-level OK selection. TV Manager Manual Cleanup and TV Data panels use full-screen layout; manual package list no longer uses nested fixed-height scrolling.
 - Physical installation/acceptance of v0.9.26 on Sber SDX-50U4123B remains pending owner confirmation.
 
 ## Current audit branch
 
 - Previous audit branch `feature/audit-product-polish-v0.9.26` was merged through PR #126 into main `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`.
-- Current branch: `fix/tvmanager-integrity-feedback-v0.9.27`, based on main `092dd17e1ae785cfac6844e3cf72150a19e0191f`.
+- Current branch: `release/v0.9.27`, based on main `83e62e0a0ebed50e39043349d471574a2c7463c5`.
 - MainActivity on merge commit: 6,485 lines; 49 Kotlin production files, 1 Java production file, 38 JVM test files, 0 Android instrumentation tests.
 - Six Activity executor pools have explicit shutdown paths in `onDestroy`; source-level review found no basis for blind executor consolidation or wholesale MainActivity split.
 - Confirmed Control Center RAM tile issue: forced GC/finalization on tile click could cause a pause; missing stable focus tag could return focus to Wi-Fi after metric refresh. PR #126 removed forced GC and restores focus to RAM tile. PR CI `50836274187` and Main CI `50836752896` passed. The new signed Main CI artifact is not published because it retains versionCode 38.
