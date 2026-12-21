@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.9.25] — 2026-12-21 — pending CI / stable Release
+## [0.9.25] — 2026-12-21 — stable Release
 
 - Control Center: смена темы больше не захватывает старые обои в стеклянный blur; после загрузки новой фотографии фон обновляется, фокус остаётся на выборе темы.
 - Источник сигнала открывает компактный список доступных TV Input источников; обновлена пиктограмма. Текст «Настройки ТВ» не обрезается.
@@ -9,7 +9,11 @@
 - Заставка: скорректирована высота новостных строк с учётом внутренних отступов карточки.
 - TV Manager сокращён до трёх разделов: автоматическая очистка (только предпросмотр кандидатов), ручная очистка (иконки, светофор, статус и сортировка GREEN → YELLOW → RED), данные по ТВ (характеристики, ADB, безопасное восстановление snapshots RFTV).
 - Ручной жёлтый статус различает наблюдения на других конфигурациях и отсутствие точного подтверждения. Массовое восстановление требует проверенного журнала и shell-доступа; исходно отключённые пользователем пакеты не затрагиваются.
-- Package: `com.rftv.launcher`, versionName `0.9.25`, versionCode `37`. Подписанный Release и его SHA-256 будут добавлены после Main CI и Publisher verification.
+- Stable Release: [v0.9.25](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.25), package `com.rftv.launcher`, versionCode `37`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent.
+- APK size `12,310,842` bytes; SHA-256 `ea3fddcb121b234607183ae5e019083406f9686fef5443c565fdbdc09f517f0c`.
+- Permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` unchanged; APK Signature Scheme v2 verified; no native libraries. All 20 bundled wallpaper photographs validated.
+- Main CI `50798229495` and Publisher `50798668334` — SUCCESS; four stable Release assets verified and published (`draft=false`, `prerelease=false`).
+- Physical Sber/StarOS UI and DPAD acceptance remains pending owner OTA installation and feedback.
 
 ## [0.9.24] — 2026-12-21 — stable Release
 

@@ -4,17 +4,18 @@
 
 ## Текущее состояние
 
-- Release source commit после PR #117: `d4308014743148d45eb4a421bc9fa29bd3dcba39`; PR #121 — docs-only и не меняет runtime. PR #15 остаётся открытым и не затрагивался.
-- Последний стабильный Release: [v0.9.24](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.24), versionCode `36`, stable (`draft=false`, `prerelease=false`), четыре assets.
-- APK: `com.rftv.launcher`, versionName `0.9.24`, versionCode `36`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `12,311,034` bytes; SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`.
-- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — совпадает с v0.9.23.
-- Main CI `50785581553` и Publisher `50786102811` завершились SUCCESS; подпись v2, metadata, checksum, ABI и Release assets проверены. Физическая приёмка на Sber ожидается.
+- Release source commit после PR #123: `f3b9ed68c18c2aef117077b6f4ea1975aa3f009f`; PR #121 (v0.9.24 documentation sync) и PR #123 (TV acceptance fixes) merged. PR #15 остаётся открытым и не затрагивался.
+- Последний стабильный Release: [v0.9.25](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.25), versionCode `37`, stable (`draft=false`, `prerelease=false`), четыре assets.
+- APK: `com.rftv.launcher`, versionName `0.9.25`, versionCode `37`, minSdk `24`, targetSdk `28`, compileSdk `35`; ABI-independent. Размер `12,310,842` bytes; SHA-256 `ea3fddcb121b234607183ae5e019083406f9686fef5443c565fdbdc09f517f0c`.
+- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — совпадает с v0.9.24 и предыдущими стабильными версиями.
+- Main CI `50798229495` и Publisher `50798668334` завершились SUCCESS; unit tests, Android Lint, Debug build/metadata, 20 wallpaper checks, подписанный Release, APK Signature Scheme v2, package/version/SDK, отсутствие native libraries, checksum и Release assets проверены. Физическая приёмка на Sber ожидается после OTA.
+- PR #123: исправлены смена темы/blur Control Center, компактный источник сигнала, clipping текста и новостей заставки, контраст светлой навигации, DPAD fallback для Appearance/System, заголовки/Back в списках приложений, фокус первой строки и структура TV Manager из трёх разделов.
+- В TV Manager: Automatic cleanup — только preview точных GREEN-кандидатов; Manual cleanup — package icons, traffic light, состояние и сортировка GREEN → YELLOW → RED; TV data — характеристики, локальный ADB и безопасное восстановление проверенных RFTV snapshots. Пакеты, отключённые до RFTV, не восстанавливаются автоматически.
 - PR #118 (план оптимизации), PR #120 (baseline/findings) и PR #117 (Local ADB/TV Manager) merged. PR #119 безопасно откатил два audit-файла, которые ошибочно попали в default branch из-за поведения create-file connector; runtime-код не затрагивался.
 - В PR #117: LocalAdbShellBridge без native `.so`, повторное подключение по сохранённой identity, проверка фактического UID, объединение CleanYourTV и curated Sber reference profiles, package index, кэш dynamic protection snapshot и устранение двойной загрузки wallpaper assets в CI.
-- Исходный аудит: 49 production Kotlin files, 37 JVM test files, 0 Android instrumentation test files, 6 Android resource files, 3 workflows; `MainActivity.kt` — 6,459 строк; Activity owns six distinct executors (wallpaper, blur, app icons, network, TV Manager and ADB), all shut down in `onDestroy`. Мёртвые private methods и неиспользуемые ресурсы не удалялись без доказательств. Большой split MainActivity отложен до физической приёмки.
-- 14 исходных веток имеют `ahead_by=0` и не связаны с открытыми PR; после merge добавились ещё 4 merged ветки, технически безопасные к удалению. GitHub connector не предоставляет branch-delete action, поэтому refs оставлены; PR #15 и все ветки с уникальными commits сохранены.
+- Исходный аудит: 49 production Kotlin files, 37 JVM test files, 0 Android instrumentation test files, 6 Android resource files, 3 workflows; `MainActivity.kt` — 6,536 строк; Activity owns six distinct executors (wallpaper, blur, app icons, network, TV Manager and ADB), all shut down in `onDestroy`. Мёртвые private methods и неиспользуемые ресурсы не удалялись без доказательств. Большой split MainActivity отложен до физической приёмки.
+- Ветка PR #123 создана от актуального main; предыдущий конфликтующий PR #122 закрыт без merge. Все исходные ветки с уникальными commits и PR #15 сохранены.
 - R8/minify, SDK levels, package name, SharedPreferences keys и постоянный signing key не менялись.
-
 
 ## 2026-12-21 — Большая стабилизация v0.9.23 (PR #115)
 
