@@ -142,23 +142,29 @@ class MainActivity : Activity() {
         }
     private val tvManagerShizukuConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val remote = ITvManagerShellService.Stub.asInterface(service)
-            tvManagerShellService = remote
-            tvManagerShellUid = try { remote?.uid ?: -1 } catch (_: RemoteException) { -1 }
-            if (tvManagerShellUid != 0 && tvManagerShellUid != 2000) {
-                tvManagerShellService = null
+            if (localAdbShellBridge.isConnected()) {
+                tvManagerShellService = localAdbShellBridge.binderService
+                tvManagerShellUid = 2000
+            } else {
+                val remote = ITvManagerShellService.Stub.asInterface(service)
+                tvManagerShellService = remote
+                tvManagerShellUid = try { remote?.uid ?: -1 } catch (_: RemoteException) { -1 }
+                if (tvManagerShellUid != 0 && tvManagerShellUid != 2000) {
+                    tvManagerShellService = null
+                }
             }
-            handler.post {
-                refreshTvManagerScreen()
-            }
+            handler.post { refreshTvManagerScreen() }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            tvManagerShellService = null
-            tvManagerShellUid = -1
-            handler.post {
-                refreshTvManagerScreen()
+            if (localAdbShellBridge.isConnected()) {
+                tvManagerShellService = localAdbShellBridge.binderService
+                tvManagerShellUid = 2000
+            } else {
+                tvManagerShellService = null
+                tvManagerShellUid = -1
             }
+            handler.post { refreshTvManagerScreen() }
         }
     }
 
