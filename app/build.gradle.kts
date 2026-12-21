@@ -90,6 +90,15 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// The JitPack pure-JVM SPAKE2 module and Kadb's Android metadata can both expose
+// the Android adapter transitively. Exclude it globally so only spake2-java.jar remains.
+configurations.configureEach {
+    exclude(group = "com.github.MuntashirAkon.spake2-java", module = "spake2-android")
+    exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2")
+    exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2-android-debug")
+}
+}
+
 // Bundle the 20 licensed Unsplash photographs into the APK. The TV must not depend on
 // images.unsplash.com being reachable at runtime; this also makes first boot and offline
 // wallpaper selection deterministic on older OEM Android TV firmware.
