@@ -1,6 +1,6 @@
 # RFTV Launcher
 
-**Current stable release: [0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21) · versionCode 33 · 8,029,535 bytes.** Signed APK SHA-256: `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. The owner has installed v0.9.20. Stable v0.9.21 is published; its physical UI/DPAD/screensaver acceptance is pending. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+**Current stable release: [0.9.22](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.22) · versionCode 34 · 8,029,419 bytes.** Signed APK SHA-256: `6c5ad1ddad03fec2567d0aeca1db2e75ac4053513c37e6c197d7c81487193201`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Stable v0.9.22 is published; its physical UI/DPAD/screensaver acceptance is pending. PR #115 prepares v0.9.23. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
 
 A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direction.
 
@@ -16,7 +16,7 @@ The screensaver is available from Control Center and, where supported by firmwar
 
 TV Manager is retained as an existing, lower-priority subsystem. Do not expand it while the primary launcher work is in progress. Its future safety requirements are documented in [TV_MANAGER.md](TV_MANAGER.md).
 
-## Implemented features (stable v0.9.21)
+## Implemented features (stable v0.9.22)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
 - Home screen with full-screen photographic wallpaper, clock/date, compact weather status pill, five-day forecast overlay and Control Center entry point.
@@ -33,9 +33,9 @@ TV Manager is retained as an existing, lower-priority subsystem. Do not expand i
 - Glass panels reveal more of the blurred wallpaper through translucent surfaces and restrained backdrop saturation.
 - All Apps uses a responsive four-column maximum icon grid in a 52%-width panel over the blurred Home snapshot; Hidden Apps is an icon-only restore grid. Control Center also blurs the full-screen snapshot while remaining a right-side panel.
 - Overlay diagnostics are retained as an in-memory ring buffer for internal performance review (last 10 All Apps/Control Center openings, capture/blur/open timings, bitmap sizes and heap deltas); this is not a separate user-facing Settings tab and is not written to disk.
-- Manual screensaver and Android DreamService use the active Home wallpaper with a blurred backdrop, a smaller clock beside a current-month calendar, weather, CBR currency rates and separate Russia/World headline columns. Headlines are interleaved from multiple RSS sources, refreshed on open and every 15 minutes. Only Back/Home dismisses the RFTV screensaver. Burn-in prevention by slow clock movement is not implemented.
+- Manual screensaver and Android DreamService use the active Home wallpaper with a blurred backdrop, a smaller clock beside a current-month calendar, weather, CBR currency rates and one unified six-headline News panel. Russia/World feeds are interleaved from multiple RSS sources, refreshed on open and every 15 minutes. Only Back/Home dismisses the RFTV screensaver. Burn-in prevention by slow clock movement is not implemented.
 - Dock long-press opens Move / Remove from favourites / App settings. All Apps long-press opens Add/remove favourite / Hide / App settings. Settings → Applications has a separate installed-app table (icon, first-install date, APK size, system settings gear) and an icon-only Hidden Apps list restored by long-press. APK size excludes private app data/cache.
-- Settings uses larger vector navigation icons, outline-only focus with theme-readable text, distinct selected fills, vertical/horizontal DPAD viewport scrolling, one-step Back navigation and Home-to-launcher behavior. It has no close X/bottom key hints, two Applications entries (All Apps/Hidden Apps), and direct System/OTA content with stable-release checking on entry.
+- Settings uses larger vector navigation icons, outline-only focus with theme-readable text, distinct selected fills, vertical/horizontal DPAD viewport scrolling, one-step Back navigation and Home-to-launcher behavior. It has no close X/bottom key hints, two Applications entries (All Apps/Hidden Apps), and direct About/OTA content with stable-release checking on entry.
 - Appearance offers TV/System or RFTV screensaver source and RFTV window brightness (TV default/10/50/100%). Android Dream selection/disable remains subject to OEM settings permissions; external TV screensaver brightness is controlled by firmware.
 
 ## Target device
@@ -64,13 +64,13 @@ gradle --no-daemon assembleDebug
 
 Debug APK: app/build/outputs/apk/debug/app-debug.apk
 
-Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.19 uses versionCode 31. Its signed APK is 8,020,143 bytes with SHA-256 `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
+Stable Release APKs are published through [GitHub Releases](https://github.com/gonscharovd/rftv-launcher/releases). Stable v0.9.22 uses versionCode 34. Its signed APK is 8,029,419 bytes with SHA-256 `6c5ad1ddad03fec2567d0aeca1db2e75ac4053513c37e6c197d7c81487193201`. Use the in-app OTA updater for upgrades; it verifies SHA-256, package identity, increasing versionCode, ARMv7 compatibility when native libraries are present, and the installed signing certificate before opening Android's installer.
 
 GitHub Actions builds pushes to main and feature/** branches and pull requests targeting main.
 
 ## Important prototype limitations
 
-- The manual screensaver and Android DreamService use the shared Open-Meteo → MET Norway → wttr.in weather fallback for Chelyabinsk, Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple headline feeds: Google News plus RIA Novosti/TASS for Russia, Google News plus BBC Russian/DW for world. The city and feeds are currently hard-coded in the shipped build; configurable location/provider selection remains future work. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and two-column Russia/World headline layout.
+- The stable v0.9.22 build uses the shared Open-Meteo → MET Norway → wttr.in weather fallback with the default Chelyabinsk coordinates, Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple Russia/World headline feeds. Configurable weather location and HOME launcher selection are being implemented in PR #115 for v0.9.23. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and unified six-headline News layout.
 - All 20 wallpaper photos are bundled in the APK and restored to private storage. First-run display and carousel selection do not require Unsplash to be reachable from the TV.
 - Liquid Glass surfaces use layered translucent fills, highlights, strokes and a blurred backdrop. Android 9 uses an asynchronously generated, downsampled snapshot blur; newer Android versions may use native blur APIs with a compatible fallback. The effect is evaluated on the target TV rather than disabled by assumption.
 - Brightness, Wi-Fi and Bluetooth entries open Android settings. Direct toggles depend on StarOS permissions and firmware APIs and are not claimed to work universally.
@@ -105,3 +105,8 @@ The visual shell and follow-up polish were merged in PRs [#43](https://github.co
 **Automated verification:** main Android CI #49994780577 and Publisher #49995207573 succeeded. The published APK asset digest matches the verified CI APK SHA-256 `b15550f814e381cf9776f0c134afb79691ef85bb909f1a32104350e7dd1ffb78`; size 9,809,588 bytes. The permanent certificate SHA-256 is `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. It contains the 20 photo wallpapers and no native libraries.
 
 Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.
+
+
+## v0.9.23 stabilization in progress
+
+PR #115 adds the approved System settings section (manual city search, explicit one-shot geolocation and system HOME launcher discovery), stale currency labels and fail-closed TV Manager journal/PackageManager checks. These changes are not part of stable v0.9.22 until PR merge and successful signed Release publication.

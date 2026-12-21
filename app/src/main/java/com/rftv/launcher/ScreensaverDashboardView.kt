@@ -28,6 +28,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
     private val newsVisibleLimit = 6
     private var newsItemHeightDp = 42
     private lateinit var rates: TextView
+    private lateinit var ratesCaption: TextView
     private lateinit var weather: TextView
     private lateinit var newsList: LinearLayout
 
@@ -46,6 +47,11 @@ internal class ScreensaverDashboardView(private val context: Context) {
         if (!::weather.isInitialized) return
         weather.text = data.weather.ifBlank { "Погодные данные пока недоступны" }
         rates.text = data.rates.ifBlank { "Курсы ЦБ РФ пока недоступны" }
+        ratesCaption.text = if (data.ratesStale && data.rates.isNotBlank()) {
+            "КУРСЫ ЦБ РФ · ПОСЛЕДНИЕ ДАННЫЕ"
+        } else {
+            "КУРСЫ ЦБ РФ"
+        }
         val combinedNews = ScreensaverDashboardRepository.mergeNewsFeeds(
             listOf(data.russia, data.world),
             limit = newsVisibleLimit
@@ -124,7 +130,11 @@ internal class ScreensaverDashboardView(private val context: Context) {
         updateCalendar()
 
         val ratesCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
-        ratesCard.addView(cardCaption("КУРСЫ ЦБ РФ"))
+        ratesCaption = cardCaption("КУРСЫ ЦБ РФ").apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        ratesCard.addView(ratesCaption)
         rates = cardValue("USD  — ₽\nEUR  — ₽").apply {
             textSize = sp(19f)
             gravity = Gravity.CENTER
@@ -136,7 +146,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         })
 
         val weatherCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
-        weatherCard.addView(cardCaption("ПОГОДА · ЧЕЛЯБИНСК"))
+        weatherCard.addView(cardCaption("ПОГОДА · " + RftvWeatherRepository.selectedLocation(context).name.uppercase(Locale("ru"))))
         weather = TextView(context).apply {
             text = "Загрузка текущих условий…"
             textSize = sp(15f)
@@ -162,7 +172,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         newsScroll.addView(newsList)
         newsCard.addView(newsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val newsCardHeightDp = (screenHeightDp - 34 - topCardHeightDp - 18 - 30).coerceAtLeast(220)
-        newsItemHeightDp = ((newsCardHeightDp - 54) / newsVisibleLimit).coerceIn(36, 70)
+        newsItemHeightDp = ((newsCardHeightDp - 54 - newsVisibleLimit * 3) / newsVisibleLimit).coerceAtLeast(36)
         content.addView(newsCard, LinearLayout.LayoutParams(-1, dp(newsCardHeightDp)).apply {
             topMargin = dp(18)
         })

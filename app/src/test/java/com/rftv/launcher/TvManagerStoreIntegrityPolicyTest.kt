@@ -1,0 +1,15 @@
+package com.rftv.launcher
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TvManagerStoreIntegrityPolicyTest {
+    @Test
+    fun mutationRequiresReadableSnapshotsAndJournal() {
+        assertTrue(TvManagerStoreIntegrityPolicy.canMutate(true, true))
+        assertFalse(TvManagerStoreIntegrityPolicy.canMutate(false, true))
+        assertFalse(TvManagerStoreIntegrityPolicy.canMutate(true, false))
+        assertFalse(TvManagerStoreIntegrityPolicy.canMutate(false, false))
+    }
+}

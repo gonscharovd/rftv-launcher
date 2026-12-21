@@ -90,21 +90,29 @@ internal class TvManagerPackageController(
             null
         }
 
-    private val dynamicProtectedPackages: Set<String>
+    private val dynamicProtectedPackages: Set<String>?
         get() {
             val protected = mutableSetOf<String>()
             try {
                 val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
                     .addCategory(android.content.Intent.CATEGORY_HOME)
-                packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-                    .mapNotNullTo(protected) { it.activityInfo?.packageName }
-            } catch (_: Exception) { }
+                val homePackages = packageManager.queryIntentActivities(
+                    homeIntent, PackageManager.MATCH_DEFAULT_ONLY
+                ).mapNotNull { it.activityInfo?.packageName }
+                if (homePackages.isEmpty()) return null
+                protected.addAll(homePackages)
+            } catch (_: Exception) {
+                return null
+            }
             try {
-                packageManager.resolveActivity(
+                val settingsPackage = packageManager.resolveActivity(
                     android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
                     PackageManager.MATCH_DEFAULT_ONLY
-                )?.activityInfo?.packageName?.let { protected += it }
-            } catch (_: Exception) { }
+                )?.activityInfo?.packageName ?: return null
+                protected += settingsPackage
+            } catch (_: Exception) {
+                return null
+            }
             try {
                 val resolver = appContext.contentResolver
                 val inputMethods = listOf(
@@ -123,7 +131,9 @@ internal class TvManagerPackageController(
                 )?.split(':')
                     ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
                     ?.let(protected::addAll)
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+                return null
+            }
             return protected
         }
 
@@ -134,6 +144,7 @@ internal class TvManagerPackageController(
     ): Preview? {
         // The shell bridge intentionally targets only Android's primary user.
         if (android.os.Process.myUid() / 100000 != 0) return null
+        if (!store.integrityVerified()) return null
         if (!PACKAGE_NAME.matches(packageName) || packageName == appContext.packageName) return null
         val app = try {
             packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
@@ -193,7 +204,11 @@ internal class TvManagerPackageController(
             access,
             mode
         )
-        val hasSnapshot = hasActiveSnapshot ?: (store.activeSnapshot(packageName) != null)
+        val hasSnapshot = try {
+            hasActiveSnapshot ?: (store.activeSnapshot(packageName) != null)
+        } catch (_: Exception) {
+            return null
+        }
         val decision = if (hasSnapshot) {
             PackageOperationPolicy.Decision(
                 allowed = false,
@@ -313,7 +328,8 @@ internal class TvManagerPackageController(
             deviceFingerprint = Build.FINGERPRINT,
             createdAt = System.currentTimeMillis()
         )
-        if (!store.saveSnapshotBeforeChange(snapshot)) {
+        val snapshotSaved = try { store.saveSnapshotBeforeChange(snapshot) } catch (_: Exception) { false }
+        if (!snapshotSaved) {
             return OperationResult(false, "Не удалось надёжно сохранить исходное состояние. Изменение не выполнялось.")
         }
 
@@ -325,17 +341,19 @@ internal class TvManagerPackageController(
                 readCurrentState = { currentState(packageName) },
                 restore = { restoreState(service, snapshot) },
                 recordFailure = {
-                    store.recordFailure(snapshot, error.message ?: "Ошибка Binder")
+                    runCatching { store.recordFailure(snapshot, error.message ?: "Ошибка Binder") }
                 },
                 recordRollback = { observedState, restored ->
-                    store.recordRollback(
-                        snapshot,
-                        restored,
-                        "Binder exception after setEnabledSetting: ${error.message ?: "unknown"}; observed state after exception: $observedState"
-                    )
+                    runCatching {
+                        store.recordRollback(
+                            snapshot,
+                            restored,
+                            "Binder exception after setEnabledSetting: ${error.message ?: "unknown"}; observed state after exception: $observedState"
+                        )
+                    }
                 },
                 recordRestored = {
-                    store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)
+                    runCatching { store.recordRestored(snapshot, snapshot.originalEnabledSetting, true) }
                 }
             )
             val message = when {
@@ -349,8 +367,8 @@ internal class TvManagerPackageController(
             verifyState(packageName, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER)
         if (!verified) {
             val rollback = restoreState(service, snapshot)
-            store.recordRollback(snapshot, rollback, "Отключение не подтверждено. Ответ: $commandResult")
-            if (rollback) store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)
+            runCatching { store.recordRollback(snapshot, rollback, "Отключение не подтверждено. Ответ: $commandResult") }
+            if (rollback) runCatching { store.recordRestored(snapshot, snapshot.originalEnabledSetting, true) }
             return OperationResult(
                 false,
                 if (rollback) "Отключение не подтверждено; исходное состояние восстановлено."
@@ -358,10 +376,15 @@ internal class TvManagerPackageController(
                 snapshot
             )
         }
-        if (!store.recordApplied(snapshot, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER, true)) {
+        val journalSaved = try {
+            store.recordApplied(snapshot, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER, true)
+        } catch (_: Exception) {
+            false
+        }
+        if (!journalSaved) {
             val rollback = restoreState(service, snapshot)
-            store.recordRollback(snapshot, rollback, "Не удалось записать результат операции в журнал.")
-            if (rollback) store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)
+            runCatching { store.recordRollback(snapshot, rollback, "Не удалось записать результат операции в журнал.") }
+            if (rollback) runCatching { store.recordRestored(snapshot, snapshot.originalEnabledSetting, true) }
             return OperationResult(
                 false,
                 if (rollback) "Не удалось сохранить журнал. Пакет возвращён в исходное состояние."
@@ -373,8 +396,11 @@ internal class TvManagerPackageController(
     }
 
     fun restore(packageName: String): OperationResult {
-        val snapshot = store.activeSnapshot(packageName)
-            ?: return OperationResult(false, "Нет сохранённого исходного состояния, изменённого RFTV.")
+        val snapshot = try {
+            store.activeSnapshot(packageName)
+        } catch (_: Exception) {
+            return OperationResult(false, "Журнал TV Manager повреждён или недоступен. Все операции заблокированы до восстановления целостности.")
+        } ?: return OperationResult(false, "Нет сохранённого исходного состояния, изменённого RFTV.")
         val service = serviceProvider()
             ?: return OperationResult(false, "Привилегированный канал недоступен.", snapshot)
         val uid = try {
@@ -410,10 +436,12 @@ internal class TvManagerPackageController(
         val result = restoreState(service, snapshot)
         val verified = result && verifyState(packageName, snapshot.originalEnabledSetting)
         if (!verified) {
-            store.recordRestored(snapshot, currentState(packageName), false)
+            runCatching { store.recordRestored(snapshot, currentState(packageName), false) }
             return OperationResult(false, "Исходное состояние не подтверждено. Запись сохранена для повторной попытки.", snapshot)
         }
-        if (!store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)) {
+        val snapshotClosed = try { store.recordRestored(snapshot, snapshot.originalEnabledSetting, true) }
+        catch (_: Exception) { false }
+        if (!snapshotClosed) {
             return OperationResult(
                 false,
                 "Состояние восстановлено, но журнал не удалось обновить. Snapshot сохранён; повтори проверку.",
@@ -422,6 +450,8 @@ internal class TvManagerPackageController(
         }
         return OperationResult(true, "Исходное состояние пакета восстановлено и проверено.")
     }
+
+    fun integrityVerified(): Boolean = store.integrityVerified()
 
     fun activeSnapshots(): List<TvManagerOperationStore.Snapshot> =
         store.activeSnapshots().sortedByDescending { it.createdAt }
@@ -461,10 +491,8 @@ internal class TvManagerPackageController(
 
     private fun isHardProtected(packageName: String): Boolean {
         val id = packageName.lowercase()
-        if (id == appContext.packageName ||
-            PackageAnalysisPolicy.isProtectedPackage(id) ||
-            packageName in dynamicProtectedPackages
-        ) return true
+        if (id == appContext.packageName || PackageAnalysisPolicy.isProtectedPackage(id)) return true
+        if (TvManagerDynamicProtectionPolicy.isProtected(packageName, dynamicProtectedPackages)) return true
 
         // These platform identities are hard-deny rules, independent of donor profiles.
         return try {

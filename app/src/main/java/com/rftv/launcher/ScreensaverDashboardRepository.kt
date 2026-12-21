@@ -52,8 +52,20 @@ internal object ScreensaverDashboardRepository {
         val rates: String,
         val russia: List<String>,
         val world: List<String>,
-        val updatedAt: Long
+        val updatedAt: Long,
+        val ratesStale: Boolean
     )
+
+    fun invalidateWeather(context: Context) {
+        // Wait for any in-flight dashboard refresh before invalidating its weather result.
+        // This prevents a request started for the previous city from repopulating the cache.
+        refreshGate.run {
+            context.applicationContext.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE).edit()
+                .remove("weather")
+                .remove("weather_at")
+                .apply()
+        }
+    }
 
     fun readCached(context: Context): Snapshot {
         val cache = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
@@ -68,7 +80,11 @@ internal object ScreensaverDashboardRepository {
                 cache.getLong("russia_at", 0L),
                 cache.getLong("world_at", 0L),
                 cache.getLong("dashboard_at", 0L)
-            ).maxOrNull() ?: 0L
+            ).maxOrNull() ?: 0L,
+            ratesStale = !isSourceFresh(
+                cache.getLong("rates_at", 0L),
+                System.currentTimeMillis()
+            )
         )
     }
 
@@ -77,7 +93,8 @@ internal object ScreensaverDashboardRepository {
         val legacyTimestamp = cache.getLong("dashboard_at", 0L)
         fun sourceFresh(key: String, timestampKey: String): Boolean {
             val value = cache.getString(key, "").orEmpty()
-            val timestamp = cache.getLong(timestampKey, legacyTimestamp)
+            val fallbackTimestamp = if (timestampKey == "rates_at") 0L else legacyTimestamp
+            val timestamp = cache.getLong(timestampKey, fallbackTimestamp)
             return value.isNotBlank() && isSourceFresh(timestamp, now)
         }
         return sourceFresh("weather", "weather_at") &&

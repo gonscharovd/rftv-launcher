@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Current confirmed base: `main` at `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7` after PR #111. Stable v0.9.21/versionCode33 is published and verified. PR CI `50733529978`, Main CI `50733902817`, Publisher `50734264466` succeeded. Owner installation and physical UI/DPAD/screensaver validation of v0.9.21 are pending. PR #15 is untouched.
+Current confirmed base: `main` at `80af67a196abc2a635a479e307d05d4218de92aa` after PR #113/#114. Stable v0.9.22/versionCode34 is published and verified. PR #115 is open from `stabilization/v0.9.23`; final CI and Release gates are pending. Physical TV acceptance remains pending. PR #15 is untouched.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -623,3 +623,24 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 - Stable Release [v0.9.21](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.21) is `draft=false`, `prerelease=false`, with four assets. Signed APK size 8,029,535 bytes; SHA-256 `14e28e73479443d17bdc46c63b76b8d3b64a3127a918003c68e3556b2d4ae310`; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` matched. The GitHub APK asset digest matches the signed CI artifact.
 - No physical screenshots, real remote DPAD run, app install/uninstall/storage screen validation, screensaver network test or Sber performance measurement is claimed; owner physical acceptance remains pending.
 - TV Manager package analysis/disable/restore code, OTA verification, permanent signing key, SDK/ABI, dependencies, wallpaper content and user data remain outside scope.
+
+
+## 17. v0.9.23 stabilization pass — PR #115
+
+### Confirmed fixes and implementation
+
+- **Configurable weather location:** the repository retains the existing cache preference namespace and `snapshot` key, adds separate location fields, and stores a coordinate-derived cache identity in each new snapshot. A legacy snapshot without a location key is accepted only for the existing default Chelyabinsk coordinates. This prevents a previous city's cached forecast from appearing after a city change.
+- **Manual city selection:** Open-Meteo Geocoding is used for city search; results are validated for coordinate bounds and de-duplicated. The selected display name, coordinates and time zone persist.
+- **Explicit location detection:** runtime coarse/fine permission is requested only after the user activates the location action. A recent last-known fix is reused; otherwise a single location update is requested with a timeout. No continuous/background location tracking is added. Reverse geocoding failure leaves a truthful generic location label; manual selection remains available.
+- **HOME launcher discovery:** the System section lists HOME activities returned by PackageManager and opens the OEM/system HOME settings route. RFTV does not attempt to set itself as default programmatically. OEM absence is reported rather than simulated.
+- **Screensaver news layout:** the six visible headlines consume the available news-panel height instead of being capped at a fixed row height. Existing feed merge/deduplication and dashboard cache remain.
+- **Currency freshness:** a stale rates cache is explicitly labelled as previous data. A cache entry without its own `rates_at` timestamp is treated as stale and eligible for refresh rather than borrowing a newer dashboard timestamp.
+- **TV Manager journal integrity:** malformed JSON or structurally invalid snapshots/journal entries throw an integrity error rather than becoming empty state. Mutations require both stores to validate; a corrupt journal blocks preview, disable and restore. The UI shows an explicit blocked state and never labels the damaged journal as an empty history.
+- **PackageManager fail-closed:** if HOME/Settings/IME/TV Input dynamic protection cannot be reliably enumerated, the package is treated as protected. A PackageManager inventory error is shown as unavailable, not as an empty disabled-package list.
+
+### Regression and verification boundaries
+
+- Added JVM coverage for location cache isolation, legacy-cache behavior, settings navigation icon count, TV Manager journal integrity gate and dynamic protection failure.
+- Existing Wallpaper Pipeline, Bitmap ownership, request-generation, catalog, screensaver and OTA code paths were reviewed; no broad refactor or executor consolidation was justified.
+- CI is the authority for source tests, lint, Debug build/metadata and wallpaper validation. Signed Release verification/Publisher remain post-merge gates.
+- No physical DPAD, geolocation hardware, HOME OEM chooser, screensaver visual, currency network/offline or Sber/StarOS behavior is claimed until owner OTA testing.
