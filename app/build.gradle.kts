@@ -195,7 +195,9 @@ val verifyDebugApkHasNoNativeLibraries by tasks.registering {
     }
 }
 
-tasks.named("assembleDebug").configure {
-    finalizedBy(verifyDebugApkHasNoNativeLibraries)
+tasks.configureEach {
+    if (name == "assembleDebug") {
+        finalizedBy(verifyDebugApkHasNoNativeLibraries)
+    }
 }
 
