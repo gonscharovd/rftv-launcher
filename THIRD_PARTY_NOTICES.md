@@ -130,14 +130,16 @@ Kadb's Android implementation uses Java/Kotlin cryptography and the platform Con
 
 
 
-## SPAKE2-BoringSSL pairing implementation
 
-Kadb's Android pairing API is adapted to the pure Kotlin SPAKE2 implementation:
+## SPAKE2-Java ADB pairing dependency
 
-- Project: [dinbtechit/spake2-boringssl](https://github.com/dinbtechit/spake2-boringssl)
-- Maven artifact: `io.github.dinbtechit:spake2-boringssl:0.1.0`
-- License: Apache License 2.0
-- Upstream source and attribution: `third_party/spake2-boringssl/LICENSE` and `third_party/spake2-boringssl/NOTICE`
-- RFTV adapter: `app/src/main/java/io/github/muntashirakon/crypto/spake2/`
+Kadb 1.2.1 uses the pure-Java SPAKE2 implementation for the Android Wireless debugging pairing protocol:
 
-This implementation is wire-compatible with BoringSSL's ADB SPAKE2 exchange, has no runtime dependencies and is pure Kotlin/JVM. RFTV excludes Kadb's transitive LGPL SPAKE2 implementation and supplies this Apache-2.0 compatibility adapter instead. No native SPAKE2 or ADB `.so` is packaged.
+- Project: [flyfishxu/spake2-java](https://github.com/flyfishxu/spake2-java)
+- Copyright: Copyright (c) 2021 Muntashir Al-Islam
+- License: GNU Lesser General Public License v3.0 (LGPL-3.0)
+- Maven coordinate: `com.github.flyfishxu.spake2-java:spake2:0.0.5` (transitive dependency of Kadb 1.2.1)
+- License texts: `third_party/spake2-java/LICENSE` and `third_party/spake2-java/GPL-3.0.txt`
+- Upstream source: the tagged dependency source in the linked repository.
+
+RFTV does not modify SPAKE2-Java. The RFTV project source and Gradle build are provided so the app can be rebuilt with an interface-compatible modified SPAKE2-Java implementation. The selected `spake2` artifact is the pure-Java implementation, not the optional JNI/native variant. No native ADB or SPAKE2 `.so` is intended to be packaged.
