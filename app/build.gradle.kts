@@ -82,7 +82,7 @@ dependencies {
     implementation("com.flyfishxu:kadb:1.2.1") {
         exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2")
     }
-    implementation("com.github.MuntashirAkon:spake2-java:0.9.0")
+    implementation("com.github.MuntashirAkon:spake2-java:7615ddd680")
     testImplementation("junit:junit:4.13.2")
 }
 
