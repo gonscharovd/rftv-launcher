@@ -184,10 +184,10 @@
 
 ## PR #110 — technical stabilization (open)
 
-- Feature branch `fix/stabilization-lifecycle-ota-tvmanager` starts from main `7758595887b4ec45c44e22318f384e9eb953fd7c`; PR #110 is open. No Release/OTA artifact is created by this PR.
+- Feature branch `fix/stabilization-lifecycle-ota-tvmanager` starts from main `7758595887b4ec45c44e22318f384e9eb953fd7c`; PR #110 is open. Candidate versionName/versionCode `0.9.20`/`32`; stable v0.9.19/code31 remains current until Main CI, signed APK verification and Publisher succeed.
 - Changes cover screensaver lifecycle/system-key delegation, minute-aligned DreamService clock, Settings scale/theme refresh, OTA installer I/O/progress/lifecycle, bounded RSS fetches/title normalization, TV Manager rollback/dynamic protection/asynchronous inventory/cancel behavior, drawing allocation reuse and in-place blur.
 - Added JVM coverage for RSS title normalization, in-place blur and Binder-exception rollback decision/transaction behavior.
 - Visual design, SharedPreferences keys, SDK levels, dependencies, wallpaper packaging, permanent signing key and physical-device state are unchanged.
-- Local Gradle tasks have not been run in the current execution environment (Gradle is unavailable and the repository clone could not resolve GitHub). GitHub Actions PR CI `50681576451` passed `testDebugUnitTest`, `lintDebug`, `assembleDebug`, Debug metadata and 20 wallpaper checks; signed Release verification was skipped as expected for a PR.
+- Local Gradle tasks have not been run in the current execution environment (Gradle is unavailable and the repository clone could not resolve GitHub). GitHub Actions PR CI `50681900187` passed `testDebugUnitTest`, `lintDebug`, `assembleDebug`, Debug metadata and 20 wallpaper checks; signed Release verification was skipped as expected for a PR.
 - No physical TV test, signed Release build or OTA publication is claimed.
 
