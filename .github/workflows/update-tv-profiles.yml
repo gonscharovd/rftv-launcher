@@ -61,7 +61,7 @@ jobs:
       - name: Open or update catalogue PR
         uses: peter-evans/create-pull-request@v7
         with:
-          token: \${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           branch: automation/update-tv-profiles
           delete-branch: true
           commit-message: "chore(tv-manager): refresh CleanYourTV reference catalogue"
@@ -69,7 +69,7 @@ jobs:
           body: |
             Automated refresh of the CleanYourTV reference catalogue.
 
-            - Rebuilds \`tv_profiles.json\` from upstream \`examples/*/tv.json\` and \`debloat*.txt\`.
+            - Rebuilds `tv_profiles.json` from upstream `examples/*/tv.json` and `debloat*.txt`.
             - Preserves the upstream MIT license verbatim.
             - Keeps every imported package reference-only; this data does not grant RFTV GREEN status.
             - Separates alternate debloat lists instead of merging them into the primary model list.
