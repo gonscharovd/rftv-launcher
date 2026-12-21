@@ -12,6 +12,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -33,12 +34,70 @@ internal object RftvWeatherRepository {
     private const val PREFS = "rftv_weather_cache"
     private const val CACHE_KEY = "snapshot"
     private const val FRESH_MS = 15 * 60_000L
-    private const val LAT = 55.1599
-    private const val LON = 61.4026
-    private const val PLACE = "Челябинск"
-    private const val TIME_ZONE = "Asia/Yekaterinburg"
+    private const val DEFAULT_LAT = 55.1599
+    private const val DEFAULT_LON = 61.4026
+    private const val DEFAULT_PLACE = "Челябинск"
+    private const val DEFAULT_TIME_ZONE = "Asia/Yekaterinburg"
+    private const val LOCATION_NAME_KEY = "location_name"
+    private const val LOCATION_LAT_KEY = "location_latitude"
+    private const val LOCATION_LON_KEY = "location_longitude"
+    private const val LOCATION_TZ_KEY = "location_timezone"
     private const val MAX_BYTES = 2 * 1024 * 1024
     private val refreshGate = RequestExecutionGate()
+
+    data class Location(val name: String, val latitude: Double, val longitude: Double, val timeZoneId: String) {
+        val key: String get() = locationKey(latitude, longitude)
+    }
+    private val defaultLocation = Location(DEFAULT_PLACE, DEFAULT_LAT, DEFAULT_LON, DEFAULT_TIME_ZONE)
+
+    fun selectedLocation(context: Context): Location {
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val lat = p.getString(LOCATION_LAT_KEY, null)?.toDoubleOrNull()
+        val lon = p.getString(LOCATION_LON_KEY, null)?.toDoubleOrNull()
+        val name = p.getString(LOCATION_NAME_KEY, null)?.trim()
+        val zone = p.getString(LOCATION_TZ_KEY, null)?.trim()
+        return if (lat != null && lon != null && lat.isFinite() && lon.isFinite() &&
+            lat in -90.0..90.0 && lon in -180.0..180.0 && !name.isNullOrBlank()
+        ) Location(name, lat, lon, zone?.takeIf { it.isNotBlank() } ?: DEFAULT_TIME_ZONE) else defaultLocation
+    }
+
+    fun setLocation(context: Context, location: Location): Boolean {
+        if (location.name.isBlank() || !location.latitude.isFinite() || !location.longitude.isFinite() ||
+            location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return false
+        return context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(LOCATION_NAME_KEY, location.name.trim())
+            .putString(LOCATION_LAT_KEY, location.latitude.toString())
+            .putString(LOCATION_LON_KEY, location.longitude.toString())
+            .putString(LOCATION_TZ_KEY, location.timeZoneId.ifBlank { DEFAULT_TIME_ZONE }).commit()
+    }
+
+    internal fun locationKey(latitude: Double, longitude: Double): String =
+        String.format(Locale.US, "%.4f,%.4f", latitude, longitude)
+
+    internal fun cacheMatchesLocation(cachedKey: String, selectedKey: String): Boolean =
+        cachedKey == selectedKey || (cachedKey.isBlank() && selectedKey == defaultLocation.key)
+
+    fun searchLocations(context: Context, query: String): List<Location> {
+        val q = query.trim()
+        require(q.length in 2..80) { "Укажи название города (от 2 до 80 символов)" }
+        val encoded = URLEncoder.encode(q, "UTF-8")
+        val payload = JSONObject(read("https://geocoding-api.open-meteo.com/v1/search?name=" +
+            encoded + "&count=8&language=ru&format=json"))
+        val results = payload.optJSONArray("results") ?: return emptyList()
+        return (0 until results.length()).mapNotNull { i ->
+            val item = results.optJSONObject(i) ?: return@mapNotNull null
+            val name = item.optString("name").trim()
+            val lat = item.optDouble("latitude", Double.NaN)
+            val lon = item.optDouble("longitude", Double.NaN)
+            if (name.isBlank() || !lat.isFinite() || !lon.isFinite() ||
+                lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
+            val region = item.optString("admin1").trim()
+            val display = listOf(name, region.takeIf { it.isNotBlank() && it != name })
+                .filterNotNull().joinToString(", ")
+            Location(display.ifBlank { name }, lat, lon,
+                item.optString("timezone").takeIf { it.isNotBlank() } ?: DEFAULT_TIME_ZONE)
+        }.distinctBy { it.key }.take(8)
+    }
 
     data class Day(
         val date: String,
@@ -58,7 +117,8 @@ internal object RftvWeatherRepository {
         val wind: Int,
         val windUnit: String,
         val fetchedAt: Long,
-        val days: List<Day>
+        val days: List<Day>,
+        val locationKey: String = ""
     ) {
         val summary: String
             get() = "$temperature° · ${weatherDescription(code)}\n$place"
@@ -67,7 +127,8 @@ internal object RftvWeatherRepository {
     fun cached(context: Context): Snapshot? {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CACHE_KEY, null)
             ?: return null
-        return decode(raw)
+        val snapshot = decode(raw) ?: return null
+        return snapshot.takeIf { cacheMatchesLocation(it.locationKey, selectedLocation(context).key) }
     }
 
     fun load(context: Context, force: Boolean = false): Snapshot =
@@ -78,6 +139,7 @@ internal object RftvWeatherRepository {
         // refreshes so a caller rechecks the cache after the active request completes.
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val location = selectedLocation(appContext)
         val cached = cached(appContext)
         if (Thread.currentThread().isInterrupted) {
             return cached ?: throw InterruptedException("Weather refresh cancelled")
@@ -88,14 +150,14 @@ internal object RftvWeatherRepository {
         }
 
         val sources: List<Pair<String, () -> Snapshot>> = listOf(
-            "Open-Meteo" to { fetchOpenMeteo() },
-            "MET Norway" to { fetchMetNorway() },
-            "wttr.in" to { fetchWttr() }
+            "Open-Meteo" to { fetchOpenMeteo(location) },
+            "MET Norway" to { fetchMetNorway(location) },
+            "wttr.in" to { fetchWttr(location) }
         )
         val errors = mutableListOf<String>()
         for ((name, fetch) in sources) {
             try {
-                val result = fetch().copy(provider = name, fetchedAt = System.currentTimeMillis())
+                val result = fetch().copy(provider = name, fetchedAt = System.currentTimeMillis(), locationKey = location.key)
                 prefs.edit().putString(CACHE_KEY, encode(result)).apply()
                 return result
             } catch (error: Exception) {
@@ -161,11 +223,10 @@ internal object RftvWeatherRepository {
         else -> 3
     }
 
-    private fun fetchOpenMeteo(): Snapshot {
-        val address = "https://api.open-meteo.com/v1/forecast?latitude=$LAT&longitude=$LON" +
+    private fun fetchOpenMeteo(location: Location): Snapshot {
+        val address = "https://api.open-meteo.com/v1/forecast?latitude=" + location.latitude + "&longitude=" + location.longitude +
             "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-            "&forecast_days=6&timezone=Asia%2FYekaterinburg"
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timezone=auto"
         val payload = JSONObject(read(address))
         val current = payload.getJSONObject("current")
         val daily = payload.getJSONObject("daily")
@@ -177,7 +238,7 @@ internal object RftvWeatherRepository {
             val date = dates.getString(index)
             Day(
                 date = date,
-                label = formatDate(date),
+                label = formatDate(date, location.timeZoneId),
                 code = codes.getInt(index),
                 minimum = lows.getDouble(index).roundToInt(),
                 maximum = highs.getDouble(index).roundToInt()
@@ -185,7 +246,7 @@ internal object RftvWeatherRepository {
         }
         check(days.isNotEmpty()) { "Open-Meteo returned no daily forecast" }
         return Snapshot(
-            place = PLACE,
+            place = location.name,
             provider = "Open-Meteo",
             temperature = current.getDouble("temperature_2m").roundToInt(),
             feelsLike = current.optDouble("apparent_temperature", current.getDouble("temperature_2m")).roundToInt(),
@@ -206,12 +267,12 @@ internal object RftvWeatherRepository {
         var noonDistance: Int = Int.MAX_VALUE
     )
 
-    private fun fetchMetNorway(): Snapshot {
+    private fun fetchMetNorway(location: Location): Snapshot {
         val address = String.format(
             Locale.US,
             "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f",
-            LAT,
-            LON
+            location.latitude,
+            location.longitude
         )
         val payload = JSONObject(read(address, "application/json"))
         val series = payload.getJSONObject("properties").getJSONArray("timeseries")
@@ -219,9 +280,9 @@ internal object RftvWeatherRepository {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone(TIME_ZONE)
+            timeZone = TimeZone.getTimeZone(location.timeZoneId)
         }
-        val localZone = TimeZone.getTimeZone(TIME_ZONE)
+        val localZone = TimeZone.getTimeZone(location.timeZoneId)
         val grouped = LinkedHashMap<String, MutableDay>()
         var currentTemperature: Int? = null
         var currentFeels = 0
@@ -264,17 +325,17 @@ internal object RftvWeatherRepository {
         }
 
         val days = grouped.values.take(5).map { day ->
-            Day(day.date, formatDate(day.date), day.code, day.minimum, day.maximum)
+            Day(day.date, formatDate(day.date, location.timeZoneId), day.code, day.minimum, day.maximum)
         }
         check(currentTemperature != null && days.isNotEmpty()) { "MET Norway returned no forecast" }
         return Snapshot(
-            PLACE, "MET Norway", currentTemperature!!, currentFeels, currentCode,
+            location.name, "MET Norway", currentTemperature!!, currentFeels, currentCode,
             currentHumidity, currentWind, "км/ч", now, days
         )
     }
 
-    private fun fetchWttr(): Snapshot {
-        val address = String.format(Locale.US, "https://wttr.in/%.4f,%.4f?format=j1", LAT, LON)
+    private fun fetchWttr(location: Location): Snapshot {
+        val address = String.format(Locale.US, "https://wttr.in/%.4f,%.4f?format=j1", location.latitude, location.longitude)
         val payload = JSONObject(read(address, "application/json"))
         val current = payload.getJSONArray("current_condition").getJSONObject(0)
         val daysArray = payload.getJSONArray("weather")
@@ -294,7 +355,7 @@ internal object RftvWeatherRepository {
             val date = day.getString("date")
             Day(
                 date,
-                formatDate(date),
+                formatDate(date, location.timeZoneId),
                 dayCode,
                 day.getString("mintempC").toDouble().roundToInt(),
                 day.getString("maxtempC").toDouble().roundToInt()
@@ -305,7 +366,7 @@ internal object RftvWeatherRepository {
             payload.getJSONArray("nearest_area").getJSONObject(0)
                 .getJSONArray("areaName").getJSONObject(0).getString("value")
         } catch (_: Exception) {
-            PLACE
+            location.name
         }
         return Snapshot(
             place = place,
@@ -326,9 +387,9 @@ internal object RftvWeatherRepository {
         return tempC + 0.33 * vapour - 0.70 * windMs - 4.0
     }
 
-    private fun formatDate(date: String): String {
+    private fun formatDate(date: String, timeZoneId: String): String {
         return try {
-            val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone(TIME_ZONE) }.parse(date) ?: return date
+            val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone(timeZoneId) }.parse(date) ?: return date
             SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(parsed)
                 .replaceFirstChar { it.uppercase() }
         } catch (_: Exception) {
@@ -390,6 +451,7 @@ internal object RftvWeatherRepository {
             .put("windUnit", snapshot.windUnit)
             .put("fetchedAt", snapshot.fetchedAt)
             .put("days", days)
+            .put("locationKey", snapshot.locationKey)
             .toString()
     }
 
@@ -407,7 +469,7 @@ internal object RftvWeatherRepository {
             )
         }
         Snapshot(
-            json.optString("place", PLACE),
+            json.optString("place", DEFAULT_PLACE),
             json.optString("provider", "cached"),
             json.getInt("temperature"),
             json.optInt("feelsLike", json.getInt("temperature")),
@@ -416,7 +478,8 @@ internal object RftvWeatherRepository {
             json.optInt("wind"),
             json.optString("windUnit", "км/ч"),
             json.getLong("fetchedAt"),
-            days
+            days,
+            json.optString("locationKey", "")
         )
     } catch (_: Exception) {
         null
