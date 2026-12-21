@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Current confirmed base: `main` at `80af67a196abc2a635a479e307d05d4218de92aa` after PR #113/#114. Stable v0.9.22/versionCode34 is published and verified. PR #115 is open from `stabilization/v0.9.23`; final CI and Release gates are pending. Physical TV acceptance remains pending. PR #15 is untouched.
+Current confirmed base: `main` at `1e45c7d1cb028d31c9d580ce9107383864930a5a` after PR #115. Stable v0.9.23/versionCode35 is published and verified. PR CI, Main CI and Publisher succeeded. Physical TV acceptance remains pending. PR #15 is untouched.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -625,7 +625,7 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 - TV Manager package analysis/disable/restore code, OTA verification, permanent signing key, SDK/ABI, dependencies, wallpaper content and user data remain outside scope.
 
 
-## 17. v0.9.23 stabilization pass — PR #115
+## 17. v0.9.23 stabilization pass — PR #115 merged and released
 
 ### Confirmed fixes and implementation
 
@@ -642,5 +642,16 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 
 - Added JVM coverage for location cache isolation, legacy-cache behavior, settings navigation icon count, TV Manager journal integrity gate and dynamic protection failure.
 - Existing Wallpaper Pipeline, Bitmap ownership, request-generation, catalog, screensaver and OTA code paths were reviewed; no broad refactor or executor consolidation was justified.
-- CI is the authority for source tests, lint, Debug build/metadata and wallpaper validation. Signed Release verification/Publisher remain post-merge gates.
+- PR CI, Main CI, Unit Tests, Android lint, Debug build, signed Release verification, Publisher and all 20 wallpaper validations passed. APK asset SHA-256 matches the signed CI build.
 - No physical DPAD, geolocation hardware, HOME OEM chooser, screensaver visual, currency network/offline or Sber/StarOS behavior is claimed until owner OTA testing.
+
+
+### Published v0.9.23 artifact
+
+- Release: https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.23
+- Package/version: `com.rftv.launcher`, `0.9.23` / versionCode `35`.
+- APK size: `8,043,559` bytes; SHA-256: `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`.
+- Permanent certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- ABI-independent; minSdk 24, targetSdk 28, compileSdk 35.
+- Stable Release is not draft/prerelease; four assets are present and Publisher verified APK size/digest against the signed build.
+- Physical Sber TV behavior is not covered by CI and awaits owner OTA acceptance.

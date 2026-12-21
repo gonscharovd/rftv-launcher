@@ -1,6 +1,6 @@
 # RFTV Launcher
 
-**Current stable release: [0.9.22](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.22) · versionCode 34 · 8,029,419 bytes.** Signed APK SHA-256: `6c5ad1ddad03fec2567d0aeca1db2e75ac4053513c37e6c197d7c81487193201`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Stable v0.9.22 is published; its physical UI/DPAD/screensaver acceptance is pending. PR #115 prepares v0.9.23. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+**Current stable release: [0.9.23](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.23) · versionCode 35 · 8,043,559 bytes.** Signed APK SHA-256: `08c7051c10afa4503bc2b88a24b7965fc498c306faa8b325d5634185ac65c77d`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Stable v0.9.23 is published; its physical UI/DPAD/screensaver acceptance is pending. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
 
 A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direction.
 
@@ -16,7 +16,7 @@ The screensaver is available from Control Center and, where supported by firmwar
 
 TV Manager is retained as an existing, lower-priority subsystem. Do not expand it while the primary launcher work is in progress. Its future safety requirements are documented in [TV_MANAGER.md](TV_MANAGER.md).
 
-## Implemented features (stable v0.9.22)
+## Implemented features (stable v0.9.23)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
 - Home screen with full-screen photographic wallpaper, clock/date, compact weather status pill, five-day forecast overlay and Control Center entry point.
@@ -70,7 +70,7 @@ GitHub Actions builds pushes to main and feature/** branches and pull requests t
 
 ## Important prototype limitations
 
-- The stable v0.9.22 build uses the shared Open-Meteo → MET Norway → wttr.in weather fallback with the default Chelyabinsk coordinates, Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple Russia/World headline feeds. Configurable weather location and HOME launcher selection are being implemented in PR #115 for v0.9.23. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and unified six-headline News layout.
+- The stable v0.9.23 build uses the shared Open-Meteo → MET Norway → wttr.in weather fallback with a saved city/coordinate/time-zone selection (default Chelyabinsk), Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple Russia/World headline feeds. Location detection is one-shot and user-initiated; manual city selection remains available when permission is denied or OEM geolocation is unavailable. HOME launcher discovery uses PackageManager and delegates default selection to Android/StarOS. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and unified six-headline News layout.
 - All 20 wallpaper photos are bundled in the APK and restored to private storage. First-run display and carousel selection do not require Unsplash to be reachable from the TV.
 - Liquid Glass surfaces use layered translucent fills, highlights, strokes and a blurred backdrop. Android 9 uses an asynchronously generated, downsampled snapshot blur; newer Android versions may use native blur APIs with a compatible fallback. The effect is evaluated on the target TV rather than disabled by assumption.
 - Brightness, Wi-Fi and Bluetooth entries open Android settings. Direct toggles depend on StarOS permissions and firmware APIs and are not claimed to work universally.
@@ -107,6 +107,6 @@ The visual shell and follow-up polish were merged in PRs [#43](https://github.co
 Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.Physical acceptance on Sber SDX-50U4123B remains pending. Install only through the in-app OTA updater or the stable Release; never install a Debug APK on the TV.
 
 
-## v0.9.23 stabilization in progress
+## v0.9.23 release verification
 
-PR #115 adds the approved System settings section (manual city search, explicit one-shot geolocation and system HOME launcher discovery), stale currency labels and fail-closed TV Manager journal/PackageManager checks. These changes are not part of stable v0.9.22 until PR merge and successful signed Release publication.
+PR #115 is merged. Main CI and Publisher verified the signed Release APK, permanent certificate, SHA-256, ABI independence and all four Release assets. Physical Sber TV acceptance remains pending.
