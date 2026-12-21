@@ -1,9 +1,28 @@
 package com.rftv.launcher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RftvWeatherRepositoryTest {
+
+    @Test
+    fun locationKeysAreStableAndCacheDoesNotLeakAcrossCities() {
+        val chelyabinsk = RftvWeatherRepository.locationKey(55.1599, 61.4026)
+        val ekaterinburg = RftvWeatherRepository.locationKey(56.8389, 60.6057)
+        assertEquals(chelyabinsk, RftvWeatherRepository.locationKey(55.1599, 61.4026))
+        assertTrue(RftvWeatherRepository.cacheMatchesLocation(chelyabinsk, chelyabinsk))
+        assertFalse(RftvWeatherRepository.cacheMatchesLocation(chelyabinsk, ekaterinburg))
+    }
+
+    @Test
+    fun legacyWeatherCacheIsAcceptedOnlyForDefaultLocation() {
+        val defaultKey = RftvWeatherRepository.locationKey(55.1599, 61.4026)
+        val otherKey = RftvWeatherRepository.locationKey(59.9343, 30.3351)
+        assertTrue(RftvWeatherRepository.cacheMatchesLocation("", defaultKey))
+        assertFalse(RftvWeatherRepository.cacheMatchesLocation("", otherKey))
+    }
 
     @Test
     fun openMeteoWeatherCodesHaveRussianDescriptions() {
