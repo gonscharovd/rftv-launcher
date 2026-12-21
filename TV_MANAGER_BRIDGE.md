@@ -23,7 +23,7 @@ A provider is not considered available merely because a helper app is installed,
 
 ## User-facing flow
 
-TV Manager presents two primary actions:
+TV Manager presents three user-facing sections: Automatic cleanup, Manual cleanup and TV data. The entry screen is not a two-action interface.
 
 ### Automatic cleanup
 
