@@ -2,7 +2,7 @@ package com.rftv.launcher
 
 /** Shared settings navigation model; prevents section/icon index drift. */
 internal object SettingsNavigationSpec {
-    val SECTION_ICONS = listOf("theme", "apps", "tv", "info", "system")
+    val SECTION_ICONS = listOf("theme", "apps", "tv", "info", "settings")
 
     const val RETURN_APP_CATALOG = "settings:return:app-catalog"
     const val RETURN_HIDDEN_APPS = "settings:return:hidden-apps"
