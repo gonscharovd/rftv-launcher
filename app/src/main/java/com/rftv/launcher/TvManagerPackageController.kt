@@ -402,6 +402,12 @@ internal class TvManagerPackageController(
         mode: PackageOperationPolicy.Mode,
         warningConfirmed: Boolean
     ): OperationResult {
+        if (!store.integrityVerified()) {
+            return OperationResult(
+                false,
+                "Snapshot/journal не прошли проверку целостности. Отключение пакетов заблокировано."
+            )
+        }
         if (mode == PackageOperationPolicy.Mode.MANUAL) refreshProtectionSnapshot()
         val preview = preview(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
