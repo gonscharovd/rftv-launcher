@@ -1,7 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Release source commit: `f3b9ed68c18c2aef117077b6f4ea1975aa3f009f` after PR #123. PR #121 (v0.9.24 documentation sync) and PR #123 (TV acceptance fixes) are merged. Stable v0.9.25/versionCode37 is published and verified. MainActivity currently owns six distinct executors (wallpaper, glass blur, app icons, network, TV Manager operations and ADB connection); all six are shut down in `onDestroy`. No executor consolidation was justified. Main CI `50798229495` and Publisher `50798668334` succeeded; APK is ABI-independent and signed by the unchanged permanent certificate. Physical TV acceptance remains pending OTA installation. PR #15 is untouched.
+Current stable baseline: PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; stable v0.9.26/versionCode38 is published and verified. PR CI `50824578597`, Main CI `50831327975` and Publisher `50831951284` succeeded. APK is ABI-independent and signed by the unchanged permanent certificate. MainActivity owns six distinct Activity executors; all six have explicit shutdown paths in `onDestroy`. The independent screensaver dashboard repository also owns a process-lifetime shared executor. Physical TV acceptance remains pending OTA installation. PR #15 is untouched.
+
+This audit now includes a source-level follow-up after v0.9.26: RAM refresh focus restoration/forced-GC removal (PR #126), plus a confirmed screensaver remote-dismissal discrepancy queued for the next implementation block. See section 19 for the detailed evidence and verification boundary.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The earlier independent audit was documentation-only; the v0.9.25 user-facing corrections are recorded below and in the Sber acceptance checklist.
 
