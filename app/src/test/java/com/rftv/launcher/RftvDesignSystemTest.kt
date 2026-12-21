@@ -120,12 +120,13 @@ class RftvDesignSystemTest {
         assertEquals(0x86, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_DARK ushr 24 and 0xFF)
         assertEquals(0x80, RftvDesignSystem.ColorTokens.CONTROL_CENTER_TILE_RESTING_STROKE_LIGHT ushr 24 and 0xFF)
         assertEquals(0x48, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP ushr 24 and 0xFF)
-        assertEquals(0x24, RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP) ushr 24 and 0xFF)
-        assertEquals(0x10, RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE) ushr 24 and 0xFF)
+        assertEquals(RftvDesignSystem.GlassAlpha.OPACITY_DIVISOR, 4)
+        assertEquals(0x12, RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_TOP) ushr 24 and 0xFF)
+        assertEquals(0x08, RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE) ushr 24 and 0xFF)
         assertEquals(0x20, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_MIDDLE ushr 24 and 0xFF)
-        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.PANEL_SURFACE) ushr 24 and 0xFF) in 75..92)
-        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.SETTINGS_SHELL_START) ushr 24 and 0xFF) in 80..98)
-        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_START) ushr 24 and 0xFF) in 75..92)
+        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.PANEL_SURFACE) ushr 24 and 0xFF) in 40..45)
+        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.SETTINGS_SHELL_START) ushr 24 and 0xFF) in 44..47)
+        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.CONTROL_CENTER_GRADIENT_START) ushr 24 and 0xFF) in 42..45)
         assertEquals(0x00, RftvDesignSystem.ColorTokens.GLASS_HIGHLIGHT_BOTTOM ushr 24 and 0xFF)
     }
 
@@ -144,8 +145,8 @@ class RftvDesignSystemTest {
     fun selectedStateUsesSubtleFillInsteadOfFocusOutline() {
         assertEquals(0x3A, RftvDesignSystem.selectedSurfaceFill(true) ushr 24 and 0xFF)
         assertEquals(0x28, RftvDesignSystem.selectedSurfaceFill(false) ushr 24 and 0xFF)
-        assertEquals(0x1D, RftvDesignSystem.reduceAlpha(RftvDesignSystem.selectedSurfaceFill(true)) ushr 24 and 0xFF)
-        assertEquals(0x14, RftvDesignSystem.reduceAlpha(RftvDesignSystem.selectedSurfaceFill(false)) ushr 24 and 0xFF)
+        assertEquals(0x0E, RftvDesignSystem.reduceAlpha(RftvDesignSystem.selectedSurfaceFill(true)) ushr 24 and 0xFF)
+        assertEquals(0x0A, RftvDesignSystem.reduceAlpha(RftvDesignSystem.selectedSurfaceFill(false)) ushr 24 and 0xFF)
     }
 
     @Test
@@ -247,7 +248,7 @@ class RftvDesignSystemTest {
         assertEquals(0xFF526171.toInt(), RftvDesignSystem.secondaryText(false))
         assertEquals(0xFF526171.toInt(), RftvDesignSystem.labelOnGlass(false))
         assertNotEquals(RftvDesignSystem.ColorTokens.LIGHT_TEXT_PRIMARY, RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE)
-        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE) ushr 24 and 0xFF) >= 100)
+        assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE) ushr 24 and 0xFF) in 52..56)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF) >= 150)
         assertTrue(RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_FOCUSED != RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_TILE_START)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_GLASS_STROKE ushr 24 and 0xFF) >= 80)
