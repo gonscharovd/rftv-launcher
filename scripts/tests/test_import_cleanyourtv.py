@@ -46,22 +46,18 @@ class ImportCleanYourTvTests(unittest.TestCase):
         self.assertEqual("Google TV 12 / Android 12", profile["android"])
         self.assertEqual("Android 12", profile["androidVersion"])
         self.assertEqual("build-123:user/release-keys", profile["firmware"])
-        self.assertEqual({"com.acme.cast", "com.acme.music"}, {
-            item["packageName"] for item in profile["packages"]
-        })
+        self.assertEqual({"com.acme.cast", "com.acme.music"}, set(profile["packages"]))
         self.assertEqual({"debloat.txt", "debloat-alt.txt"}, set(profile["packageListFiles"]))
         self.assertEqual(3, result["packageCount"])
-        for item in profile["packages"]:
-            self.assertFalse(item["verifiedOptional"])
-            self.assertFalse(item["confidenceHigh"])
-            self.assertFalse(item["dependenciesVerified"])
+        self.assertTrue(all(isinstance(item, str) for item in profile["packages"]))
+        self.assertTrue(all(item["description"] for item in result["commonPackages"]))
         self.assertEqual("reference_only_not_universally_safe", result["commonPackages"][0]["status"])
 
     def test_primary_and_variant_lists_are_not_mixed(self):
         profile = importer.build_catalog(self.root)["profiles"][0]
-        self.assertNotIn("com.acme.browser", {x["packageName"] for x in profile["packages"]})
+        self.assertNotIn("com.acme.browser", set(profile["packages"]))
         self.assertIn("com.acme.browser", {
-            x["packageName"] for variant in profile["additionalLists"] for x in variant["packages"]
+            package for variant in profile["additionalLists"] for package in variant["packages"]
         })
 
     def test_rejects_empty_source_tree(self):
