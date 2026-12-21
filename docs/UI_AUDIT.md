@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Current confirmed base: `main` at `1e45c7d1cb028d31c9d580ce9107383864930a5a` after PR #115. Stable v0.9.23/versionCode35 is published and verified. PR CI, Main CI and Publisher succeeded. Physical TV acceptance remains pending. PR #15 is untouched.
+Current confirmed base: `main` at `d4308014743148d45eb4a421bc9fa29bd3dcba39` after PR #117. Stable v0.9.24/versionCode36 is published and verified. Main CI `50785581553` and Publisher `50786102811` succeeded; APK is ABI-independent and signed by the unchanged permanent certificate. Physical TV acceptance remains pending. PR #15 is untouched.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
