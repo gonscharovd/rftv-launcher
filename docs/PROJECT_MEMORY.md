@@ -84,3 +84,16 @@
 - Bundled reference JSON currently includes two existing curated Sber profiles / 53 package observations, with MIT LICENSE and NOTICE. No imported entry is marked safe. The RFTV Sber SDX-50U4123B / Android 9 / MT9632 does not match these donor profiles; automatic cleanup remains unavailable unless independently validated.
 - TV Manager entry UI extracted into `tvmanager/TvManagerScreen.kt`; package controller and detailed list operations still use MainActivity's existing executor and callbacks. Do not claim a complete MainActivity TV Manager extraction yet.
 - Wallpaper catalog extraction, favorite order null safety and bounded screensaver clock drift included. CI and physical device validation pending.
+
+
+## 2026-12-21 — generated CleanYourTV reference catalogue
+
+- Added `scripts/import_cleanyourtv.py` to normalize upstream `examples/*/tv.json` and `debloat*.txt` into `app/src/main/assets/tv_manager/tv_profiles.json`.
+- Current upstream snapshot: 552 model records, 581 primary/variant debloat list files, 1,966 distinct package observations. The generated JSON records the source revision.
+- Each model record carries manufacturer, model, board (only when explicitly found), SoC/device identifiers, Android version and firmware/build when present. Primary and alternate package lists remain separate.
+- Per-model package arrays store package IDs; the shared `commonPackages` index stores short Russian purpose descriptions and the number of models where each package was observed. This keeps the asset around 2.1 MB rather than duplicating package metadata in every profile.
+- Imported lists are owner-specific observations, not universal safety guarantees. No donor record grants GREEN or sets verified-optional/high-confidence/dependencies-verified flags. Platform RED protection and exact profile gates remain authoritative.
+- The importer copies the upstream MIT LICENSE verbatim and writes a NOTICE. Three Python unit tests cover metadata extraction, variant separation, compact indexing and refusal of empty input.
+- `.github/workflows/update-tv-profiles.yml` runs on feature-branch pushes for this PR, on main pushes, weekly, or manually. Feature-branch runs commit the generated asset to the feature branch; main runs open/update a reviewable catalogue PR.
+- Android CI includes Python tooling tests. The generated asset is loaded by `CleanYourTvReferenceDatabase`; it reads compact string package IDs through the shared description index and falls back to the earlier v1 asset until the generated asset is available.
+- Current data is reference-only and does not match the RFTV target Sber SDX-50U4123B / Android 9 / MT9632 as an exact validated profile. No physical package operations were performed.
