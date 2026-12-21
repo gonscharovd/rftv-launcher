@@ -57,6 +57,7 @@ internal class TvManagerPackageController(
         val isSuspended: Boolean,
         val isProtected: Boolean,
         val trafficLight: PackageTrafficLightPolicy.Status,
+        val referenceModels: List<String>,
         val profileMatched: Boolean,
         val verifiedOptional: Boolean,
         val profileNote: String?,
@@ -170,9 +171,10 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return null
         }
-        val referenceEntryExists = TvManagerProfiles.all.any { profile ->
+        val referenceProfiles = TvManagerProfiles.all.filter { profile ->
             profile.packages.any { it.packageId == packageName }
         }
+        val referenceEntryExists = referenceProfiles.isNotEmpty()
         val trafficLight = PackageTrafficLightPolicy.classify(
             PackageTrafficLightPolicy.Facts(
                 isRftv = packageName == appContext.packageName,
@@ -267,6 +269,7 @@ internal class TvManagerPackageController(
             isSuspended = suspended,
             isProtected = protected,
             trafficLight = trafficLight,
+            referenceModels = referenceProfiles.map { it.title },
             profileMatched = exactProfile,
             verifiedOptional = profileEntry?.verifiedOptional == true,
             profileNote = profileEntry?.note,

@@ -4691,7 +4691,8 @@ class MainActivity : Activity() {
             val disabled: Boolean,
             val isProtected: Boolean,
             val riskLabel: String,
-            val riskColor: Int
+            val riskColor: Int,
+            val trafficLight: PackageTrafficLightPolicy.Status
         )
 
         val generation = ++tvManagerInventoryGeneration
@@ -5242,7 +5243,18 @@ class MainActivity : Activity() {
                 setPadding(dp(14), dp(10), dp(14), dp(10))
                 background = roundedGlass(RftvDesignSystem.searchFieldFill(isDarkTheme()), RftvDesignSystem.Radius.CONTROL)
             }
-            body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
+            body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(8) })
+            var selectedTrafficFilter = "Все"
+            val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
+                filterRow.addView(glassButton(filter) {
+                    selectedTrafficFilter = filter
+                    render(search.text?.toString().orEmpty())
+                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                    rightMargin = dp(5)
+                })
+            }
+            body.addView(filterRow, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(8) })
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
             var rows: List<PackageRow> = emptyList()
@@ -5259,8 +5271,16 @@ class MainActivity : Activity() {
                     list.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "Список пакетов недоступен", scanError ?: "Неизвестная ошибка"))
                     return
                 }
-                val filtered = rows.filter {
-                    it.label.contains(query, true) || it.app.packageName.contains(query, true)
+                val filtered = rows.filter { item ->
+                    val matchesQuery = item.label.contains(query, true) || item.app.packageName.contains(query, true)
+                    val status = item.preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED
+                    val matchesFilter = when (selectedTrafficFilter) {
+                        "Зелёные" -> status == PackageTrafficLightPolicy.Status.GREEN
+                        "Жёлтые" -> status == PackageTrafficLightPolicy.Status.YELLOW
+                        "Красные" -> status == PackageTrafficLightPolicy.Status.RED
+                        else -> true
+                    }
+                    matchesQuery && matchesFilter
                 }
                 list.addView(infoCard("ПАКЕТЫ", "${filtered.size} из ${rows.size}",
                     "Нажми OK на названии для подробностей. Переключатель меняет только состояние пакета; данные приложения не удаляются."))
@@ -5274,6 +5294,13 @@ class MainActivity : Activity() {
                     val disabled = item.disabled
                     val owned = item.snapshot
                     val protected = preview?.isProtected != false
+                    val trafficLight = preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED
+                    val trafficLabel = PackageTrafficLightPolicy.label(trafficLight)
+                    val trafficColor = when (trafficLight) {
+                        PackageTrafficLightPolicy.Status.RED -> 0xFFE45C64.toInt()
+                        PackageTrafficLightPolicy.Status.YELLOW -> 0xFFE6B84D.toInt()
+                        PackageTrafficLightPolicy.Status.GREEN -> 0xFF55B982.toInt()
+                    }
                     val suspended = preview?.isSuspended == true
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -5300,13 +5327,14 @@ class MainActivity : Activity() {
                         }
                     }
                     val detailView = TextView(this).apply {
-                        text = "${app.packageName}\n${if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное" else "Пользовательское"} · ${when { suspended -> "Приостановлено системой"; disabled -> "Отключено"; else -> "Включено" }} · ${when { protected -> "Защищено"; owned != null -> "Изменено RFTV"; preview?.profileMatched == true -> "Есть справочный профиль"; else -> "Нет проверенного профиля" }} · ${if (preview?.decision?.requiresExplicitWarning == true) "Низкая уверенность / зависимости не проверены" else "Подробнее — OK"}"
+                        text = "${app.packageName}\n$trafficLabel · ${if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное" else "Пользовательское"} · ${when { suspended -> "Приостановлено системой"; disabled -> "Отключено"; else -> "Включено" }} · ${when { protected -> "Защищено"; owned != null -> "Изменено RFTV"; preview?.profileMatched == true -> "Точный профиль"; else -> "Нет точного профиля" }} · ${if (preview?.decision?.requiresExplicitWarning == true) "Требуется предупреждение" else "Подробнее — OK"}"
                         textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP)
                         setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                         maxLines = 2
                     }
                     textColumn.addView(titleView)
                     textColumn.addView(detailView)
+                    detailView.setTextColor(trafficColor)
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
                     val toggle = android.widget.Switch(this).apply {
                         isFocusable = true
@@ -5315,7 +5343,8 @@ class MainActivity : Activity() {
                         isEnabled = channelReady && (if (disabled) {
                             owned != null
                         } else {
-                            !protected && !suspended && owned == null && preview?.decision?.allowed == true
+                            trafficLight != PackageTrafficLightPolicy.Status.RED &&
+                                !protected && !suspended && owned == null && preview?.decision?.allowed == true
                         })
                         contentDescription = when {
                             owned != null -> "Восстановить ${app.packageName}"
@@ -5337,7 +5366,10 @@ class MainActivity : Activity() {
                         tvManagerFocusPackage = app.packageName
                         button.isEnabled = false
                         if (!checked && !disabled) {
-                            val warning = preview?.decision?.reason ?: "Назначение пакета не подтверждено."
+                            val observedOn = preview?.referenceModels?.takeIf { it.isNotEmpty() }
+                                ?.joinToString() ?: "Неизвестный пакет: нет подтверждённых наблюдений CleanYourTV."
+                            val warning = (preview?.decision?.reason ?: "Назначение пакета не подтверждено.") +
+                                "\nСветофор: $trafficLabel. Наблюдался на: $observedOn."
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Отключить пакет вручную?")
                                 .setMessage("$label\n${app.packageName}\n\n$warning\n\nВозможные последствия: приложение или зависимые функции ТВ могут перестать работать. Данные не удаляются. RFTV сохранит исходное состояние и попытается откатить изменение при ошибке.")
