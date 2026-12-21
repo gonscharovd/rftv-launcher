@@ -1,5 +1,7 @@
 package com.rftv.launcher
 
+import com.rftv.launcher.tvmanager.TvManagerScreen
+
 import android.app.Activity
 import android.Manifest
 import android.app.ActivityManager

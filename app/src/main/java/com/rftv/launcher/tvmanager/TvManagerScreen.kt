@@ -1,4 +1,9 @@
-package com.rftv.launcher
+package com.rftv.launcher.tvmanager
+
+import com.rftv.launcher.FocusBounds
+import com.rftv.launcher.RftvDesignSystem
+import com.rftv.launcher.SettingsFocusDirection
+import com.rftv.launcher.SettingsFocusNavigationPolicy
 
 import android.graphics.Color
 import android.graphics.Typeface

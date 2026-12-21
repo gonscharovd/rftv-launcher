@@ -2,7 +2,7 @@
 
 ## Priority and current implementation status
 
-**Priority: deferred.** TV Manager is retained as an existing subsystem but feature development is paused while the primary launcher work (measured blur, layered Home scenes, Settings focus and screensaver polish) is completed. The requirements below are the safety contract for later work; they are not a request to expand TV Manager now.
+**Priority: active development.** The current feature branch introduces a three-state traffic-light policy, a bundled CleanYourTV reference asset, a three-mode TV Manager entry screen and a separated view of RFTV-owned versus previously disabled packages. Package operations remain fail-closed and Shizuku-backed; the new workflows require CI and physical read-only validation before any real disable operation.
 
 
 
@@ -35,7 +35,7 @@ Imported reference profiles:
 
 Package identifiers and device notes are reference material. The upstream repository remains the source of truth for current lists, full test reports and command scripts. RFTV summaries do not claim that a package is safe on another model.
 
-The upstream MIT notice is reproduced in THIRD_PARTY_NOTICES.md.
+The upstream MIT notice is reproduced in THIRD_PARTY_NOTICES.md and bundled with the JSON reference asset under `app/src/main/assets/tv_manager/`.
 
 ## Exact profile matching
 
