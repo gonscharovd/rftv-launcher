@@ -114,3 +114,16 @@ The Settings navigation and content layout also reference the Apache-2.0 donor `
 - Bottom hint: 10.5sp text, 12dp radius, 0xD916161F fill, 0x26FFFFFF stroke and 14dp/7dp padding.
 
 These are measured donor source values adapted to RFTV's existing eight-section settings screen; no donor SettingsActivity implementation or navigation logic is copied.
+
+
+## Kadb local ADB client
+
+RFTV uses the pure Kotlin/JVM ADB client library for local shell transport and Android 11+ Wireless debugging pairing:
+
+- Project: [Flyfish-Xu/Kadb](https://github.com/flyfishxu/Kadb)
+- Maven artifact: `com.flyfishxu:kadb:2.1.5`
+- Copyright: Copyright (c) 2024 Flyfish-Xu
+- License: Apache License 2.0
+- RFTV integration: `app/src/main/java/com/rftv/launcher/LocalAdbShellBridge.java`
+
+Kadb's Android implementation uses Java/Kotlin cryptography and the platform Conscrypt provider; RFTV does not package an ADB executable or ABI-specific native ADB libraries. The Kadb Apache-2.0 license is preserved in `third_party/kadb/LICENSE`.
