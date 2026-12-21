@@ -10,7 +10,7 @@
 - APK: 8,020,143 bytes; SHA-256 `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`.
 - Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; сертификат сохранён.
 - PR #109 CI `50663799179`, Main CI `50675561552` и Publisher `50675854459` — SUCCESS. Signed Release APK проверен и опубликован.
-- Текущая работа: открытый PR #110 в feature-ветке `fix/stabilization-lifecycle-ota-tvmanager`, созданной от указанного main. PR CI `50681576451` — SUCCESS: `testDebugUnitTest`, `lintDebug`, `assembleDebug`, Debug metadata и проверка 20 фотообоев. Первый запуск `50680042142` выявил ошибку Kotlin visibility, исправленную в следующем коммите. Signed Release verification штатно пропущен для PR. Она ограничена технической стабилизацией; UI/дизайн, настройки пользователя, SDK, зависимости и signing key не меняются. Релиз для этой ветки не создаётся.
+- Текущая работа: PR #110 в feature-ветке `fix/stabilization-lifecycle-ota-tvmanager`, созданной от указанного main. Итоговый PR CI `50681900187` на head `8131892d2b2ec0ccc8a65fc18718265d193cd04f` — SUCCESS: Unit Tests, Android Lint, Debug build/metadata и проверка 20 фотообоев. Первый запуск `50680042142` выявил ошибку Kotlin visibility, исправленную в следующих коммитах. Signed Release verification штатно пропущен для PR. В рамках подготовки следующего стабильного обновления versionName/versionCode повышены до `0.9.20`/`32`; постоянный signing key и прочие инварианты не меняются. Следующий шаг — merge PR, Main CI и Publisher; публикация только после проверки подписанного APK.
 - Физическая приёмка v0.9.19 на Sber SDX-50U4123B ещё не подтверждена. Следующий физический тест — после установки владельцем соответствующего стабильного APK через OTA; автоматические проверки не считаются приёмкой.
 - PR #15 не входит в текущую работу и остаётся нетронутым. Новые пользовательские функции не добавляются без согласования.
 
@@ -594,4 +594,4 @@ The prior roadmap's statement that development should stop after v0.9.0 acceptan
 - MainActivity сокращена с 5,821 строк на базовом main до 5,767 строк в feature-ветке после удаления неиспользуемого wallpaper path и связанных внутренних переработок.
 - ScreensaverActivity и RftvDreamService используют общий `ScreensaverDashboardView`; обе точки входа и собственные lifecycle/brightness/key handling сохранены.
 - Все 20 фотообоев, локальный кэш, ключи настроек, OTA signature/SHA-256 verification и TV Manager safety policies остаются вне изменений.
-- Кандидат versionName `0.9.19`, versionCode `31`; CI, signed Release artifact и физическая проверка ТВ ещё не завершены.
+- PR #109 merged; stable v0.9.19/versionCode31 опубликован и проверен (Main CI `50675561552`, Publisher `50675854459`).
