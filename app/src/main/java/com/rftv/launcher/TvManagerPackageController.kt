@@ -172,13 +172,27 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return null
         }
+        val exactReferenceProfilesForDevice = referenceProfiles.filter { profile ->
+            profile.matchesDevice(
+                deviceManufacturer = Build.MANUFACTURER,
+                deviceModel = Build.MODEL,
+                deviceBoard = Build.BOARD,
+                firmwareCandidates = listOf(
+                    Build.DISPLAY,
+                    Build.VERSION.INCREMENTAL,
+                    Build.FINGERPRINT
+                )
+            )
+        }
         val referenceProfilesForPackage = referenceProfiles.filter { profile ->
             profile.packages.any { it.packageName == packageName }
         }
         val referenceEntry = referenceProfilesForPackage.firstNotNullOfOrNull { profile ->
             profile.packages.firstOrNull { it.packageName == packageName }
         }
-        val referenceEntryExists = referenceProfilesForPackage.isNotEmpty()
+        val packageInExactReferenceProfile = exactReferenceProfilesForDevice.any { profile ->
+            profile.packages.any { it.packageName == packageName }
+        }
         val trafficLight = PackageTrafficLightPolicy.classify(
             PackageTrafficLightPolicy.Facts(
                 isRftv = packageName == appContext.packageName,
@@ -187,7 +201,7 @@ internal class TvManagerPackageController(
                 isSettings = packageName.equals("com.android.settings", true),
                 isPackageInstallerOrManager = packageName in setOf(
                     "com.android.packageinstaller", "com.google.android.packageinstaller",
-                    "com.android.permissioncontroller", "com.android.packageinstaller"
+                    "com.android.permissioncontroller"
                 ),
                 isNetworkOrConnectivity = packageName.contains("wifi", true) ||
                     packageName.contains("connectivity", true) ||
@@ -204,12 +218,13 @@ internal class TvManagerPackageController(
                 isActiveScreensaver = packageName in (dynamicProtectedPackages ?: emptySet()),
                 isCriticalOemOrSoc = protected,
                 hardProtectedByPlatformPolicy = protected,
-                exactProfileMatched = exactProfile,
+                exactModelFirmwareProfileMatched = exactReferenceProfilesForDevice.isNotEmpty(),
+                packageInExactProfile = packageInExactReferenceProfile,
                 verifiedOptional = profileEntry?.verifiedOptional == true,
                 confidenceHigh = profileEntry?.confidenceHigh == true,
                 dependenciesVerified = profileEntry?.dependenciesVerified == true,
-                knownOnOtherModels = referenceEntryExists && !exactProfile,
-                isSystemPackage = app.flags and ApplicationInfo.FLAG_SYSTEM != 0
+                knownOnOtherModels = referenceProfilesForPackage.isNotEmpty() &&
+                    !packageInExactReferenceProfile
             )
         )
         val uid = serviceUidProvider()
