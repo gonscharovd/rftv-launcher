@@ -1,6 +1,7 @@
 package com.rftv.launcher
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Read-only CleanYourTV reference data. Malformed or missing data yields no trusted entries. */
@@ -23,43 +24,62 @@ internal object CleanYourTvReferenceDatabase {
 
     fun load(context: Context): List<ProfileReference> {
         return try {
-        val raw = context.applicationContext.assets.open("tv_manager/cleanyourtv-reference.json")
-            .bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val root = JSONObject(raw)
-        if (root.optInt("schemaVersion") != 1 ||
-            root.optString("license") != "MIT" ||
-            !root.optString("source").startsWith("https://github.com/Gathin23/cleanyourtv")
-        ) return emptyList()
-        val profiles = root.optJSONArray("profiles") ?: return emptyList()
-        buildList {
-            for (index in 0 until profiles.length()) {
-                val profile = profiles.optJSONObject(index) ?: continue
-                val packages = profile.optJSONArray("packages") ?: continue
-                val entries = buildList {
-                    for (packageIndex in 0 until packages.length()) {
-                        val item = packages.optJSONObject(packageIndex) ?: continue
-                        val packageName = item.optString("packageName")
-                        if (!PACKAGE_NAME.matches(packageName)) continue
-                        add(PackageReference(
-                            packageName = packageName,
-                            label = item.optString("label", packageName),
-                            group = item.optString("group"),
-                            description = item.optString("description"),
-                            observedRisk = item.optString("risk", "Проверить")
-                        ))
-                    }
-                }
-                add(ProfileReference(
-                    id = profile.optString("id"),
-                    title = profile.optString("title"),
-                    android = profile.optString("android"),
-                    source = profile.optString("source"),
-                    packages = entries
-                ))
+            val assets = context.applicationContext.assets
+            val names = assets.list("tv_manager")?.toSet().orEmpty()
+            // Prefer the generated full catalogue; retain the curated v1 asset as a safe fallback
+            // until the first automated catalogue refresh has landed.
+            val assetName = if ("tv_profiles.json" in names) {
+                "tv_profiles.json"
+            } else {
+                "cleanyourtv-reference.json"
             }
-        }
+            val raw = assets.open("tv_manager/$assetName")
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val root = JSONObject(raw)
+            val schemaVersion = root.optInt("schemaVersion")
+            if (schemaVersion !in setOf(1, 2) ||
+                root.optString("license") != "MIT" ||
+                !root.optString("source").startsWith("https://github.com/Gathin23/cleanyourtv")
+            ) return emptyList()
+            val profiles = root.optJSONArray("profiles") ?: return emptyList()
+            buildList {
+                for (index in 0 until profiles.length()) {
+                    val profile = profiles.optJSONObject(index) ?: continue
+                    val entries = mutableListOf<PackageReference>()
+                    appendPackages(profile.optJSONArray("packages"), entries)
+                    if (schemaVersion >= 2) {
+                        val variants = profile.optJSONArray("additionalLists")
+                        for (variantIndex in 0 until (variants?.length() ?: 0)) {
+                            val variant = variants?.optJSONObject(variantIndex) ?: continue
+                            appendPackages(variant.optJSONArray("packages"), entries)
+                        }
+                    }
+                    add(ProfileReference(
+                        id = profile.optString("id"),
+                        title = profile.optString("title"),
+                        android = profile.optString("android"),
+                        source = profile.optString("source"),
+                        packages = entries.distinctBy { it.packageName }
+                    ))
+                }
+            }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    private fun appendPackages(array: JSONArray?, target: MutableList<PackageReference>) {
+        for (index in 0 until (array?.length() ?: 0)) {
+            val item = array?.optJSONObject(index) ?: continue
+            val packageName = item.optString("packageName")
+            if (!PACKAGE_NAME.matches(packageName)) continue
+            target += PackageReference(
+                packageName = packageName,
+                label = item.optString("label", packageName),
+                group = item.optString("group"),
+                description = item.optString("description"),
+                observedRisk = item.optString("risk", "Проверить")
+            )
         }
     }
 
