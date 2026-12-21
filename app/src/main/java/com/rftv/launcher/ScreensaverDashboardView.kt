@@ -57,7 +57,9 @@ internal class ScreensaverDashboardView(private val context: Context) {
         val screenHeightDp = RftvDesignSystem.designScreenHeightUnits(context)
         val topCardHeightDp = if (screenHeightDp < 760) 118 else 142
         val newsCardHeightDp = (screenHeightDp - 80 - topCardHeightDp).coerceIn(220, 620)
-        newsVisibleLimit = ((newsCardHeightDp - 72) / 72).coerceIn(2, 4)
+        // Compact cards show five headlines on 720p and up to seven on taller displays.
+        // The ScrollView keeps the full list reachable when the viewport is shorter.
+        newsVisibleLimit = ((newsCardHeightDp - 58) / 50).coerceIn(5, 7)
         root = FrameLayout(context).apply {
             setBackground(
                 GradientDrawable(
@@ -79,7 +81,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         root.addView(View(context).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(105, 3, 8, 18), Color.argb(188, 3, 8, 18))
+                intArrayOf(Color.argb(52, 3, 8, 18), Color.argb(94, 3, 8, 18))
             )
         }, FrameLayout.LayoutParams(-1, -1))
 
@@ -243,20 +245,20 @@ internal class ScreensaverDashboardView(private val context: Context) {
 
     private fun newsItem(value: String): TextView = TextView(context).apply {
         text = value
-        textSize = sp(14f)
+        textSize = sp(13f)
         setTextColor(Color.WHITE)
         maxLines = 2
         ellipsize = android.text.TextUtils.TruncateAt.END
         includeFontPadding = false
         setLineSpacing(dp(2).toFloat(), 1f)
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(12), dp(8), dp(12), dp(8))
+        setPadding(dp(10), dp(5), dp(10), dp(5))
         background = RftvDesignSystem.surface(
             context,
             Color.argb(48, 240, 247, 255),
             18
         )
-        val params = LinearLayout.LayoutParams(-1, dp(66))
+        val params = LinearLayout.LayoutParams(-1, dp(50))
         params.bottomMargin = dp(6)
         layoutParams = params
     }
