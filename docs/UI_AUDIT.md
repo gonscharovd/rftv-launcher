@@ -1,9 +1,24 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Release source commit: `d4308014743148d45eb4a421bc9fa29bd3dcba39` after PR #117. PR #121 is documentation-only. Stable v0.9.24/versionCode36 is published and verified. MainActivity currently owns six distinct executors (wallpaper, glass blur, app icons, network, TV Manager operations and ADB connection); all six are shut down in `onDestroy`. No executor consolidation was justified. Main CI `50785581553` and Publisher `50786102811` succeeded; APK is ABI-independent and signed by the unchanged permanent certificate. Physical TV acceptance remains pending. PR #15 is untouched.
+Release source commit: `f3b9ed68c18c2aef117077b6f4ea1975aa3f009f` after PR #123. PR #121 (v0.9.24 documentation sync) and PR #123 (TV acceptance fixes) are merged. Stable v0.9.25/versionCode37 is published and verified. MainActivity currently owns six distinct executors (wallpaper, glass blur, app icons, network, TV Manager operations and ADB connection); all six are shut down in `onDestroy`. No executor consolidation was justified. Main CI `50798229495` and Publisher `50798668334` succeeded; APK is ABI-independent and signed by the unchanged permanent certificate. Physical TV acceptance remains pending OTA installation. PR #15 is untouched.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
-This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
+This document separates source-level findings from physical TV acceptance. The earlier independent audit was documentation-only; the v0.9.25 user-facing corrections are recorded below and in the Sber acceptance checklist.
+
+## 1. v0.9.25 UI acceptance corrections — PR #123
+
+The following source changes are implemented and passed Main CI / signed Release verification. They are **not yet physically accepted** on the Sber TV; see `DEVICE_TESTING.md`.
+
+- Control Center theme changes invalidate the old wallpaper image before capturing glass blur; after the full wallpaper is delivered, the overlay is rebuilt and restores focus to the theme tile.
+- Input source selection uses a compact native list of actual selectable TV Input services; no synthetic HDMI entries are created when the OEM does not expose them.
+- Control Center «Настройки ТВ» title wraps instead of truncating; source icon is clarified.
+- Screensaver news row height accounts for card padding and section heading so the last news row fits.
+- Light Settings sidebar labels use the primary text token for contrast. Appearance/System DPAD navigation now excludes scroll containers from action targets, falls back to Android focusSearch, and scrolls the target into view.
+- Secondary panels no longer render visible Back/Close buttons. Hardware Back remains the navigation mechanism. All Apps/Hidden Apps suppress duplicate titles; All Apps focuses its first loaded item.
+- App-row focus no longer scales into the adjacent settings gear.
+- TV Manager has three entry sections: Automatic cleanup, Manual cleanup, TV data. Manual packages show icons, traffic-light state, enabled/disabled status and GREEN → YELLOW → RED ordering. Automatic cleanup remains a preview and does not act on entry.
+- TV data exposes system information, local ADB connection and verified bulk restoration of RFTV-owned snapshots only. Pre-disabled packages are not re-enabled.
+- Test coverage: existing light Settings navigation assertion was updated to require primary text in light mode; CI passed 168 JVM unit tests, Android Lint and Debug verification. Signed Release verification passed with the permanent certificate.
 
 ## 2. Existing design-system coverage
 
