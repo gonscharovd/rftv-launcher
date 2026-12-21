@@ -17,10 +17,35 @@ internal object CleanYourTvReferenceDatabase {
     data class ProfileReference(
         val id: String,
         val title: String,
+        val manufacturer: String?,
+        val model: String?,
+        val board: String?,
+        val firmware: String?,
         val android: String,
         val source: String,
         val packages: List<PackageReference>
-    )
+    ) {
+        /**
+         * A donor profile matches only when its explicit manufacturer, model and firmware
+         * are present on this device. Missing profile metadata fails closed.
+         */
+        fun matchesDevice(
+            deviceManufacturer: String,
+            deviceModel: String,
+            deviceBoard: String,
+            firmwareCandidates: List<String>
+        ): Boolean {
+            val expectedManufacturer = manufacturer?.takeIf { it.isNotBlank() } ?: return false
+            val expectedModel = model?.takeIf { it.isNotBlank() } ?: return false
+            val expectedFirmware = firmware?.takeIf { it.isNotBlank() } ?: return false
+            if (!expectedManufacturer.equals(deviceManufacturer.trim(), ignoreCase = true)) return false
+            if (!expectedModel.equals(deviceModel.trim(), ignoreCase = true)) return false
+            if (!board.isNullOrBlank() && !board.equals(deviceBoard.trim(), ignoreCase = true)) return false
+            return firmwareCandidates.any { candidate ->
+                candidate.isNotBlank() && candidate.contains(expectedFirmware, ignoreCase = true)
+            }
+        }
+    }
 
     fun load(context: Context): List<ProfileReference> {
         return try {
@@ -60,6 +85,10 @@ internal object CleanYourTvReferenceDatabase {
                     add(ProfileReference(
                         id = profile.optString("id"),
                         title = profile.optString("title"),
+                        manufacturer = profile.optionalString("manufacturer"),
+                        model = profile.optionalString("model"),
+                        board = profile.optionalString("board"),
+                        firmware = profile.optionalString("firmware"),
                         android = profile.optString("android"),
                         source = profile.optString("source"),
                         packages = entries.distinctBy { it.packageName }
@@ -122,6 +151,9 @@ internal object CleanYourTvReferenceDatabase {
             }
         }
     }
+
+    private fun JSONObject.optionalString(key: String): String? =
+        optString(key).takeUnless { it.isBlank() || it == "null" }
 
     private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
 }
