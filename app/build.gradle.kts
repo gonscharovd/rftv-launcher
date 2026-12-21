@@ -78,11 +78,8 @@ dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
     // Pure Kotlin/JVM ADB host and Android 11+ wireless pairing; no ABI-specific .so is bundled.
-    implementation("com.flyfishxu:kadb:1.2.1") {
-        exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2")
-    }
-    // Apache-2.0 pure Kotlin SPAKE2, wire-compatible with ADB/BoringSSL; replaces Kadb's LGPL SPAKE2.
-    implementation("io.github.dinbtechit:spake2-boringssl:0.1.0")
+    // Pure Kotlin/JVM ADB host and Android 11+ wireless pairing; no ABI-specific .so is bundled.
+    implementation("com.flyfishxu:kadb:1.2.1")
     testImplementation("junit:junit:4.13.2")
 }
 
