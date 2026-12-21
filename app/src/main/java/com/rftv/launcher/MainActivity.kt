@@ -2825,10 +2825,10 @@ class MainActivity : Activity() {
             saveDetectedWeatherLocation(lastKnown)
             return
         }
-        lateinit var timeout: Runnable
+        var timeout: Runnable? = null
         val listener = object : android.location.LocationListener {
             override fun onLocationChanged(location: android.location.Location) {
-                handler.removeCallbacks(timeout)
+                timeout?.let { handler.removeCallbacks(it) }
                 try { manager.removeUpdates(this) } catch (_: Exception) { }
                 if (locationListenerReference === this) locationListenerReference = null
                 saveDetectedWeatherLocation(location)
@@ -2846,10 +2846,10 @@ class MainActivity : Activity() {
         locationListenerReference = listener
         try {
             manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-            handler.postDelayed(timeout, 15_000L)
+            timeout?.let { handler.postDelayed(it, 15_000L) }
             Toast.makeText(this, "Определяем местоположение…", Toast.LENGTH_SHORT).show()
         } catch (error: Exception) {
-            handler.removeCallbacks(timeout)
+            timeout?.let { handler.removeCallbacks(it) }
             try { manager.removeUpdates(listener) } catch (_: Exception) { }
             locationListenerReference = null
             Log.w("RFTVWeather", "Location request failed", error)
