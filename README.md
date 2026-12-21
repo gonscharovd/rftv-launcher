@@ -24,6 +24,7 @@ TV Manager uses the built-in local ADB client for reversible package operations,
 - Dock and catalog refresh automatically after app installation, removal or replacement, without restarting the launcher; focus and favorite ordering are preserved.
 - 10 real daytime and 10 real nighttime landscape photographs from Unsplash remain bundled for first-run/offline display.
 - Separate day/night wallpaper selection and carousel modes, with a configurable 1–60 minute interval.
+- Appearance wallpaper picker presents two horizontal Light/Dark photo rows with a radio indicator on the selected image; OK selects the card directly while preserving existing wallpaper/carousel preferences.
 - Wallpaper photographs are validated and packaged at build time, then restored into app-private cache; TV runtime access to Unsplash is not required.
 - Responsive right-side Liquid Glass Control Center with adaptive width, larger TV-readable labels, vector icons, grouped Wi-Fi/Bluetooth, theme, RAM, screensaver, launcher settings and a runtime-discovered TV input source picker; it stays clear of the Dock.
 - Shared launcher scale control (90/95/100/105/110%) is persisted and applies to Home, Settings and both screensaver paths; Dock width remains adaptive.
