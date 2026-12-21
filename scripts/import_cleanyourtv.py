@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Build RFTV's read-only CleanYourTV reference catalogue from an upstream checkout."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+SOURCE_URL = "https://github.com/Gathin23/cleanyourtv"
+PACKAGE_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
+
+# Conservative Russian summaries; unknown packages are never assigned invented functions.
+RU_HINTS = (
+    (("launcher", "home screen", "home app"), "Штатный главный экран телевизора.", "Оболочка"),
+    (("screensaver", "screen saver", "dreamservice", "ambient"), "Заставка или режим ожидания экрана.", "Экран ожидания"),
+    (("analytics", "tracking", "acr", "usage stats"), "Аналитика или статистика использования; точный состав зависит от приложения.", "Аналитика"),
+    (("advert", " ad ", "ads", "promotion", "promo", "recommendation"), "Реклама, промо-материалы или рекомендательные блоки.", "Реклама и рекомендации"),
+    (("telemetry", "metrics"), "Телеметрия и диагностические метрики устройства или приложения.", "Диагностика"),
+    (("feedback", "bugreport", "bug report", "reporter", "survey"), "Обратная связь, опросы или отправка диагностических отчётов.", "Диагностика"),
+    (("updater", "update service", "ota", "firmware update", "update"), "Служба обновления приложения или прошивки.", "Обновления"),
+    (("cast", "miracast", "dlna", "screen share", "screenshare", "mirror"), "Приём или передача изображения и медиаконтента.", "Трансляция"),
+    (("browser", "webview"), "Браузер или компонент отображения веб-страниц.", "Интернет"),
+    (("music", "audio", " zvuk"), "Музыкальное приложение или аудиосервис.", "Медиа"),
+    (("video", "movie", "tv channel", "streaming", "cinema"), "Приложение для просмотра видео или онлайн-каналов.", "Медиа"),
+    (("game", "gaming", "gamepad"), "Игровое приложение или служба игрового контроллера.", "Игры"),
+    (("store", "market", "app catalogue", "app catalog", "appstore"), "Магазин или каталог приложений.", "Магазин"),
+    (("voice", "assistant", "speech", "microphone"), "Голосовой помощник или компонент распознавания речи.", "Голос"),
+    (("remote", "bluetooth", "input method", "keyboard", "ime"), "Компонент пульта, Bluetooth или ввода текста.", "Пульт и ввод"),
+    (("parental", "child", "kids"), "Детский раздел или родительский контроль.", "Пользователи"),
+    (("smart home", "smarthome", "iot"), "Приложение или компонент управления умным домом.", "Умный дом"),
+    (("cleaner", "memory clean", "boost"), "Предустановленная утилита очистки или оптимизации.", "Обслуживание"),
+    (("setup", "provision", "wizard"), "Мастер первоначальной настройки устройства.", "Настройка"),
+    (("wifi", "wi-fi", "network", "connectivity"), "Компонент сетевого подключения; требует особой осторожности.", "Сеть"),
+)
+
+
+def read_json(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Не удалось прочитать {path}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"Ожидался JSON-объект: {path}")
+    return value
+
+
+def package_description(package: str, comment: str) -> tuple[str, str, str]:
+    haystack = f" {package.replace('.', ' ')} {comment.lower()} "
+    for needles, description, group in RU_HINTS:
+        if any(needle in haystack for needle in needles):
+            label = comment.strip().rstrip(".") if comment.strip() else package
+            return label[:80], description, group
+    if comment.strip():
+        return package, "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.", "Другое"
+    return package, "Назначение не установлено по открытым заметкам источника.", "Другое"
+
+
+def parse_debloat(path: Path) -> list[dict[str, Any]]:
+    entries: dict[str, dict[str, Any]] = {}
+    for raw in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        package, _, comment = line.partition("#")
+        package = package.strip().split()[0] if package.strip() else ""
+        if not PACKAGE_RE.fullmatch(package):
+            continue
+        label, description, group = package_description(package, comment.strip())
+        entries[package] = {
+            "packageName": package,
+            "label": label,
+            "group": group,
+            "description": description,
+            "sourceComment": comment.strip(),
+            "risk": "Не оценён",
+            "evidence": "listed_in_upstream_debloat_file",
+            "verifiedOptional": False,
+            "confidenceHigh": False,
+            "dependenciesVerified": False,
+        }
+    return [entries[key] for key in sorted(entries)]
+
+
+def first_match(patterns: tuple[str, ...], text: str) -> str:
+    for pattern in patterns:
+        match = re.search(pattern, text, flags=re.IGNORECASE | re.MULTILINE)
+        if match:
+            return match.group(1).strip().strip('"\'')
+    return ""
+
+
+def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, Any]:
+    debloat_files = sorted(folder.glob("debloat*.txt"))
+    headers = "\n".join(
+        "\n".join(line for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines()[:24]
+                  if line.lstrip().startswith("#"))
+        for path in debloat_files
+    )
+    title = str(tv.get("tv") or slug.replace("-", " ").title()).strip()
+    manufacturer = str(tv.get("manufacturer") or tv.get("brand") or "").strip()
+    if not manufacturer:
+        manufacturer = re.split(r"\s+", title, maxsplit=1)[0].strip("(\"' ")
+    model = re.sub(rf"^{re.escape(manufacturer)}\s+", "", title, flags=re.IGNORECASE).strip() or title
+    os_label = str(tv.get("os") or "").strip()
+    android = first_match((r"(Android\s*(?:TV\s*)?\d+(?:\.\d+)?)",), os_label + "\n" + headers)
+    board = first_match((
+        r"(?:CVTE\s+)?board\s*[:=]?\s*([^,;\)\n]+)",
+        r"\bboard\s+([A-Za-z0-9_.-]+)",
+        r"\b(\w+\.\w+\.\w+)\b",
+    ), headers)
+    firmware = first_match((
+        r"(?:firmware|build(?:\s+fingerprint)?)\s*[:=]\s*([^,;\n]+)",
+        r"((?:StarOS|Fire\s*OS|Google\s*TV|Android\s*TV)\s+[\w.\-/]+)",
+    ), headers)
+    device = first_match((r"\b(?:device|codename)\s*[:=]?\s*([A-Za-z0-9_.-]+)",), headers)
+    soc = first_match((
+        r"\b(Amlogic\s+[A-Za-z0-9_-]+|MediaTek\s+[A-Za-z0-9_-]+|Realtek\s+[A-Za-z0-9_-]+|Allwinner\s+[A-Za-z0-9_-]+|Rockchip\s+[A-Za-z0-9_-]+)\b",
+    ), title + "\n" + headers)
+    return {
+        "id": slug,
+        "title": title,
+        "manufacturer": manufacturer,
+        "model": model,
+        "board": board or None,
+        "soc": soc or None,
+        "device": device or None,
+        "android": os_label or android,
+        "androidVersion": android or None,
+        "firmware": firmware or os_label or None,
+        "source": f"{SOURCE_URL}/tree/main/examples/{slug}",
+        "notes": str(tv.get("notes") or "").strip(),
+    }
+
+
+def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str, Any]:
+    examples = source_dir / "examples"
+    if not examples.is_dir():
+        raise ValueError(f"Не найдена папка examples в {source_dir}")
+    profiles: list[dict[str, Any]] = []
+    observations: dict[str, dict[str, Any]] = defaultdict(lambda: {
+        "packageName": "", "label": "", "description": "", "group": "Другое",
+        "observedInModels": set(), "observedInLists": set(), "sourceComments": set(),
+    })
+    for folder in sorted(path for path in examples.iterdir() if path.is_dir()):
+        tv_path = folder / "tv.json"
+        if not tv_path.is_file():
+            continue
+        tv = read_json(tv_path)
+        profile = extract_metadata(folder, tv, folder.name)
+        lists = []
+        for list_path in sorted(folder.glob("debloat*.txt")):
+            packages = parse_debloat(list_path)
+            variant = "primary" if list_path.name == "debloat.txt" else list_path.stem.removeprefix("debloat-")
+            lists.append({"id": variant, "sourceFile": list_path.name, "packages": packages})
+            for item in packages:
+                aggregate = observations[item["packageName"]]
+                aggregate["packageName"] = item["packageName"]
+                aggregate["label"] = aggregate["label"] or item["label"]
+                aggregate["description"] = aggregate["description"] or item["description"]
+                if aggregate["group"] == "Другое":
+                    aggregate["group"] = item["group"]
+                aggregate["observedInModels"].add(folder.name)
+                aggregate["observedInLists"].add(f"{folder.name}/{list_path.name}")
+                if item["sourceComment"]:
+                    aggregate["sourceComments"].add(item["sourceComment"])
+        primary = next((entry for entry in lists if entry["id"] == "primary"), None)
+        profile["packages"] = primary["packages"] if primary else []
+        profile["additionalLists"] = [entry for entry in lists if entry["id"] != "primary"]
+        profile["packageListFiles"] = [entry["sourceFile"] for entry in lists]
+        profile["evidenceType"] = "upstream_owner_debloat_record"
+        profile["safetyNote"] = (
+            "Пакеты перечислены в списке отключения автора для этой записи/прошивки. "
+            "Это не универсальная гарантия и не подтверждение GREEN в RFTV. "
+            "Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+        )
+        profiles.append(profile)
+
+    common = []
+    for package in sorted(observations):
+        item = observations[package]
+        common.append({
+            "packageName": package,
+            "label": item["label"] or package,
+            "description": item["description"] or "Назначение не установлено по открытым заметкам источника.",
+            "group": item["group"],
+            "observedInModelCount": len(item["observedInModels"]),
+            "observedInModels": sorted(item["observedInModels"]),
+            "observedInLists": sorted(item["observedInLists"]),
+            "sourceComments": sorted(item["sourceComments"]),
+            "status": "reference_only_not_universally_safe",
+        })
+    try:
+        source_revision = subprocess.run(
+            ["git", "-C", str(source_dir), "rev-parse", "HEAD"],
+            check=True, capture_output=True, text=True
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        source_revision = None
+    return {
+        "schemaVersion": 2,
+        "source": SOURCE_URL,
+        "sourceBranch": "main",
+        "sourceRevision": source_revision,
+        "license": "MIT",
+        "copyright": "Copyright (c) 2026 Gathin",
+        "importedAt": imported_at or datetime.now(timezone.utc).date().isoformat(),
+        "profileCount": len(profiles),
+        "packageCount": len(common),
+        "safetyNote": (
+            "Все данные CleanYourTV — справочные наблюдения владельцев конкретных устройств. "
+            "Попадание пакета в список отключения на одной модели не означает безопасность на другой. "
+            "Импортированные записи никогда не устанавливают verifiedOptional, confidenceHigh или "
+            "dependenciesVerified; они остаются false. GREEN требует отдельного точного профиля "
+            "и независимой проверки RFTV. RED-защита платформы всегда имеет приоритет."
+        ),
+        "profiles": profiles,
+        "commonPackages": common,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-dir", type=Path, required=True, help="Путь к локальному checkout CleanYourTV")
+    parser.add_argument("--output", type=Path, default=Path("app/src/main/assets/tv_manager/tv_profiles.json"))
+    parser.add_argument("--license-output", type=Path, default=Path("app/src/main/assets/tv_manager/LICENSE"))
+    parser.add_argument("--notice-output", type=Path, default=Path("app/src/main/assets/tv_manager/NOTICE"))
+    parser.add_argument("--min-profiles", type=int, default=400, help="Минимум профилей для защиты от неполной выгрузки")
+    args = parser.parse_args()
+
+    license_path = args.source_dir / "LICENSE"
+    if not license_path.is_file():
+        print(f"ERROR: upstream MIT LICENSE not found: {license_path}", file=sys.stderr)
+        return 2
+    catalog = build_catalog(args.source_dir)
+    if catalog["profileCount"] < args.min_profiles:
+        print(
+            f"ERROR: only {catalog['profileCount']} profiles found; expected at least "
+            f"{args.min_profiles}; refusing to overwrite catalogue",
+            file=sys.stderr,
+        )
+        return 3
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.license_output.parent.mkdir(parents=True, exist_ok=True)
+    args.notice_output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    shutil.copyfile(license_path, args.license_output)
+    args.notice_output.write_text(
+        "CleanYourTV reference data\n\n"
+        f"Source: {SOURCE_URL}\n"
+        "Copyright: Copyright (c) 2026 Gathin\n"
+        "License: MIT (see LICENSE)\n\n"
+        "This catalogue is an adaptation of device-specific owner reports. A package listed for disable "
+        "on one exact device/firmware is not universally safe. All imported entries are reference-only; "
+        "none grants RFTV GREEN status or permission to disable a package. Exact device matching, "
+        "platform RED protection and independent dependency verification remain mandatory.\n",
+        encoding="utf-8",
+    )
+    print(f"Generated {args.output}: {catalog['profileCount']} profiles, {catalog['packageCount']} distinct packages")
+    print(f"Copied upstream MIT license to {args.license_output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
