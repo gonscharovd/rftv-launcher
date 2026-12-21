@@ -5902,8 +5902,8 @@ class MainActivity : Activity() {
             clipToPadding = false
             clipChildren = false
             isVerticalScrollBarEnabled = !fullScreen
-            isFocusable = fullScreen && !showHeader
-            isFocusableInTouchMode = fullScreen && !showHeader
+            isFocusable = true
+            isFocusableInTouchMode = true
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -5958,11 +5958,7 @@ class MainActivity : Activity() {
         // only for informational panels without focusable controls.
         body.post {
             if (isCatalog) return@post
-            if (!requestFirstFocusable(body)) {
-                if (header?.getChildAt(1)?.requestFocus() != true && fullScreen && !showHeader) {
-                    scroll.requestFocus()
-                }
-            }
+            if (!requestFirstFocusable(body)) scroll.requestFocus()
         }
     }
 
