@@ -271,6 +271,8 @@ class MainActivity : Activity() {
     private val installedApps = mutableListOf<TvApp>()
     private var controlCenterReturnFocus: View? = null
     private var controlCenterDockPreviousVisibility: Int? = null
+    private var controlCenterWallpaperRefreshPending = false
+    private var controlCenterFocusRestoreTag: String? = null
     private var page = "home"
     private var activePanelTitle = ""
     private val panelBackStack = java.util.ArrayDeque<() -> Unit>()
@@ -1212,15 +1214,18 @@ class MainActivity : Activity() {
                         wallpaperBitmapSelectionKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
                         if (page == "home") refreshDockGlassBackdrop(bitmap)
                         refreshGlassBackdrop()
-                        if (completed && page == "home" &&
-                            root.findViewWithTag<View>("rftv-control-center") != null &&
-                            currentFocus?.tag == "control-center-theme"
-                        ) {
-                            handler.post {
-                                if (!activityDestroyed && page == "home" &&
-                                    root.findViewWithTag<View>("rftv-control-center") != null &&
-                                    currentFocus?.tag == "control-center-theme"
-                                ) showControlCenter()
+                        if (completed && controlCenterWallpaperRefreshPending) {
+                            val controlCenterOpen = page == "home" &&
+                                root.findViewWithTag<View>("rftv-control-center") != null
+                            controlCenterWallpaperRefreshPending = false
+                            if (controlCenterOpen) {
+                                handler.post {
+                                    if (!activityDestroyed && page == "home" &&
+                                        root.findViewWithTag<View>("rftv-control-center") != null
+                                    ) showControlCenter()
+                                }
+                            } else {
+                                controlCenterFocusRestoreTag = null
                             }
                         }
                     }
@@ -2233,7 +2238,7 @@ class MainActivity : Activity() {
 
     private fun showControlCenter() {
         if (page != "home") return
-        val restoreFocusTag = currentFocus?.tag as? String
+        val restoreFocusTag = controlCenterFocusRestoreTag ?: (currentFocus?.tag as? String)
         val existingOverlay = root.findViewWithTag<View>("rftv-control-center")
         if (existingOverlay != null) root.removeView(existingOverlay)
         val perf = beginOverlayPerf("control_center")
@@ -2412,6 +2417,8 @@ class MainActivity : Activity() {
             prefs.edit().putInt("theme_mode", themeMode).apply()
             if (wasDark != isDarkTheme()) {
                 // Avoid capturing the previous theme's wallpaper in the next glass snapshot.
+                controlCenterWallpaperRefreshPending = true
+                controlCenterFocusRestoreTag = "control-center-theme"
                 wallpaperView.setImageDrawable(null)
                 wallpaperBitmapSelectionKey = null
                 invalidateDockGlassBackdrop()
@@ -2498,7 +2505,11 @@ class MainActivity : Activity() {
             .setDuration(RftvDesignSystem.Motion.CONTROL_CENTER_REVEAL_DURATION_MS).start()
         overlay.post {
             val restoreTarget = restoreFocusTag?.let { overlay.findViewWithTag<View>(it) }
-            if (restoreTarget?.requestFocus() != true) wifi.requestFocus()
+            if (restoreTarget?.requestFocus() == true) {
+                if (controlCenterFocusRestoreTag == restoreFocusTag) controlCenterFocusRestoreTag = null
+            } else {
+                wifi.requestFocus()
+            }
         }
     }
 
@@ -2684,6 +2695,8 @@ class MainActivity : Activity() {
     }
 
     private fun closeControlCenter() {
+        controlCenterWallpaperRefreshPending = false
+        controlCenterFocusRestoreTag = null
         val overlay = root.findViewWithTag<View>("rftv-control-center") ?: return
         root.removeView(overlay)
         releaseOverlayBackdrop()
