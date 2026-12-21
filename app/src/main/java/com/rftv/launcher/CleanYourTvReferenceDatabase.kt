@@ -55,54 +55,62 @@ internal object CleanYourTvReferenceDatabase {
         return try {
             val assets = context.applicationContext.assets
             val names = assets.list("tv_manager")?.toSet().orEmpty()
-            // Prefer the generated full catalogue; retain the curated v1 asset as a safe fallback
-            // until the first automated catalogue refresh has landed.
-            val assetName = if ("tv_profiles.json" in names) {
-                "tv_profiles.json"
-            } else {
-                "cleanyourtv-reference.json"
-            }
-            val raw = assets.open("tv_manager/$assetName")
-                .bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val root = JSONObject(raw)
-            val schemaVersion = root.optInt("schemaVersion")
-            if (schemaVersion !in setOf(1, 2) ||
-                root.optString("license") != "MIT" ||
-                !root.optString("source").startsWith("https://github.com/Gathin23/cleanyourtv")
-            ) return emptyList()
-
+            // The generated v2 catalogue does not contain the two curated Sber profiles
+            // from v1. Load both sources so those device-specific observations remain visible.
+            val assetNames = listOf("tv_profiles.json", "cleanyourtv-reference.json")
+                .filter { it in names }
             val commonPackages = mutableMapOf<String, PackageReference>()
-            appendObjectPackages(root.optJSONArray("commonPackages"), commonPackages)
-            val profiles = root.optJSONArray("profiles") ?: return emptyList()
-            buildList {
-                for (index in 0 until profiles.length()) {
-                    val profile = profiles.optJSONObject(index) ?: continue
-                    val entries = mutableListOf<PackageReference>()
-                    appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
-                    if (schemaVersion >= 2) {
-                        val variants = profile.optJSONArray("additionalLists")
-                        for (variantIndex in 0 until (variants?.length() ?: 0)) {
-                            val variant = variants?.optJSONObject(variantIndex) ?: continue
-                            appendPackages(variant.optJSONArray("packages"), entries, commonPackages)
+            val catalogues = assetNames.mapNotNull { assetName ->
+                try {
+                    val raw = assets.open("tv_manager/$assetName")
+                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val root = JSONObject(raw)
+                    val schemaVersion = root.optInt("schemaVersion")
+                    if (schemaVersion !in setOf(1, 2) ||
+                        root.optString("license") != "MIT" ||
+                        !root.optString("source").startsWith("https://github.com/Gathin23/cleanyourtv")
+                    ) return@mapNotNull null
+
+                    appendObjectPackages(root.optJSONArray("commonPackages"), commonPackages)
+                    val profiles = root.optJSONArray("profiles") ?: return@mapNotNull null
+                    buildList {
+                        for (index in 0 until profiles.length()) {
+                            val profile = profiles.optJSONObject(index) ?: continue
+                            val entries = mutableListOf<PackageReference>()
+                            appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
+                            if (schemaVersion >= 2) {
+                                val variants = profile.optJSONArray("additionalLists")
+                                for (variantIndex in 0 until (variants?.length() ?: 0)) {
+                                    val variant = variants?.optJSONObject(variantIndex) ?: continue
+                                    appendPackages(variant.optJSONArray("packages"), entries, commonPackages)
+                                }
+                            }
+                            add(ProfileReference(
+                                id = profile.optString("id"),
+                                title = profile.optString("title"),
+                                manufacturer = profile.optionalString("manufacturer"),
+                                model = profile.optionalString("model"),
+                                board = profile.optionalString("board"),
+                                firmware = profile.optionalString("firmware"),
+                                android = profile.optString("android"),
+                                source = profile.optString("source"),
+                                packages = entries.distinctBy { it.packageName }
+                            ))
                         }
                     }
-                    add(ProfileReference(
-                        id = profile.optString("id"),
-                        title = profile.optString("title"),
-                        manufacturer = profile.optionalString("manufacturer"),
-                        model = profile.optionalString("model"),
-                        board = profile.optionalString("board"),
-                        firmware = profile.optionalString("firmware"),
-                        android = profile.optString("android"),
-                        source = profile.optString("source"),
-                        packages = entries.distinctBy { it.packageName }
-                    ))
+                } catch (_: Exception) {
+                    null
                 }
             }
+            mergeProfiles(catalogues)
         } catch (_: Exception) {
             emptyList()
         }
     }
+
+    /** Keep curated model profiles that are absent from the newer generated catalogue. */
+    internal fun mergeProfiles(catalogues: List<List<ProfileReference>>): List<ProfileReference> =
+        catalogues.flatten().distinctBy { it.id }
 
     private fun appendObjectPackages(
         array: JSONArray?,
