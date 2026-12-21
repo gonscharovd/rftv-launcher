@@ -2227,7 +2227,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHiddenAppsPage(focusPackage: String? = null) {
-        showPanel("Скрытые приложения", fullScreen = true, showHeader = false) { body -> showHiddenApps(body) }
+        showPanel("Скрытые приложения", showHeader = false) { body -> showHiddenApps(body) }
         if (focusPackage != null) {
             root.post {
                 val target = root.findViewWithTag<View>(focusPackage)
