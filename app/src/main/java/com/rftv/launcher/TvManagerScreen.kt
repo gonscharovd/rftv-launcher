@@ -46,7 +46,7 @@ internal class TvManagerScreen(
         root.addView(info(
             if (storeIntegrityVerified) "Журнал и snapshots проверены"
             else "Операции заблокированы: журнал недоступен",
-            if (storeIntegrityVerified) RftvDesignSystem.ColorTokens.RISK_SAFE
+            if (storeIntegrityVerified) 0xFF55B982.toInt()
             else RftvDesignSystem.ColorTokens.RISK_CRITICAL
         ), LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
 

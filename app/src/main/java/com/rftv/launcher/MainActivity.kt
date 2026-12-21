@@ -5186,10 +5186,18 @@ class MainActivity : Activity() {
                 } else if (candidates.isNotEmpty()) {
                     resultContainer.addView(infoCard("НЕТ ДОСТУПА", "Подключи Shizuku",
                         "Привилегированный канал не подключён; операции заблокированы."))
+                    resultContainer.addView(glassButton("Подключить Shizuku") { connectTvManagerShizuku() },
+                        LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
+                    resultContainer.addView(glassButton("Перейти к ручному отключению") {
+                        navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
                 } else {
                     resultContainer.addView(infoCard("АВТОМАТИЧЕСКИЙ РЕЖИМ НЕДОСТУПЕН",
                         "Профиль не подтверждает безопасные кандидаты",
                         "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
+                    resultContainer.addView(glassButton("Перейти к ручному отключению") {
+                        navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
                 }
             }
         }
@@ -5223,17 +5231,6 @@ class MainActivity : Activity() {
                 background = roundedGlass(RftvDesignSystem.searchFieldFill(isDarkTheme()), RftvDesignSystem.Radius.CONTROL)
             }
             body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(8) })
-            var selectedTrafficFilter = "Все"
-            val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
-                filterRow.addView(glassButton(filter) {
-                    selectedTrafficFilter = filter
-                    render(search.text?.toString().orEmpty())
-                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
-                    rightMargin = dp(5)
-                })
-            }
-            body.addView(filterRow, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(8) })
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
             var rows: List<PackageRow> = emptyList()
@@ -5291,6 +5288,12 @@ class MainActivity : Activity() {
                         )
                         isFocusable = false
                     }
+                    row.addView(View(this).apply {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(trafficColor)
+                        }
+                    }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { rightMargin = dp(10) })
                     val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     val titleView = TextView(this).apply {
                         text = label
@@ -5417,6 +5420,18 @@ class MainActivity : Activity() {
                     }
                 }
             }
+
+            var selectedTrafficFilter = "Все"
+            val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
+                filterRow.addView(glassButton(filter) {
+                    selectedTrafficFilter = filter
+                    render(search.text?.toString().orEmpty())
+                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                    rightMargin = dp(5)
+                })
+            }
+            body.addView(filterRow, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(8) })
 
             search.addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
