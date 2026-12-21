@@ -1,6 +1,7 @@
 
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipFile
 
 plugins {
     id("com.android.application")
@@ -182,7 +183,7 @@ val verifyDebugApkHasNoNativeLibraries by tasks.registering {
     doLast {
         val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk").get().asFile
         check(apk.isFile) { "Debug APK was not produced: $apk" }
-        java.util.zip.ZipFile(apk).use { archive ->
+        ZipFile(apk).use { archive ->
             val nativeLibraries = archive.entries().asSequence()
                 .map { it.name }
                 .filter { it.startsWith("lib/") && it.endsWith(".so") }
