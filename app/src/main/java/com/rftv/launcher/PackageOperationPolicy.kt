@@ -70,6 +70,9 @@ internal object PackageOperationPolicy {
         if (candidate.packageName.isBlank()) return deny("Не указан идентификатор пакета.")
         if (candidate.isOwnPackage) return deny("Нельзя отключить сам RFTV Launcher.")
         if (candidate.isProtected) return deny("Пакет входит в защищённую системную категорию.")
+        if (candidate.confidence == Confidence.LOW) {
+            return deny("Нельзя отключить пакет с низкой уверенностью анализа: назначение или последствия недостаточно подтверждены.")
+        }
         if (mode == Mode.AUTOMATIC) {
             if (!candidate.exactDeviceProfileMatch) return deny("Нет точного профиля этой модели, платы и версии Android.")
             if (!candidate.explicitlyVerifiedOptional) return deny("Пакет не подтверждён как необязательный для этой прошивки.")
