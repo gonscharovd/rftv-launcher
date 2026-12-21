@@ -271,6 +271,9 @@ internal object RftvDesignSystem {
     }
 
     object GlassAlpha {
+        // One shared opacity scale for both themes. The previous material already
+        // halved token alpha; quartering it makes resting glass visibly clearer.
+        const val OPACITY_DIVISOR = 4
         const val BUTTON = 45
         const val BUTTON_FOCUSED = 120
         const val CONTROL_TILE = 38
@@ -479,7 +482,8 @@ internal object RftvDesignSystem {
     }
 
     fun searchFieldFill(dark: Boolean): Int =
-        if (dark) 0x30FFFFFF else 0xB8FFFFFF.toInt()
+        if (dark) reduceAlpha(0x30FFFFFF)
+        else reduceAlpha(0xB8FFFFFF.toInt())
 
     fun focusOutlineColor(dark: Boolean): Int = if (dark) ColorTokens.FOCUS_OUTLINE_DARK else ColorTokens.FOCUS_OUTLINE_LIGHT
 
@@ -508,7 +512,7 @@ internal object RftvDesignSystem {
     ): GradientDrawable = GradientDrawable().apply {
         setColor(reduceAlpha(fillColor))
         cornerRadius = dp(context, radiusDp).toFloat()
-        setStroke(dp(context, 1), Color.argb(strokeAlpha, 255, 255, 255))
+        setStroke(dp(context, 1), Color.argb(strokeAlpha / 2, 255, 255, 255))
     }
 
     fun gradientSurface(
@@ -537,7 +541,8 @@ internal object RftvDesignSystem {
         strokeWidthDp: Int = 1
     ): LayerDrawable {
         val translucentColors = IntArray(colors.size) { index -> reduceAlpha(colors[index]) }
-        val base = gradientSurface(context, translucentColors, radiusDp, strokeColor, strokeWidthDp)
+        val translucentStroke = reduceAlpha(strokeColor, divisor = 2)
+        val base = gradientSurface(context, translucentColors, radiusDp, translucentStroke, strokeWidthDp)
         if (colors.none { (it ushr 24 and 0xFF) > 0 }) {
             return LayerDrawable(arrayOf(base))
         }
@@ -666,7 +671,7 @@ internal object RftvDesignSystem {
             .start()
     }
 
-    internal fun reduceAlpha(color: Int, divisor: Int = 2): Int {
+    internal fun reduceAlpha(color: Int, divisor: Int = GlassAlpha.OPACITY_DIVISOR): Int {
         val alpha = (color ushr 24 and 0xFF) / divisor.coerceAtLeast(1)
         return (color and 0x00FFFFFF) or (alpha shl 24)
     }

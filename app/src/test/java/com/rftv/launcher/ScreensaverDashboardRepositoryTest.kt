@@ -33,6 +33,27 @@ class ScreensaverDashboardRepositoryTest {
     }
 
     @Test
+    fun currencyRateParserRespectsNominalAndCommaDecimalSeparator() {
+        assertEquals(9.125, ScreensaverDashboardRepository.parseCurrencyRate("91,25", "10")!!, 0.0001)
+        assertEquals(91.25, ScreensaverDashboardRepository.parseCurrencyRate("91,25", "1")!!, 0.0001)
+        assertEquals(null, ScreensaverDashboardRepository.parseCurrencyRate("bad", "1"))
+        assertEquals(null, ScreensaverDashboardRepository.parseCurrencyRate("91,25", "0"))
+    }
+
+    @Test
+    fun newsMergeCanReturnSevenDistinctHeadlines() {
+        val merged = ScreensaverDashboardRepository.mergeNewsFeeds(
+            listOf(
+                listOf("Россия 1", "Россия 2", "Россия 3", "Россия 4", "Россия 5", "Россия 6", "Россия 7"),
+                listOf("Мир 1", "Мир 2", "Мир 3", "Мир 4", "Мир 5", "Мир 6", "Мир 7")
+            ),
+            limit = 7
+        )
+        assertEquals(7, merged.size)
+        assertEquals(7, merged.distinct().size)
+    }
+
+    @Test
     fun googleNewsSourceSuffixIsRemovedButEditorialHyphensArePreserved() {
         assertEquals(
             "Заголовок - с важным дефисом",

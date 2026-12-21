@@ -1,7 +1,7 @@
 # RFTV UI inventory and visual cohesion audit
 
 Audit date: 2026-12-21
-Current confirmed base: `main` at `7758595887b4ec45c44e22318f384e9eb953fd7c` after PR #109. Stable v0.9.19/versionCode31 is published and verified. The current technical-stability feature branch is `fix/stabilization-lifecycle-ota-tvmanager` (PR #110); PR CI `50681576451` passed Unit Tests, Android Lint, Debug build/metadata and 20 wallpaper checks. Its changes are not yet part of a stable Release. Physical acceptance on Sber SDX-50U4123B remains pending owner OTA installation and feedback.
+Current confirmed base: `main` at `ef95a255557b929b0a4f783f735c10b1abae6bf6` after PR #110. Stable v0.9.20/versionCode32 is published and installed by the owner. Current UI feature branch: `ui/app-management-glass-screensaver-v0.9.21`, based on that main. Changes are source-level candidates pending CI and owner TV validation. PR #15 is untouched.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The initial independent audit was documentation-only; the follow-up cleanup is tracked separately below and does not change UI or user-facing behavior.
 
@@ -594,3 +594,31 @@ Baseline: main `5e170dde7af6bc29e0acf9056ed3eb27a6641f35`, stable v0.9.18 (histo
 - OTA work is submitted to the existing network executor via cancellable Futures; active HTTP connection is disconnected on Activity teardown.
 - TV Manager inventory and package detail PackageManager queries are dispatched to `tvManagerExecutor`; package analysis and safety policies are unchanged.
 - PR #109 merged; `ScreensaverDashboardView` is the shared UI implementation. MainActivity is 5,767 lines on the v0.9.18 base after cleanup; stable v0.9.19 was published after successful CI and signed APK verification. Physical validation remains pending.
+
+
+## 18. Owner UI feedback — app actions, Settings list, glass opacity and screensaver v0.9.21
+
+Baseline: main `ef95a255557b929b0a4f783f735c10b1abae6bf6`, stable v0.9.20/versionCode32. Feature branch `ui/app-management-glass-screensaver-v0.9.21`.
+
+### Requested behavior and source changes
+
+- Dock long-press action order is now: Move → Remove from favourites → App settings.
+- All Apps long-press is now: Add/remove favourite (toggle state) → Hide app → App settings. Dock-only reordering is not exposed in the general catalog.
+- Settings → Applications contains only All Apps and Hidden Apps. All Apps opens a separate wide table with icon, first-install date, installed APK/split-APK size and a right-side gear opening Android's application details page. The displayed size is package APK footprint only; private data/cache is not included because ordinary launcher access cannot reliably read it without special usage access.
+- Hidden Apps remains icon-only. Click launches the app; long-press opens the restore-to-general-list action. Restore persists the existing hidden-package preference and refreshes the icon grid.
+- Generic right-pane Settings title and duplicate first cards are hidden in Appearance, Applications and Settings → TV Manager. TV Manager's internal screens and package-operation implementation are unchanged. The About section is renamed to «О лаунчере».
+- Settings detail pane now scrolls a newly focused DPAD target into view. Existing saved scroll positions and nested-panel return focus are retained; physical OEM-remote validation is still required.
+
+### Glass and screensaver
+
+- One shared opacity divisor is used by light and dark reusable glass surfaces. Base fill/highlight alpha now uses divisor 4 rather than 2 (approximately half the previous rendered fill alpha); surface stroke alpha is also reduced. This is a material change to shared glass surfaces, not a new user preference or SharedPreferences key. Focus outline remains semantically distinct.
+- Screensaver background scrim is lighter. News pipeline reads up to seven titles per RSS source, merges/deduplicates up to seven per region, and renders seven compact two-line items in the available 16:9 card.
+- Currency fetch now tries official CBR XML first and the existing JSON mirror second. XML parsing accounts for currency Nominal; invalid/zero values are rejected. This is a source-level correction, not proof that the target TV can reach either endpoint.
+
+### Automated verification and limitations
+
+- Added currency parser cases (comma decimal, nominal conversion and invalid input) and seven-headline merge coverage.
+- Updated design-system assertions for the shared alpha divisor and resulting dark/light fill alpha.
+- CI, lint and Debug build are pending at this checkpoint. No stable APK has been built or published for this feature branch.
+- No physical screenshots, real remote DPAD run, app install/uninstall/storage screen validation, screensaver network test or Sber performance measurement is claimed.
+- TV Manager package analysis/disable/restore code, OTA verification, permanent signing key, SDK/ABI, dependencies, wallpaper content and user data remain outside scope.

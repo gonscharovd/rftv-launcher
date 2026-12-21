@@ -24,8 +24,8 @@ android {
         applicationId = "com.rftv.launcher"
         minSdk = 24
         targetSdk = 28
-        versionCode = 32
-        versionName = "0.9.20"
+        versionCode = 33
+        versionName = "0.9.21"
         manifestPlaceholders["appLabel"] = "RFTV Launcher"
     }
 
