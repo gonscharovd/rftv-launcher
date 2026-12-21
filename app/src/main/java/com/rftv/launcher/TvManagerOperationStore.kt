@@ -48,6 +48,8 @@ internal class TvManagerOperationStore(context: Context) {
             snapshot.deviceFingerprint.isBlank()
         ) return false
         val active = readSnapshots()
+        validateSnapshots(active)
+        validateJournal(readJournal())
         if (active.has(snapshot.packageName)) return false
         active.put(snapshot.packageName, snapshot.toJson())
         val entry = JournalEntry(
@@ -73,17 +75,40 @@ internal class TvManagerOperationStore(context: Context) {
     }
 
     @Synchronized
+    fun integrityVerified(): Boolean = try {
+        validateSnapshots(readSnapshots())
+        validateJournal(readJournal())
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    @Synchronized
     fun activeSnapshots(): List<Snapshot> {
         val active = readSnapshots()
-        return active.keys().asSequence().mapNotNull { key ->
-            active.optJSONObject(key)?.toSnapshot()?.takeIf { it.packageName == key && it.isValid() }
+        validateSnapshots(active)
+        return active.keys().asSequence().map { key ->
+            val json = active.optJSONObject(key)
+                ?: throw IllegalStateException("Повреждён snapshot пакета: " + key)
+            val snapshot = json.toSnapshot()
+            check(snapshot.packageName == key && snapshot.isValid()) {
+                "Некорректный snapshot пакета: " + key
+            }
+            snapshot
         }.toList()
     }
 
     @Synchronized
-    fun activeSnapshot(packageName: String): Snapshot? =
-        readSnapshots().optJSONObject(packageName)?.toSnapshot()
-            ?.takeIf { it.packageName == packageName && it.isValid() }
+    fun activeSnapshot(packageName: String): Snapshot? {
+        val active = readSnapshots()
+        validateSnapshots(active)
+        val json = active.optJSONObject(packageName) ?: return null
+        return json.toSnapshot().also {
+            check(it.packageName == packageName && it.isValid()) {
+                "Некорректный snapshot пакета: " + packageName
+            }
+        }
+    }
 
     @Synchronized
     fun recordApplied(snapshot: Snapshot, resultingEnabledSetting: Int, verified: Boolean): Boolean {
@@ -128,8 +153,13 @@ internal class TvManagerOperationStore(context: Context) {
     @Synchronized
     fun journal(): List<JournalEntry> {
         val entries = readJournal()
-        return (0 until entries.length()).mapNotNull { index ->
-            entries.optJSONObject(index)?.toJournalEntry()
+        validateJournal(entries)
+        return (0 until entries.length()).map { index ->
+            val json = entries.optJSONObject(index)
+                ?: throw IllegalStateException("Повреждена запись журнала: " + index)
+            json.toJournalEntry().also {
+                check(it.isValid()) { "Некорректная запись журнала: " + index }
+            }
         }.asReversed()
     }
 
@@ -156,17 +186,54 @@ internal class TvManagerOperationStore(context: Context) {
         return journal
     }
 
-    private fun readSnapshots(): JSONObject = try {
-        JSONObject(preferences.getString(KEY_ACTIVE, "{}") ?: "{}")
-    } catch (_: Exception) {
-        JSONObject()
+    private fun readSnapshots(): JSONObject {
+        val raw = preferences.getString(KEY_ACTIVE, "{}") ?: "{}"
+        return try {
+            JSONObject(raw)
+        } catch (error: Exception) {
+            throw IllegalStateException("Хранилище исходных состояний повреждено; операции заблокированы.", error)
+        }
     }
 
-    private fun readJournal(): JSONArray = try {
-        JSONArray(preferences.getString(KEY_JOURNAL, "[]") ?: "[]")
-    } catch (_: Exception) {
-        JSONArray()
+    private fun readJournal(): JSONArray {
+        val raw = preferences.getString(KEY_JOURNAL, "[]") ?: "[]"
+        return try {
+            JSONArray(raw)
+        } catch (error: Exception) {
+            throw IllegalStateException("Журнал операций повреждён; операции заблокированы.", error)
+        }
     }
+
+    private fun validateSnapshots(active: JSONObject) {
+        val keys = active.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val json = active.optJSONObject(key)
+                ?: throw IllegalStateException("Повреждён snapshot пакета: " + key)
+            val snapshot = json.toSnapshot()
+            check(snapshot.packageName == key && snapshot.isValid()) {
+                "Некорректный snapshot пакета: " + key
+            }
+        }
+    }
+
+    private fun validateJournal(entries: JSONArray) {
+        for (index in 0 until entries.length()) {
+            val json = entries.optJSONObject(index)
+                ?: throw IllegalStateException("Повреждена запись журнала: " + index)
+            check(json.toJournalEntry().isValid()) { "Некорректная запись журнала: " + index }
+        }
+    }
+
+    private fun JournalEntry.isValid(): Boolean =
+        operationId.isNotBlank() &&
+            PACKAGE_NAME.matches(packageName) &&
+            action.isNotBlank() &&
+            (beforeState == null || beforeState in 0..4) &&
+            (afterState == null || afterState in 0..4) &&
+            provider.isNotBlank() &&
+            timestamp > 0L &&
+            result.isNotBlank()
 
     private fun Snapshot.toJson() = JSONObject().apply {
         put("operationId", operationId)
