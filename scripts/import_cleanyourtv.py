@@ -167,9 +167,6 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
                 if aggregate["group"] == "Другое":
                     aggregate["group"] = item["group"]
                 aggregate["observedInModels"].add(folder.name)
-                aggregate["observedInLists"].add(f"{folder.name}/{list_path.name}")
-                if item["sourceComment"]:
-                    aggregate["sourceComments"].add(item["sourceComment"])
         primary = next((entry for entry in lists if entry["id"] == "primary"), None)
         profile["packages"] = primary["packages"] if primary else []
         profile["additionalLists"] = [entry for entry in lists if entry["id"] != "primary"]
@@ -191,9 +188,6 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
             "description": item["description"] or "Назначение не установлено по открытым заметкам источника.",
             "group": item["group"],
             "observedInModelCount": len(item["observedInModels"]),
-            "observedInModels": sorted(item["observedInModels"]),
-            "observedInLists": sorted(item["observedInLists"]),
-            "sourceComments": sorted(item["sourceComments"]),
             "status": "reference_only_not_universally_safe",
         })
     try:
