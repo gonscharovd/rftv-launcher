@@ -4526,6 +4526,10 @@ class MainActivity : Activity() {
                     if (adbReady) {
                         tvManagerShellService = localAdbShellBridge.binderService
                         tvManagerShellUid = 2000
+                    } else {
+                        // Do not retain a stale Binder channel after an OEM loopback probe fails.
+                        tvManagerShellService = null
+                        tvManagerShellUid = -1
                     }
                 }
                 if (localAdbShellBridge.isConnected()) {
