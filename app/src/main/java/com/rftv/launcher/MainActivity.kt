@@ -4536,10 +4536,11 @@ class MainActivity : Activity() {
                 val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { it.packageName != packageName }
                 val disabled = apps.count { isPackageDisabled(it.packageName, it.enabled) }
+                val integrityOk = tvManagerController.integrityVerified()
                 runOnUiThread {
                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
                         activePanelTitle != "TV Manager") return@runOnUiThread
-                    renderTvManager(apps, disabled)
+                    renderTvManager(apps, disabled, integrityOk)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -4557,8 +4558,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int) {
+    private fun renderTvManager(apps: List<ApplicationInfo>, disabled: Int, integrityOk: Boolean) {
         showPanel("TV Manager") { body ->
+            if (!integrityOk) {
+                body.addView(infoCard(
+                    "ЖУРНАЛ НЕДОСТУПЕН",
+                    "Операции TV Manager заблокированы",
+                    "Не удалось проверить сохранённые состояния или журнал. Данные не считаются пустыми; новые изменения и восстановление недоступны."
+                ))
+            }
             body.addView(infoCard(
                 "ЦЕНТР УПРАВЛЕНИЯ ТВ",
                 "${Build.MANUFACTURER} ${Build.MODEL}",
@@ -5483,7 +5491,10 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
         }
         tvManagerExecutor.execute {
-            val owned = try { tvManagerController.activeSnapshots().associateBy { it.packageName } } catch (_: Exception) { emptyMap() }
+            val integrityOk = tvManagerController.integrityVerified()
+            val owned = if (integrityOk) try {
+                tvManagerController.activeSnapshots().associateBy { it.packageName }
+            } catch (_: Exception) { emptyMap() } else emptyMap()
             val disabled = try {
                 packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                     .filter { app -> app.packageName != packageName && isPackageDisabled(app.packageName, app.enabled) }
@@ -5496,9 +5507,17 @@ class MainActivity : Activity() {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
                 resultContainer.removeAllViews()
-                resultContainer.addView(infoCard("ИЗМЕНЕНИЯ RFTV",
-                    "${owned.size} сохранённых исходных состояний",
-                    "Можно восстановить только пакеты, которые RFTV изменил и для которых сохранил snapshot. Восстановление выполняется в обратном порядке; ранее отключённые пользователем пакеты не затрагиваются."))
+                if (!integrityOk) {
+                    resultContainer.addView(infoCard(
+                        "ЖУРНАЛ НЕДОСТУПЕН",
+                        "Восстановление заблокировано",
+                        "Нельзя достоверно определить, какие пакеты изменял RFTV. Не пытайся восстанавливать их вручную через этот экран."
+                    ))
+                } else {
+                    resultContainer.addView(infoCard("ИЗМЕНЕНИЯ RFTV",
+                        "${owned.size} сохранённых исходных состояний",
+                        "Можно восстановить только пакеты, которые RFTV изменил и для которых сохранил snapshot. Восстановление выполняется в обратном порядке; ранее отключённые пользователем пакеты не затрагиваются."))
+                }
                 if (owned.isNotEmpty()) {
                     resultContainer.addView(glassButton("Восстановить все изменения RFTV") {
                         AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
@@ -5531,7 +5550,8 @@ class MainActivity : Activity() {
                 disabled.forEach { (app, label) ->
                     val snapshot = owned[app.packageName]
                     list.addView(infoCard(label, app.packageName,
-                        if (snapshot != null) "Отключено RFTV · исходное состояние: ${snapshot.originalEnabledSetting}"
+                        if (!integrityOk) "Не удалось проверить журнал; происхождение отключения неизвестно."
+                        else if (snapshot != null) "Отключено RFTV · исходное состояние: ${snapshot.originalEnabledSetting}"
                         else "Отключено до RFTV или другим способом · восстановление заблокировано."))
                     if (snapshot != null) {
                         list.addView(glassButton("Восстановить исходное состояние") {
