@@ -53,6 +53,37 @@ class TvManagerReferenceIndexTest {
         )
     }
 
+    @Test
+    fun mergeKeepsCuratedSberProfilesAndDeduplicatesById() {
+        val generated = profile(
+            id = "generated-model",
+            title = "Generated model",
+            packages = listOf(reference("com.example.generated", "Generated"))
+        )
+        val sberAt30a6 = profile(
+            id = "sber-at30a6",
+            title = "Sber Salute TV 43",
+            packages = listOf(reference("ru.sberdevices.music", "Sber music"))
+        )
+        val sberPb766 = profile(
+            id = "sber-pb766",
+            title = "Sber Salute TV 32",
+            packages = listOf(reference("ru.sberdevices.rcfupdater", "Remote updater"))
+        )
+
+        val merged = CleanYourTvReferenceDatabase.mergeProfiles(
+            listOf(
+                listOf(generated),
+                listOf(sberAt30a6, sberPb766, generated)
+            )
+        )
+
+        assertEquals(
+            listOf("generated-model", "sber-at30a6", "sber-pb766"),
+            merged.map { it.id }
+        )
+    }
+
     private fun profile(
         id: String,
         title: String,
