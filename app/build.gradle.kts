@@ -97,7 +97,6 @@ configurations.configureEach {
     exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2")
     exclude(group = "com.github.flyfishxu.spake2-java", module = "spake2-android-debug")
 }
-}
 
 // Bundle the 20 licensed Unsplash photographs into the APK. The TV must not depend on
 // images.unsplash.com being reachable at runtime; this also makes first boot and offline
