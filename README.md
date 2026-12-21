@@ -1,6 +1,6 @@
 # RFTV Launcher
 
-**Current stable release: [0.9.19](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.19) · versionCode 31 · 8,020,143 bytes.** Signed APK SHA-256: `128ae71d2f3d5e4c628244d4850e6ada1a2eba419e5e28547658b4408232746c`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. Physical acceptance on the target Sber TV is pending; see [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
+**Current stable release: [0.9.20](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.20) · versionCode 32 · 8,023,731 bytes.** Signed APK SHA-256: `56dd4e8c571517090d4f63ca37a1f2a84ae569255dfc709e637539246819d0dc`. Release signing certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. The owner has installed v0.9.20; full physical UI/DPAD/screensaver acceptance is pending. See [DEVICE_TESTING.md](DEVICE_TESTING.md). Portable context: [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md).
 
 A lightweight Android TV launcher with a tvOS-inspired Liquid Glass visual direction.
 
@@ -16,7 +16,7 @@ The screensaver is available from Control Center and, where supported by firmwar
 
 TV Manager is retained as an existing, lower-priority subsystem. Do not expand it while the primary launcher work is in progress. Its future safety requirements are documented in [TV_MANAGER.md](TV_MANAGER.md).
 
-## Implemented features (stable v0.9.19)
+## Implemented features (stable v0.9.20)
 
 - Native Kotlin Android Views (no Compose and no third-party UI dependencies).
 - Home screen with full-screen photographic wallpaper, clock/date, compact weather status pill, five-day forecast overlay and Control Center entry point.
