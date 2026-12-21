@@ -139,12 +139,16 @@ internal class RftvControlIconView(context: Context, private val kind: String) :
     }
 
     private fun drawInput(c: Canvas) {
-        rect.set(18f, 12f, 56f, 52f)
+        // Clear "signal entering the TV" glyph: display outline plus an incoming arrow.
+        rect.set(18f, 10f, 57f, 50f)
         c.drawRoundRect(rect, 6f, 6f, paint)
-        c.drawLine(5f, 32f, 25f, 32f, paint)
-        c.drawLine(5f, 32f, 13f, 24f, paint)
-        c.drawLine(5f, 32f, 13f, 40f, paint)
-        c.drawLine(30f, 52f, 44f, 52f, paint)
+        c.drawLine(5f, 30f, 27f, 30f, paint)
+        c.drawLine(19f, 22f, 27f, 30f, paint)
+        c.drawLine(19f, 38f, 27f, 30f, paint)
+        c.drawLine(29f, 56f, 46f, 56f, paint)
+        c.drawLine(37f, 50f, 37f, 56f, paint)
+        c.drawLine(31f, 20f, 45f, 20f, paint)
+        c.drawLine(31f, 40f, 45f, 40f, paint)
     }
 
     private fun drawTv(c: Canvas) {
