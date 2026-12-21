@@ -25,7 +25,7 @@
 - Branch: `feature/audit-product-polish-v0.9.26`, based on merged PR #125.
 - MainActivity on merge commit: 6,485 lines; 49 Kotlin production files, 1 Java production file, 38 JVM test files, 0 Android instrumentation tests.
 - Six Activity executor pools have explicit shutdown paths in `onDestroy`; source-level review found no basis for blind executor consolidation or wholesale MainActivity split.
-- Confirmed Control Center RAM tile issue: forced GC/finalization on tile click could cause a pause; missing stable focus tag could return focus to Wi-Fi after metric refresh. Feature branch commit `088a5daa29f63c367263901bc09b5f0fd4e0e8c3` removes forced GC and restores focus to RAM tile. Feature CI run `50831950148` on the runtime fix commit passed JVM tests, Android Lint and Debug verification. Documentation-only commits followed and latest-head CI is pending. This fix is not part of v0.9.26.
+- Confirmed Control Center RAM tile issue: forced GC/finalization on tile click could cause a pause; missing stable focus tag could return focus to Wi-Fi after metric refresh. Feature branch commit `088a5daa29f63c367263901bc09b5f0fd4e0e8c3` removes forced GC and restores focus to RAM tile. Feature CI run `50831950148` on the runtime fix commit and latest-head CI run `50833068375` both completed successfully, including JVM tests, Android Lint and Debug verification. This fix is not part of v0.9.26.
 - TV Manager package operations remain fail-closed and snapshot/read-back/rollback based. Exact Sber SDX-50U4123B / Android 9 / MT9632 profile is not validated; automatic GREEN candidates must remain unavailable.
 - Physical DPAD, screenshot, heap/FPS and OEM behavior are not verified by CI and remain owner/device acceptance tasks.
 
