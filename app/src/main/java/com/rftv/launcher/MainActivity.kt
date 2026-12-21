@@ -5936,8 +5936,8 @@ class MainActivity : Activity() {
             clipToPadding = false
             clipChildren = false
             isVerticalScrollBarEnabled = !fullScreen
-            isFocusable = true
-            isFocusableInTouchMode = true
+            isFocusable = false
+            isFocusableInTouchMode = false
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -5991,7 +5991,11 @@ class MainActivity : Activity() {
         // keep its scroll viewport focusable so DPAD and hardware Back remain usable.
         body.post {
             if (isCatalog) return@post
-            if (!requestFirstFocusable(body)) scroll.requestFocus()
+            if (!requestFirstFocusable(body)) {
+                scroll.isFocusable = true
+                scroll.isFocusableInTouchMode = true
+                scroll.requestFocus()
+            }
         }
     }
 
