@@ -10,7 +10,7 @@
 - Открытые PR на момент исходной инвентаризации: #15, #117, #118. PR #118 впоследствии merged; PR #119 использован для безопасного отката двух audit-файлов, случайно попавших в default branch.
 - PR #15 — `docs/project-memory-system`; не изменять.
 - PR #117 — `feat/tv-manager-traffic-light`; 34 изменённых файла, 130 коммитов в исходной истории ветки; merged squash в `main` после успешного CI.
-- PR #118 — документационный план оптимизации; merged. PR #119 — безопасный revert двух audit-файлов, случайно созданных в default branch; merged. PR #120 — baseline/findings; merged. PR #117 — Local ADB/TV Manager; merged. Текущий main: `d4308014743148d45eb4a421bc9fa29bd3dcba39`.
+- PR #118 — документационный план оптимизации; merged. PR #119 — безопасный revert двух audit-файлов, случайно созданных в default branch; merged. PR #120 — baseline/findings; merged. PR #117 — Local ADB/TV Manager; merged. Release source commit: `d4308014743148d45eb4a421bc9fa29bd3dcba39` (PR #121 docs-only).
 - Последний стабильный Release: `v0.9.24`, не draft/prerelease.
 - Release APK: 12,311,034 байт; SHA-256: `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`.
 - Main Android CI на baseline SHA: run `50749022335`, success. Успешны Source tests/Debug verification и Signed Release APK verification. CI проверил unit tests, lint, Debug и подписанный Release APK.
@@ -82,7 +82,7 @@
 
 ## 7. Итог после оптимизации и Release
 
-- Main SHA: `d4308014743148d45eb4a421bc9fa29bd3dcba39`.
+- Release source commit: `d4308014743148d45eb4a421bc9fa29bd3dcba39` (последующие docs-only изменения runtime не меняют).
 - Stable Release `v0.9.24`, versionCode `36`, APK `12,311,034` bytes, SHA-256 `9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5`.
 - Постоянный certificate SHA-256 совпадает с v0.9.23: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`; APK Signature Scheme v2 verified; APK ABI-independent.
 - Main CI `50785581553` и Publisher `50786102811` — success; Release assets проверены по digest и размеру.
