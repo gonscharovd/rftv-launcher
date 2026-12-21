@@ -82,7 +82,7 @@ internal object ScreensaverDashboardRepository {
                 cache.getLong("dashboard_at", 0L)
             ).maxOrNull() ?: 0L,
             ratesStale = !isSourceFresh(
-                cache.getLong("rates_at", cache.getLong("dashboard_at", 0L)),
+                cache.getLong("rates_at", 0L),
                 System.currentTimeMillis()
             )
         )
@@ -93,7 +93,8 @@ internal object ScreensaverDashboardRepository {
         val legacyTimestamp = cache.getLong("dashboard_at", 0L)
         fun sourceFresh(key: String, timestampKey: String): Boolean {
             val value = cache.getString(key, "").orEmpty()
-            val timestamp = cache.getLong(timestampKey, legacyTimestamp)
+            val fallbackTimestamp = if (timestampKey == "rates_at") 0L else legacyTimestamp
+            val timestamp = cache.getLong(timestampKey, fallbackTimestamp)
             return value.isNotBlank() && isSourceFresh(timestamp, now)
         }
         return sourceFresh("weather", "weather_at") &&
