@@ -6,7 +6,7 @@
 
 
 
-Existing implementation shipped in **RFTV Launcher v0.9.0** (versionCode 12), merged into `main` and published as a stable [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.0). The local ADB bridge and package-operation flow have not yet been validated on the target Sber TV; initial acceptance is read-only.
+The initial PackageManager inventory and Shizuku-based operation foundation shipped in **RFTV Launcher v0.9.0** (versionCode 12). The embedded Local ADB bridge, traffic-light policy and current three-section UI were integrated later (v0.9.24–v0.9.26). The local ADB bridge and package-operation flow have not yet been validated on the target Sber TV; initial acceptance is read-only.
 
 - Device and package inventory through Android PackageManager.
 - Package details: requested permissions, granted/denied state, declared services/receivers/activities, category, risk, confidence and analysis limitations.
