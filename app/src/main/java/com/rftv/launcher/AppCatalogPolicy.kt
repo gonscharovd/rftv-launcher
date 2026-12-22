@@ -5,6 +5,13 @@ internal object AppCatalogPolicy {
     fun shouldSeedDefaultFavorites(favoritesEmpty: Boolean, initialized: Boolean): Boolean =
         favoritesEmpty && !initialized
 
+    /** Focus the initial Dock only when the user has not navigated before inventory arrives. */
+    fun shouldFocusInitialDock(
+        wasHome: Boolean,
+        previousInventoryEmpty: Boolean,
+        userInteractedBeforeLoad: Boolean
+    ): Boolean = wasHome && previousInventoryEmpty && !userInteractedBeforeLoad
+
     /** Keep up to four rows in the first viewport, expanding cells when the catalog is sparse. */
     fun columnsFor(appCount: Int, maxColumns: Int = 4): Int {
         if (appCount <= 1) return 1
