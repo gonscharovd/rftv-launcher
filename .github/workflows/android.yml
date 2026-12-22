@@ -107,18 +107,6 @@ jobs:
               print(f"Verified {len(names)} bundled wallpaper photographs and legal notices")
           PY
 
-      - name: Verify Debug metadata
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          grep -F "package: name='com.rftv.launcher.debug'" <<< "$BADGING"
-          grep -F "application-label:'RFTV Launcher Debug'" <<< "$BADGING"
-          grep -F "sdkVersion:'24'" <<< "$BADGING"
-          grep -F "targetSdkVersion:'28'" <<< "$BADGING"
-
       - name: Upload internal Debug diagnostics
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4

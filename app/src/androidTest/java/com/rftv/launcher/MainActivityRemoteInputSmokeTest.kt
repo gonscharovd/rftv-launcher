@@ -49,7 +49,7 @@ class MainActivityRemoteInputSmokeTest {
             assertTrue("Catalog focus must be a real app tile", catalogFocus.tag is String)
 
             press(KeyEvent.KEYCODE_BACK)
-            waitUntil("Back from the catalog must restore the All apps Dock tile") {
+            waitUntilTrue("Back from the catalog must restore the All apps Dock tile") {
                 decor.findViewWithTag<View>(ALL_APPS_TAG)?.hasFocus() == true
             }
             assertSame(decor.findViewWithTag<View>(ALL_APPS_TAG), decor.findFocus())
@@ -155,6 +155,16 @@ class MainActivityRemoteInputSmokeTest {
         val result = condition()
         assertNotNull("Timed out: $description", result)
         return result!!
+    }
+
+    private fun waitUntilTrue(description: String, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + WAIT_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            instrumentation.waitForIdleSync()
+            if (condition()) return
+            SystemClock.sleep(POLL_INTERVAL_MS)
+        }
+        assertTrue("Timed out: $description", condition())
     }
 
     private fun findView(root: View, predicate: (View) -> Boolean): View? {
