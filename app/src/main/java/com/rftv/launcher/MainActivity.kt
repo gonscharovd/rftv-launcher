@@ -1147,13 +1147,16 @@ class MainActivity : Activity() {
             if (dock.childCount > 1) dock.getChildAt(1).background = dockMaterial
         }
         val colors = RftvDesignSystem.homeWeatherPillColors(dark)
-        root.findViewWithTag<View>("rftv-home-weather-pill")?.background =
-            RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
-        if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(colors.restingText)
-        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(colors.restingText)
+        val weatherPill = root.findViewWithTag<View>("rftv-home-weather-pill")
+        val weatherFocused = weatherPill?.isFocused == true
+        weatherPill?.background =
+            RftvDesignSystem.homeActionSurface(this, focused = weatherFocused, dark = dark)
+        val weatherTextColor = if (weatherFocused) colors.focusedText else colors.restingText
+        if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(weatherTextColor)
+        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(weatherTextColor)
         root.findViewWithTag<TextView>("rftv-control-center-trigger")?.let { button ->
-            button.background = RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
-            button.setTextColor(colors.restingText)
+            button.background = RftvDesignSystem.homeActionSurface(this, focused = button.isFocused, dark = dark)
+            button.setTextColor(if (button.isFocused) colors.focusedText else colors.restingText)
         }
         dockTooltip?.let { tooltip ->
             val tooltipColors = RftvDesignSystem.dockTooltipColors(dark)
