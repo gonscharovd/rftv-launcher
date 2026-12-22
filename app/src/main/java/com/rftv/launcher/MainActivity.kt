@@ -233,7 +233,9 @@ class MainActivity : Activity() {
     private var appCatalogLoaded = false
     private var userInteractedBeforeAppCatalogLoad = false
     private var dockLongPressKeyCode: Int? = null
+    private var pendingDockDialogFocusTag: String? = null
     private var controlCenterReturnFocus: View? = null
+    private var controlCenterReturnFocusTag: String? = null
     private var controlCenterDockPreviousVisibility: Int? = null
     private var controlCenterWallpaperRefreshPending = false
     private var controlCenterFocusRestoreTag: String? = null
@@ -734,7 +736,28 @@ class MainActivity : Activity() {
         super.onWindowFocusChanged(hasWindowFocus)
         // A dialog takes window focus while the long-press action is visible. Clear
         // the consumed-key latch when focus returns, even if its key-up went to the dialog.
-        if (hasWindowFocus) dockLongPressKeyCode = null
+        if (hasWindowFocus) {
+            dockLongPressKeyCode = null
+            if (pendingDockDialogFocusTag != null && ::root.isInitialized) {
+                root.post { restorePendingDockDialogFocus() }
+            }
+        }
+    }
+
+    private fun restorePendingDockDialogFocus() {
+        val tag = pendingDockDialogFocusTag ?: return
+        if (page != "home" || isFinishing || isDestroyed || !hasWindowFocus() ||
+            !::dockContent.isInitialized
+        ) {
+            if (page != "home" || isFinishing || isDestroyed) pendingDockDialogFocusTag = null
+            return
+        }
+        val target = dockContent.findViewWithTag<View>(tag)
+        if (target != null && target.isShown && target.isFocusable && target.requestFocus()) {
+            pendingDockDialogFocusTag = null
+            return
+        }
+        if (focusFirstApp()) pendingDockDialogFocusTag = null
     }
 
     private fun moveFocusWithin(container: View, direction: Int) {
@@ -1805,7 +1828,10 @@ class MainActivity : Activity() {
 
     private fun showDockAppActions(app: TvApp) {
         val actions = arrayOf("Переместить", "Убрать из избранного", "Настройки приложения")
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        val returnFocusTag = currentFocus
+            ?.takeIf { ::dockContent.isInitialized && isDescendantOf(it, dockContent) }
+            ?.tag as? String
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
             .setItems(actions) { _, which ->
                 when (which) {
@@ -1820,7 +1846,16 @@ class MainActivity : Activity() {
                 }
             }
             .setNegativeButton("Отмена", null)
-            .show()
+            .create()
+        dialog.setOnDismissListener {
+            if (page == "home" && returnFocusTag != null) {
+                pendingDockDialogFocusTag = returnFocusTag
+                if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
+            } else {
+                pendingDockDialogFocusTag = null
+            }
+        }
+        dialog.show()
     }
 
     private fun startDockReorder(app: TvApp) {
@@ -2270,6 +2305,7 @@ class MainActivity : Activity() {
             controlCenterReturnFocus = currentFocus
                 ?.takeIf { it.tag != "rftv-control-center-trigger" }
                 ?: root.findViewWithTag("rftv-control-center-trigger")
+            controlCenterReturnFocusTag = controlCenterReturnFocus?.tag as? String
             controlCenterDockPreviousVisibility = dock.visibility
         }
         // Control Center is a dedicated full-screen mode: the Home Dock must not
@@ -2727,9 +2763,18 @@ class MainActivity : Activity() {
         }
         controlCenterDockPreviousVisibility = null
         val previous = controlCenterReturnFocus
+        val previousTag = controlCenterReturnFocusTag
         controlCenterReturnFocus = null
-        if (previous != null && previous.isShown && previous.isFocusable && previous.requestFocus()) return
-        root.findViewWithTag<View>("rftv-control-center-trigger")?.requestFocus()
+        controlCenterReturnFocusTag = null
+        root.post {
+            val taggedFallback = previousTag?.let { root.findViewWithTag<View>(it) }
+            val target = previous?.takeIf {
+                it.parent != null && it.isShown && it.isFocusable
+            } ?: taggedFallback ?: root.findViewWithTag("rftv-control-center-trigger")
+            if (target?.requestFocus() != true) {
+                root.findViewWithTag<View>("rftv-control-center-trigger")?.requestFocus()
+            }
+        }
     }
 
 
