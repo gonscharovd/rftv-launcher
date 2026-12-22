@@ -4546,17 +4546,13 @@ class MainActivity : Activity() {
                         this, "Журнал RFTV не прошёл проверку. Восстановление заблокировано.",
                         Toast.LENGTH_LONG
                     ).show()
-                    !channelReady -> Toast.makeText(
-                        this, "Сначала подключи локальный ADB в разделе «Данные по ТВ».",
-                        Toast.LENGTH_LONG
-                    ).show()
                     snapshots.isEmpty() -> Toast.makeText(
                         this, "Нет пакетов, отключённых RFTV и доступных для восстановления.",
                         Toast.LENGTH_LONG
                     ).show()
                     else -> AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                         .setTitle("Включить отключённые пакеты RFTV?")
-                        .setMessage("${snapshots.size} пакетов будут восстановлены по сохранённым исходным состояниям. Пакеты, отключённые до RFTV, не затрагиваются.")
+                        .setMessage("${snapshots.size} пакетов будут восстановлены по сохранённым исходным состояниям. Пакеты, отключённые до RFTV, не затрагиваются." + if (channelReady) "" else " Уже восстановленные состояния можно закрыть без ADB; для всё ещё отключённых пакетов потребуется подключение.")
                         .setNegativeButton("Отмена", null)
                         .setPositiveButton("Восстановить") { _, _ ->
                             tvManagerExecutor.execute {
