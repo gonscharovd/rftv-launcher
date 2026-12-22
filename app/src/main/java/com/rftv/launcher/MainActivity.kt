@@ -5415,7 +5415,7 @@ class MainActivity : Activity() {
 
             var selectedTrafficFilter = "Все"
 
-            fun render(query: String) {
+            fun render() {
                 list.removeAllViews()
                 if (!inventoryLoaded) {
                     list.addView(infoCard("СКАНИРОВАНИЕ", "Загружаем список пакетов", "Чтение PackageManager выполняется в фоне, интерфейс остаётся доступен."))
@@ -5637,19 +5637,14 @@ class MainActivity : Activity() {
             listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
                 filterRow.addView(glassButton(filter) {
                     selectedTrafficFilter = filter
-                    render(search.text?.toString().orEmpty())
+                    render()
                 }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
                     rightMargin = dp(5)
                 })
             }
             body.addView(filterRow, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(8) })
 
-            search.addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
-                override fun afterTextChanged(s: android.text.Editable?) {}
-            })
-            render("")
+            render()
             body.addView(list, LinearLayout.LayoutParams(-1, -2))
             tvManagerExecutor.execute {
                 try {
