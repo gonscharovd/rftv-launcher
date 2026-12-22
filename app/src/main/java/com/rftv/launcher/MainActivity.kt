@@ -4841,7 +4841,7 @@ class MainActivity : Activity() {
             var rows: List<PackageRow> = emptyList()
             var loaded = false
             var scanError: String? = null
-            fun render(query: String) {
+            fun render() {
                 list.removeAllViews()
                 if (!loaded) {
                     list.addView(infoCard("СКАНИРОВАНИЕ", "Читаем полный список пакетов", "Операция выполняется в фоне, интерфейс остаётся доступен."))
@@ -4876,12 +4876,7 @@ class MainActivity : Activity() {
                     })
                 }
             }
-            search.addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
-                override fun afterTextChanged(s: android.text.Editable?) {}
-            })
-            render("")
+            render()
             body.addView(list, LinearLayout.LayoutParams(-1, -2))
             body.addView(glassButton("Экспортировать полный список") {
                 if (!loaded || scanError != null) {
@@ -4935,7 +4930,7 @@ class MainActivity : Activity() {
                             page != "panel" || activePanelTitle != "Установленные пакеты") return@runOnUiThread
                         rows = loadedRows
                         loaded = true
-                        render(search.text?.toString().orEmpty())
+                        render()
                     }
                 } catch (error: Exception) {
                     runOnUiThread {
@@ -5403,16 +5398,6 @@ class MainActivity : Activity() {
                 body.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
                     LinearLayout.LayoutParams(-2, dp(48)))
             }
-            val search = android.widget.EditText(this).apply {
-                hint = "Поиск по названию или package name"
-                setSingleLine(true)
-                textSize = sp(RftvDesignSystem.Size.APP_SEARCH_TEXT_SP)
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                background = roundedGlass(RftvDesignSystem.searchFieldFill(isDarkTheme()), RftvDesignSystem.Radius.CONTROL)
-            }
-            body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(8) })
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             // The panel already owns the vertical ScrollView. Keep the package list
             // in that same scroll hierarchy to avoid a fixed-height nested scroller
@@ -5434,20 +5419,18 @@ class MainActivity : Activity() {
                     return
                 }
                 val filtered = rows.filter { item ->
-                    val matchesQuery = item.label.contains(query, true) || item.app.packageName.contains(query, true)
                     val status = item.preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED
-                    val matchesFilter = when (selectedTrafficFilter) {
+                    when (selectedTrafficFilter) {
                         "Зелёные" -> status == PackageTrafficLightPolicy.Status.GREEN
                         "Жёлтые" -> status == PackageTrafficLightPolicy.Status.YELLOW
                         "Красные" -> status == PackageTrafficLightPolicy.Status.RED
                         else -> true
                     }
-                    matchesQuery && matchesFilter
                 }
                 list.addView(infoCard("ПАКЕТЫ", "${filtered.size} из ${rows.size}",
                     "Нажми OK на названии для подробностей. Переключатель меняет только состояние пакета; данные приложения не удаляются."))
                 if (filtered.isEmpty()) {
-                    list.addView(infoCard("Ничего не найдено", "Измени запрос", ""))
+                    list.addView(infoCard("Нет пакетов в этой группе", "Выбери другой цветовой фильтр", ""))
                 }
                 filtered.forEach { item ->
                     val app = item.app
@@ -5536,17 +5519,17 @@ class MainActivity : Activity() {
                         isFocusable = true
                         isFocusableInTouchMode = true
                         isChecked = !disabled
-                        isEnabled = channelReady && (if (disabled) {
-                            owned != null
-                        } else {
-                            trafficLight != PackageTrafficLightPolicy.Status.RED &&
-                                !protected && !suspended && owned == null && preview?.decision?.allowed == true
-                        })
+                        val canDisable = trafficLight != PackageTrafficLightPolicy.Status.RED &&
+                            !protected && !suspended && owned == null && preview?.decision?.allowed == true
+                        val toggleEnabled = channelReady && if (disabled) owned != null else canDisable
+                        isEnabled = toggleEnabled
                         contentDescription = when {
-                            owned != null -> "Восстановить ${app.packageName}"
+                            owned != null && disabled -> "Восстановить исходное состояние ${app.packageName}"
+                            owned != null -> "Для ${app.packageName} сохранён snapshot; восстановление через Настройки менеджера"
                             disabled -> "Пакет уже отключён до RFTV: ${app.packageName}"
                             protected -> "Защищённый пакет: ${app.packageName}"
                             suspended -> "Пакет приостановлен системой: ${app.packageName}"
+                            !toggleEnabled -> "Изменение заблокировано: ${app.packageName}"
                             else -> "Отключить ${app.packageName}"
                         }
                     }
@@ -5555,7 +5538,7 @@ class MainActivity : Activity() {
                         restoringToggle = true
                         button.isChecked = !disabled
                         restoringToggle = false
-                        button.isEnabled = true
+                        button.isEnabled = toggleEnabled
                     }
                     toggle.setOnCheckedChangeListener { button, checked ->
                         if (restoringToggle) return@setOnCheckedChangeListener
