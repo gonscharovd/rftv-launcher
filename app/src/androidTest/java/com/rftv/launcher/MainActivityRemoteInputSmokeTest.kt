@@ -16,9 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
-import org.junit.After
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -27,20 +25,6 @@ class MainActivityRemoteInputSmokeTest {
 
     private val instrumentation
         get() = InstrumentationRegistry.getInstrumentation()
-
-    @Before
-    fun adoptShellInputPermission() {
-        // Input injection is a shell-level operation on API 28. Adopt the shell
-        // identity for the duration of instrumentation instead of weakening app permissions.
-        instrumentation.uiAutomation.adoptShellPermissionIdentity(
-            android.Manifest.permission.INJECT_EVENTS
-        )
-    }
-
-    @After
-    fun dropShellInputPermission() {
-        instrumentation.uiAutomation.dropShellPermissionIdentity()
-    }
 
     @Test
     fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
@@ -225,11 +209,11 @@ class MainActivityRemoteInputSmokeTest {
             val cancelButton = device.findObject(By.text("Отмена"))
             var attempts = 0
             while (!cancelButton.isFocused && attempts < 5) {
-                device.pressDPadDown()
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
                 attempts++
             }
             assertTrue("DPAD navigation must reach the dialog Cancel button", cancelButton.isFocused)
-            device.pressDPadCenter()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntilTrue("OK must dismiss the dialog and restore the original Dock focus") {
                 activity.hasWindowFocus() && focusedView(decor) === dockTile
             }
@@ -359,7 +343,10 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     private fun press(keyCode: Int) {
-        instrumentation.sendKeyDownUpSync(keyCode)
+        // UiAutomation.sendKeyDownUpSync injects from the instrumentation UID and
+        // requires INJECT_EVENTS on API 28. Run the Android input command as shell
+        // through UiDevice so the test exercises the same global remote-key path.
+        UiDevice.getInstance(instrumentation).executeShellCommand("input keyevent $keyCode")
         instrumentation.waitForIdleSync()
     }
 
