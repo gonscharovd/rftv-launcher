@@ -4699,6 +4699,12 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(8) })
             }
             body.addView(controlTile(
+                "Отключённые пакеты",
+                "Текущее состояние, происхождение отключения и точное восстановление"
+            ) {
+                navigateToNestedPanel({ showTvManagerSettings() }) { showTvDisabledPackages() }
+            }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+            body.addView(controlTile(
                 "Журнал операций",
                 "Snapshots, отключения, проверки и результаты восстановления"
             ) {
@@ -5108,7 +5114,6 @@ class MainActivity : Activity() {
         when {
             activePanelTitle == "Настройки менеджера" -> showTvManagerSettings()
             activePanelTitle == "ADB и разрешения" -> showTvAdb()
-            activePanelTitle == "Очистка ТВ" -> showTvCleanup()
             activePanelTitle.startsWith("Ручная очистка") -> showTvManualCleanup()
             activePanelTitle == "Автоматическая очистка" -> showTvAutomaticCleanup()
             activePanelTitle == "Отключённые пакеты" -> showTvDisabledPackages()
@@ -5247,71 +5252,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showTvCleanup() {
-        val matched = TvManagerProfiles.matchingProfiles()
-        val profile = matched.firstOrNull()
-        val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
-        val generation = ++tvManagerInventoryGeneration
-        val automaticSummary = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        showPanel("Очистка ТВ") { body ->
-            body.addView(infoCard("АВТО-ОПРЕДЕЛЕНИЕ",
-                "${Build.MANUFACTURER} ${Build.MODEL}",
-                "Android ${Build.VERSION.RELEASE} · ${Build.DISPLAY}\nПлата: ${Build.BOARD} · Hardware: ${Build.HARDWARE}\nDevice: ${Build.DEVICE} · Product: ${Build.PRODUCT}\nABI: ${Build.SUPPORTED_ABIS.joinToString()}"))
-            body.addView(infoCard("ПРОФИЛЬ УСТРОЙСТВА",
-                profile?.title ?: "Точного профиля нет",
-                if (profile == null) "Для этой конфигурации нет проверенного профиля. Автоматическое отключение запрещено. Донорские профили Sber для Android 11/13 не подходят Android 9."
-                else "${profile.androidLabel}\nИсточник: ${profile.sourceUrl}\nСовпадение аппаратных идентификаторов и API подтверждено."))
-            body.addView(automaticSummary)
-            body.addView(glassButton("Открыть автоматическую очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvAutomaticCleanup() } },
-                LinearLayout.LayoutParams(-2, dp(48)))
-            body.addView(infoCard("РУЧНАЯ ОЧИСТКА",
-                if (channelReady) "Локальный ADB подключён" else "Требуется подключение локального ADB",
-                "Полный список приложений и системных пакетов. Защищённые, неизвестные и низкоуверенные кандидаты недоступны для отключения даже вручную."))
-            body.addView(glassButton("Открыть ручную очистку") { navigateToNestedPanel({ showTvCleanup() }) { showTvManualCleanup() } },
-                LinearLayout.LayoutParams(-2, dp(48)))
-            if (!channelReady) {
-                body.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
-                    LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
-            }
-            body.addView(sectionLabel("КАТАЛОГ ПРОФИЛЕЙ"))
-            TvManagerProfiles.all.forEach { item ->
-                body.addView(controlTile(item.title, "${item.androidLabel} · ${item.packages.size} справочных записей") {
-                    navigateToNestedPanel({ showTvCleanup() }) { showTvManagerProfile(item.id) }
-                }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
-            }
-            body.addView(glassButton("Сканировать пакеты") { navigateToNestedPanel({ showTvCleanup() }) { showTvPackages() } },
-                LinearLayout.LayoutParams(-2, dp(48)))
-        }
-        tvManagerExecutor.execute {
-            val integrityOk = tvManagerController.integrityVerified()
-            val scanResult = if (integrityOk) {
-                runCatching { tvManagerController.automaticCandidates() }
-            } else {
-                Result.failure(IllegalStateException(
-                    "Хранилище snapshot/journal не прошло проверку целостности. Автоматические и ручные изменения заблокированы; открой «Журнал операций» для диагностики."
-                ))
-            }
-            val candidates = scanResult.getOrDefault(emptyList())
-            val scanError = scanResult.exceptionOrNull()?.message
-            runOnUiThread {
-                if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
-                    page != "panel" || activePanelTitle != "Очистка ТВ") return@runOnUiThread
-                automaticSummary.removeAllViews()
-                automaticSummary.addView(infoCard("АВТОМАТИЧЕСКАЯ ОЧИСТКА",
-                    when {
-                        scanError != null -> "Проверка недоступна"
-                        candidates.isNotEmpty() && channelReady -> "Доступна после предпросмотра"
-                        else -> "Пока недоступна"
-                    },
-                    when {
-                        scanError != null -> scanError
-                        candidates.isEmpty() -> "В точном профиле нет пакетов, прошедших все проверки: подтверждённая необязательность, высокая уверенность и проверенные зависимости. Автоматически ничего не отключается."
-                        !channelReady -> "Профиль найден, но локальный ADB не подключён."
-                        else -> "Кандидатов: ${candidates.size}. Будет показан полный список, затем каждое изменение пройдёт с snapshot, проверкой и общим откатом при первой ошибке."
-                    }))
-            }
-        }
-    }
     private fun showTvAutomaticCleanup() {
         val generation = ++tvManagerInventoryGeneration
         val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
@@ -5879,50 +5819,6 @@ class MainActivity : Activity() {
                     "${entry.result}\nПровайдер: ${entry.provider}\nСостояние: ${entry.beforeState} → ${entry.afterState}"
                 ))
             }
-        }
-    }
-
-    private fun showTvManagerProfile(profileId: String) {
-        val profile = TvManagerProfiles.all.firstOrNull { it.id == profileId } ?: run {
-            navigateBack()
-            return
-        }
-        val isMatch = profile in TvManagerProfiles.matchingProfiles()
-        showPanel("Профиль · ${profile.title}") { body ->
-            body.addView(infoCard(
-                if (isMatch) "СОВПАДЕНИЕ ПО УСТРОЙСТВУ" else "СПРАВОЧНЫЙ ПРОФИЛЬ · НЕ ПРИМЕНЯТЬ",
-                profile.androidLabel,
-                profile.testedNotes
-            ))
-            body.addView(infoCard(
-                "ОГРАНИЧЕНИЕ",
-                "Это не готовая команда очистки",
-                "Пакеты ниже приведены для анализа. RFTV не выполняет отключение. Список тестировался на конкретной модели и прошивке; даже близкий телевизор может зависеть от других системных компонентов."
-            ))
-            var lastGroup = ""
-            profile.packages.forEach { item ->
-                if (item.group != lastGroup) {
-                    lastGroup = item.group
-                    body.addView(sectionLabel(lastGroup.uppercase(Locale.getDefault())))
-                }
-                body.addView(infoCard(
-                    item.label,
-                    item.packageId,
-                    "${item.note}\nУровень внимания: ${item.risk}"
-                ))
-            }
-            body.addView(glassButton("Открыть оригинальный профиль CleanYourTV") {
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(profile.sourceUrl)))
-                } catch (_: Exception) {
-                    // Keep the local reference available if no browser is installed.
-                }
-            }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
-            body.addView(infoCard(
-                "ЛИЦЕНЗИЯ И АВТОРСТВО",
-                "CleanYourTV · MIT",
-                "Списки адаптированы как справочные данные. Оригинальные файлы, история изменений и инструкции доступны по ссылке выше."
-            ))
         }
     }
 
