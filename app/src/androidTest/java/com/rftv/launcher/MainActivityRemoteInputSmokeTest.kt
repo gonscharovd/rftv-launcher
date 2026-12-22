@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import java.util.concurrent.atomic.AtomicReference
+import java.util.regex.Pattern
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -203,7 +204,7 @@ class MainActivityRemoteInputSmokeTest {
             val device = UiDevice.getInstance(instrumentation)
             assertTrue(
                 "The Dock actions dialog must expose its Cancel button",
-                device.wait(Until.hasObject(By.text("Отмена")), WAIT_TIMEOUT_MS)
+                device.wait(Until.hasObject(By.text(Pattern.compile("(?i)отмена"))), WAIT_TIMEOUT_MS)
             )
             val cancelButton = device.findObject(By.text("Отмена"))
             var attempts = 0
@@ -317,25 +318,35 @@ class MainActivityRemoteInputSmokeTest {
 
     private fun seedLaunchableFavorites(context: android.content.Context) {
         val packageManager = context.packageManager
-        val favorites = packageManager.getInstalledApplications(0)
+        val preferences = context.getSharedPreferences(
+            "rftv_preferences",
+            android.content.Context.MODE_PRIVATE
+        )
+        val hiddenPackages = preferences.getStringSet("hidden_packages", emptySet()) ?: emptySet()
+        // Mirror MainActivity's inventory source and launchability checks exactly.
+        val favorites = packageManager.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
             .asSequence()
-            .map { it.packageName }
-            .filter { it != context.packageName }
-            .filter { packageName ->
-                packageManager.getLeanbackLaunchIntentForPackage(packageName) != null ||
-                    packageManager.getLaunchIntentForPackage(packageName) != null
+            .filter { it.packageName != context.packageName }
+            .filter { it.packageName !in hiddenPackages }
+            .mapNotNull { application ->
+                val packageName = application.packageName
+                val launchIntent = packageManager.getLeanbackLaunchIntentForPackage(packageName)
+                    ?: packageManager.getLaunchIntentForPackage(packageName)
+                packageName.takeIf { launchIntent != null }
             }
+            .distinct()
             .sorted()
             .take(7)
             .toList()
         check(favorites.size == 7) {
-            "The API 28 TV emulator must provide at least seven launchable apps for deterministic Dock and catalog coverage; found ${favorites.size}"
+            "The API 28 TV emulator must provide at least seven launchable, visible apps for deterministic Dock and catalog coverage; found ${favorites.size}"
         }
-        context.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
-            .edit()
+        check(preferences.edit()
             .putString("favorite_packages_order", favorites.joinToString("|"))
             .putBoolean("favorites_initialized", false)
-            .apply()
+            .commit()) {
+            "Failed to seed deterministic Dock favorites before MainActivity launch"
+        }
     }
 
     private fun waitForView(root: View, tag: String): View =
@@ -343,8 +354,9 @@ class MainActivityRemoteInputSmokeTest {
             findViewOnMain(root) { it.tag == tag }
         }
 
-    private fun waitForDockFavorite(allApps: View): View =
-        waitUntil("the asynchronously loaded Dock must contain a launchable favorite immediately before All apps") {
+    private fun waitForDockFavorite(allApps: View): View {
+        val deadline = SystemClock.elapsedRealtime() + WAIT_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
             val result = AtomicReference<View?>()
             instrumentation.runOnMainSync {
                 val row = allApps.parent as? ViewGroup
@@ -355,8 +367,41 @@ class MainActivityRemoteInputSmokeTest {
                     })
                 }
             }
-            result.get()
+            result.get()?.let { return it }
+            instrumentation.waitForIdleSync()
+            SystemClock.sleep(POLL_INTERVAL_MS)
         }
+
+        val context = instrumentation.targetContext
+        val preferences = context.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+        val storedFavorites = preferences.getString("favorite_packages_order", "").orEmpty()
+        val hiddenPackages = preferences.getStringSet("hidden_packages", emptySet()) ?: emptySet()
+        val packageManager = context.packageManager
+        val launchablePackages = packageManager
+            .getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
+            .asSequence()
+            .filter { it.packageName != context.packageName }
+            .filter { packageName ->
+                packageManager.getLeanbackLaunchIntentForPackage(packageName) != null ||
+                    packageManager.getLaunchIntentForPackage(packageName) != null
+            }
+            .map { it.packageName }
+            .toList()
+        val rowState = AtomicReference("unavailable")
+        instrumentation.runOnMainSync {
+            val row = allApps.parent as? ViewGroup
+            rowState.set(
+                if (row == null) "parent=${allApps.parent?.javaClass?.name}"
+                else "childCount=${row.childCount}, index=${row.indexOfChild(allApps)}, tags=" +
+                    (0 until row.childCount).joinToString(",") { row.getChildAt(it).tag?.toString() ?: "<null>" }
+            )
+        }
+        throw AssertionError(
+            "Dock favorite missing. storedFavorites=$storedFavorites; hiddenPackages=$hiddenPackages; " +
+                "launchablePackageCount=${launchablePackages.size}; launchableSample=${launchablePackages.take(12)}; " +
+                "dockRow={$rowState}"
+        )
+    }
 
     private fun previousDockFavorite(allApps: View): View {
         val result = AtomicReference<View?>()
