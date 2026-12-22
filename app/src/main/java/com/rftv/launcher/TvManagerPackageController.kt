@@ -262,9 +262,7 @@ internal class TvManagerPackageController(
                 packageInExactProfile = packageInExactReferenceProfile,
                 verifiedOptional = profileEntry?.verifiedOptional == true,
                 confidenceHigh = profileEntry?.confidenceHigh == true,
-                dependenciesVerified = profileEntry?.dependenciesVerified == true,
-                knownOnOtherModels = referenceProfilesForPackage.isNotEmpty() &&
-                    !packageInExactReferenceProfile
+                dependenciesVerified = profileEntry?.dependenciesVerified == true
             )
         )
         val accessMode = serviceAccessModeProvider()
