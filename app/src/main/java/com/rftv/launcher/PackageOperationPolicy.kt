@@ -114,6 +114,11 @@ internal object PackageOperationPolicy {
         return allow("Можно восстановить только сохранённое исходное состояние этого пакета.")
     }
 
+    /** A confirmation is valid only for the exact nonempty set shown to the owner. */
+    fun matchesConfirmedBatch(confirmed: List<String>, current: List<String>): Boolean =
+        confirmed.isNotEmpty() && confirmed.size == confirmed.toSet().size &&
+            current.size == current.toSet().size && confirmed.toSet() == current.toSet()
+
     fun shouldRollbackBatch(appliedCount: Int, failed: Boolean): Boolean =
         appliedCount > 0 && failed
 

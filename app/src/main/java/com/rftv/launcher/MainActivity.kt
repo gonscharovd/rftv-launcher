@@ -5315,7 +5315,7 @@ class MainActivity : Activity() {
                             .setNegativeButton("Отмена", null)
                             .setPositiveButton("Запустить") { _, _ ->
                                 tvManagerExecutor.execute {
-                                    val result = tvManagerController.disableAutomaticBatch(true)
+                                    val result = tvManagerController.disableAutomaticBatch(true, candidates.map { it.packageName })
                                     runOnUiThread {
                                         if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                                             page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread

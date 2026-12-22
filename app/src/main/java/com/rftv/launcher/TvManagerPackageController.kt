@@ -370,14 +370,14 @@ internal class TvManagerPackageController(
     }
 
     /** Applies a fully previewed automatic batch; any failure rolls back in reverse order. */
-    fun disableAutomaticBatch(confirmed: Boolean): BatchResult {
+    fun disableAutomaticBatch(confirmed: Boolean, confirmedPackageNames: List<String>): BatchResult {
         if (!confirmed) return BatchResult(false, 0, "Не получено подтверждение владельца.")
         if (!store.integrityVerified()) {
             return BatchResult(false, 0, "Snapshot/journal не прошли проверку целостности. Автоматическое изменение заблокировано.")
         }
         val candidates = automaticCandidates()
-        if (candidates.isEmpty()) {
-            return BatchResult(false, 0, "Нет пакетов, прошедших строгую проверку автоматического режима.")
+        if (!PackageOperationPolicy.matchesConfirmedBatch(confirmedPackageNames, candidates.map { it.packageName })) {
+            return BatchResult(false, 0, "Список разрешённых пакетов изменился или пуст. Повтори анализ и подтверждение; ничего не отключено.")
         }
         val applied = mutableListOf<String>()
         for (candidate in candidates) {
@@ -420,7 +420,8 @@ internal class TvManagerPackageController(
                 "Snapshot/journal не прошли проверку целостности. Отключение пакетов заблокировано."
             )
         }
-        if (mode == PackageOperationPolicy.Mode.MANUAL) refreshProtectionSnapshot()
+        // Re-evaluate current platform roles before each mutation, including each batch step.
+        refreshProtectionSnapshot()
         val preview = previewWithVerifiedStore(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
         if (!preview.decision.allowed) return OperationResult(false, preview.decision.reason)

@@ -195,6 +195,17 @@ class PackageOperationPolicyTest {
     }
 
     @Test
+    fun automaticBatchRequiresExactlyTheConfirmedCandidateSet() {
+        assertTrue(PackageOperationPolicy.matchesConfirmedBatch(listOf("a", "b"), listOf("b", "a")))
+        assertFalse(PackageOperationPolicy.matchesConfirmedBatch(listOf("a"), listOf("a", "b")))
+        assertFalse(PackageOperationPolicy.matchesConfirmedBatch(listOf("a", "b"), listOf("a")))
+        assertFalse(PackageOperationPolicy.matchesConfirmedBatch(listOf("a"), listOf("b")))
+        assertFalse(PackageOperationPolicy.matchesConfirmedBatch(emptyList(), emptyList()))
+        assertFalse(PackageOperationPolicy.matchesConfirmedBatch(listOf("a", "a"), listOf("a")))
+        assertFalse(PackageOperationPolicy.matchesConfirmedBatch(listOf("a"), listOf("a", "a")))
+    }
+
+    @Test
     fun batchFailureRequiresRollbackOnlyAfterAtLeastOneAppliedChange() {
         assertFalse(PackageOperationPolicy.shouldRollbackBatch(0, true))
         assertFalse(PackageOperationPolicy.shouldRollbackBatch(3, false))
