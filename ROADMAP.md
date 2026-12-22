@@ -4,16 +4,17 @@
 
 ## Текущее состояние
 
-- Main: c670dbce78531f31061996b5a8fb42367cc041b7 (PR #129 merged).
+- Main: 257e96c345738dc3a43732485f62315e0794f842 (PR #130 documentation reconciliation merged).
 - Последний стабильный Release: [v0.9.27](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27), versionName 0.9.27, versionCode 39, stable, четыре assets.
 - APK: com.rftv.launcher, minSdk 24, targetSdk 28, compileSdk 35, ABI-independent, 12,310,554 bytes; SHA-256 51cb5e43e23bf9e50367598e50f14520f021973efc9c6ccad3f14d7b1a1d613f.
 - Permanent signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
 - Main Android CI [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) — SUCCESS. Publisher [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) — SUCCESS; v0.9.27 опубликован.
 - PR #129 merged в main. Включены PR #126 (RAM refresh/focus), #127 (screensaver dismissal и LOW-confidence package guard), #128 (snapshot/journal integrity gates).
 - Физическая установка и приёмка v0.9.27 на Sber SDX-50U4123B не подтверждены. Не считать UI/DPAD/OTA/ADB поведение физически проверенным.
-- PR #15 открыт, не объединён. Текущий PR #130 содержит синхронизацию документации и проходит CI: https://github.com/gonscharovd/rftv-launcher/pull/130. Его ветка docs/project-memory-system отстаёт от main на 237 commits и содержит 55 уникальных commits; прямое слияние небезопасно. Полезные правила и решения переработаны в актуальных docs в отдельной ветке синхронизации.
+- PR #15 закрыт без merge как superseded PR #130. Его ветка сохранена до проверки и очистки refs.
+- PR #130 merged в main; Android CI на его head завершился SUCCESS.
 - automation/update-tv-profiles содержит один commit e98475c5c8a313f3300982560d00efc7237a051a поверх main и обновляет только reference catalogue. Автоматический PR не создан: run [50842943807](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943807) завершился ошибкой GitHub Actions policy «not permitted to create or approve pull requests». Импорт и тесты прошли; изменение не объединено.
-- Инвентаризация обнаружила 136 branch refs (включая текущую audit branch). Ветки не удалялись: возраст или имя не доказывают безопасность удаления. PR #15 и automation branch сохранены.
+- Предыдущая инвентаризация обнаружила 136 branch refs. Массовое удаление не выполнять: каждый ref классифицировать по открытым PR, уникальным commits, merged/superseded истории и возможности восстановления.
 
 ## Закрытые без merge, но superseded PR
 
@@ -48,14 +49,16 @@ These branch refs may still appear ahead in GitHub compare because merge commits
 
 ## Активные задачи
 
+Продуктовый объём зафиксирован 2026-12-22. Новые пользовательские функции заморожены. Дальнейшие задачи — завершение и упрощение уже существующего продукта.
+
 | Приоритет | Задача | Статус | Следующий шаг |
 |---|---|---|---|
-| P0 | Физическая приёмка v0.9.27 на Sber SDX-50U4123B | BLOCKED / DEVICE_TESTED не подтверждён | Владелец устанавливает stable Release через OTA и проходит DEVICE_TESTING.md. |
-| P1 | Разблокировать автоматическое создание PR для CleanYourTV reference catalogue | BLOCKED | Включить repository setting «Allow GitHub Actions to create and approve pull requests» либо настроить ограниченный PAT/App token; затем повторно проверить workflow. |
-| P1 | Разобрать PR #15 | IN_PROGRESS | Перенести только полезные положения; не сливать отставшую ветку. После проверки нового PR принять отдельное решение о закрытии устаревшего PR #15. |
-| P1 | Расширить автоматизированную UI/DPAD проверку | PLANNED | Определить безопасный instrumentation harness; текущий CI не содержит Android instrumentation/screenshot/DPAD traversal tests. |
-| P1 | Измерить производительность на целевом ТВ | PLANNED | Зафиксировать cold launch, heap/native memory, blur latency, frame pacing и DPAD response после физической установки. |
-| P2 | Постепенно уменьшать связанность MainActivity | DEFERRED | Точечное извлечение при изменении стабильных областей; не выполнять wholesale rewrite. |
+| P0 | Инвентаризация механизмов, зависимостей и разрешений | IN_PROGRESS | Найти неиспользуемые/дублирующие пути; начать с Shizuku, Local ADB, AIDL, legacy service, Manifest и Gradle. Удалять только после доказательства отсутствия активного сценария. |
+| P0 | Очистка Git refs и PR | IN_PROGRESS | PR #15 закрыт без merge. Сопоставить оставшиеся ветки с PR и main; закрыть устаревшие PR, удалить только доказанно ненужные ветки. |
+| P1 | Стабильность базового Launcher | ACTIVE | Устранять дефекты Home, Dock, каталога, Control Center, Settings, заставки, OTA и сетевых pipeline без расширения продуктового объёма. |
+| P1 | Снизить связанность MainActivity | DEFERRED | Точечное извлечение при необходимости; без полного переписывания. |
+| P1 | Минимальная автоматизация ключевых пользовательских сценариев | PLANNED | Добавлять точечные тесты на регрессии навигации/состояния и доступные UI paths без чрезмерной тестовой инфраструктуры. |
+| P2 | TV Manager как дополнительный сервис | DEFERRED | Сохранять safe-by-default; очистка только при подтверждённом доступе и безопасном профиле, иначе диагностика. |
 
 ## Правила прохождения задач
 
