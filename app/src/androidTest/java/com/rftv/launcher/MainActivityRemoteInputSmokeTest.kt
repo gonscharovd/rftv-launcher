@@ -326,10 +326,11 @@ class MainActivityRemoteInputSmokeTest {
                 packageManager.getLeanbackLaunchIntentForPackage(packageName) != null ||
                     packageManager.getLaunchIntentForPackage(packageName) != null
             }
+            .sorted()
             .take(7)
             .toList()
-        check(favorites.isNotEmpty()) {
-            "The API 28 TV emulator must provide at least one launchable app for Dock tests"
+        check(favorites.size == 7) {
+            "The API 28 TV emulator must provide at least seven launchable apps for deterministic Dock and catalog coverage; found ${favorites.size}"
         }
         context.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
             .edit()
