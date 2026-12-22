@@ -61,13 +61,33 @@ class MainActivityRemoteInputSmokeTest {
                 }
             }
             assertTrue("Catalog focus must be a real app tile", catalogFocus.tag is String)
-            val nextCatalogTile = waitUntil("the catalog grid must expose a horizontal DPAD neighbour") {
-                focusSearch(catalogFocus, View.FOCUS_RIGHT)?.takeIf { it !== catalogFocus }
-            }
+            val grid = catalogFocus.parent as? android.widget.GridLayout
+            assertNotNull("Catalog app tiles must be direct children of the app grid", grid)
+            val appGrid = grid!!
+            val nextCatalogTile = appGrid.getChildAt(appGrid.indexOfChild(catalogFocus) + 1)
+            assertNotNull("The first catalog row must contain a horizontal neighbour", nextCatalogTile)
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             assertSame("RIGHT must move to the adjacent catalog app", nextCatalogTile, focusedView(decor))
             press(KeyEvent.KEYCODE_DPAD_LEFT)
             assertSame("LEFT must return to the original catalog app", catalogFocus, focusedView(decor))
+
+            val nextRowTile = appGrid.getChildAt(appGrid.indexOfChild(catalogFocus) + appGrid.columnCount)
+            assertNotNull("The catalog must contain a tile in the next row", nextRowTile)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertSame("DOWN must move to the corresponding tile in the next catalog row", nextRowTile, focusedView(decor))
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            assertSame("UP must return to the original catalog row", catalogFocus, focusedView(decor))
+
+            val rightBoundaryTile = appGrid.getChildAt(minOf(appGrid.columnCount - 1, appGrid.childCount - 1))
+            focus(rightBoundaryTile)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertSame("RIGHT at the catalog row boundary must not wrap or escape", rightBoundaryTile, focusedView(decor))
+
+            val bottomBoundaryTile = appGrid.getChildAt(appGrid.childCount - 1)
+            focus(bottomBoundaryTile)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertSame("DOWN at the catalog grid boundary must not escape to another surface", bottomBoundaryTile, focusedView(decor))
+            focus(catalogFocus)
 
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from the catalog must restore the All apps Dock tile") {
