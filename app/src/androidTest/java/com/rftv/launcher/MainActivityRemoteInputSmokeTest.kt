@@ -34,8 +34,17 @@ class MainActivityRemoteInputSmokeTest {
             val (allApps, firstDockFavorite) = waitForDockFavorite(decor)
             val expectedInitialDockFocus = firstDockFavorite
             assertNotNull("The Dock must contain its first favorite tile", expectedInitialDockFocus)
-            val actualInitialDockFocus = waitUntil("MainActivity must initially focus the first favorite Dock tile") {
-                focusedView(decor)?.takeIf { it === expectedInitialDockFocus }
+            val actualInitialDockFocus = try {
+                waitUntil("MainActivity must initially focus the first favorite Dock tile") {
+                    focusedView(decor)?.takeIf { it === expectedInitialDockFocus }
+                }
+            } catch (failure: AssertionError) {
+                val actual = focusedView(decor)
+                throw AssertionError(
+                    "Initial Dock focus mismatch: expected=${describeView(expectedInitialDockFocus)}, " +
+                        "actual=${describeView(actual)}",
+                    failure
+                )
             }
             assertSame("Initial focus must land on the first favorite Dock tile", expectedInitialDockFocus, actualInitialDockFocus)
             press(KeyEvent.KEYCODE_DPAD_LEFT)
@@ -197,9 +206,13 @@ class MainActivityRemoteInputSmokeTest {
             }
 
             val device = UiDevice.getInstance(instrumentation)
+            val cancelVisible = device.wait(
+                Until.hasObject(By.text(Pattern.compile("(?i)cancel|отмена"))),
+                WAIT_TIMEOUT_MS
+            )
             assertTrue(
-                "The Dock actions dialog must expose its Cancel button",
-                device.wait(Until.hasObject(By.text(Pattern.compile("(?i)отмена"))), WAIT_TIMEOUT_MS)
+                "The Dock actions dialog must expose its Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
+                cancelVisible
             )
             val cancelButton = device.findObject(By.text(Pattern.compile("(?i)отмена")) )
             var attempts = 0
@@ -409,6 +422,17 @@ class MainActivityRemoteInputSmokeTest {
         instrumentation.runOnMainSync { result.set(root.findFocus()) }
         return result.get()
     }
+
+    private fun describeView(view: View?): String = view?.let {
+        "${it.javaClass.simpleName}(tag=${it.tag}, description=${it.contentDescription}, " +
+            "shown=${it.isShown}, focusable=${it.isFocusable})"
+    } ?: "null"
+
+    private fun dumpWindowHierarchy(device: UiDevice): String = runCatching {
+        val file = java.io.File(instrumentation.targetContext.cacheDir, "rftv-dialog-hierarchy.xml")
+        device.dumpWindowHierarchy(file)
+        file.readText().take(8_000)
+    }.getOrElse { "<hierarchy dump failed: ${it.message}>" }
 
     private fun focusSearch(view: View, direction: Int): View? {
         val result = AtomicReference<View?>()
