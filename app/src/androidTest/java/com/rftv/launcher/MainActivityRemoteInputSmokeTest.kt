@@ -78,7 +78,7 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue("Focus must remain inside Control Center", isDescendantOf(secondFocus!!, overlay))
 
                 press(KeyEvent.KEYCODE_BACK)
-                waitUntil("Back must restore focus to the exact Control Center trigger") {
+                waitUntilTrue("Back must restore focus to the exact Control Center trigger") {
                     trigger.hasFocus() && findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } == null
                 }
                 assertSame(trigger, focusedView(decor))
