@@ -206,21 +206,24 @@ class MainActivityRemoteInputSmokeTest {
             }
 
             val device = UiDevice.getInstance(instrumentation)
-            val cancelVisible = device.wait(
-                Until.hasObject(By.text(Pattern.compile("(?i)cancel|отмена"))),
-                WAIT_TIMEOUT_MS
-            )
+            val cancelSelector = By.text(Pattern.compile("(?i)cancel|отмена"))
+            val cancelVisible = device.wait(Until.hasObject(cancelSelector), WAIT_TIMEOUT_MS)
             assertTrue(
                 "The Dock actions dialog must expose its Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
                 cancelVisible
             )
-            val cancelButton = device.findObject(By.text(Pattern.compile("(?i)отмена")) )
+            val focusedCancelSelector = By.focused(true).text(Pattern.compile("(?i)cancel|отмена"))
+            var cancelFocused = device.wait(Until.hasObject(focusedCancelSelector), 250L)
             var attempts = 0
-            while (!cancelButton.isFocused && attempts < 5) {
+            while (!cancelFocused && attempts < 5) {
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
+                cancelFocused = device.wait(Until.hasObject(focusedCancelSelector), 250L)
                 attempts++
             }
-            assertTrue("DPAD navigation must reach the dialog Cancel button", cancelButton.isFocused)
+            assertTrue(
+                "DPAD navigation must reach the dialog Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
+                cancelFocused
+            )
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntilTrue("OK must dismiss the dialog and restore the original Dock focus") {
                 activity.hasWindowFocus() && focusedView(decor) === dockTile
@@ -296,6 +299,9 @@ class MainActivityRemoteInputSmokeTest {
             activity = launchedActivity
             instrumentation.waitForIdleSync()
             assertTrue("MainActivity must remain active after launch", !launchedActivity.isFinishing)
+            waitUntilTrue("MainActivity must acquire window focus before remote input") {
+                launchedActivity.hasWindowFocus()
+            }
             block(launchedActivity)
         } finally {
             activity?.let { launched ->
