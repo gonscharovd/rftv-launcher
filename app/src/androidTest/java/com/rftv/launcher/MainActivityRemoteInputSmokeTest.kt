@@ -168,6 +168,7 @@ class MainActivityRemoteInputSmokeTest {
     fun screensaverLaunchesAndDismissesOnOrdinaryRemoteInput() {
         withMainActivity { activity ->
             val monitor = instrumentation.addMonitor(ScreensaverActivity::class.java.name, null, false)
+            var screensaver: ScreensaverActivity? = null
             try {
                 val decor = activity.window.decorView
                 val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
@@ -181,7 +182,7 @@ class MainActivityRemoteInputSmokeTest {
                 focus(screensaverTile)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
 
-                val screensaver = instrumentation.waitForMonitorWithTimeout(monitor, WAIT_TIMEOUT_MS)
+                screensaver = instrumentation.waitForMonitorWithTimeout(monitor, WAIT_TIMEOUT_MS)
                     as? ScreensaverActivity
                 assertNotNull("Selecting Screensaver must launch ScreensaverActivity", screensaver)
                 waitUntilTrue("ScreensaverActivity must receive window focus before remote input") {
@@ -196,6 +197,7 @@ class MainActivityRemoteInputSmokeTest {
                     activity.hasWindowFocus()
                 }
             } finally {
+                instrumentation.runOnMainSync { screensaver?.finish() }
                 instrumentation.removeMonitor(monitor)
             }
         }
