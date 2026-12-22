@@ -1855,6 +1855,21 @@ class MainActivity : Activity() {
                 dialog.dismiss()
             }, LinearLayout.LayoutParams(-1, dp(48)))
         }
+        // The OEM dialog window may not provide a usable default focus search for
+        // custom TextViews. Give every action a stable directional neighbour.
+        val actionViews = (0 until dialogContent.childCount).map { dialogContent.getChildAt(it) }
+        actionViews.forEach { action ->
+            action.id = View.generateViewId()
+            action.isFocusable = true
+            action.isFocusableInTouchMode = true
+            action.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        actionViews.forEachIndexed { index, action ->
+            action.nextFocusUpId = actionViews[(index - 1).coerceAtLeast(0)].id
+            action.nextFocusDownId = actionViews[(index + 1).coerceAtMost(actionViews.lastIndex)].id
+            action.nextFocusLeftId = action.id
+            action.nextFocusRightId = action.id
+        }
         dialog.setView(dialogContent)
         dialog.setOnKeyListener { _, keyCode, event ->
             when {
@@ -1864,11 +1879,27 @@ class MainActivity : Activity() {
                     if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) dialog.dismiss()
                     true
                 }
+                keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        val index = actionViews.indexOf(dialog.currentFocus)
+                        val next = if (index < 0) 0 else
+                            (index + if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
+                                .coerceIn(0, actionViews.lastIndex)
+                        actionViews[next].requestFocus()
+                    }
+                    true
+                }
+                keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> true
                 else -> false
             }
         }
         dialog.setOnShowListener {
-            dialogContent.getChildAt(0)?.requestFocus()
+            actionViews.first().requestFocus()
+            dialogContent.post {
+                if (dialog.isShowing && dialog.currentFocus !in actionViews) {
+                    actionViews.first().requestFocus()
+                }
+            }
         }
         dialog.setOnDismissListener {
             if (page == "home" && returnToDock) {
