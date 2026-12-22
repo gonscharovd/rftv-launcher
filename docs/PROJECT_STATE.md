@@ -3,8 +3,8 @@
 **Срез:** 2026-12-23 (рабочий проход Road to 1.0)  
 **Репозиторий:** https://github.com/gonscharovd/rftv-launcher  
 **Основная ветка:** `main`  
-**Main HEAD на момент актуализации:** `e2add2f542a32dc290a2af9eb560b308aa40869e`  
-**Последнее изменение main:** #143 — wallpaper blur и Dock crop; #140/#141 объединены ранее. Новая версия пока не опубликована.  
+**Main HEAD на момент актуализации:** `54bdf4795c62a10ea65bf63aae6435c0bc37fc3f`  
+**Последнее изменение main:** #144 — повторная верификация APK перед установкой/permission resume; #142, #145, #146 также объединены. Стабильный релиз пока v0.9.28.  
 **Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — одна из тестовых сред, не универсальная основа.
 
 > Этот документ — текущая сводка. Статусы CI, PR и Releases сверяются с GitHub; наличие кода или JVM-теста не означает физическую приёмку на устройстве.
@@ -126,7 +126,7 @@
 
 ### C. Обнаружено и требует исправления
 
-- Home clock находится в верхней части экрана, тогда как согласованная концепция требует крупные часы по центру пейзажного фона.
+- Home clock оставляем крупным в верхней левой части фотографического фона: владелец подтвердил 2026-12-23 01:49 (UTC+05). Центрирование отклонено; проверить геометрию, читаемость и отсутствие наложений.
 - Автоматическая смена day/night theme должна обновлять все поверхности и иконки без перезапуска Home.
 - Dock glass backdrop: #143 интегрирован, визуальная проверка day/night и смены фотографий на ТВ ещё обязательна.
 - Ошибка загрузки wallpaper блокирует повторную попытку на весь процесс; нужна ограниченная retry/backoff policy, не бесконечные запросы.
@@ -175,5 +175,23 @@ Scope freeze: stabilize existing functionality; no new user-facing features. Rec
 - P1: RftvDreamService loads dashboard data before wallpaper preparation; decouple local wallpaper from network latency. Test session rejection lifecycle and stale results in both screensavers.
 - P0 safety: TV Manager remains read-only on unverified Sber firmware; no automatic system package disabling. Verify snapshot/journal integrity, exact-state rollback and ADB availability; donor catalogue is reference only.
 - P2: inspect multicast/fine location permissions and transitive dependencies before removal; assess reproducible wallpaper assets with licensing and hashes. R8 is optional after stability, not a release prerequisite. Replace navigation keyed by localized panel title with stable identity when safe. Measure focus traversal before optimization.
-- Reconcile existing product docs with owner requirements (centered clock, outline-only focus, unified news, wallpaper selection, Dock reorder only in Dock). Do not silently adopt contradictory mockups. Historical branches are not runtime bloat; no deletion without review and authorization.
+- Reconcile existing product docs with owner requirements (large top-left clock (owner confirmed 01:49), outline-only focus, unified news, wallpaper selection, Dock reorder only in Dock). Do not silently adopt contradictory mockups. Historical branches are not runtime bloat; no deletion without review and authorization.
 - Release gate: regression/integration CI, independently verified signed APK package/version/ABI/size/SHA-256/certificate, stable OTA, then owner physical acceptance. No physical acceptance claimed. Full resource/workflow inventory remains incomplete.
+
+
+## Актуальный инженерный checkpoint — 2026-12-23 01:54 (UTC+05)
+
+Этот раздел имеет приоритет над более ранними сведениями в данном файле. Перепроверять live GitHub перед каждым циклом.
+
+**Решения владельца:** крупные часы остаются в верхней левой части. В TV Manager четыре раздела: «Данные о ТВ», «Настройки менеджера», «Автоматическая очистка», «Ручная очистка» (#140). Приоритет у новых подтверждённых решений; при явном противоречии в продуктовых требованиях уточнять у владельца. Технические изменения в пределах утверждённого продукта автономны; разрешены ветки, коммиты, PR, тесты, merge проверенных PR и публикация проверенного stable OTA. Не удалять историю, ветки, релизы или данные, не заменять постоянный signing key. Физическая приёмка отдельно.
+
+**Live main:** `54bdf4795c62a10ea65bf63aae6435c0bc37fc3f`. PR #142, #144, #145, #146 merged. Main CI 51162101277: source и signed Release verification SUCCESS, API 28 instrumentation FAILED на «The dialog must initially focus Move». Stable v0.9.28 / versionCode 40 остаётся последним известным релизом, новый релиз не опубликован.
+
+| PR | Head/CI | Следующий шаг |
+|---|---|---|
+| #149 | `830c95fe873dffe363c77ca13e07c13655aa8f99`; source+API28 CI 51164678899 SUCCESS, повтор API28 запущен | Проверить повтор, diff и актуальный main, затем merge и интеграционный CI. Исправление initial focus — кандидат, не считать intermittent defect закрытым до проверки. |
+| #150 | `54df60c1119a12204b521b03bb843be5b6a92a3d`; CI 51165629628 SUCCESS | Dream local wallpaper независим от сети, generation gates, rejected manual session guard и regression test. Проверить diff, синхронизировать с main после #149, CI/merge. |
+| #148 | `59b9f389a3d4b6bc15c89d5291f1b1e9bcc68cb6`; CI 51162175692 SUCCESS | Синхронизировать с main, проверить точный diff/CI перед merge. |
+| #147 | docs-only Product Audit 360, ранее падал на том же Dock тесте | Сверить текущий checkpoint, повторить CI на исправленном main. |
+
+**Незакрытые задачи:** ограниченный retry/backoff обоев без изменения выбранного пользователем фото; автоматическая смена темы и синхронизация стеклянных поверхностей; регрессии навигации и заставки; проверка безопасных capability fallback TV Manager; инвентаризация ресурсов, разрешений, фоновых задач и зависимостей. Не переписывать MainActivity целиком. После закрытия существенных дефектов — полный CI main, versionCode↑, независимая проверка APK и существующей подписи, stable Release/OTA, checklist физической приёмки. Не утверждать 1.0 до реального теста владельца.
