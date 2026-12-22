@@ -4914,12 +4914,13 @@ class MainActivity : Activity() {
                         .filter { it.packageName != packageName }
                     val loadedRows = apps.map { app ->
                         val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
-                        val preview = tvManagerController.preview(
-                            app.packageName,
-                            PackageOperationPolicy.Mode.MANUAL,
-                            hasActiveSnapshot = false,
-                            storeIntegrityVerified = storeIntegrityVerified
-                        )
+                        val preview = if (storeIntegrityVerified) {
+                            tvManagerController.previewWithVerifiedStore(
+                                app.packageName,
+                                PackageOperationPolicy.Mode.MANUAL,
+                                hasActiveSnapshot = false
+                            )
+                        } else null
                         val protected = preview?.isProtected != false
                         val (riskLabel, riskColor) = when {
                             PackageAnalysisPolicy.isProtectedPackage(app.packageName) ->
@@ -5611,11 +5612,10 @@ class MainActivity : Activity() {
                         .filter { it.packageName != packageName }
                     val loadedRows = loadedApps.map { app ->
                         val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
-                        val preview = tvManagerController.preview(
+                        val preview = tvManagerController.previewWithVerifiedStore(
                             app.packageName,
                             PackageOperationPolicy.Mode.MANUAL,
-                            hasActiveSnapshot = app.packageName in snapshots,
-                            storeIntegrityVerified = true
+                            hasActiveSnapshot = app.packageName in snapshots
                         )
                         val setting = preview?.enabledSetting ?: try {
                             packageManager.getApplicationEnabledSetting(app.packageName)
