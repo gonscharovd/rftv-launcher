@@ -1031,8 +1031,11 @@ class MainActivity : Activity() {
             android.util.Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
             if (!appCatalogLoaded) {
                 appCatalogLoaded = true
-                if (page == "home" && ::dockContent.isInitialized &&
-                    (currentFocus == null || !userInteractedBeforeAppCatalogLoad)
+                if (AppCatalogPolicy.shouldFocusInitialDock(
+                        wasHome = page == "home",
+                        previousInventoryEmpty = true,
+                        userInteractedBeforeLoad = userInteractedBeforeAppCatalogLoad
+                    ) && ::dockContent.isInitialized
                 ) {
                     dockContent.post { focusFirstApp() }
                 }
