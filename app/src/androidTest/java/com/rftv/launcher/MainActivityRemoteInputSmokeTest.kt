@@ -113,9 +113,9 @@ class MainActivityRemoteInputSmokeTest {
             val decor = activity.window.decorView
             val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
 
-            repeat(2) {
+            repeat(2) { iteration ->
                 focus(trigger)
-                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                press(if (iteration == 0) KeyEvent.KEYCODE_DPAD_CENTER else KeyEvent.KEYCODE_ENTER)
 
                 val overlay = waitForView(decor, CONTROL_CENTER_TAG)
                 val firstFocus = waitUntil("Control Center must acquire focus inside its overlay") {
