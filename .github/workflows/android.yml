@@ -225,7 +225,9 @@ jobs:
 
   remote-ui-instrumentation:
     name: Android TV remote input instrumentation (API 28)
-    runs-on: ubuntu-latest
+    # Pin the known-stable hosted image with KVM support; ubuntu-26.04 currently
+    # falls back to unusably slow TCG and leaves the API 28 AVD ADB-offline.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     # GitHub-hosted runners may not expose KVM. Android Emulator 37 requires
     # explicit opt-in to TCG when hardware acceleration is unavailable.
