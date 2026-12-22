@@ -68,9 +68,12 @@ class ScreensaverActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // A rejected session calls finish() in onCreate, before building the view.
+        // Android may still deliver onResume; never start workers or touch that view.
+        if (!sessionAcquired || isFinishing || !::dashboardView.isInitialized) return
         alive = true
         tick.run()
-        if (!::dashboardView.isInitialized || (dashboardView.wallpaper.drawable == null && wallpaperFuture?.isDone != false && pendingWallpaperBitmaps.size() == 0)) loadCurrentWallpaper()
+        if (dashboardView.wallpaper.drawable == null && wallpaperFuture?.isDone != false && pendingWallpaperBitmaps.size() == 0) loadCurrentWallpaper()
         loadDashboard(force = true)
         handler.removeCallbacks(refreshDashboard)
         handler.postDelayed(refreshDashboard, 15 * 60_000L)

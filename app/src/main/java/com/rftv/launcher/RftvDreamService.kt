@@ -21,10 +21,14 @@ import java.util.concurrent.Future
  */
 class RftvDreamService : DreamService() {
     private val handler = Handler(Looper.getMainLooper())
-    private val executor = Executors.newSingleThreadExecutor()
+    private val dashboardExecutor = Executors.newSingleThreadExecutor()
+    private val wallpaperExecutor = Executors.newSingleThreadExecutor()
+    private val dashboardRequestGeneration = RequestGeneration()
+    private val wallpaperRequestGeneration = RequestGeneration()
     private val pendingWallpaperLock = Any()
     private val pendingWallpaperBitmaps = PendingResourceRegistry<Bitmap>()
-    private var refreshFuture: Future<*>? = null
+    private var dashboardFuture: Future<*>? = null
+    private var wallpaperFuture: Future<*>? = null
     private var dashboardView: ScreensaverDashboardView? = null
     private var lastHourKey = -1L
     private var lastDashboardRefreshAt = 0L
@@ -79,9 +83,13 @@ class RftvDreamService : DreamService() {
 
     override fun onDreamingStopped() {
         dreaming = false
+        dashboardRequestGeneration.invalidate()
+        wallpaperRequestGeneration.invalidate()
         handler.removeCallbacksAndMessages(null)
-        refreshFuture?.cancel(true)
-        refreshFuture = null
+        dashboardFuture?.cancel(true)
+        dashboardFuture = null
+        wallpaperFuture?.cancel(true)
+        wallpaperFuture = null
         drainPendingWallpaperBitmaps()
         releaseScreenResources()
         if (sessionAcquired) ScreensaverSession.release()
@@ -91,12 +99,17 @@ class RftvDreamService : DreamService() {
 
     override fun onDestroy() {
         dreaming = false
+        dashboardRequestGeneration.invalidate()
+        wallpaperRequestGeneration.invalidate()
         handler.removeCallbacksAndMessages(null)
-        refreshFuture?.cancel(true)
-        refreshFuture = null
+        dashboardFuture?.cancel(true)
+        dashboardFuture = null
+        wallpaperFuture?.cancel(true)
+        wallpaperFuture = null
         drainPendingWallpaperBitmaps()
         releaseScreenResources()
-        executor.shutdownNow()
+        dashboardExecutor.shutdownNow()
+        wallpaperExecutor.shutdownNow()
         if (sessionAcquired) ScreensaverSession.release()
         sessionAcquired = false
         super.onDestroy()
@@ -159,70 +172,86 @@ class RftvDreamService : DreamService() {
     }
 
     private fun refreshOnlineContent(refreshWallpaper: Boolean, forceDashboard: Boolean = false) {
-        // Show the last successful values immediately, then refresh stale sources.
+        // The local wallpaper must never wait for the weather/news/rates network path.
+        // Each stream has its own lifecycle generation and can complete independently.
+        if (refreshWallpaper) refreshLocalWallpaper()
         renderDashboard(ScreensaverDashboardRepository.readCached(this))
-        refreshFuture?.cancel(true)
-        refreshFuture = executor.submit {
-            val dashboard = ScreensaverDashboardRepository.load(applicationContext, force = forceDashboard)
-            if (!dreaming || Thread.currentThread().isInterrupted) return@submit
-            val imageFile = if (refreshWallpaper) activeHomeWallpaperFile() else null
-            val blurred = imageFile?.let { file ->
-                val source = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
+        if (!forceDashboard) return
+        dashboardFuture?.cancel(true)
+        val generation = dashboardRequestGeneration.next()
+        dashboardFuture = dashboardExecutor.submit {
+            try {
+                val dashboard = ScreensaverDashboardRepository.load(applicationContext, force = true)
+                if (Thread.currentThread().isInterrupted || !dashboardRequestGeneration.isCurrent(generation)) return@submit
+                handler.post {
+                    if (dreaming && dashboardRequestGeneration.isCurrent(generation)) renderDashboard(dashboard)
+                }
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (error: Exception) {
+                android.util.Log.w("RFTVDream", "Dashboard refresh failed", error)
+            }
+        }
+    }
+
+    private fun refreshLocalWallpaper() {
+        wallpaperFuture?.cancel(true)
+        val generation = wallpaperRequestGeneration.next()
+        wallpaperFuture = wallpaperExecutor.submit {
+            val file = activeHomeWallpaperFile() ?: return@submit
+            val source = try {
+                BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
                     inPreferredConfig = Bitmap.Config.RGB_565
                     inSampleSize = 2
                 })
-                source?.let {
-                    val result = try {
-                        GlassBackdrop.createBlurredSnapshot(it, 480, 270, radius = 10, passes = 3)
-                    } catch (error: Exception) {
-                        android.util.Log.w("RFTVDream", "Wallpaper blur failed", error)
-                        null
-                    }
-                    it.recycle()
-                    result
-                }
+            } catch (error: Exception) {
+                android.util.Log.w("RFTVDream", "Wallpaper decode failed", error)
+                null
+            } ?: return@submit
+            val blurred = try {
+                GlassBackdrop.createBlurredSnapshot(source, 480, 270, radius = 10, passes = 3)
+            } catch (error: Exception) {
+                android.util.Log.w("RFTVDream", "Wallpaper blur failed", error)
+                null
+            } finally {
+                source.recycle()
+            } ?: return@submit
+            if (Thread.currentThread().isInterrupted || !wallpaperRequestGeneration.isCurrent(generation)) {
+                if (!blurred.isRecycled) blurred.recycle()
+                return@submit
             }
-            postRefreshResult(blurred, dashboard)
+            postWallpaperResult(blurred, generation)
         }
     }
 
     /**
      * Tracks a decoded image until its main-thread delivery either transfers ownership
      * to the ImageView or the dream stops and drains undelivered resources.
+     * Generation checks prevent a stopped dream's worker from updating a later session.
      */
-    private fun postRefreshResult(
-        bitmap: Bitmap?,
-        dashboard: ScreensaverDashboardRepository.Snapshot
-    ) {
+    private fun postWallpaperResult(bitmap: Bitmap, generation: Int) {
         synchronized(pendingWallpaperLock) {
-            if (!dreaming) {
-                bitmap?.takeIf { !it.isRecycled }?.recycle()
+            if (!dreaming || !wallpaperRequestGeneration.isCurrent(generation)) {
+                if (!bitmap.isRecycled) bitmap.recycle()
                 return
             }
-            val resources = listOfNotNull(bitmap)
-            // A failed registration means another delivery already owns this identity.
-            // Leave it to that owner rather than recycling a resource it may still use.
-            if (resources.isNotEmpty() && !pendingWallpaperBitmaps.registerAll(resources)) return
+            val resources = listOf(bitmap)
+            if (!pendingWallpaperBitmaps.registerAll(resources)) return
             val posted = handler.post {
-                val ownsBitmap = resources.isEmpty() || synchronized(pendingWallpaperLock) {
+                val ownsBitmap = synchronized(pendingWallpaperLock) {
                     pendingWallpaperBitmaps.takeAll(resources)
                 }
                 if (!ownsBitmap) return@post
-                if (!dreaming) {
-                    resources.forEach { if (!it.isRecycled) it.recycle() }
+                val view = dashboardView
+                if (!dreaming || !wallpaperRequestGeneration.isCurrent(generation) || view == null) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
                     return@post
                 }
-                if (bitmap != null) {
-                    // Replacing the drawable drops View ownership of the old bitmap.
-                    // Do not recycle it here: the renderer may still be using its last frame.
-                    dashboardView?.wallpaper?.setImageBitmap(bitmap)
-                }
-                renderDashboard(dashboard)
+                // The old drawable may still be in the renderer; let View ownership end naturally.
+                view.wallpaper.setImageBitmap(bitmap)
             }
-            if (!posted && resources.isNotEmpty() &&
-                pendingWallpaperBitmaps.takeAll(resources)
-            ) {
-                resources.forEach { if (!it.isRecycled) it.recycle() }
+            if (!posted && pendingWallpaperBitmaps.takeAll(resources) && !bitmap.isRecycled) {
+                bitmap.recycle()
             }
         }
     }
