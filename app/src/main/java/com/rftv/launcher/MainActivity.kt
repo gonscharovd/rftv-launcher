@@ -6486,6 +6486,7 @@ class MainActivity : Activity() {
 
     private fun homeGlassActionButton(label: String, action: () -> Unit): TextView {
         val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
+        var confirmLongPressConsumed = false
         return TextView(this).apply {
             text = label
             textSize = sp(21f)
@@ -6499,7 +6500,38 @@ class MainActivity : Activity() {
             isClickable = true
             setPadding(0, 0, 0, 0)
             setOnClickListener { action() }
+            setOnKeyListener { view, keyCode, event ->
+                if (keyCode != KeyEvent.KEYCODE_DPAD_CENTER && keyCode != KeyEvent.KEYCODE_ENTER) {
+                    return@setOnKeyListener false
+                }
+                when (event.action) {
+                    KeyEvent.ACTION_DOWN -> {
+                        if (event.isLongPress || event.repeatCount > 0) {
+                            confirmLongPressConsumed = true
+                        } else {
+                            view.isPressed = true
+                        }
+                        true
+                    }
+                    KeyEvent.ACTION_UP -> {
+                        val shouldClick = view.isPressed && !confirmLongPressConsumed
+                        view.isPressed = false
+                        confirmLongPressConsumed = false
+                        if (shouldClick) view.performClick()
+                        true
+                    }
+                    else -> {
+                        view.isPressed = false
+                        confirmLongPressConsumed = false
+                        true
+                    }
+                }
+            }
             setOnFocusChangeListener { view, focused ->
+                if (!focused) {
+                    view.isPressed = false
+                    confirmLongPressConsumed = false
+                }
                 val state = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
                 view.background = RftvDesignSystem.homeActionSurface(
                     this@MainActivity, focused, isDarkTheme()
