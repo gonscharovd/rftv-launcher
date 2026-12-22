@@ -231,6 +231,8 @@ class MainActivity : Activity() {
     private val installedApps = mutableListOf<TvApp>()
     // Do not focus the temporary All Apps-only Dock before the async package inventory arrives.
     private var appCatalogLoaded = false
+    private var userInteractedBeforeAppCatalogLoad = false
+    private var dockLongPressKeyCode: Int? = null
     private var controlCenterReturnFocus: View? = null
     private var controlCenterDockPreviousVisibility: Int? = null
     private var controlCenterWallpaperRefreshPending = false
@@ -574,6 +576,7 @@ class MainActivity : Activity() {
 
     override fun onUserInteraction() {
         super.onUserInteraction()
+        if (!appCatalogLoaded) userInteractedBeforeAppCatalogLoad = true
         resetIdleScreensaverTimer()
     }
 
@@ -617,6 +620,26 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val isDockConfirmKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            event.keyCode == KeyEvent.KEYCODE_ENTER
+        if (isDockConfirmKey && dockLongPressKeyCode == event.keyCode) {
+            if (event.action == KeyEvent.ACTION_UP) dockLongPressKeyCode = null
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && isDockConfirmKey &&
+            (event.isLongPress || event.repeatCount > 0) && page == "home" &&
+            ::dockContent.isInitialized
+        ) {
+            val focused = currentFocus
+            if (focused != null && isDescendantOf(focused, dockContent) && focused.isLongClickable &&
+                focused.performLongClick()
+            ) {
+                // The long-press action replaces the normal click. Consume repeats and
+                // the matching key-up so an app is never launched when its dialog opens.
+                dockLongPressKeyCode = event.keyCode
+                return true
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode == KeyEvent.KEYCODE_HOME) {
                 if (dockReorderPackage != null) finishDockReorder(save = false)
@@ -704,6 +727,13 @@ class MainActivity : Activity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        // A dialog takes window focus while the long-press action is visible. Clear
+        // the consumed-key latch when focus returns, even if its key-up went to the dialog.
+        if (hasWindowFocus) dockLongPressKeyCode = null
     }
 
     private fun moveFocusWithin(container: View, direction: Int) {
@@ -919,7 +949,11 @@ class MainActivity : Activity() {
             appDetailsReturnFocusPackage ?: (focusedView?.tag as? String)
         } else focusedView?.tag as? String
         val wasHome = page == "home"
-        val shouldFocusInitialDock = wasHome && previousApps.isEmpty() && focusedView == null
+        // Android may assign default focus to the placeholder All Apps tile before
+        // PackageManager finishes. Prefer the first favorite unless the user already
+        // interacted with Home while the initial inventory was loading.
+        val shouldFocusInitialDock = wasHome && previousApps.isEmpty() &&
+            (focusedView == null || !userInteractedBeforeAppCatalogLoad)
         val focusWasInDock = wasHome && focusedView != null &&
             ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
         val catalogWasVisible = page == "panel" && activePanelTitle == "Каталог приложений"
@@ -990,7 +1024,9 @@ class MainActivity : Activity() {
             android.util.Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
             if (!appCatalogLoaded) {
                 appCatalogLoaded = true
-                if (page == "home" && ::dockContent.isInitialized && currentFocus == null) {
+                if (page == "home" && ::dockContent.isInitialized &&
+                    (currentFocus == null || !userInteractedBeforeAppCatalogLoad)
+                ) {
                     dockContent.post { focusFirstApp() }
                 }
             }
