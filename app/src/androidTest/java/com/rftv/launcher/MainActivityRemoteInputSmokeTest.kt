@@ -105,7 +105,7 @@ class MainActivityRemoteInputSmokeTest {
             val decor = activity.window.decorView
             val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
             focus(trigger)
-            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_ENTER)
 
             val overlay = waitForView(decor, CONTROL_CENTER_TAG)
             val settingsTile = waitUntil("Control Center must expose the launcher Settings tile") {
