@@ -12,7 +12,6 @@
 - Main Android CI [51001848849](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001848849) — SUCCESS; Stable Release Publisher [51002412209](https://github.com/gonscharovd/rftv-launcher/actions/runs/51002412209) — SUCCESS.
 - Физическая приёмка на Android TV не подтверждена.
 
-# Changelog
 
 ## [0.9.27] — 2026-12-21 — stable Release
 
