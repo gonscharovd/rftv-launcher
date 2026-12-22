@@ -11,7 +11,6 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.content.BroadcastReceiver
 import android.content.ComponentName
-import android.content.ServiceConnection
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -36,8 +35,6 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.os.IBinder
-import android.os.RemoteException
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -74,7 +71,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.min
-import rikka.shizuku.Shizuku
 
 /**
  * RFTV Launcher visual prototype.
@@ -127,49 +123,12 @@ class MainActivity : Activity() {
     @Volatile private var tvManagerShellService: ITvManagerShellService? = null
     private val localAdbShellBridge by lazy { LocalAdbShellBridge(this) }
     @Volatile private var tvManagerShellUid: Int = -1
+    @Volatile private var tvManagerAccessMode = PackageOperationPolicy.AccessMode.NONE
     private var tvManagerFocusPackage: String? = null
     private var tvManagerInventoryGeneration: Int = 0
     private var tvManagerAnalysisComplete = false
     private var tvManagerSafePackageCount = 0
     private var tvManagerDisabledPackageCount = 0
-    private val tvManagerShizukuPermissionListener =
-        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == TvManagerShizukuBridge.REQUEST_CODE) {
-                if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                    bindTvManagerShizukuService()
-                } else {
-                    Toast.makeText(this, "Доступ Shizuku не предоставлен", Toast.LENGTH_LONG).show()
-                    refreshTvManagerScreen()
-                }
-            }
-        }
-    private val tvManagerShizukuConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            if (localAdbShellBridge.isConnected()) {
-                tvManagerShellService = localAdbShellBridge.binderService
-                tvManagerShellUid = localAdbShellBridge.connectedUid
-            } else {
-                val remote = ITvManagerShellService.Stub.asInterface(service)
-                tvManagerShellService = remote
-                tvManagerShellUid = try { remote?.uid ?: -1 } catch (_: RemoteException) { -1 }
-                if (tvManagerShellUid != 0 && tvManagerShellUid != 2000) {
-                    tvManagerShellService = null
-                }
-            }
-            handler.post { refreshTvManagerScreen() }
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            if (localAdbShellBridge.isConnected()) {
-                tvManagerShellService = localAdbShellBridge.binderService
-                tvManagerShellUid = localAdbShellBridge.connectedUid
-            } else {
-                tvManagerShellService = null
-                tvManagerShellUid = -1
-            }
-            handler.post { refreshTvManagerScreen() }
-        }
-    }
 
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var activityDestroyed = false
@@ -239,7 +198,8 @@ class MainActivity : Activity() {
         TvManagerPackageController(
             this,
             serviceProvider = { tvManagerShellService },
-            serviceUidProvider = { tvManagerShellUid }
+            serviceUidProvider = { tvManagerShellUid },
+            serviceAccessModeProvider = { tvManagerAccessMode }
         )
     }
     private val packageRefreshTask = Runnable { refreshInstalledAppsAfterPackageChange() }
@@ -408,7 +368,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Shizuku.addRequestPermissionResultListener(tvManagerShizukuPermissionListener)
         prefs = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
         themeMode = prefs.getInt("theme_mode", 2)
         wallpaperLight = prefs.getInt("wallpaper_light", 0)
@@ -554,11 +513,11 @@ class MainActivity : Activity() {
             locationListenerReference = null
         }
         handler.removeCallbacksAndMessages(null)
-        Shizuku.removeRequestPermissionResultListener(tvManagerShizukuPermissionListener)
-        TvManagerShizukuBridge.unbind(this, tvManagerShizukuConnection)
         tvManagerAdbExecutor.shutdownNow()
         localAdbShellBridge.disconnect()
         tvManagerShellService = null
+        tvManagerShellUid = -1
+        tvManagerAccessMode = PackageOperationPolicy.AccessMode.NONE
         if (packageReceiverRegistered) {
             try { unregisterReceiver(packageChangeReceiver) } catch (_: IllegalArgumentException) { }
             packageReceiverRegistered = false
@@ -5105,30 +5064,18 @@ class MainActivity : Activity() {
         if (ready) {
             tvManagerShellService = localAdbShellBridge.binderService
             tvManagerShellUid = localAdbShellBridge.connectedUid
+            tvManagerAccessMode = when (tvManagerShellUid) {
+                0 -> PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT
+                2000 -> PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL
+                else -> PackageOperationPolicy.AccessMode.NONE
+            }
         } else {
             tvManagerShellService = null
             tvManagerShellUid = -1
+            tvManagerAccessMode = PackageOperationPolicy.AccessMode.NONE
         }
         Toast.makeText(this, localAdbShellBridge.status, Toast.LENGTH_LONG).show()
         refreshTvManagerScreen()
-    }
-
-    private fun bindTvManagerShizukuService() {
-        if (!TvManagerShizukuBridge.hasPermission()) {
-            Toast.makeText(this, "Нет разрешения Shizuku", Toast.LENGTH_LONG).show()
-            return
-        }
-        try {
-            if (!TvManagerShizukuBridge.bind(this, tvManagerShizukuConnection)) {
-                Toast.makeText(this, "Привилегированный канал недоступен", Toast.LENGTH_LONG).show()
-            } else {
-                Toast.makeText(this, "Подключение TV Manager запрошено", Toast.LENGTH_SHORT).show()
-            }
-        } catch (error: Exception) {
-            tvManagerShellService = null
-            tvManagerShellUid = -1
-            Toast.makeText(this, "Ошибка подключения Shizuku: ${error.message}", Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun showTvAdb() {

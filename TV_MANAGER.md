@@ -76,7 +76,7 @@ An ordinary Android application runs under its own UID. Enabling Developer optio
 - The bridge exposes only the existing fixed package enabled-state AIDL operation; it does not expose arbitrary shell commands, package uninstall, data clearing or generic scripts.
 - A connected ADB transport is verified by executing a harmless shell probe. A successful socket open alone is not considered a connection.
 - ADB host identity is kept in app-private storage and is not written to SharedPreferences or external storage.
-- Shizuku is no longer a prerequisite in the TV Manager UI. Legacy Shizuku integration code is retained for compatibility but is not required for the local ADB path.
+- Shizuku transport was removed on 2026-12-22 after call-site audit proved the permission request path unreachable. Local ADB is the only built-in privileged provider; the AIDL contract remains because LocalAdbShellBridge implements it.
 - Root is not assumed or requested. The bridge verifies the actual UID with `id -u` and accepts only UID 2000 (ADB shell) or UID 0 (only when the OEM already exposes a root ADB daemon). The observed UID is reported to the controller; it is never hardcoded. Each package operation still requires the existing snapshot, explicit confirmation, policy checks and read-back verification.
 
 The local ADB implementation is provided by Kadb (Apache-2.0), a pure Kotlin/JVM client. The Android dependency uses the platform Conscrypt provider; RFTV does not package ABI-specific `.so` files for ADB.

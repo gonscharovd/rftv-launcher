@@ -10,8 +10,8 @@ internal object PackageOperationPolicy {
     enum class AccessMode {
         NONE,
         DEVICE_OWNER,
-        SHIZUKU_ADB,
-        SHIZUKU_ROOT,
+        LOCAL_ADB_SHELL,
+        LOCAL_ADB_ROOT,
         EXTERNAL_ADB,
         ROOT_SHELL
     }
@@ -84,6 +84,7 @@ internal object PackageOperationPolicy {
         if (!candidate.currentlyEnabled) return deny("Пакет уже отключён; RFTV не должен перезаписывать его состояние.")
         if (candidate.originalState == null) return deny("Исходное состояние не сохранено.")
         if (!access.verified) return deny("Привилегированный канал не прошёл проверку.")
+        if (access.mode == AccessMode.NONE) return deny("Не определён поддерживаемый источник привилегированного доступа.")
         if (!access.packageStateChange && !access.hidePackage) return deny("Нет подтверждённой возможности управлять пакетами.")
         return if (mode == Mode.AUTOMATIC) {
             allow("Пакет прошёл строгую проверку профиля; требуется отдельное подтверждение владельца.")
@@ -119,6 +120,7 @@ internal object PackageOperationPolicy {
         if (!changedByRftv) return deny("Нет подтверждённой записи, что пакет изменял RFTV.")
         if (originalState == null) return deny("Не найдено исходное состояние пакета.")
         if (!access.verified) return deny("Привилегированный канал не прошёл проверку.")
+        if (access.mode == AccessMode.NONE) return deny("Не определён поддерживаемый источник привилегированного доступа.")
         if (!access.packageStateChange && !access.hidePackage) return deny("Нет подтверждённой возможности управлять пакетами.")
         return allow("Можно восстановить только сохранённое исходное состояние этого пакета.")
     }

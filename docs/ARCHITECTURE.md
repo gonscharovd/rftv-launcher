@@ -40,8 +40,8 @@
 - TvManagerProfiles.kt, TvManagerReferenceIndex.kt, CleanYourTvReferenceDatabase.kt — профили и reference-only donor catalogue.
 - TvManagerOperationStore.kt, TvManagerStoreIntegrityPolicy.kt — snapshots, journal и integrity checks.
 - LocalAdbShellBridge.java — embedded pure JVM ADB host bridge; AIDL contract в app/src/main/aidl.
-- TvManagerShellService.kt — Binder shell service.
-- TvManagerShizukuBridge.kt — legacy Shizuku transport; код подключения присутствует в MainActivity, но отдельная фактическая точка пользовательского выбора/активации требует аудита. Нельзя объявлять Shizuku неиспользуемым только по пометке legacy.
+- AIDL contract ITvManagerShellService — ограниченный Binder API, который реализует LocalAdbShellBridge; контракт сохранён, поскольку Local ADB использует его напрямую.
+- Shizuku user-service путь удалён после call-graph аудита: в MainActivity не было достижимого вызова requestPermission; listener ожидал callback, который приложение само не инициировало. TvManagerShellService и TvManagerShizukuBridge не имели другого runtime-потребителя.
 
 ### OTA и вспомогательные политики
 
@@ -55,13 +55,12 @@
 - Android 7–10: bounded probe только 127.0.0.1:5555; доступность зависит от OEM firmware.
 - Bridge проверяет фактический shell UID через id -u; допустимы только 0 или 2000.
 - Не предоставляет произвольный shell UI, uninstall или data wipe.
-- Shizuku API/provider зависимости и legacy bridge остаются в Gradle/Manifest/коде. Они не являются обязательным базовым путём Launcher. В MainActivity есть listener, ServiceConnection и bind-функция; реальная достижимость вызова bind/requestPermission требует проверки. Не удалять до завершения call-site/data-flow аудита и подтверждения, что уникальная Shizuku-совместимость не нужна.
+- Shizuku API/provider dependencies, Manifest provider, bridge, permission listener и user-service удалены в технической ветке 2026-12-22: полный call-site аудит показал, что requestPermission нигде не вызывался, а bind был достижим только из callback этого запроса. Local ADB и его AIDL контракт не затронуты.
 - Наличие реализации и unit tests не подтверждает, что локальный ADB endpoint доступен на конкретной прошивке.
 
 ## Dependencies and ABI
 
 В Gradle присутствуют:
-- Shizuku API/provider (legacy optional compatibility).
 - Kadb 1.2.1 и pure-JVM SPAKE2 implementation для встроенного ADB.
 - JUnit 4.13.2 для JVM tests.
 

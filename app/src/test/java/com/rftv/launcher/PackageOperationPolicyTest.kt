@@ -22,7 +22,7 @@ class PackageOperationPolicyTest {
     )
 
     private val adbAccess = PackageOperationPolicy.Access(
-        mode = PackageOperationPolicy.AccessMode.SHIZUKU_ADB,
+        mode = PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL,
         packageStateChange = true,
         hidePackage = false,
         verified = true
@@ -32,6 +32,20 @@ class PackageOperationPolicyTest {
     fun allowsOnlyFullyVerifiedOptionalPackageWithPrivilegedAccess() {
         val result = PackageOperationPolicy.canDisable(safeCandidate, adbAccess)
         assertTrue(result.allowed)
+    }
+
+    @Test
+    fun deniesWhenTransportSourceIsUnknownEvenIfCapabilityFlagsAreSet() {
+        val unknownSource = PackageOperationPolicy.Access(
+            PackageOperationPolicy.AccessMode.NONE,
+            packageStateChange = true,
+            hidePackage = false,
+            verified = true
+        )
+        assertFalse(PackageOperationPolicy.canDisable(safeCandidate, unknownSource).allowed)
+        assertFalse(PackageOperationPolicy.canRestore(
+            safeCandidate.packageName, false, false, safeCandidate.originalState, true, unknownSource
+        ).allowed)
     }
 
     @Test
