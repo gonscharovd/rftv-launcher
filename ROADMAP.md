@@ -21,6 +21,21 @@
 - PR #79, #80 и #81 superseded merged PR #82.
 - Ветки не удалялись: отдельная проверка каждого ref требуется перед удалением.
 
+### Orphaned / stale feature branches without an open PR
+
+The following refs were compared against current main. They remain preserved; no automatic cherry-pick or deletion was performed.
+
+| Branch | Unique commits vs main | Changed area | Assessment |
+|---|---:|---|---|
+| fix/weather-network-timeouts | 1 ahead / 233 behind | MainActivity weather request | Old direct-request implementation from 2026-11-09; current architecture has a separate weather repository/pipeline. Re-evaluate only if a current defect remains. |
+| refactor/dock-visual-tokens | 3 ahead / 237 behind | MainActivity, RftvDesignSystem, design tests | Old token/test changes; review against current design system before reuse. |
+| refactor/glass-surface-consistency | 4 ahead / 235 behind | MainActivity, RftvDesignSystem, design tests | Old glass-stroke token refactor; do not merge without checking current token usage. |
+| refactor/home-dock-visual-consistency | 4 ahead / 236 behind | MainActivity, RftvDesignSystem, design tests | Old Dock focus-alpha token refactor; do not merge without checking current implementation. |
+| release/0.4.0-candidate | 4 ahead / 232 behind | README, DEVICE_TESTING, CHANGELOG, Gradle | Obsolete v0.4.0/versionCode 4 candidate; must not be merged or published. |
+| stabilization/v0.9.23-polish | 0 ahead / 16 behind | No diff against main | Fully behind; no unique commits to recover. |
+
+These refs are not open PRs. Their old commits are preserved for history, but the current project must not treat them as active work. Other old branches associated with merged PRs remain until a separate safe cleanup pass; no branch deletion was performed.
+
 ## Активные задачи
 
 | Приоритет | Задача | Статус | Следующий шаг |
