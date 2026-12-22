@@ -381,9 +381,9 @@ class MainActivityRemoteInputSmokeTest {
             .getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
             .asSequence()
             .filter { it.packageName != context.packageName }
-            .filter { packageName ->
-                packageManager.getLeanbackLaunchIntentForPackage(packageName) != null ||
-                    packageManager.getLaunchIntentForPackage(packageName) != null
+            .filter { application ->
+                packageManager.getLeanbackLaunchIntentForPackage(application.packageName) != null ||
+                    packageManager.getLaunchIntentForPackage(application.packageName) != null
             }
             .map { it.packageName }
             .toList()
