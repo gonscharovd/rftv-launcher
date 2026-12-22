@@ -16,11 +16,18 @@ internal object TvManagerPackageIdentityPolicy {
     fun canRestoreLegacy(
         deviceFingerprintMatches: Boolean,
         currentEnabledSetting: Int,
-        originalEnabledSetting: Int
+        journalHasDisableEvidence: Boolean
     ): Boolean =
         deviceFingerprintMatches &&
-            (currentEnabledSetting == PackageOperationPolicy.EnabledSetting.DISABLED_USER.value ||
-                currentEnabledSetting == originalEnabledSetting)
+            currentEnabledSetting == PackageOperationPolicy.EnabledSetting.DISABLED_USER.value &&
+            journalHasDisableEvidence
+
+    fun canCloseLegacySnapshot(
+        snapshotWasRecorded: Boolean,
+        currentEnabledSetting: Int,
+        originalEnabledSetting: Int
+    ): Boolean =
+        snapshotWasRecorded && currentEnabledSetting == originalEnabledSetting
 
     private val DIGEST = Regex("[0-9a-f]{64}")
 }

@@ -21,9 +21,12 @@ class TvManagerPackageIdentityPolicyTest {
 
     @Test
     fun legacyRestoreRequiresSameFirmwareAndRftvDisabledState() {
-        assertTrue(TvManagerPackageIdentityPolicy.canRestoreLegacy(true, 3, 0))
-        assertTrue(TvManagerPackageIdentityPolicy.canRestoreLegacy(true, 0, 0))
-        assertFalse(TvManagerPackageIdentityPolicy.canRestoreLegacy(false, 3, 0))
-        assertFalse(TvManagerPackageIdentityPolicy.canRestoreLegacy(true, 2, 0))
+        assertTrue(TvManagerPackageIdentityPolicy.canRestoreLegacy(true, 3, true))
+        assertFalse(TvManagerPackageIdentityPolicy.canRestoreLegacy(false, 3, true))
+        assertFalse(TvManagerPackageIdentityPolicy.canRestoreLegacy(true, 0, true))
+        assertFalse(TvManagerPackageIdentityPolicy.canRestoreLegacy(true, 3, false))
+        assertTrue(TvManagerPackageIdentityPolicy.canCloseLegacySnapshot(true, 0, 0))
+        assertFalse(TvManagerPackageIdentityPolicy.canCloseLegacySnapshot(false, 0, 0))
+        assertFalse(TvManagerPackageIdentityPolicy.canCloseLegacySnapshot(true, 3, 0))
     }
 }

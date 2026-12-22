@@ -531,9 +531,12 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return OperationResult(false, "Журнал TV Manager повреждён или недоступен. Все операции заблокированы до восстановления целостности.")
         } ?: return OperationResult(false, "Нет сохранённого исходного состояния, изменённого RFTV.")
+        val legacySnapshotRecorded = integrityStatus == TvManagerOperationStore.IntegrityStatus.LEGACY_RESTORE_ONLY &&
+            store.hasLegacySnapshot(packageName)
         val legacyRestore = integrityStatus == TvManagerOperationStore.IntegrityStatus.LEGACY_RESTORE_ONLY &&
             store.canRestoreLegacySnapshot(packageName)
-        if (integrityStatus != TvManagerOperationStore.IntegrityStatus.VERIFIED && !legacyRestore) {
+        if (integrityStatus != TvManagerOperationStore.IntegrityStatus.VERIFIED &&
+            !legacyRestore && !legacySnapshotRecorded) {
             return OperationResult(
                 false,
                 "Старый snapshot не прошёл проверку происхождения. Разрешено только восстановление подтверждённой операции RFTV."
@@ -551,8 +554,12 @@ internal class TvManagerPackageController(
                     currentDigest
                 )
         } else {
-            legacyRestore && TvManagerPackageIdentityPolicy.canRestoreLegacy(
+            (legacyRestore && TvManagerPackageIdentityPolicy.canRestoreLegacy(
                 deviceFingerprintMatches = snapshot.deviceFingerprint == Build.FINGERPRINT,
+                currentEnabledSetting = observedState,
+                journalHasDisableEvidence = true
+            )) || TvManagerPackageIdentityPolicy.canCloseLegacySnapshot(
+                snapshotWasRecorded = legacySnapshotRecorded,
                 currentEnabledSetting = observedState,
                 originalEnabledSetting = snapshot.originalEnabledSetting
             )

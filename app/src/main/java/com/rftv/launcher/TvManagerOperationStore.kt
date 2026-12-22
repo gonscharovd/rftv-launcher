@@ -123,7 +123,7 @@ internal class TvManagerOperationStore(context: Context) {
      * existing RFTV disable; they never authorize a new disable or hide action.
      */
     @Synchronized
-    fun canRestoreLegacySnapshot(packageName: String): Boolean {
+    fun hasLegacySnapshot(packageName: String): Boolean {
         if (integrityStatus() != IntegrityStatus.LEGACY_RESTORE_ONLY) return false
         val snapshot = runCatching { activeSnapshot(packageName) }.getOrNull() ?: return false
         return readJournal().let { journal ->
@@ -132,6 +132,21 @@ internal class TvManagerOperationStore(context: Context) {
                 entry.optString("operationId") == snapshot.operationId &&
                     entry.optString("packageName") == packageName &&
                     entry.optString("action") == "SNAPSHOT_SAVED"
+            }
+        }
+    }
+
+    @Synchronized
+    fun canRestoreLegacySnapshot(packageName: String): Boolean {
+        if (!hasLegacySnapshot(packageName)) return false
+        val snapshot = activeSnapshot(packageName) ?: return false
+        val restoreEvidence = setOf("DISABLED", "ROLLBACK_FAILED", "RESTORE_FAILED", "ROLLBACK_RESTORED")
+        return readJournal().let { journal ->
+            (0 until journal.length()).any { index ->
+                val entry = journal.optJSONObject(index) ?: return@any false
+                entry.optString("operationId") == snapshot.operationId &&
+                    entry.optString("packageName") == packageName &&
+                    entry.optString("action") in restoreEvidence
             }
         }
     }
