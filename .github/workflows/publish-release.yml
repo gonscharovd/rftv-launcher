@@ -69,19 +69,26 @@ jobs:
           ACTUAL_SHA="$(sha256sum "$APK" | awk '{print $1}')"
           test "$EXPECTED_SHA" = "$ACTUAL_SHA"
 
-          grep -F "package: name='com.rftv.launcher'" apk-metadata.txt
-          grep -F "sdkVersion:'24'" apk-metadata.txt
-          grep -F "targetSdkVersion:'28'" apk-metadata.txt
-          grep -F "Signer #1 certificate SHA-256 digest: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917" signature.txt
-
-          if grep -q "^native-code:" apk-metadata.txt; then
-            grep "^native-code:" apk-metadata.txt | grep -q "armeabi-v7a"
-          else
-            echo "APK contains no native libraries; it is ABI-independent."
-          fi
-
+          # Inspect the actual APK with the installed build tools. A text report
+          # from the upstream job is not evidence that these bytes use that signer.
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > actual-signature.txt
+          "$SDK_ROOT/build-tools/35.0.0/aapt" dump badging "$APK" > actual-apk-metadata.txt
+          test "$(grep -c '^Signer #[0-9][0-9]* certificate SHA-256 digest:' actual-signature.txt)" -eq 1
+          grep -Fx "Signer #1 certificate SHA-256 digest: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917" actual-signature.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917" signature.txt
+          grep -F "package: name='com.rftv.launcher'" actual-apk-metadata.txt
+          grep -Fx "sdkVersion:'24'" actual-apk-metadata.txt
+          grep -Fx "targetSdkVersion:'28'" actual-apk-metadata.txt
+          # Compare the identity fields rather than unrelated tool diagnostics.
+          diff -u <(grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:)' apk-metadata.txt) <(grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:)' actual-apk-metadata.txt)
+          if grep -q "^native-code:" actual-apk-metadata.txt; then
+            grep "^native-code:" actual-apk-metadata.txt | grep -q "'armeabi-v7a'"
+          else
+            echo "APK contains no reported native libraries; it is ABI-independent."
+          fi
+          mv actual-signature.txt signature.txt
+          mv actual-apk-metadata.txt apk-metadata.txt
           # Normalize the checksum filename after confirming the downloaded artifact hash.
           sha256sum "$APK" > app-release.apk.sha256
           sha256sum --check app-release.apk.sha256
