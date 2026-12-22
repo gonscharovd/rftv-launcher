@@ -4915,7 +4915,12 @@ class MainActivity : Activity() {
                             storeIntegrityVerified = storeIntegrityVerified
                         )
                         val protected = preview?.isProtected != false
-                        val (riskLabel, riskColor) = risk(app.packageName, protected)
+                        val (riskLabel, riskColor) = when {
+                            PackageAnalysisPolicy.isProtectedPackage(app.packageName) ->
+                                risk(app.packageName, true)
+                            preview == null -> Pair("НЕ ПРОВЕРЕН", RftvDesignSystem.ColorTokens.RISK_REVIEW)
+                            else -> risk(app.packageName, protected)
+                        }
                         val setting = preview?.enabledSetting ?: try {
                             packageManager.getApplicationEnabledSetting(app.packageName)
                         } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
