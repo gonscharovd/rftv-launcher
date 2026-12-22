@@ -3,7 +3,7 @@
 **Срез:** 2026-12-22
 **Репозиторий:** https://github.com/gonscharovd/rftv-launcher
 **Основная ветка:** main
-**Main HEAD:** c670dbce78531f31061996b5a8fb42367cc041b7
+**Main HEAD:** 257e96c345738dc3a43732485f62315e0794f842
 **Последний merged PR:** [#129 — release: prepare stable RFTV Launcher 0.9.27](https://github.com/gonscharovd/rftv-launcher/pull/129)
 
 > Это единственный актуальный сводный источник текущего состояния. Исторические документы и handoff-файлы не заменяют live GitHub.
@@ -32,6 +32,15 @@
 
 PR #129 merged в main; его исходная ветка release/v0.9.27. Publisher подтвердил Release v0.9.27. Это не означает физическую приёмку на телевизоре.
 
+## Зафиксированная граница продукта (2026-12-22)
+
+- Универсальный базовый Android TV Launcher; Sber — тестовая среда, не единственная целевая платформа.
+- TV Manager — необязательный дополнительный сервис; при отсутствии привилегий остаётся диагностическим.
+- Ручная заставка обязательна; DreamService — OEM-зависимое дополнение.
+- Каталог сохраняет текущую сортировку и избранное; расширение сортировки не планируется.
+- Редактор внешнего вида не добавляется; дизайн-система и текущие настройки фиксируются.
+- Новые пользовательские функции заморожены; приоритет — стабильность и удаление неиспользуемых механизмов.
+
 ## Реализация на текущем main
 
 - Нативное Android-приложение на Kotlin + Android Views, один app module :app.
@@ -40,7 +49,7 @@ PR #129 merged в main; его исходная ветка release/v0.9.27. Publ
 - Каталог приложений, скрытые приложения, настройки и Control Center с DPAD-навигацией и возвратом фокуса.
 - 20 реальных фотографических обоев (10 дневных, 10 ночных), выбор/карусель и локальный кэш.
 - Общий экран заставки для ручного Activity и DreamService: часы рядом с календарём, погода, центрированные курсы ЦБ РФ и единая лента «Новости» до шести заголовков.
-- TV Manager: три раздела — Automatic cleanup, Manual cleanup, TV data; traffic-light policy, встроенный Local ADB, сохранение исходного состояния, журнал, read-back, rollback и integrity gates.
+- TV Manager (дополнительный сервис): три раздела — Automatic cleanup, Manual cleanup, TV data; traffic-light policy, встроенный Local ADB, сохранение исходного состояния, журнал, read-back, rollback и integrity gates. Без привилегированного транспорта доступна только диагностика.
 - OTA: получение стабильного Release и проверка package/version/ABI/SHA-256/signing certificate перед штатной установкой Android.
 
 ## Границы и непроверенные утверждения
@@ -57,11 +66,11 @@ PR #129 merged в main; его исходная ветка release/v0.9.27. Publ
 
 ### Открытые PR
 
-- [PR #15 — portable project memory system](https://github.com/gonscharovd/rftv-launcher/pull/15) остаётся открытым и не объединённым.
+- [PR #15 — portable project memory system](https://github.com/gonscharovd/rftv-launcher/pull/15) закрыт без merge как superseded актуальной документацией PR #130.
 - Его ветка docs/project-memory-system имеет 55 commits ahead и 237 commits behind относительно текущего main; merge base — 3b871fd2916ffe8b05fc8c3ee57e0451bab8c1b2.
 - В PR полезны идеи автономных инженерных действий, единого продуктового gate и запрета копировать функции доноров без согласования. Эти принципы перенесены в актуальные документы отдельной feature-ветки. Сами 11 файлов PR основаны на состоянии 2026-11-09 и не должны сливаться как есть.
-- PR #15 не закрыт и не изменён этим аудитом.
-- [PR #130 — documentation reconciliation](https://github.com/gonscharovd/rftv-launcher/pull/130) — текущий открытый PR с единым состоянием и обновлёнными документами; его CI выполняется.
+- Ветка `docs/project-memory-system` пока сохранена; удаление refs выполняется после отдельной проверки уникальных commits.
+- [PR #130 — documentation reconciliation](https://github.com/gonscharovd/rftv-launcher/pull/130) merged в main (squash commit `257e96c345738dc3a43732485f62315e0794f842`); Android CI на head `85a7b13025908f34548aa32a7e1d46479e12a0f7` — SUCCESS.
 
 ### CleanYourTV automation
 
@@ -108,11 +117,13 @@ These branch refs may still appear ahead in GitHub compare because merge commits
 
 ## Следующие задачи
 
+| P0 | Инвентаризация неиспользуемых механизмов (начать с Shizuku, legacy bridges, зависимостей/Manifest) | IN_PROGRESS | Установить реальные call sites, доступные сценарии, уникальную пользу и риск удаления. |
+| P1 | Очистка веток и закрытие устаревших PR | IN_PROGRESS | PR #15 закрыт без merge; проверить все refs и сохранить только нужные активные/исторически полезные ветки. |
+
 | ID | Задача | Статус | Следующий шаг |
 |---|---|---|---|
 | P0 | Физическая приёмка v0.9.27 на Sber | BLOCKED / DEVICE_TESTED отсутствует | Владелец устанавливает Release через OTA и проходит DEVICE_TESTING.md. |
 | P1 | Разрешение на PR из GitHub Actions | BLOCKED | Настроить repository setting или scoped token; повторно запустить updater. |
-| P1 | PR #15 | IN_PROGRESS | Сохранить полезные правила, не сливать отставшую ветку. |
 | P1 | UI/DPAD automation | PLANNED | Определить instrumentation harness и добавить точечные тесты. |
 | P1 | Измерения производительности | PLANNED | Снять воспроизводимые метрики на Sber после OTA. |
 | P2 | Снижение связанности MainActivity | DEFERRED | Точечное извлечение компонентов при необходимости, без wholesale rewrite. |

@@ -1,6 +1,6 @@
 # RFTV Launcher — архитектура
 
-**Срез кода:** main c670dbce78531f31061996b5a8fb42367cc041b7 (2026-12-22).
+**Срез кода:** main 257e96c345738dc3a43732485f62315e0794f842 (2026-12-22; документационный merge, runtime-код не менялся).
 **Package / namespace:** com.rftv.launcher
 **Build:** Kotlin 2.0.21, Android Views, Gradle 8.9, AGP 8.7.3, JDK 17, compileSdk 35, minSdk 24, targetSdk 28.
 
@@ -41,7 +41,7 @@
 - TvManagerOperationStore.kt, TvManagerStoreIntegrityPolicy.kt — snapshots, journal и integrity checks.
 - LocalAdbShellBridge.java — embedded pure JVM ADB host bridge; AIDL contract в app/src/main/aidl.
 - TvManagerShellService.kt — Binder shell service.
-- TvManagerShizukuBridge.kt — optional legacy Shizuku provider; Shizuku не является prerequisite текущего UI.
+- TvManagerShizukuBridge.kt — legacy Shizuku transport; код подключения присутствует в MainActivity, но отдельная фактическая точка пользовательского выбора/активации требует аудита. Нельзя объявлять Shizuku неиспользуемым только по пометке legacy.
 
 ### OTA и вспомогательные политики
 
@@ -55,7 +55,7 @@
 - Android 7–10: bounded probe только 127.0.0.1:5555; доступность зависит от OEM firmware.
 - Bridge проверяет фактический shell UID через id -u; допустимы только 0 или 2000.
 - Не предоставляет произвольный shell UI, uninstall или data wipe.
-- Shizuku API/provider зависимости и legacy bridge остаются в Gradle/коде как optional compatibility. Не удалять без проверки call sites и целевой совместимости.
+- Shizuku API/provider зависимости и legacy bridge остаются в Gradle/Manifest/коде. Они не являются обязательным базовым путём Launcher. В MainActivity есть listener, ServiceConnection и bind-функция; реальная достижимость вызова bind/requestPermission требует проверки. Не удалять до завершения call-site/data-flow аудита и подтверждения, что уникальная Shizuku-совместимость не нужна.
 - Наличие реализации и unit tests не подтверждает, что локальный ADB endpoint доступен на конкретной прошивке.
 
 ## Dependencies and ABI
