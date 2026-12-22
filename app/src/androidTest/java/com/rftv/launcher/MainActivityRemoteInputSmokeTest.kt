@@ -396,10 +396,30 @@ class MainActivityRemoteInputSmokeTest {
                     (0 until row.childCount).joinToString(",") { row.getChildAt(it).tag?.toString() ?: "<null>" }
             )
         }
+        var owner: android.content.Context? = allApps.context
+        while (owner != null && owner !is Activity) {
+            owner = (owner as? android.content.ContextWrapper)?.baseContext
+        }
+        fun readActivityField(name: String): Any? = runCatching {
+            val activity = owner ?: return@runCatching null
+            activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(activity)
+        }.getOrNull()
+        fun packageNames(value: Any?): List<String> = (value as? List<*>)?.mapNotNull { app ->
+            app?.javaClass?.getDeclaredField("packageName")?.let { field ->
+                field.isAccessible = true
+                field.get(app) as? String
+            }
+        }.orEmpty()
+        val runtimeInstalled = packageNames(readActivityField("installedApps"))
+        val runtimeFavorites = (readActivityField("favoritePackages") as? List<*>)?.filterIsInstance<String>().orEmpty()
+        val runtimeHidden = (readActivityField("hiddenPackages") as? Set<*>)?.filterIsInstance<String>().orEmpty()
+        val runtimePage = readActivityField("page")
         throw AssertionError(
             "Dock favorite missing. storedFavorites=$storedFavorites; hiddenPackages=$hiddenPackages; " +
                 "launchablePackageCount=${launchablePackages.size}; launchableSample=${launchablePackages.take(12)}; " +
-                "dockRow={$rowState}"
+                "runtimeInstalledCount=${runtimeInstalled.size}; runtimeInstalledSample=${runtimeInstalled.take(20)}; " +
+                "runtimeFavorites=$runtimeFavorites; runtimeHidden=$runtimeHidden; runtimePage=$runtimePage; " +
+                "favoriteIntersection=${runtimeFavorites.intersect(runtimeInstalled.toSet())}; dockRow={$rowState}"
         )
     }
 
