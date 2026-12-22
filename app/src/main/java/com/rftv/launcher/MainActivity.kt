@@ -5045,6 +5045,13 @@ class MainActivity : Activity() {
             PackageAnalysisPolicy.Confidence.MEDIUM -> "Средняя"
             PackageAnalysisPolicy.Confidence.LOW -> "Низкая"
         }
+        val operationStatus = when {
+            packagePreview == null -> "Проверка недоступна" to
+                "Целостность журнала или данные PackageManager не подтверждены. Любое изменение заблокировано."
+            packagePreview.isProtected -> "Защищённый компонент" to packagePreview.decision.reason
+            packagePreview.decision.allowed -> "Требуется ручное подтверждение" to packagePreview.decision.reason
+            else -> "Изменение заблокировано" to packagePreview.decision.reason
+        }
 
         runOnUiThread {
             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
@@ -5055,6 +5062,7 @@ class MainActivity : Activity() {
                 "Категория: ${analysis.category}\nУверенность: $analysisConfidence\n\nФакты:\n• " +
                     analysis.evidence.joinToString("\n• ") + "\n\nОграничение: ${analysis.limitation}"
             ))
+            body.addView(infoCard("ПРАВО НА ИЗМЕНЕНИЕ", operationStatus.first, operationStatus.second))
             body.addView(infoCard("ИДЕНТИФИКАЦИЯ", appLabel, app.packageName))
             body.addView(infoCard(
                 "СОСТОЯНИЕ",
