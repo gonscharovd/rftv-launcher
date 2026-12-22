@@ -11,14 +11,5 @@ internal object SettingsNavigationSpec {
     const val RETURN_TV_DISABLED = "settings:return:tv-disabled"
     const val RETURN_TV_LOG = "settings:return:tv-log"
 
-    val SUBPAGE_RETURN_TAGS = listOf(
-        RETURN_APP_CATALOG,
-        RETURN_HIDDEN_APPS,
-        RETURN_TV_DEVICE_INFO,
-        RETURN_TV_CLEANUP,
-        RETURN_TV_DISABLED,
-        RETURN_TV_LOG
-    )
-
     fun iconFor(sectionIndex: Int): String = SECTION_ICONS.getOrElse(sectionIndex) { "info" }
 }
