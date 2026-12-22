@@ -1,7 +1,7 @@
 # RFTV Launcher — архитектура
 
-**Срез кода:** main c670dbce78531f31061996b5a8fb42367cc041b7 (2026-12-22).  
-**Package / namespace:** com.rftv.launcher  
+**Срез кода:** main c670dbce78531f31061996b5a8fb42367cc041b7 (2026-12-22).
+**Package / namespace:** com.rftv.launcher
 **Build:** Kotlin 2.0.21, Android Views, Gradle 8.9, AGP 8.7.3, JDK 17, compileSdk 35, minSdk 24, targetSdk 28.
 
 ## Структура

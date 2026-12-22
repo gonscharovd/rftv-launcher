@@ -1,9 +1,9 @@
 # RFTV Launcher — текущее состояние проекта
 
-**Срез:** 2026-12-22  
-**Репозиторий:** https://github.com/gonscharovd/rftv-launcher  
-**Основная ветка:** main  
-**Main HEAD:** c670dbce78531f31061996b5a8fb42367cc041b7  
+**Срез:** 2026-12-22
+**Репозиторий:** https://github.com/gonscharovd/rftv-launcher
+**Основная ветка:** main
+**Main HEAD:** c670dbce78531f31061996b5a8fb42367cc041b7
 **Последний merged PR:** [#129 — release: prepare stable RFTV Launcher 0.9.27](https://github.com/gonscharovd/rftv-launcher/pull/129)
 
 > Это единственный актуальный сводный источник текущего состояния. Исторические документы и handoff-файлы не заменяют live GitHub.
