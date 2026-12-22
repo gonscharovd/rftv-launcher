@@ -3,8 +3,8 @@
 **Срез:** 2026-12-22  
 **Репозиторий:** https://github.com/gonscharovd/rftv-launcher  
 **Основная ветка:** `main`  
-**Main HEAD на момент актуализации:** `0034e88f04719878f51d3b63510f8fceabd0a817`  
-**Последнее изменение main:** PR #136 — исправление повторного использования устаревших wallpaper assets и актуализация технической документации.  
+**Main HEAD на момент актуализации:** `4cdd5788f9877668149f8073d9c3a1fdf2c348e3`  
+**Последнее изменение main:** PR #138 — DPAD и instrumentation; повторный main CI обнаружил regression, исправление в #141. TV Profiles #135 уже интегрирован.  
 **Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — одна из тестовых сред, не универсальная основа.
 
 > Этот документ — текущая сводка. Статусы CI, PR и Releases сверяются с GitHub; наличие кода или JVM-теста не означает физическую приёмку на устройстве.
@@ -26,17 +26,22 @@
 
 | Проверка | Run | Результат |
 |---|---:|---|
-| Main Android CI after PR #136 | [51004481223](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481223) | SUCCESS — unit tests, lint, Debug, signed Release build, wallpaper/APK checks |
-| Stable Release Publisher after PR #136 | [51005044888](https://github.com/gonscharovd/rftv-launcher/actions/runs/51005044888) | SUCCESS — повторная публикация пропущена: versionCode 40 уже покрыт v0.9.28 |
-| TV Profiles updater | [51004481227](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481227) | SUCCESS — importer tests и PR update step |
-| TV Profiles PR CI | [51004536894](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004536894) | ACTION_REQUIRED — jobs не стартовали; это не результат проваленной сборки |
+| Main Android CI after PR #135 | [51049100707](https://github.com/gonscharovd/rftv-launcher/actions/runs/51049100707) | SUCCESS — unit tests, lint, Debug, signed Release verification, wallpaper/APK checks |
+| Stable Release Publisher after PR #135 | [51049536805](https://github.com/gonscharovd/rftv-launcher/actions/runs/51049536805) | SUCCESS — stable v0.9.28 / versionCode 40 проверен; постоянная подпись сохранена |
+| TV Profiles updater/importer | [51049094102](https://github.com/gonscharovd/rftv-launcher/actions/runs/51049094102) | SUCCESS — импорт 552 профилей и 1 966 package identifiers |
+| PR #138 DPAD instrumentation | [51133973441](https://github.com/gonscharovd/rftv-launcher/actions/runs/51133973441) | SUCCESS — 5/5 API 28, source checks |
+| Main CI after #138 | [51134920649](https://github.com/gonscharovd/rftv-launcher/actions/runs/51134920649) | FAILURE — Dock dialog Back; source и signed APK verification прошли |
 
 ### PR
 
 - [PR #134](https://github.com/gonscharovd/rftv-launcher/pull/134) — merged в main; Keystore HMAC для store TV Manager, ограниченная миграция legacy snapshots, проверки package identity и restore.
 - [PR #136](https://github.com/gonscharovd/rftv-launcher/pull/136) — merged в main (`0034e88`); исправлено повторное использование JPEG после изменения URL wallpaper source, обновлена карта готовности/архитектура/release history.
-- [PR #135](https://github.com/gonscharovd/rftv-launcher/pull/135) — открыт; обновляет только upstream revision/import date справочного CleanYourTV каталога. Его CI run получил `action_required`, поэтому автоматические проверки PR не подтверждены. Не считать его частью main и не сливать до успешной проверки.
-- На момент среза других открытых PR API GitHub не вернул.
+- [PR #135](https://github.com/gonscharovd/rftv-launcher/pull/135) — merged в main (b2c7edb9); обновлён CleanYourTV catalogue: 552 профиля, 1 966 package identifiers. Main CI и Release Publisher завершились SUCCESS.
+- [PR #138](https://github.com/gonscharovd/rftv-launcher/pull/138) — merged (`4cdd5788`); повторная проверка main выявила нестабильность Dock dialog.
+- [PR #141](https://github.com/gonscharovd/rftv-launcher/pull/141) — отдельное исправление DPAD gesture ownership, dialog focus и grid boundary, последний зафиксированный head `c033c102`; полный CI обязателен.
+- [PR #140](https://github.com/gonscharovd/rftv-launcher/pull/140) — четыре раздела TV Manager, безопасные переключатели, exact confirmed batch и свежая проверка защит. Синхронизирован с #141; source checks предыдущих head успешны, API 28 не полностью пройдены.
+- [PR #142](https://github.com/gonscharovd/rftv-launcher/pull/142) — независимая проверка постоянного сертификата и метаданных по APK; CI не завершён.
+- [PR #143](https://github.com/gonscharovd/rftv-launcher/pull/143) — согласованность wallpaper blur и кэширование Dock crop; CI не завершён.
 
 ## 2. Архитектура и объём
 
@@ -86,7 +91,7 @@
 
 | Приоритет | Риск | Почему важно | Действие |
 |---|---|---|---|
-| P1 | Нет instrumentation/UI suite для полного DPAD/focus/lifecycle | JVM policy tests не ловят реальные focus traps, overlay layering, возврат из приложений и OEM remote behavior | Следующий крупный этап — тестируемые UI-сценарии и физическая матрица; без переписывания UI |
+| P1 | DPAD instrumentation не стабилизирована | PR #138 merged, повторный main CI упал на Dock dialog | Завершить #141 и combined #140, повторить main CI; физический OEM remote behavior отдельно |
 | P1 | Универсальность не проверена на разных API/OEM | Optional APIs, DreamService, NSD, system panels и package operations имеют разные OEM-поведения | Capability matrix + безопасные fallbacks; подтверждать на реальных устройствах |
 | P1 | MainActivity — 6,473 строки | Высокая связанность и стоимость регрессии | Извлекать только изолированные блоки по мере исправления конкретных дефектов |
 | P1 | Weather initial location — Chelyabinsk fallback | На другом устройстве/регионе пользователь может видеть неподходящий город при отсутствии location | Проверить UX выбора/сохранения города и fallback; не считать GPS обязательным |
@@ -99,7 +104,47 @@
 
 В ходе инвентаризации найден воспроизводимый дефект build pipeline: при изменении URL фотографии Gradle запускал `packageWallpapers`, но задача пропускала скачивание, если в build directory уже лежал JPEG больше 10 KB. APK мог получить старое изображение под новым URL. Исправление добавляет source URL marker вне Android assets и повторно скачивает изображение при изменении источника. Изменение merged в PR #136; PR CI [51003925247](https://github.com/gonscharovd/rftv-launcher/actions/runs/51003925247) и main CI [51004481223](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481223) завершились SUCCESS.
 
-## 8. Ограничения и правила следующих итераций
+## 9. Рабочая карта A/B/C/D
+
+### A. Завершено и подтверждено
+
+- Main HEAD: 4cdd5788f9877668149f8073d9c3a1fdf2c348e3; PR #135, #136 и #138 merged. Main DPAD acceptance не пройдена.
+- Stable Release v0.9.28, versionCode 40, package com.rftv.launcher; signed Release CI и Publisher run 51049536805 успешны. Signing key не менялся.
+- TV Profiles в main: 552 профиля и 1 966 package identifiers; importer и main CI успешны.
+- TV Manager не выполнял package mutations на реальном устройстве; destructive operations не запускались.
+
+### B. Реализовано, но не подтверждено
+
+- DPAD: #138 прошёл 5/5 на PR, но main run 51134920649 провалился. #141 `c033c102` устраняет конкуренцию View long-click и повторов, управляет dialog confirm, сохраняет логический focus и границы grid. Повторный полный CI обязателен.
+- TV Manager #140: четыре раздела и safety policies реализованы; source tests/lint/build прошли на предыдущем head. Combined run 51139199830 прошёл Dock dialog, но потерял focus в нижней части каталога. Новое исправление #141 синхронизировано; проверка обязательна.
+- #142: independent APK certificate/metadata verification; локальные mock shell checks прошли, нужен реальный signed CI/publisher.
+- #143: wallpaper source match и Dock crop cache key; локальные pure Kotlin policy checks прошли, нужен полный CI и аппаратная визуальная проверка.
+- Автоматические тесты и CI не заменяют DPAD/ADB/OTA проверку на физическом Sber TV.
+
+### C. Обнаружено и требует исправления
+
+- Home clock находится в верхней части экрана, тогда как согласованная концепция требует крупные часы по центру пейзажного фона.
+- Автоматическая смена day/night theme должна обновлять все поверхности и иконки без перезапуска Home.
+- Dock glass backdrop: исправление лишних пересчётов и stale source подготовлено в #143, но ещё не интегрировано.
+- Ошибка загрузки wallpaper блокирует повторную попытку на весь процесс; нужна ограниченная retry/backoff policy, не бесконечные запросы.
+- MainActivity остаётся крупным maintenance-риском; декомпозиция — только изолированными блоками после стабилизации.
+- Текущие C-пункты не блокируют независимую работу по TV Manager и визуальной/производительной регрессии.
+
+### D. Внешние блокировки
+
+- Физическая приёмка на Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / ARMv7 / MT9632: окно/фокус, реальный пульт, OEM ADB endpoint, пакетный inventory, screensaver, OTA и сохранность настроек.
+- На целевом ТВ нет подтверждённого точного firmware/profile match. Автоматическое отключение пакетов остаётся заблокированным; первое аппаратное тестирование только read-only.
+- Локальная среда ассистента не содержит Android SDK/Gradle; сборка и реальные API 28 проверки выполняются через GitHub Actions. KVM preflight в проверенных прогонах прошёл; строки `echo ::error` в распечатанном скрипте не являются доказательством отказа KVM.
+
+## 10. История остановок и фактические причины
+
+- **PR #135 / TV Profiles:** ранее автоматизация не могла открыть PR из-за repository setting, запрещавшего Actions создавать PR. Пользователь включил разрешение; PR #135 затем был merged, importer/main CI и Publisher прошли. Прежний статус action_required больше не актуален.
+- **PR #138 / Dock focus:** run 51052835531 показал, что тест ожидал неправильный элемент (последний favourite вместо первого). Исправлено ожидание по реально построенному Dock; асинхронный initial focus ограничен отсутствием пользовательского взаимодействия.
+- **PR #138 / Dialog:** run 51053970565 выявил недоступность Cancel кнопки через DPAD; run 51055140391 — потерю фокуса после Back. Стандартный список AlertDialog заменяется вертикальным набором явно focusable действий; возврат фокуса привязан к исходному Dock tile и восстановлению window focus.
+- **PR #138 / Control Center:** run 51055140391 выявил возврат фокуса в root вместо исходного trigger. Исправлено отложенное восстановление после удаления overlay. Повторные «overlay missing» в runs 51056362683, 51058076714 и 51060695094 были race в instrumentation: тест программно ставил фокус до окончания async app catalog load, после чего законный initial-focus callback перемещал его в Dock. Тесты теперь ждут реального заполнения Dock перед программным фокусом; ожидание не ослабляет production focus policy.
+- **Повторные остановки после отчётов:** технические действия оставались доступными, но сессии завершались на промежуточном статусе/ожидании CI. Текущая процедура требует параллельно выполнять независимую работу, возвращаться к CI по завершении и не считать отчёт, PR или компиляцию конечным результатом.
+
+## 11. Ограничения и правила следующих итераций
 
 - Не добавлять новые пользовательские функции до закрытия P1 по стабильности и совместимости.
 - Не менять дизайн/SharedPreferences keys/minSdk/targetSdk без конкретного дефекта и проверки миграций.
