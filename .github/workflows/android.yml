@@ -271,7 +271,7 @@ jobs:
           # Google APIs provides launchable system apps for deterministic Dock/catalog coverage;
           # the TV hardware profile preserves 1080p remote-navigation geometry.
           target: google_apis
-          arch: x86_64
+          arch: x86
           profile: tv_1080p
           emulator-boot-timeout: 900
           disable-linux-hw-accel: ${{ steps.kvm.outputs.available != 'true' }}
