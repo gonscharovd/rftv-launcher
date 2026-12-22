@@ -1831,6 +1831,9 @@ class MainActivity : Activity() {
         val returnFocusTag = currentFocus
             ?.takeIf { ::dockContent.isInitialized && isDescendantOf(it, dockContent) }
             ?.tag as? String
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+            .setTitle(app.label)
+            .create()
         val dialogContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
@@ -1853,10 +1856,7 @@ class MainActivity : Activity() {
                 dialog.dismiss()
             }, LinearLayout.LayoutParams(-1, dp(48)))
         }
-        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-            .setTitle(app.label)
-            .setView(dialogContent)
-            .create()
+        dialog.setView(dialogContent)
         dialog.setOnShowListener {
             dialogContent.getChildAt(0)?.requestFocus()
         }
