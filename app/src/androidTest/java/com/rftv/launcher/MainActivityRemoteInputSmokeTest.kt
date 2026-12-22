@@ -16,6 +16,7 @@ import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -93,11 +94,26 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             assertSame("RIGHT at the catalog row boundary must not wrap or escape", rightBoundaryTile, focusedView(decor))
 
-            val bottomBoundaryTile = appGrid.getChildAt(appGrid.childCount - 1)
-            focus(bottomBoundaryTile)
+            // Reach the last available row by actual remote input, including rows
+            // outside the viewport. Direct requestFocus on an offscreen tile can
+            // race Android ScrollView's layout and does not model a remote user.
+            focus(catalogFocus)
+            var gridIndex = appGrid.indexOfChild(catalogFocus)
+            while (gridIndex + appGrid.columnCount < appGrid.childCount) {
+                gridIndex += appGrid.columnCount
+                val expected = appGrid.getChildAt(gridIndex)
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("DOWN must reach catalog tile $gridIndex") { focusedView(decor) === expected }
+            }
+            while (gridIndex % appGrid.columnCount < appGrid.columnCount - 1 && gridIndex + 1 < appGrid.childCount) {
+                gridIndex++
+                val expected = appGrid.getChildAt(gridIndex)
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                waitUntilTrue("RIGHT must reach catalog tile $gridIndex") { focusedView(decor) === expected }
+            }
+            val bottomBoundaryTile = appGrid.getChildAt(gridIndex)
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             assertSame("DOWN at the catalog grid boundary must not escape to another surface", bottomBoundaryTile, focusedView(decor))
-            focus(catalogFocus)
 
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from the catalog must restore the All apps Dock tile") {
@@ -193,6 +209,80 @@ class MainActivityRemoteInputSmokeTest {
             waitUntilTrue("Back from the Settings subpage must restore its exact entry tile") {
                 findViewOnMain(decor) { it.tag == SETTINGS_APP_CATALOG_TAG }?.hasFocus() == true
             }
+
+            // Move from Applications to TV Manager using the remote, then verify
+            // all four destinations and the search-free manual package list.
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            val tvManagerSection = waitUntil("TV Manager must be the next Settings section") {
+                findViewOnMain(decor) { view ->
+                    view.isFocusable && findView(view) {
+                        it is android.widget.TextView && it.text == "TV Manager"
+                    } != null
+                }
+            }
+            assertTrue("DPAD_DOWN must move focus to TV Manager", tvManagerSection.hasFocus())
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+            val tvSectionTags = listOf(
+                SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
+                SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
+                SettingsNavigationSpec.RETURN_TV_CLEANUP,
+                SettingsNavigationSpec.RETURN_TV_DISABLED
+            )
+            tvSectionTags.forEach { tag ->
+                assertNotNull("TV Manager must expose destination $tag", findViewOnMain(decor) { it.tag == tag })
+            }
+            assertTrue(
+                "The first TV Manager destination must receive focus",
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
+            )
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("DPAD_DOWN must focus Manager Settings") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Manager Settings must finish its integrity and profile checks") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ЛОКАЛЬНЫЙ ADB" }
+            }
+            assertNotNull(
+                "Manager Settings must expose disabled-package inventory",
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Отключённые пакеты" }
+            )
+            assertNotNull(
+                "Manager Settings must expose operation journal",
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Журнал операций" }
+            )
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from Manager Settings must restore its exact Settings tile") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
+            }
+            for (tag in tvSectionTags.drop(2)) {
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("DPAD_DOWN must focus TV Manager destination $tag") {
+                    findViewOnMain(decor) { it.tag == tag }?.hasFocus() == true
+                }
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Manual cleanup must finish loading its package list") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ПАКЕТЫ" }
+            }
+            assertNull(
+                "Manual cleanup must not show a package-name search field",
+                findViewOnMain(decor) { it is android.widget.EditText && it.isShown }
+            )
+            val allFilter = waitUntil("Manual cleanup must expose its traffic-light filters") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Все" }
+            }
+            focus(allFilter)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("DPAD_DOWN from filters must enter the package list") {
+                focusedView(decor)?.contentDescription?.startsWith("Подробности пакета") == true
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
+            }
         }
     }
 
@@ -203,44 +293,67 @@ class MainActivityRemoteInputSmokeTest {
             val (allApps, dockTile) = waitForDockFavorite(decor)
             assertTrue("The selected Dock favorite must be a direct sibling of All apps", dockTile.parent === allApps.parent)
 
-            focus(dockTile)
-            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitUntilTrue("A real long-press on the focused Dock tile must open its actions dialog") {
-                !activity.hasWindowFocus()
-            }
-
-            val device = UiDevice.getInstance(instrumentation)
-            val cancelSelector = By.text(Pattern.compile("(?i)cancel|отмена"))
-            val cancelVisible = device.wait(Until.hasObject(cancelSelector), WAIT_TIMEOUT_MS)
-            assertTrue(
-                "The Dock actions dialog must expose its Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
-                cancelVisible
+            val expectedPackage = dockTile.tag as String
+            val pm = activity.packageManager
+            val launchIntent = pm.getLeanbackLaunchIntentForPackage(expectedPackage)
+                ?: pm.getLaunchIntentForPackage(expectedPackage)
+                ?: throw AssertionError("Dock favorite has no launch intent")
+            val component = launchIntent.component ?: launchIntent.resolveActivity(pm)
+                ?: throw AssertionError("Dock favorite has no launch component")
+            val launchMonitor = instrumentation.addMonitor(
+                component.className, android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true
             )
-            val focusedCancelSelector = By.focused(true).text(Pattern.compile("(?i)cancel|отмена"))
-            var cancelFocused = device.wait(Until.hasObject(focusedCancelSelector), 250L)
-            var attempts = 0
-            while (!cancelFocused && attempts < 5) {
+            try {
+                focus(dockTile)
+                pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("A real long-press on the focused Dock tile must open its actions dialog") {
+                    !activity.hasWindowFocus()
+                }
+
+                val launcher = activity as MainActivity
+                fun dialogAction(): String? {
+                    val result = AtomicReference<String?>()
+                    instrumentation.runOnMainSync {
+                        val dialog = launcher.activeDockActionsDialog
+                        if (dialog?.isShowing == true && dialog.window?.decorView?.hasWindowFocus() == true) {
+                            result.set((dialog.currentFocus as? android.widget.TextView)?.text?.toString())
+                        }
+                    }
+                    return result.get()
+                }
+                fun restoredDock(): Boolean {
+                    val result = AtomicReference(false)
+                    instrumentation.runOnMainSync {
+                        val current = decor.findFocus()
+                        result.set(launcher.activeDockActionsDialog == null && activity.hasWindowFocus() &&
+                            current != null && current.tag == expectedPackage && current.isAttachedToWindow && current.isShown && current.isFocusable)
+                    }
+                    return result.get()
+                }
+                waitUntilTrue("The dialog must initially focus Move") { dialogAction() == "Переместить" }
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                assertEquals("Up boundary must keep Move focused", "Переместить", dialogAction())
+                for (label in listOf("Убрать из избранного", "Настройки приложения", "Отмена")) {
+                    press(KeyEvent.KEYCODE_DPAD_DOWN)
+                    waitUntilTrue("DPAD down must focus $label") { dialogAction() == label }
+                }
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
-                cancelFocused = device.wait(Until.hasObject(focusedCancelSelector), 250L)
-                attempts++
-            }
-            assertTrue(
-                "DPAD navigation must reach the dialog Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
-                cancelFocused
-            )
-            press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitUntilTrue("OK must dismiss the dialog and restore the original Dock focus") {
-                activity.hasWindowFocus() && focusedView(decor) === dockTile
-            }
+                assertEquals("Down boundary must keep Cancel focused", "Отмена", dialogAction())
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("OK must dismiss the dialog and restore the same attached Dock package", ::restoredDock)
 
-            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
-            assertTrue(
-                "The Dock actions dialog must reopen",
-                device.wait(Until.hasObject(By.text(Pattern.compile("(?i)отмена"))), WAIT_TIMEOUT_MS)
-            )
-            press(KeyEvent.KEYCODE_BACK)
-            waitUntilTrue("Back must dismiss the dialog and restore the original Dock focus") {
-                activity.hasWindowFocus() && focusedView(decor) === dockTile
+                assertEquals("Long DPAD_CENTER and Cancel must never launch the favorite", 0, launchMonitor.hits)
+                pressLong(KeyEvent.KEYCODE_ENTER)
+                waitUntilTrue("ENTER long-press must reopen the focused dialog") { dialogAction() == "Переместить" }
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Back must dismiss the dialog and restore the same attached Dock package", ::restoredDock)
+                assertEquals("Long ENTER and Back must never launch the favorite", 0, launchMonitor.hits)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertEquals("A fresh short OK must dispatch exactly one app launch", 1, launchMonitor.hits)
+                press(KeyEvent.KEYCODE_ENTER)
+                assertEquals("A fresh short ENTER must dispatch exactly one more app launch", 2, launchMonitor.hits)
+            } finally {
+                instrumentation.removeMonitor(launchMonitor)
             }
         }
     }
