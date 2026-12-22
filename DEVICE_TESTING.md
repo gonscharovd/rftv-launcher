@@ -11,7 +11,7 @@
 - SHA-256: 997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58
 - Signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917
 - Main CI [51001848849](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001848849) и Publisher [51002412209](https://github.com/gonscharovd/rftv-launcher/actions/runs/51002412209) — SUCCESS.
-- Установка: только встроенный OTA либо официальный [стабильный APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.27/app-release.apk). **Debug APK не устанавливать.**
+- Установка: только встроенный OTA либо официальный [стабильный APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.28/app-release.apk). **Debug APK не устанавливать.**
 - Не очищать данные RFTV, не удалять приложение, не сбрасывать ТВ, не отключать системные пакеты и не менять штатный HOME/launcher в ходе приёмки.
 
 Отмечайте только то, что реально проверено на экране ТВ. Если функция недоступна из-за прошивки, укажите «не поддерживается / недоступна», а не «пройдено».
