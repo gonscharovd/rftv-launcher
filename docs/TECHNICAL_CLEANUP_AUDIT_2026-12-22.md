@@ -66,7 +66,7 @@ This is a focused static review, not yet a full resource/unused-import scan. CI 
 At the inventory snapshot after creating this maintenance branch:
 - 138 branch refs total (including main and this maintenance branch);
 - 131 pull requests found across both REST pages;
-- 0 open pull requests;
+- 0 open pull requests at the inventory snapshot before creating this cleanup PR (#132), which is now the sole open PR;
 - 128 branch refs matched at least one PR head;
 - 126 of those refs correspond to merged PRs;
 - 2 refs correspond only to closed, unmerged PRs: `docs/project-memory-system` (#15) and `fix/tv-acceptance-ui-v0.9.25` (#122);
