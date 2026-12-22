@@ -30,6 +30,7 @@ class MainActivityRemoteInputSmokeTest {
     fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
+            waitForDockFavorite(decor) // Wait for the asynchronous PackageManager catalog rebuild.
             val allApps = waitForView(decor, ALL_APPS_TAG)
             val dockRow = allApps.parent as View
             val expectedInitialDockFocus = (dockRow as? ViewGroup)?.getChildAt(0)
@@ -188,6 +189,7 @@ class MainActivityRemoteInputSmokeTest {
     fun dockActionsDialogDismissesWithBackAndRestoresTheFocusedTile() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
+            waitForDockFavorite(decor) // Ensure this is the rebuilt Dock, not its initial empty state.
             val allApps = waitForView(decor, ALL_APPS_TAG)
             val dockTile = waitUntil("a launchable favorite must be present in the Dock") {
                 focusSearch(allApps, View.FOCUS_LEFT)?.takeIf { it !== allApps }
@@ -344,6 +346,17 @@ class MainActivityRemoteInputSmokeTest {
             findViewOnMain(root) { it.tag == tag }
         }
 
+    private fun waitForDockFavorite(root: View): View =
+        waitUntil("the asynchronously loaded Dock must contain a launchable favorite") {
+            findViewOnMain(root) { candidate ->
+                candidate.tag is String &&
+                    candidate.tag != ALL_APPS_TAG &&
+                    (candidate.parent as? ViewGroup)?.let { row ->
+                        findView(row) { it.tag == ALL_APPS_TAG } != null
+                    } == true
+            }
+        }
+
     private fun focusedView(root: View): View? {
         val result = AtomicReference<View?>()
         instrumentation.runOnMainSync { result.set(root.findFocus()) }
@@ -424,7 +437,7 @@ class MainActivityRemoteInputSmokeTest {
         const val CONTROL_CENTER_TRIGGER_TAG = "rftv-control-center-trigger"
         const val CONTROL_CENTER_TAG = "rftv-control-center"
         const val SETTINGS_APP_CATALOG_TAG = "settings:return:app-catalog"
-        const val WAIT_TIMEOUT_MS = 15_000L
+        const val WAIT_TIMEOUT_MS = 30_000L
         const val POLL_INTERVAL_MS = 50L
     }
 }
