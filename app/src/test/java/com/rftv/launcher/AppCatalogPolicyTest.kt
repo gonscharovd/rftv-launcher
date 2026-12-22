@@ -15,6 +15,22 @@ class AppCatalogPolicyTest {
     }
 
     @Test
+    fun initialDockFocusIsNotAllowedToOverrideNavigationDuringInventoryLoad() {
+        assertTrue(AppCatalogPolicy.shouldFocusInitialDock(
+            wasHome = true, previousInventoryEmpty = true, userInteractedBeforeLoad = false
+        ))
+        assertFalse(AppCatalogPolicy.shouldFocusInitialDock(
+            wasHome = true, previousInventoryEmpty = true, userInteractedBeforeLoad = true
+        ))
+        assertFalse(AppCatalogPolicy.shouldFocusInitialDock(
+            wasHome = false, previousInventoryEmpty = true, userInteractedBeforeLoad = false
+        ))
+        assertFalse(AppCatalogPolicy.shouldFocusInitialDock(
+            wasHome = true, previousInventoryEmpty = false, userInteractedBeforeLoad = false
+        ))
+    }
+
+    @Test
     fun adaptiveGridTargetsFourRowsAndCapsAtFourColumns() {
         assertEquals(1, AppCatalogPolicy.columnsFor(1))
         assertEquals(2, AppCatalogPolicy.columnsFor(2))
