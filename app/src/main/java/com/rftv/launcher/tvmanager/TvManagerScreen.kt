@@ -22,6 +22,7 @@ internal class TvManagerScreen(
     private val deviceTitle: String,
     private val connectionStatus: String,
     private val storeIntegrityVerified: Boolean,
+    private val storeRestoreAvailable: Boolean,
     private val onAutomatic: () -> Unit,
     private val onManual: () -> Unit,
     private val onData: () -> Unit
@@ -53,12 +54,17 @@ internal class TvManagerScreen(
             bottomMargin = dp(8)
         })
 
-        root.addView(info(
-            if (storeIntegrityVerified) "Журнал и snapshots проверены"
-            else "Операции заблокированы: журнал недоступен",
-            if (storeIntegrityVerified) 0xFF55B982.toInt()
-            else RftvDesignSystem.ColorTokens.RISK_CRITICAL
-        ), LinearLayout.LayoutParams(-1, dp(44)).apply {
+        val storeStatus = when {
+            storeIntegrityVerified -> "Журнал и snapshots проверены"
+            storeRestoreAvailable -> "Старые операции: доступно только восстановление"
+            else -> "Операции заблокированы: проверка не пройдена"
+        }
+        val storeStatusColor = when {
+            storeIntegrityVerified -> 0xFF55B982.toInt()
+            storeRestoreAvailable -> RftvDesignSystem.secondaryText(darkTheme)
+            else -> RftvDesignSystem.ColorTokens.RISK_CRITICAL
+        }
+        root.addView(info(storeStatus, storeStatusColor), LinearLayout.LayoutParams(-1, dp(44)).apply {
             bottomMargin = dp(12)
         })
 

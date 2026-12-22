@@ -4447,7 +4447,10 @@ class MainActivity : Activity() {
             tvManagerSafePackageCount = 0
             tvManagerDisabledPackageCount = 0
         }
-        renderTvManager(integrityOk = tvManagerController.integrityVerified())
+        renderTvManager(
+            integrityOk = tvManagerController.integrityVerified(),
+            restoreAvailable = tvManagerController.restoreAvailable()
+        )
     }
 
     private fun analyzeTvManager() {
@@ -4469,13 +4472,14 @@ class MainActivity : Activity() {
                 val disabled = packageStates.count { it == true }
                 val safeCount = tvManagerController.automaticCandidates().size
                 val integrityOk = tvManagerController.integrityVerified()
+                val restoreAvailable = tvManagerController.restoreAvailable()
                 runOnUiThread {
                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                         page != "panel" || activePanelTitle != "TV Manager") return@runOnUiThread
                     tvManagerAnalysisComplete = true
                     tvManagerSafePackageCount = safeCount
                     tvManagerDisabledPackageCount = disabled
-                    renderTvManager(integrityOk = integrityOk)
+                    renderTvManager(integrityOk = integrityOk, restoreAvailable = restoreAvailable)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -4496,7 +4500,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderTvManager(integrityOk: Boolean) {
+    private fun renderTvManager(integrityOk: Boolean, restoreAvailable: Boolean) {
         showPanel("TV Manager") { body ->
             val connected = localAdbShellBridge.isConnected()
             val screen = TvManagerScreen(
@@ -4505,6 +4509,7 @@ class MainActivity : Activity() {
                 deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
                 connectionStatus = if (connected) "Подключён · UID shell" else "Не подключён · доступен только просмотр",
                 storeIntegrityVerified = integrityOk,
+                storeRestoreAvailable = restoreAvailable,
                 onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
                 onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
                 onData = { navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() } }
@@ -4531,9 +4536,9 @@ class MainActivity : Activity() {
     private fun restoreAllTvManagerPackagesFromDeviceInfo() {
         val screenGeneration = tvManagerInventoryGeneration
         tvManagerExecutor.execute {
-            val integrityOk = tvManagerController.integrityVerified()
+            val restoreAvailable = tvManagerController.restoreAvailable()
             val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
-            val snapshots = if (integrityOk) {
+            val snapshots = if (restoreAvailable) {
                 try { tvManagerController.activeSnapshots() } catch (_: Exception) { emptyList() }
             } else emptyList()
             runOnUiThread {
@@ -4542,12 +4547,8 @@ class MainActivity : Activity() {
                     screenGeneration != tvManagerInventoryGeneration
                 ) return@runOnUiThread
                 when {
-                    !integrityOk -> Toast.makeText(
+                    !restoreAvailable -> Toast.makeText(
                         this, "Журнал RFTV не прошёл проверку. Восстановление заблокировано.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    !channelReady -> Toast.makeText(
-                        this, "Сначала подключи локальный ADB в разделе «Данные по ТВ».",
                         Toast.LENGTH_LONG
                     ).show()
                     snapshots.isEmpty() -> Toast.makeText(
@@ -4556,7 +4557,7 @@ class MainActivity : Activity() {
                     ).show()
                     else -> AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                         .setTitle("Включить отключённые пакеты RFTV?")
-                        .setMessage("${snapshots.size} пакетов будут восстановлены по сохранённым исходным состояниям. Пакеты, отключённые до RFTV, не затрагиваются.")
+                        .setMessage("${snapshots.size} пакетов будут восстановлены по сохранённым исходным состояниям. Пакеты, отключённые до RFTV, не затрагиваются." + if (channelReady) "" else " Уже восстановленные состояния можно закрыть без ADB; для всё ещё отключённых пакетов потребуется подключение.")
                         .setNegativeButton("Отмена", null)
                         .setPositiveButton("Восстановить") { _, _ ->
                             tvManagerExecutor.execute {
@@ -5610,7 +5611,8 @@ class MainActivity : Activity() {
         }
         tvManagerExecutor.execute {
             val integrityOk = tvManagerController.integrityVerified()
-            val owned = if (integrityOk) try {
+            val restoreAvailable = tvManagerController.restoreAvailable()
+            val owned = if (restoreAvailable) try {
                 tvManagerController.activeSnapshots().associateBy { it.packageName }
             } catch (_: Exception) { emptyMap() } else emptyMap()
             val disabledRead = try {
@@ -5633,16 +5635,22 @@ class MainActivity : Activity() {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Отключённые пакеты") return@runOnUiThread
                 resultContainer.removeAllViews()
-                if (!integrityOk) {
+                if (!restoreAvailable) {
                     resultContainer.addView(infoCard(
                         "ЖУРНАЛ НЕДОСТУПЕН",
                         "Восстановление заблокировано",
                         "Нельзя достоверно определить, какие пакеты изменял RFTV. Не пытайся восстанавливать их вручную через этот экран."
                     ))
                 } else {
-                    resultContainer.addView(infoCard("ИЗМЕНЕНИЯ RFTV",
+                    resultContainer.addView(infoCard(
+                        if (integrityOk) "ИЗМЕНЕНИЯ RFTV" else "СТАРЫЕ ОПЕРАЦИИ RFTV",
                         "${owned.size} сохранённых исходных состояний",
-                        "Можно восстановить только пакеты, которые RFTV изменил и для которых сохранил snapshot. Восстановление выполняется в обратном порядке; ранее отключённые пользователем пакеты не затрагиваются."))
+                        if (integrityOk) {
+                            "Можно восстановить только пакеты, которые RFTV изменил и для которых сохранил snapshot. Ранее отключённые пользователем пакеты не затрагиваются."
+                        } else {
+                            "Доступно только ограниченное восстановление старых операций: требуется тот же fingerprint прошивки и подтверждённое состояние отключения RFTV. Новые изменения заблокированы."
+                        }
+                    ))
                 }
                 if (owned.isNotEmpty()) {
                     resultContainer.addView(glassButton("Восстановить все изменения RFTV") {
@@ -5688,16 +5696,17 @@ class MainActivity : Activity() {
                         list.addView(infoCard("Список пуст", "Отключённых пакетов не найдено", ""))
                     }
                 }
-                val rftvDisabled = disabled.filter { (app, _) -> integrityOk && owned.containsKey(app.packageName) }
-                val previouslyDisabled = disabled.filter { (app, _) -> !integrityOk || app.packageName !in owned }
+                val rftvDisabled = disabled.filter { (app, _) -> restoreAvailable && owned.containsKey(app.packageName) }
+                val previouslyDisabled = disabled.filter { (app, _) -> !restoreAvailable || app.packageName !in owned }
                 fun addDisabledEntry(app: ApplicationInfo, label: String, snapshot: TvManagerOperationStore.Snapshot?) {
                     val detail = when {
-                        !integrityOk -> "Происхождение неизвестно: журнал RFTV не прошёл проверку. Восстановление заблокировано."
+                        !restoreAvailable -> "Происхождение неизвестно: журнал RFTV не прошёл проверку. Восстановление заблокировано."
+                        snapshot != null && !integrityOk -> "Старая операция RFTV · восстановление разрешено только в ограниченном режиме · исходное состояние: ${snapshot.originalEnabledSetting}"
                         snapshot != null -> "Отключено через RFTV · дата: ${android.text.format.DateFormat.format("dd.MM.yyyy HH:mm", snapshot.createdAt)} · исходное состояние: ${snapshot.originalEnabledSetting}"
                         else -> "Отключено ранее системой или пользователем · только просмотр. RFTV не будет включать этот пакет."
                     }
                     list.addView(infoCard(label, app.packageName, detail))
-                    if (snapshot != null && integrityOk) {
+                    if (snapshot != null && restoreAvailable) {
                         list.addView(glassButton("Восстановить исходное состояние") {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Восстановить пакет?")
@@ -5723,7 +5732,7 @@ class MainActivity : Activity() {
                 }
                 if (previouslyDisabled.isNotEmpty()) {
                     list.addView(sectionLabel(
-                        if (integrityOk) "ОТКЛЮЧЕНО РАНЕЕ СИСТЕМОЙ / ПОЛЬЗОВАТЕЛЕМ"
+                        if (restoreAvailable) "ОТКЛЮЧЕНО РАНЕЕ СИСТЕМОЙ / ПОЛЬЗОВАТЕЛЕМ"
                         else "ПРОИСХОЖДЕНИЕ ОТКЛЮЧЕНИЯ НЕ УСТАНОВЛЕНО"
                     ))
                     previouslyDisabled.forEach { (app, label) -> addDisabledEntry(app, label, null) }
