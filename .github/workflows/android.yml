@@ -271,7 +271,9 @@ jobs:
           # Google APIs provides launchable system apps for deterministic Dock/catalog coverage;
           # the TV hardware profile preserves 1080p remote-navigation geometry.
           target: google_apis
-          arch: x86
+          # Prefer the maintained 64-bit system image; the legacy 32-bit x86
+          # image repeatedly remained ADB-offline under TCG on Ubuntu 26.04.
+          arch: x86_64
           profile: tv_1080p
           emulator-boot-timeout: 900
           disable-linux-hw-accel: ${{ steps.kvm.outputs.available != 'true' }}
