@@ -233,14 +233,28 @@ class MainActivityRemoteInputSmokeTest {
                 activity.hasWindowFocus() && focusedView(decor) === dockTile
             }
 
-            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+            val expectedPackage = dockTile.tag as String
+            pressLong(KeyEvent.KEYCODE_ENTER)
+            waitUntilTrue("ENTER long-press must transfer window focus to the reopened dialog") {
+                !activity.hasWindowFocus()
+            }
             assertTrue(
                 "The Dock actions dialog must reopen",
-                device.wait(Until.hasObject(By.text(Pattern.compile("(?i)отмена"))), WAIT_TIMEOUT_MS)
+                device.wait(Until.hasObject(cancelSelector), WAIT_TIMEOUT_MS)
             )
             press(KeyEvent.KEYCODE_BACK)
-            waitUntilTrue("Back must dismiss the dialog and restore the original Dock focus") {
-                activity.hasWindowFocus() && focusedView(decor) === dockTile
+            try {
+                waitUntilTrue("Back must dismiss the dialog and restore the same Dock package") {
+                    val current = focusedView(decor)
+                    activity.hasWindowFocus() && current?.tag == expectedPackage &&
+                        current.isShown && current.isFocusable && current.isAttachedToWindow
+                }
+            } catch (failure: AssertionError) {
+                throw AssertionError(
+                    "Back return: windowFocus=${activity.hasWindowFocus()}, expectedPackage=$expectedPackage, " +
+                        "actual=${describeView(focusedView(decor))}, hierarchy=${dumpWindowHierarchy(device)}",
+                    failure
+                )
             }
         }
     }

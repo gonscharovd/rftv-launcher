@@ -232,7 +232,7 @@ class MainActivity : Activity() {
     // Do not focus the temporary All Apps-only Dock before the async package inventory arrives.
     private var appCatalogLoaded = false
     private var userInteractedBeforeAppCatalogLoad = false
-    private var dockLongPressKeyCode: Int? = null
+    private val dockConfirmGesture = DockConfirmGesture()
     private var pendingDockDialogFocusTag: String? = null
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
@@ -624,8 +624,7 @@ class MainActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val isDockConfirmKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
             event.keyCode == KeyEvent.KEYCODE_ENTER
-        if (isDockConfirmKey && dockLongPressKeyCode == event.keyCode) {
-            if (event.action == KeyEvent.ACTION_UP) dockLongPressKeyCode = null
+        if (isDockConfirmKey && dockConfirmGesture.consume(event.keyCode, event.downTime, event.action == KeyEvent.ACTION_UP)) {
             return true
         }
         if (event.action == KeyEvent.ACTION_DOWN && isDockConfirmKey &&
@@ -633,14 +632,13 @@ class MainActivity : Activity() {
             dockReorderPackage == null && ::dockContent.isInitialized
         ) {
             val focused = currentFocus
-            if (focused != null && isDescendantOf(focused, dockContent) && focused.isLongClickable &&
-                focused.performLongClick()
-            ) {
-                // The long-press action replaces the normal click. Clear the pressed
-                // state and consume repeats/key-up so the focused app is never launched.
+            if (focused != null && isDescendantOf(focused, dockContent) && focused.isLongClickable) {
+                // The dialog can receive the remainder of this key gesture. Record it
+                // before changing windows and clear the original tile's pressed state.
+                dockConfirmGesture.begin(event.keyCode, event.downTime)
                 focused.isPressed = false
-                dockLongPressKeyCode = event.keyCode
-                return true
+                if (focused.performLongClick()) return true
+                dockConfirmGesture.clear()
             }
         }
         if (event.action == KeyEvent.ACTION_DOWN) {
@@ -734,10 +732,9 @@ class MainActivity : Activity() {
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
-        // A dialog takes window focus while the long-press action is visible. Clear
-        // the consumed-key latch when focus returns, even if its key-up went to the dialog.
+        // A fresh gesture is identified by its downTime, not window focus. Never
+        // clear the consumed gesture merely because the dialog gained/lost focus.
         if (hasWindowFocus) {
-            dockLongPressKeyCode = null
             if (pendingDockDialogFocusTag != null && ::root.isInitialized) {
                 root.post { restorePendingDockDialogFocus() }
             }
@@ -1828,9 +1825,8 @@ class MainActivity : Activity() {
     }
 
     private fun showDockAppActions(app: TvApp) {
-        val returnFocusTag = currentFocus
-            ?.takeIf { ::dockContent.isInitialized && isDescendantOf(it, dockContent) }
-            ?.tag as? String
+        val returnFocusTag = app.packageName
+        var returnToDock = true
         val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
             .create()
@@ -1838,10 +1834,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
             addView(glassButton("Переместить") {
+                returnToDock = false
                 dialog.dismiss()
                 startDockReorder(app)
             }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
             addView(glassButton("Убрать из избранного") {
+                returnToDock = false
                 dialog.dismiss()
                 favoritePackages.remove(app.packageName)
                 persistAppLists()
@@ -1849,6 +1847,7 @@ class MainActivity : Activity() {
                 dockContent.post { focusFirstApp() }
             }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
             addView(glassButton("Настройки приложения") {
+                returnToDock = false
                 dialog.dismiss()
                 openAppDetails(app)
             }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
@@ -1857,11 +1856,22 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, dp(48)))
         }
         dialog.setView(dialogContent)
+        dialog.setOnKeyListener { _, keyCode, event ->
+            when {
+                (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) &&
+                    dockConfirmGesture.consume(keyCode, event.downTime, event.action == KeyEvent.ACTION_UP) -> true
+                keyCode == KeyEvent.KEYCODE_BACK -> {
+                    if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) dialog.dismiss()
+                    true
+                }
+                else -> false
+            }
+        }
         dialog.setOnShowListener {
             dialogContent.getChildAt(0)?.requestFocus()
         }
         dialog.setOnDismissListener {
-            if (page == "home" && returnFocusTag != null) {
+            if (page == "home" && returnToDock) {
                 pendingDockDialogFocusTag = returnFocusTag
                 if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
             } else {
