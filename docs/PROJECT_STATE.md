@@ -41,8 +41,8 @@
 - [PR #141](https://github.com/gonscharovd/rftv-launcher/pull/141) — merged через ancestry #140 (head c033c102).
 - [PR #140](https://github.com/gonscharovd/rftv-launcher/pull/140) — merged в 8f12022d28814bae2fb0c20e5bcfe73384555278. Четыре раздела TV Manager, безопасные переключатели, exact confirmed batch и свежая проверка защит; включает #141. PR CI 51140792059 и main CI 51144766720 успешны.
 - [PR #142](https://github.com/gonscharovd/rftv-launcher/pull/142) — открыт, head 5b703ce0d3d3afaaab021a7acc3a13e6da7daec1. Source checks прошли; CI 51144951407 упал на ENTER long-press instrumentation. Не сливать до зелёной проверки актуального head.
-- [PR #143](https://github.com/gonscharovd/rftv-launcher/pull/143) — merged в e2add2f542a32dc290a2af9eb560b308aa40869e; PR CI 51145012827 успешен, main CI 51145998216 на момент фиксации выполняется.
-- [PR #144](https://github.com/gonscharovd/rftv-launcher/pull/144) — открыт, head 829b7ff1b6e2201cca8925a3e4d8ac066876626a, CI 51145932750 выполняется. OTA: exact size, SHA-256, tag/versionName, package, signer, minSdk, versionCode, ABI устройства; private APK storage, повторная верификация перед установкой и после возврата разрешения; отказ при отсутствии immutable pending identity, abandon failed session. Legacy pending update без identity требует новой загрузки. JVM regression tests добавлены, физическая установка не проверена.
+- [PR #143](https://github.com/gonscharovd/rftv-launcher/pull/143) — merged в e2add2f542a32dc290a2af9eb560b308aa40869e; PR CI 51145012827 успешен, main CI 51145998216 FAILED: source и signed Release verification SUCCESS, API28 ENTER long-press dialog timeout.
+- [PR #144](https://github.com/gonscharovd/rftv-launcher/pull/144) — открыт, head 829b7ff1b6e2201cca8925a3e4d8ac066876626a, CI 51145932750 SUCCESS (source + API28, signed job skipped for PR). Требуется синхронизация с текущим main. OTA: exact size, SHA-256, tag/versionName, package, signer, minSdk, versionCode, ABI устройства; private APK storage, повторная верификация перед установкой и после возврата разрешения; отказ при отсутствии immutable pending identity, abandon failed session. Legacy pending update без identity требует новой загрузки. JVM regression tests добавлены, физическая установка не проверена.
 - [PR #145](https://github.com/gonscharovd/rftv-launcher/pull/145) — открыт, head a5dd587a9b36d32aff7ab2431f01fd71a8408987. Android 9 shell longpress создаёт synthetic sequence; DPAD_CENTER сохраняет эту проверку, ENTER проверяется через global input с удержанием до появления диалога, repeat/release, Back и точным числом коротких запусков. Это улучшение теста, не доказательство устранения production race.
 
 
@@ -94,7 +94,7 @@
 
 | Приоритет | Риск | Почему важно | Действие |
 |---|---|---|---|
-| P1 | DPAD instrumentation нестабильна | #140/#141 и #143 прошли PR CI; #142 вновь упал на ENTER long-press | Проверить #145; при падении выяснить production vs test race; не отключать assertions |
+| P1 | DPAD instrumentation нестабильна | #140/#141 и #143 прошли PR CI; #142 вновь упал на ENTER long-press | Проверить #145 (51146777065); при падении выяснить production vs test race; не отключать assertions |
 | P1 | Универсальность не проверена на разных API/OEM | Optional APIs, DreamService, NSD, system panels и package operations имеют разные OEM-поведения | Capability matrix + безопасные fallbacks; подтверждать на реальных устройствах |
 | P1 | MainActivity — 6,473 строки | Высокая связанность и стоимость регрессии | Извлекать только изолированные блоки по мере исправления конкретных дефектов |
 | P1 | Weather initial location — Chelyabinsk fallback | На другом устройстве/регионе пользователь может видеть неподходящий город при отсутствии location | Проверить UX выбора/сохранения города и fallback; не считать GPS обязательным |
@@ -111,7 +111,7 @@
 
 ### A. Завершено и подтверждено
 
-- Main source HEAD: e2add2f542a32dc290a2af9eb560b308aa40869e; #140/#141, #143 merged. CI #140 и main после #140 прошли; актуальный main run 51145998216 ещё выполняется.
+- Main source HEAD: e2add2f542a32dc290a2af9eb560b308aa40869e; #140/#141, #143 merged. CI #140 и main после #140 прошли; актуальный main run 51145998216 FAILED на ENTER long-press; signed Release/source checks SUCCESS.
 - Stable Release v0.9.28, versionCode 40, package com.rftv.launcher; signed Release CI и Publisher run 51049536805 успешны. Signing key не менялся.
 - TV Profiles в main: 552 профиля и 1 966 package identifiers; importer и main CI успешны.
 - TV Manager не выполнял package mutations на реальном устройстве; destructive operations не запускались.
@@ -120,8 +120,8 @@
 
 - DPAD: остаётся intermittent ENTER dialog failure (run 51144951407). #145 проверяет timed held input; CI ещё не подтверждён.
 - #142: independent APK certificate/metadata verification, source checks успешны, instrumentation failed; синхронизировать с актуальным main после решения #145.
-- #144: integrity/permission-resume OTA fix и regression tests в отдельной ветке. Проверить CI и совместимость с merged #143, затем интегрировать.
-- #143: исправление merged; проверить текущий main CI и аппаратный визуал.
+- #144: integrity/permission-resume OTA fix и regression tests; CI 51145932750 SUCCESS. Проверить совместимость с merged #143/#145, синхронизировать и повторно проверить перед merge.
+- #143: исправление merged; main CI failed на ENTER long-press, визуал физически не проверен.
 - Автоматические тесты и CI не заменяют DPAD/ADB/OTA проверку на физическом Sber TV.
 
 ### C. Обнаружено и требует исправления
@@ -159,7 +159,7 @@
 
 ## 12. Следующая точка продолжения Road to 1.0
 
-1. Проверить main run 51145998216, #144 run 51145932750, найти run #145 по текущему head. Не считать pending успешным. Если #145 падает — исследовать путь реального key dispatch и window focus; не ослаблять проверку.
+1. Main run 51145998216 failed на ENTER; #144 run 51145932750 success. Проверить #145 run 51146777065 по текущему head. Не считать pending успешным. Если #145 падает — исследовать путь реального key dispatch и window focus; не ослаблять проверку.
 2. Синхронизировать #142 и #144 с актуальным main, сохранив изменения #143/#145; провести diff review и обязательный CI. Объединять только проверенные PR; после merge проверять main CI.
 3. Независимые дефекты: retry/backoff wallpaper, автоматическая смена темы, visual consistency, безопасные fallback и capability matrix. Не расширять продуктовый scope.
 4. После стабилизации подготовить согласованное обновление с увеличенным versionCode; проверить реальные signed APK bytes и опубликованный asset. Не объявлять 1.0 до аппаратной приёмки. Не менять signing key.
