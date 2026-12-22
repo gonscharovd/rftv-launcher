@@ -278,44 +278,77 @@ class MainActivityRemoteInputSmokeTest {
             val (allApps, dockTile) = waitForDockFavorite(decor)
             assertTrue("The selected Dock favorite must be a direct sibling of All apps", dockTile.parent === allApps.parent)
 
-            focus(dockTile)
-            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitUntilTrue("A real long-press on the focused Dock tile must open its actions dialog") {
-                !activity.hasWindowFocus()
-            }
+            val expectedPackage = dockTile.tag as String
+            val pm = activity.packageManager
+            val launchIntent = pm.getLeanbackLaunchIntentForPackage(expectedPackage)
+                ?: pm.getLaunchIntentForPackage(expectedPackage)
+                ?: throw AssertionError("Dock favorite has no launch intent")
+            val component = launchIntent.component ?: launchIntent.resolveActivity(pm)
+                ?: throw AssertionError("Dock favorite has no launch component")
+            val launchMonitor = instrumentation.addMonitor(
+                component.className, android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true
+            )
+            try {
+                focus(dockTile)
+                pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("A real long-press on the focused Dock tile must open its actions dialog") {
+                    !activity.hasWindowFocus()
+                }
 
-            val device = UiDevice.getInstance(instrumentation)
-            val cancelSelector = By.text(Pattern.compile("(?i)cancel|отмена"))
-            val cancelVisible = device.wait(Until.hasObject(cancelSelector), WAIT_TIMEOUT_MS)
-            assertTrue(
-                "The Dock actions dialog must expose its Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
-                cancelVisible
-            )
-            val focusedCancelSelector = By.focused(true).text(Pattern.compile("(?i)cancel|отмена"))
-            var cancelFocused = device.wait(Until.hasObject(focusedCancelSelector), 250L)
-            var attempts = 0
-            while (!cancelFocused && attempts < 5) {
-                press(KeyEvent.KEYCODE_DPAD_DOWN)
-                cancelFocused = device.wait(Until.hasObject(focusedCancelSelector), 250L)
-                attempts++
-            }
-            assertTrue(
-                "DPAD navigation must reach the dialog Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
-                cancelFocused
-            )
-            press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitUntilTrue("OK must dismiss the dialog and restore the original Dock focus") {
-                activity.hasWindowFocus() && focusedView(decor) === dockTile
-            }
+                val device = UiDevice.getInstance(instrumentation)
+                val cancelSelector = By.text(Pattern.compile("(?i)cancel|отмена"))
+                val cancelVisible = device.wait(Until.hasObject(cancelSelector), WAIT_TIMEOUT_MS)
+                assertTrue(
+                    "The Dock actions dialog must expose its Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
+                    cancelVisible
+                )
+                val focusedCancelSelector = By.focused(true).text(Pattern.compile("(?i)cancel|отмена"))
+                var cancelFocused = device.wait(Until.hasObject(focusedCancelSelector), 250L)
+                var attempts = 0
+                while (!cancelFocused && attempts < 5) {
+                    press(KeyEvent.KEYCODE_DPAD_DOWN)
+                    cancelFocused = device.wait(Until.hasObject(focusedCancelSelector), 250L)
+                    attempts++
+                }
+                assertTrue(
+                    "DPAD navigation must reach the dialog Cancel button. UI hierarchy: ${dumpWindowHierarchy(device)}",
+                    cancelFocused
+                )
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("OK must dismiss the dialog and restore the original Dock focus") {
+                    activity.hasWindowFocus() && focusedView(decor) === dockTile
+                }
 
-            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
-            assertTrue(
-                "The Dock actions dialog must reopen",
-                device.wait(Until.hasObject(By.text(Pattern.compile("(?i)отмена"))), WAIT_TIMEOUT_MS)
-            )
-            press(KeyEvent.KEYCODE_BACK)
-            waitUntilTrue("Back must dismiss the dialog and restore the original Dock focus") {
-                activity.hasWindowFocus() && focusedView(decor) === dockTile
+                assertEquals("Long DPAD_CENTER and Cancel must never launch the favorite", 0, launchMonitor.hits)
+                pressLong(KeyEvent.KEYCODE_ENTER)
+                waitUntilTrue("ENTER long-press must transfer window focus to the reopened dialog") {
+                    !activity.hasWindowFocus()
+                }
+                assertTrue(
+                    "The Dock actions dialog must reopen",
+                    device.wait(Until.hasObject(cancelSelector), WAIT_TIMEOUT_MS)
+                )
+                press(KeyEvent.KEYCODE_BACK)
+                try {
+                    waitUntilTrue("Back must dismiss the dialog and restore the same Dock package") {
+                        val current = focusedView(decor)
+                        activity.hasWindowFocus() && current != null && current.tag == expectedPackage &&
+                            current.isShown && current.isFocusable && current.isAttachedToWindow
+                    }
+                } catch (failure: AssertionError) {
+                    throw AssertionError(
+                        "Back return: windowFocus=${activity.hasWindowFocus()}, expectedPackage=$expectedPackage, " +
+                            "actual=${describeView(focusedView(decor))}, hierarchy=${dumpWindowHierarchy(device)}",
+                        failure
+                    )
+                }
+                assertEquals("Long ENTER and Back must never launch the favorite", 0, launchMonitor.hits)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertEquals("A fresh short OK must dispatch exactly one app launch", 1, launchMonitor.hits)
+                press(KeyEvent.KEYCODE_ENTER)
+                assertEquals("A fresh short ENTER must dispatch exactly one more app launch", 2, launchMonitor.hits)
+            } finally {
+                instrumentation.removeMonitor(launchMonitor)
             }
         }
     }
