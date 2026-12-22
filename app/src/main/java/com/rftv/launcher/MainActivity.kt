@@ -953,8 +953,11 @@ class MainActivity : Activity() {
         // Android may assign default focus to the placeholder All Apps tile before
         // PackageManager finishes. Prefer the first favorite unless the user already
         // interacted with Home while the initial inventory was loading.
-        val shouldFocusInitialDock = wasHome && previousApps.isEmpty() &&
-            (focusedView == null || !userInteractedBeforeAppCatalogLoad)
+        val shouldFocusInitialDock = AppCatalogPolicy.shouldFocusInitialDock(
+            wasHome = wasHome,
+            previousInventoryEmpty = previousApps.isEmpty(),
+            userInteractedBeforeLoad = userInteractedBeforeAppCatalogLoad
+        )
         val focusWasInDock = wasHome && focusedView != null &&
             ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
         val catalogWasVisible = page == "panel" && activePanelTitle == "Каталог приложений"
