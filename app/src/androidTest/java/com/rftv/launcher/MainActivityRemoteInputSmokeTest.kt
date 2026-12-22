@@ -1,58 +1,186 @@
 package com.rftv.launcher
 
+import android.app.Activity
 import android.content.Intent
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnit4
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityRemoteInputSmokeTest {
 
+    private val instrumentation
+        get() = InstrumentationRegistry.getInstrumentation()
+
     @Test
-    fun mainActivitySurvivesDpadNavigationAndKeepsFocusInsideWindow() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
+    fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
+        withMainActivity { activity ->
+            val decor = activity.window.decorView
+            val allApps = waitForView(decor, ALL_APPS_TAG)
+            val previousDockTile = waitUntil("a launchable favorite must be present in the Dock") {
+                allApps.focusSearch(View.FOCUS_LEFT)?.takeIf { it !== allApps }
+            }
+
+            focus(allApps)
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            assertSame("LEFT from All apps must focus the previous Dock tile", previousDockTile, decor.findFocus())
+
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertSame("RIGHT must return to the All apps Dock tile", allApps, decor.findFocus())
+
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val catalogFocus = waitUntil("the catalog must focus a real installed application tile") {
+                decor.findFocus()?.takeIf { focused ->
+                    focused !== allApps &&
+                        focused.tag is String &&
+                        focused.contentDescription != null &&
+                        isDescendantOf(focused, decor)
+                }
+            }
+            assertTrue("Catalog focus must be a real app tile", catalogFocus.tag is String)
+
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntil("Back from the catalog must restore the All apps Dock tile") {
+                decor.findViewWithTag<View>(ALL_APPS_TAG)?.hasFocus() == true
+            }
+            assertSame(decor.findViewWithTag<View>(ALL_APPS_TAG), decor.findFocus())
+        }
+    }
+
+    @Test
+    fun controlCenterMovesFocusAndBackRestoresTheExactTriggerAcrossRepeatedOpenClose() {
+        withMainActivity { activity ->
+            val decor = activity.window.decorView
+            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+
+            repeat(2) {
+                focus(trigger)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                val firstFocus = waitUntil("Control Center must acquire focus inside its overlay") {
+                    decor.findFocus()?.takeIf { isDescendantOf(it, overlay) }
+                }
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                val secondFocus = decor.findFocus()
+                assertNotNull("DPAD_RIGHT must leave a focused Control Center item", secondFocus)
+                assertNotSame("DPAD_RIGHT must move to another Control Center tile", firstFocus, secondFocus)
+                assertTrue("Focus must remain inside Control Center", isDescendantOf(secondFocus!!, overlay))
+
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntil("Back must restore focus to the exact Control Center trigger") {
+                    trigger.hasFocus() && decor.findViewWithTag<View>(CONTROL_CENTER_TAG) == null
+                }
+                assertSame(trigger, decor.findFocus())
+            }
+        }
+    }
+
+    @Test
+    fun settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter() {
+        withMainActivity { activity ->
+            val decor = activity.window.decorView
+            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            focus(trigger)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val settingsTile = waitUntil("Control Center must expose the launcher Settings tile") {
+                findView(overlay) { it.contentDescription == "Настройки лаунчера" }
+            }
+            focus(settingsTile)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+
+            val firstSettingsFocus = waitUntil("Settings must establish an initial focus") {
+                decor.findFocus()?.takeIf { isDescendantOf(it, decor) && it !== settingsTile }
+            }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            val nextSettingsFocus = decor.findFocus()
+            assertNotNull("Settings must retain focus after DPAD_DOWN", nextSettingsFocus)
+            assertNotSame("DPAD_DOWN must move between Settings navigation items", firstSettingsFocus, nextSettingsFocus)
+            assertTrue("Settings focus must remain inside the Activity window", isDescendantOf(nextSettingsFocus!!, decor))
+        }
+    }
+
+    private fun withMainActivity(block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val intent = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
         val activity = instrumentation.startActivitySync(intent)
         instrumentation.waitForIdleSync()
-
         try {
-            val decor = activity.window.decorView
-            assertNotNull("MainActivity must create a window", decor)
-            assertFalse("MainActivity must remain active after launch", activity.isFinishing)
-
-            val remoteKeys = intArrayOf(
-                KeyEvent.KEYCODE_DPAD_RIGHT,
-                KeyEvent.KEYCODE_DPAD_DOWN,
-                KeyEvent.KEYCODE_DPAD_LEFT,
-                KeyEvent.KEYCODE_DPAD_UP,
-                KeyEvent.KEYCODE_DPAD_CENTER,
-                KeyEvent.KEYCODE_ENTER
-            )
-            remoteKeys.forEach { keyCode ->
-                instrumentation.sendKeyDownUpSync(keyCode)
-                instrumentation.waitForIdleSync()
-                assertFalse("MainActivity finished after keyCode=$keyCode", activity.isFinishing)
-                val focused: View? = decor.findFocus()
-                if (focused != null) {
-                    assertSame(
-                        "Focus must remain inside the MainActivity window after keyCode=$keyCode",
-                        decor,
-                        focused.rootView
-                    )
-                }
-            }
+            assertTrue("MainActivity must remain active after launch", !activity.isFinishing)
+            block(activity)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             instrumentation.waitForIdleSync()
         }
+    }
+
+    private fun waitForView(root: View, tag: String): View =
+        waitUntil("view with tag '$tag' must be present") {
+            root.findViewWithTag<View>(tag)
+        }
+
+    private fun focus(view: View) {
+        instrumentation.runOnMainSync {
+            assertTrue("Expected view must be visible and focusable: tag=${view.tag}", view.requestFocus())
+        }
+        instrumentation.waitForIdleSync()
+        assertSame(view, view.rootView.findFocus())
+    }
+
+    private fun press(keyCode: Int) {
+        instrumentation.sendKeyDownUpSync(keyCode)
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun waitUntil(description: String, condition: () -> View?): View {
+        val deadline = SystemClock.elapsedRealtime() + WAIT_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            instrumentation.waitForIdleSync()
+            condition()?.let { return it }
+            SystemClock.sleep(POLL_INTERVAL_MS)
+        }
+        val result = condition()
+        assertNotNull("Timed out: $description", result)
+        return result!!
+    }
+
+    private fun findView(root: View, predicate: (View) -> Boolean): View? {
+        if (predicate(root)) return root
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                findView(root.getChildAt(index), predicate)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun isDescendantOf(view: View, container: View): Boolean {
+        var current: View? = view
+        while (current != null) {
+            if (current === container) return true
+            current = current.parent as? View
+        }
+        return false
+    }
+
+    private companion object {
+        const val ALL_APPS_TAG = "rftv-all-apps-trigger"
+        const val CONTROL_CENTER_TRIGGER_TAG = "rftv-control-center-trigger"
+        const val CONTROL_CENTER_TAG = "rftv-control-center"
+        const val WAIT_TIMEOUT_MS = 15_000L
+        const val POLL_INTERVAL_MS = 50L
     }
 }

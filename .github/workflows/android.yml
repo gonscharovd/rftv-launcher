@@ -4,12 +4,15 @@ on:
   push:
     branches:
       - main
-      - "feature/**"
   pull_request:
     branches:
       - main
-      - "feature/**"
   workflow_dispatch:
+
+# One run per PR (or branch for push/manual runs). New commits supersede stale work.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -104,6 +107,18 @@ jobs:
               print(f"Verified {len(names)} bundled wallpaper photographs and legal notices")
           PY
 
+      - name: Verify Debug metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          grep -F "package: name='com.rftv.launcher.debug'" <<< "$BADGING"
+          grep -F "application-label:'RFTV Launcher Debug'" <<< "$BADGING"
+          grep -F "sdkVersion:'24'" <<< "$BADGING"
+          grep -F "targetSdkVersion:'28'" <<< "$BADGING"
+
       - name: Upload internal Debug diagnostics
         if: always() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4
@@ -115,7 +130,6 @@ jobs:
 
   release:
     name: Signed Release APK verification
-    # Release secrets are intentionally consumed only on main; feature branches and PRs run source/debug CI.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -221,9 +235,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-
   remote-ui-instrumentation:
-    name: Android TV remote input smoke test (API 28)
+    name: Android TV remote input instrumentation (API 28)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -249,4 +262,5 @@ jobs:
           arch: x86_64
           profile: tv_1080p
           disable-animations: true
+          emulator-options: -no-snapshot -no-boot-anim -no-window
           script: gradle --no-daemon --stacktrace connectedDebugAndroidTest
