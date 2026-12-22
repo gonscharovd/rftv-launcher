@@ -12,6 +12,7 @@ import androidx.test.runner.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -31,9 +32,12 @@ class MainActivityRemoteInputSmokeTest {
             val decor = activity.window.decorView
             val allApps = waitForView(decor, ALL_APPS_TAG)
             val dockRow = allApps.parent as View
-            waitUntil("MainActivity must establish its initial focus inside the Dock") {
-                focusedView(decor)?.takeIf { isDescendantOf(it, dockRow) }
+            val expectedInitialDockFocus = (dockRow as? ViewGroup)?.getChildAt(0)
+            assertNotNull("The Dock must contain its first favorite tile", expectedInitialDockFocus)
+            val actualInitialDockFocus = waitUntil("MainActivity must initially focus the first favorite Dock tile") {
+                focusedView(decor)?.takeIf { it === expectedInitialDockFocus }
             }
+            assertSame("Initial focus must land on the first favorite Dock tile", expectedInitialDockFocus, actualInitialDockFocus)
             val previousDockTile = waitUntil("a launchable favorite must be present in the Dock") {
                 focusSearch(allApps, View.FOCUS_LEFT)?.takeIf { it !== allApps }
             }
@@ -238,6 +242,7 @@ class MainActivityRemoteInputSmokeTest {
                 waitUntilTrue("MainActivity must regain window focus after dismissing the screensaver") {
                     activity.hasWindowFocus()
                 }
+                assertEquals("One remote action must not launch duplicate ScreensaverActivity instances", 1, monitor.hits)
             } finally {
                 instrumentation.runOnMainSync { screensaver?.finish() }
                 instrumentation.removeMonitor(monitor)
