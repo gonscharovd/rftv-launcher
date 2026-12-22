@@ -188,7 +188,6 @@ class MainActivityRemoteInputSmokeTest {
     fun dockActionsDialogDismissesWithBackAndRestoresTheFocusedTile() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
-            waitForDockFavorite(decor) // Ensure this is the rebuilt Dock, not its initial empty state.
             val allApps = waitForView(decor, ALL_APPS_TAG)
             val dockTile = waitForDockFavorite(allApps)
             assertTrue("The selected Dock favorite must be a direct sibling of All apps", dockTile.parent === allApps.parent)
