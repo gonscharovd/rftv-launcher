@@ -2,8 +2,10 @@ package com.rftv.launcher
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import java.security.MessageDigest
 
 
 /**
@@ -411,6 +413,13 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return OperationResult(false, "Пакет больше не установлен.")
         }
+        val packageInfo = currentPackageInfo(packageName)
+            ?: return OperationResult(false, "Не удалось безопасно проверить идентичность установленного пакета.")
+        val signingDigest = packageSigningDigest(packageInfo)
+            ?: return OperationResult(false, "Не удалось получить сертификат подписи пакета. Отключение отменено.")
+        if (packageInfo.firstInstallTime <= 0L) {
+            return OperationResult(false, "PackageManager не предоставил время первоначальной установки. Отключение отменено.")
+        }
         val service = serviceProvider()
             ?: return OperationResult(false, "Привилегированный канал отключился до сохранения snapshot.")
         val uid = try {
@@ -438,7 +447,9 @@ internal class TvManagerPackageController(
                 "Local ADB shell"
             },
             deviceFingerprint = Build.FINGERPRINT,
-            createdAt = System.currentTimeMillis()
+            createdAt = System.currentTimeMillis(),
+            firstInstallTime = packageInfo.firstInstallTime,
+            signingCertificateSha256 = signingDigest
         )
         val snapshotSaved = try { store.saveSnapshotBeforeChange(snapshot) } catch (_: Exception) { false }
         if (!snapshotSaved) {
@@ -508,10 +519,11 @@ internal class TvManagerPackageController(
     }
 
     fun restore(packageName: String): OperationResult {
-        if (!store.integrityVerified()) {
+        val integrityStatus = store.integrityStatus()
+        if (integrityStatus == TvManagerOperationStore.IntegrityStatus.INVALID) {
             return OperationResult(
                 false,
-                "Snapshot/journal не прошли проверку целостности. Восстановление и все изменения заблокированы."
+                "Snapshot/journal не прошли проверку целостности. Восстановление заблокировано для защиты от подмены."
             )
         }
         val snapshot = try {
@@ -519,6 +531,47 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return OperationResult(false, "Журнал TV Manager повреждён или недоступен. Все операции заблокированы до восстановления целостности.")
         } ?: return OperationResult(false, "Нет сохранённого исходного состояния, изменённого RFTV.")
+        val legacyRestore = integrityStatus == TvManagerOperationStore.IntegrityStatus.LEGACY_RESTORE_ONLY &&
+            store.canRestoreLegacySnapshot(packageName)
+        if (integrityStatus != TvManagerOperationStore.IntegrityStatus.VERIFIED && !legacyRestore) {
+            return OperationResult(
+                false,
+                "Старый snapshot не прошёл проверку происхождения. Разрешено только восстановление подтверждённой операции RFTV."
+            )
+        }
+        val observedState = currentState(packageName)
+        val identityMatches = if (snapshot.hasPackageIdentity()) {
+            val currentInfo = currentPackageInfo(packageName)
+            val currentDigest = currentInfo?.let(::packageSigningDigest)
+            currentInfo != null && currentDigest != null &&
+                TvManagerPackageIdentityPolicy.matches(
+                    snapshot.firstInstallTime,
+                    snapshot.signingCertificateSha256,
+                    currentInfo.firstInstallTime,
+                    currentDigest
+                )
+        } else {
+            legacyRestore && TvManagerPackageIdentityPolicy.canRestoreLegacy(
+                deviceFingerprintMatches = snapshot.deviceFingerprint == Build.FINGERPRINT,
+                currentEnabledSetting = observedState,
+                originalEnabledSetting = snapshot.originalEnabledSetting
+            )
+        }
+        if (!identityMatches) {
+            return OperationResult(
+                false,
+                "Идентичность установленного пакета отличается от сохранённой. Состояние не изменено; snapshot оставлен для ручной проверки.",
+                snapshot
+            )
+        }
+        if (observedState != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER &&
+            observedState != snapshot.originalEnabledSetting) {
+            return OperationResult(
+                false,
+                "Состояние пакета уже изменено вне текущей операции RFTV. Чтобы не перезаписать действие пользователя, восстановление остановлено.",
+                snapshot
+            )
+        }
         val service = serviceProvider()
             ?: return OperationResult(false, "Привилегированный канал недоступен.", snapshot)
         val uid = try {
@@ -546,7 +599,11 @@ internal class TvManagerPackageController(
             )
         )
         if (!decision.allowed) return OperationResult(false, decision.reason, snapshot)
-        val result = restoreState(service, snapshot)
+        val result = if (observedState == snapshot.originalEnabledSetting) {
+            true
+        } else {
+            restoreState(service, snapshot)
+        }
         val verified = result && verifyState(packageName, snapshot.originalEnabledSetting)
         if (!verified) {
             runCatching { store.recordRestored(snapshot, currentState(packageName), false) }
@@ -570,7 +627,10 @@ internal class TvManagerPackageController(
         store.activeSnapshots().sortedByDescending { it.createdAt }
 
     fun restoreAll(): List<OperationResult> {
-        if (!store.integrityVerified()) {
+        val integrityStatus = store.integrityStatus()
+        if (integrityStatus == TvManagerOperationStore.IntegrityStatus.INVALID ||
+            (integrityStatus == TvManagerOperationStore.IntegrityStatus.LEGACY_RESTORE_ONLY &&
+                !store.hasLegacyActiveSnapshots())) {
             return listOf(OperationResult(
                 false,
                 "Snapshot/journal не прошли проверку целостности. Массовое восстановление заблокировано."
@@ -588,6 +648,37 @@ internal class TvManagerPackageController(
     }
 
     fun journal(): List<TvManagerOperationStore.JournalEntry> = store.journal()
+
+    @Suppress("DEPRECATION")
+    private fun currentPackageInfo(packageName: String): PackageInfo? = try {
+        val flags = if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        packageManager.getPackageInfo(packageName, flags)
+    } catch (_: Exception) {
+        null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun packageSigningDigest(packageInfo: PackageInfo): String? = try {
+        val signatures = if (Build.VERSION.SDK_INT >= 28) {
+            packageInfo.signingInfo?.apkContentsSigners
+        } else {
+            packageInfo.signatures
+        } ?: return null
+        if (signatures.isEmpty()) return null
+        val signerDigests = signatures.map { signature ->
+            MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString("") { byte -> "%02x".format(byte) }
+        }.sorted()
+        MessageDigest.getInstance("SHA-256")
+            .digest(signerDigests.joinToString(":").toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
+    } catch (_: Exception) {
+        null
+    }
 
     private fun restoreState(
         service: ITvManagerShellService,

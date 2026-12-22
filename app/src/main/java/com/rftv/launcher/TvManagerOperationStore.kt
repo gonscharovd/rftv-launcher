@@ -1,16 +1,26 @@
 package com.rftv.launcher
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.KeyStore
 import java.util.UUID
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 
 /**
  * Durable before/after snapshots for package changes performed by RFTV.
- * Writes are synchronous by design: a change must never start before its
- * original state has been committed and read back successfully.
+ *
+ * Authenticated records are MACed with a non-exportable Android Keystore key.
+ * Pre-MAC records remain recoverable through a deliberately restricted,
+ * restore-only compatibility path; they can never authorize a new mutation.
  */
 internal class TvManagerOperationStore(context: Context) {
+    enum class IntegrityStatus { VERIFIED, LEGACY_RESTORE_ONLY, INVALID }
+
     data class Snapshot(
         val operationId: String,
         val packageName: String,
@@ -20,8 +30,17 @@ internal class TvManagerOperationStore(context: Context) {
         val originalHidden: Boolean,
         val provider: String,
         val deviceFingerprint: String,
-        val createdAt: Long
-    )
+        val createdAt: Long,
+        val firstInstallTime: Long = 0L,
+        val signingCertificateSha256: String = ""
+    ) {
+        fun hasPackageIdentity(): Boolean =
+            firstInstallTime > 0L && SIGNATURE_DIGEST.matches(signingCertificateSha256)
+
+        companion object {
+            private val SIGNATURE_DIGEST = Regex("[0-9a-f]{64}")
+        }
+    }
 
     data class JournalEntry(
         val operationId: String,
@@ -40,67 +59,106 @@ internal class TvManagerOperationStore(context: Context) {
 
     @Synchronized
     fun saveSnapshotBeforeChange(snapshot: Snapshot): Boolean {
-        if (!PACKAGE_NAME.matches(snapshot.packageName) ||
+        if (integrityStatus() != IntegrityStatus.VERIFIED ||
+            !PACKAGE_NAME.matches(snapshot.packageName) ||
             snapshot.operationId.isBlank() ||
             snapshot.userId != 0 ||
             snapshot.originalEnabledSetting !in 0..4 ||
             snapshot.provider.isBlank() ||
-            snapshot.deviceFingerprint.isBlank()
+            snapshot.deviceFingerprint.isBlank() ||
+            !snapshot.hasPackageIdentity()
         ) return false
+
         val active = readSnapshots()
-        validateSnapshots(active)
-        validateJournal(readJournal())
         if (active.has(snapshot.packageName)) return false
         active.put(snapshot.packageName, snapshot.toJson())
-        val entry = JournalEntry(
-            snapshot.operationId, snapshot.packageName, "SNAPSHOT_SAVED",
-            snapshot.originalEnabledSetting, snapshot.originalEnabledSetting,
-            snapshot.provider, snapshot.createdAt, "Исходное состояние сохранено"
+        val journal = appendJournal(
+            readJournal(),
+            JournalEntry(
+                snapshot.operationId, snapshot.packageName, "SNAPSHOT_SAVED",
+                snapshot.originalEnabledSetting, snapshot.originalEnabledSetting,
+                snapshot.provider, snapshot.createdAt, "Исходное состояние сохранено"
+            )
         )
-        val journal = appendJournal(readJournal(), entry)
-        if (!preferences.edit()
-                .putString(KEY_ACTIVE, active.toString())
-                .putString(KEY_JOURNAL, journal.toString())
-                .commit()) return false
-        val stored = readSnapshots().optJSONObject(snapshot.packageName) ?: return false
-        return stored.optString("operationId") == snapshot.operationId &&
-            stored.optString("packageName") == snapshot.packageName &&
-            stored.optInt("userId", -1) == snapshot.userId &&
-            stored.optInt("originalEnabledSetting", Int.MIN_VALUE) == snapshot.originalEnabledSetting &&
-            stored.optBoolean("applicationEnabled", !snapshot.applicationEnabled) == snapshot.applicationEnabled &&
-            stored.optBoolean("originalHidden", !snapshot.originalHidden) == snapshot.originalHidden &&
-            stored.optString("provider") == snapshot.provider &&
-            stored.optString("deviceFingerprint") == snapshot.deviceFingerprint &&
-            stored.optLong("createdAt", Long.MIN_VALUE) == snapshot.createdAt
+        return writeAuthenticated(active, journal)
     }
 
     @Synchronized
-    fun integrityVerified(): Boolean {
-        val snapshotsValid = runCatching { validateSnapshots(readSnapshots()) }.isSuccess
-        val journalValid = runCatching { validateJournal(readJournal()) }.isSuccess
-        return TvManagerStoreIntegrityPolicy.canMutate(snapshotsValid, journalValid)
+    fun integrityStatus(): IntegrityStatus {
+        val activeRaw = preferences.getString(KEY_ACTIVE, "{}") ?: "{}"
+        val journalRaw = preferences.getString(KEY_JOURNAL, "[]") ?: "[]"
+        val activeMac = preferences.getString(KEY_ACTIVE_MAC, null)
+        val journalMac = preferences.getString(KEY_JOURNAL_MAC, null)
+
+        val active = runCatching { JSONObject(activeRaw).also(::validateSnapshots) }.getOrNull()
+            ?: return IntegrityStatus.INVALID
+        val journal = runCatching { JSONArray(journalRaw).also(::validateJournal) }.getOrNull()
+            ?: return IntegrityStatus.INVALID
+
+        if (activeMac == null && journalMac == null) {
+            // An empty/fully-restored legacy store can be safely enrolled now.
+            if (active.length() == 0) {
+                return if (writeAuthenticated(active, journal)) {
+                    IntegrityStatus.VERIFIED
+                } else {
+                    IntegrityStatus.INVALID
+                }
+            }
+            return IntegrityStatus.LEGACY_RESTORE_ONLY
+        }
+        if (activeMac.isNullOrBlank() || journalMac.isNullOrBlank()) {
+            return IntegrityStatus.INVALID
+        }
+
+        val key = loadMacKey(createIfMissing = false) ?: return IntegrityStatus.INVALID
+        val valid = TvManagerStoreMac.verify(activeRaw, activeMac, key) &&
+            TvManagerStoreMac.verify(journalRaw, journalMac, key)
+        return if (valid) IntegrityStatus.VERIFIED else IntegrityStatus.INVALID
     }
+
+    @Synchronized
+    fun integrityVerified(): Boolean = integrityStatus() == IntegrityStatus.VERIFIED
+
+    /**
+     * Legacy records predate authentication. They may only be used to undo an
+     * existing RFTV disable; they never authorize a new disable or hide action.
+     */
+    @Synchronized
+    fun canRestoreLegacySnapshot(packageName: String): Boolean {
+        if (integrityStatus() != IntegrityStatus.LEGACY_RESTORE_ONLY) return false
+        val snapshot = runCatching { activeSnapshot(packageName) }.getOrNull() ?: return false
+        return readJournal().let { journal ->
+            (0 until journal.length()).any { index ->
+                val entry = journal.optJSONObject(index) ?: return@any false
+                entry.optString("operationId") == snapshot.operationId &&
+                    entry.optString("packageName") == packageName &&
+                    entry.optString("action") == "SNAPSHOT_SAVED"
+            }
+        }
+    }
+
+    @Synchronized
+    fun hasLegacyActiveSnapshots(): Boolean =
+        integrityStatus() == IntegrityStatus.LEGACY_RESTORE_ONLY &&
+            runCatching { readSnapshots().length() > 0 }.getOrDefault(false)
 
     @Synchronized
     fun activeSnapshots(): List<Snapshot> {
         val active = readSnapshots()
-        validateSnapshots(active)
         return active.keys().asSequence().map { key ->
             val json = active.optJSONObject(key)
                 ?: throw IllegalStateException("Повреждён snapshot пакета: " + key)
-            val snapshot = json.toSnapshot()
-            check(snapshot.packageName == key && snapshot.isValid()) {
-                "Некорректный snapshot пакета: " + key
+            json.toSnapshot().also {
+                check(it.packageName == key && it.isValid()) {
+                    "Некорректный snapshot пакета: " + key
+                }
             }
-            snapshot
         }.toList()
     }
 
     @Synchronized
     fun activeSnapshot(packageName: String): Snapshot? {
-        val active = readSnapshots()
-        validateSnapshots(active)
-        val json = active.optJSONObject(packageName) ?: return null
+        val json = readSnapshots().optJSONObject(packageName) ?: return null
         return json.toSnapshot().also {
             check(it.packageName == packageName && it.isValid()) {
                 "Некорректный snapshot пакета: " + packageName
@@ -120,7 +178,12 @@ internal class TvManagerOperationStore(context: Context) {
 
     @Synchronized
     fun recordRestored(snapshot: Snapshot, resultingEnabledSetting: Int, verified: Boolean): Boolean {
-        if (!verified) return appendEvent(snapshot, "RESTORE_FAILED", resultingEnabledSetting, "Исходное состояние не подтверждено")
+        if (!verified) {
+            return appendEvent(
+                snapshot, "RESTORE_FAILED", resultingEnabledSetting,
+                "Исходное состояние не подтверждено"
+            )
+        }
         val active = readSnapshots()
         val stored = active.optJSONObject(snapshot.packageName) ?: return false
         if (stored.optString("operationId") != snapshot.operationId) return false
@@ -133,10 +196,21 @@ internal class TvManagerOperationStore(context: Context) {
                 System.currentTimeMillis(), "Исходное состояние восстановлено"
             )
         )
-        return preferences.edit()
-            .putString(KEY_ACTIVE, active.toString())
-            .putString(KEY_JOURNAL, journal.toString())
-            .commit()
+
+        return when (integrityStatus()) {
+            IntegrityStatus.VERIFIED -> writeAuthenticated(active, journal)
+            IntegrityStatus.LEGACY_RESTORE_ONLY -> {
+                if (!writeLegacy(active, journal)) return false
+                // Only once every legacy active snapshot has been restored do we
+                // enroll the informational history into the authenticated store.
+                if (active.length() == 0) {
+                    writeAuthenticated(active, journal) || true
+                } else {
+                    true
+                }
+            }
+            IntegrityStatus.INVALID -> false
+        }
     }
 
     @Synchronized
@@ -151,7 +225,6 @@ internal class TvManagerOperationStore(context: Context) {
     @Synchronized
     fun journal(): List<JournalEntry> {
         val entries = readJournal()
-        validateJournal(entries)
         return (0 until entries.length()).map { index ->
             val json = entries.optJSONObject(index)
                 ?: throw IllegalStateException("Повреждена запись журнала: " + index)
@@ -175,7 +248,11 @@ internal class TvManagerOperationStore(context: Context) {
                 System.currentTimeMillis(), result
             )
         )
-        return preferences.edit().putString(KEY_JOURNAL, journal.toString()).commit()
+        return when (integrityStatus()) {
+            IntegrityStatus.VERIFIED -> writeAuthenticated(readSnapshots(), journal)
+            IntegrityStatus.LEGACY_RESTORE_ONLY -> writeLegacy(readSnapshots(), journal)
+            IntegrityStatus.INVALID -> false
+        }
     }
 
     private fun appendJournal(journal: JSONArray, entry: JournalEntry): JSONArray {
@@ -186,24 +263,20 @@ internal class TvManagerOperationStore(context: Context) {
 
     private fun readSnapshots(): JSONObject {
         val raw = preferences.getString(KEY_ACTIVE, "{}") ?: "{}"
-        val parsed = try {
-            JSONObject(raw)
+        return try {
+            JSONObject(raw).also(::validateSnapshots)
         } catch (error: Exception) {
             throw IllegalStateException("Хранилище исходных состояний повреждено; операции заблокированы.", error)
         }
-        validateSnapshots(parsed)
-        return parsed
     }
 
     private fun readJournal(): JSONArray {
         val raw = preferences.getString(KEY_JOURNAL, "[]") ?: "[]"
-        val parsed = try {
-            JSONArray(raw)
+        return try {
+            JSONArray(raw).also(::validateJournal)
         } catch (error: Exception) {
             throw IllegalStateException("Журнал операций повреждён; операции заблокированы.", error)
         }
-        validateJournal(parsed)
-        return parsed
     }
 
     private fun validateSnapshots(active: JSONObject) {
@@ -227,6 +300,43 @@ internal class TvManagerOperationStore(context: Context) {
         }
     }
 
+    private fun writeAuthenticated(active: JSONObject, journal: JSONArray): Boolean {
+        val activeRaw = active.toString()
+        val journalRaw = journal.toString()
+        val key = loadMacKey(createIfMissing = true) ?: return false
+        val activeMac = TvManagerStoreMac.sign(activeRaw, key)
+        val journalMac = TvManagerStoreMac.sign(journalRaw, key)
+        return preferences.edit()
+            .putString(KEY_ACTIVE, activeRaw)
+            .putString(KEY_JOURNAL, journalRaw)
+            .putString(KEY_ACTIVE_MAC, activeMac)
+            .putString(KEY_JOURNAL_MAC, journalMac)
+            .commit()
+    }
+
+    private fun writeLegacy(active: JSONObject, journal: JSONArray): Boolean =
+        preferences.edit()
+            .putString(KEY_ACTIVE, active.toString())
+            .putString(KEY_JOURNAL, journal.toString())
+            .remove(KEY_ACTIVE_MAC)
+            .remove(KEY_JOURNAL_MAC)
+            .commit()
+
+    private fun loadMacKey(createIfMissing: Boolean): SecretKey? = runCatching {
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        val existing = keyStore.getKey(MAC_KEY_ALIAS, null) as? SecretKey
+        if (existing != null || !createIfMissing) return@runCatching existing
+
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, ANDROID_KEY_STORE)
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                MAC_KEY_ALIAS,
+                KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+            ).setDigests(KeyProperties.DIGEST_SHA256).build()
+        )
+        generator.generateKey()
+    }.getOrNull()
+
     private fun JournalEntry.isValid(): Boolean =
         operationId.isNotBlank() &&
             PACKAGE_NAME.matches(packageName) &&
@@ -247,6 +357,8 @@ internal class TvManagerOperationStore(context: Context) {
         put("provider", provider)
         put("deviceFingerprint", deviceFingerprint)
         put("createdAt", createdAt)
+        put("firstInstallTime", firstInstallTime)
+        put("signingCertificateSha256", signingCertificateSha256)
     }
 
     private fun Snapshot.isValid(): Boolean =
@@ -256,7 +368,9 @@ internal class TvManagerOperationStore(context: Context) {
             originalEnabledSetting in 0..4 &&
             provider.isNotBlank() &&
             deviceFingerprint.isNotBlank() &&
-            createdAt > 0L
+            createdAt > 0L &&
+            firstInstallTime >= 0L &&
+            (signingCertificateSha256.isBlank() || SIGNATURE_DIGEST.matches(signingCertificateSha256))
 
     private fun JSONObject.toSnapshot() = Snapshot(
         operationId = optString("operationId"),
@@ -267,7 +381,9 @@ internal class TvManagerOperationStore(context: Context) {
         originalHidden = optBoolean("originalHidden", false),
         provider = optString("provider"),
         deviceFingerprint = optString("deviceFingerprint"),
-        createdAt = optLong("createdAt", 0L)
+        createdAt = optLong("createdAt", 0L),
+        firstInstallTime = optLong("firstInstallTime", 0L),
+        signingCertificateSha256 = optString("signingCertificateSha256")
     )
 
     private fun JournalEntry.toJson() = JSONObject().apply {
@@ -296,8 +412,13 @@ internal class TvManagerOperationStore(context: Context) {
         private const val PREFERENCES_NAME = "rftv_tv_manager_operations"
         private const val KEY_ACTIVE = "active_snapshots"
         private const val KEY_JOURNAL = "operation_journal"
+        private const val KEY_ACTIVE_MAC = "active_snapshots_hmac"
+        private const val KEY_JOURNAL_MAC = "operation_journal_hmac"
+        private const val ANDROID_KEY_STORE = "AndroidKeyStore"
+        private const val MAC_KEY_ALIAS = "rftv.tvmanager.store.hmac.v1"
         private const val MAX_JOURNAL_ENTRIES = 500
         private val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+        private val SIGNATURE_DIGEST = Regex("[0-9a-f]{64}")
 
         fun newOperationId(): String = UUID.randomUUID().toString()
     }
