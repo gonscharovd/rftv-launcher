@@ -27,6 +27,10 @@ class MainActivityRemoteInputSmokeTest {
         withMainActivity { activity ->
             val decor = activity.window.decorView
             val allApps = waitForView(decor, ALL_APPS_TAG)
+            val dockRow = allApps.parent as View
+            waitUntil("MainActivity must establish its initial focus inside the Dock") {
+                focusedView(decor)?.takeIf { isDescendantOf(it, dockRow) }
+            }
             val previousDockTile = waitUntil("a launchable favorite must be present in the Dock") {
                 focusSearch(allApps, View.FOCUS_LEFT)?.takeIf { it !== allApps }
             }
@@ -37,6 +41,8 @@ class MainActivityRemoteInputSmokeTest {
 
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             assertSame("RIGHT must return to the All apps Dock tile", allApps, focusedView(decor))
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertSame("RIGHT at the Dock boundary must not escape to another surface", allApps, focusedView(decor))
 
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             val catalogFocus = waitUntil("the catalog must focus a real installed application tile") {
@@ -48,6 +54,13 @@ class MainActivityRemoteInputSmokeTest {
                 }
             }
             assertTrue("Catalog focus must be a real app tile", catalogFocus.tag is String)
+            val nextCatalogTile = waitUntil("the catalog grid must expose a horizontal DPAD neighbour") {
+                focusSearch(catalogFocus, View.FOCUS_RIGHT)?.takeIf { it !== catalogFocus }
+            }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertSame("RIGHT must move to the adjacent catalog app", nextCatalogTile, focusedView(decor))
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            assertSame("LEFT must return to the original catalog app", catalogFocus, focusedView(decor))
 
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from the catalog must restore the All apps Dock tile") {
