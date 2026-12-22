@@ -4903,6 +4903,7 @@ class MainActivity : Activity() {
             tvManagerExecutor.execute {
                 try {
                     tvManagerController.refreshProtectionSnapshot()
+                    val storeIntegrityVerified = tvManagerController.integrityVerified()
                     val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                         .filter { it.packageName != packageName }
                     val loadedRows = apps.map { app ->
@@ -4910,9 +4911,10 @@ class MainActivity : Activity() {
                         val preview = tvManagerController.preview(
                             app.packageName,
                             PackageOperationPolicy.Mode.MANUAL,
-                            hasActiveSnapshot = false
+                            hasActiveSnapshot = false,
+                            storeIntegrityVerified = storeIntegrityVerified
                         )
-                        val protected = preview?.isProtected == true
+                        val protected = preview?.isProtected != false
                         val (riskLabel, riskColor) = risk(app.packageName, protected)
                         val setting = preview?.enabledSetting ?: try {
                             packageManager.getApplicationEnabledSetting(app.packageName)
@@ -5660,7 +5662,8 @@ class MainActivity : Activity() {
                         val preview = tvManagerController.preview(
                             app.packageName,
                             PackageOperationPolicy.Mode.MANUAL,
-                            hasActiveSnapshot = app.packageName in snapshots
+                            hasActiveSnapshot = app.packageName in snapshots,
+                            storeIntegrityVerified = true
                         )
                         val setting = preview?.enabledSetting ?: try {
                             packageManager.getApplicationEnabledSetting(app.packageName)
