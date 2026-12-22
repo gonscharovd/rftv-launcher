@@ -274,18 +274,44 @@ class MainActivityRemoteInputSmokeTest {
 
     private fun withMainActivity(block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
-        seedLaunchableFavorites(context)
-        val intent = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        }
-        val activity = instrumentation.startActivitySync(intent)
-        instrumentation.waitForIdleSync()
+        val preferences = context.getSharedPreferences(
+            "rftv_preferences",
+            android.content.Context.MODE_PRIVATE
+        )
+        // Tests need deterministic favorites, but must never leave test state in app preferences.
+        val originalPreferences = preferences.all
+        var activity: Activity? = null
         try {
+            seedLaunchableFavorites(context)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
+            activity = instrumentation.startActivitySync(intent)
+            instrumentation.waitForIdleSync()
             assertTrue("MainActivity must remain active after launch", !activity.isFinishing)
             block(activity)
         } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-            instrumentation.waitForIdleSync()
+            activity?.let { launched ->
+                instrumentation.runOnMainSync { launched.finish() }
+                instrumentation.waitForIdleSync()
+            }
+            // Restore the complete original preference snapshot, including absent keys and
+            // values written by MainActivity while the test was running.
+            val restore = preferences.edit().clear()
+            originalPreferences.forEach { (key, value) ->
+                when (value) {
+                    is String -> restore.putString(key, value)
+                    is Boolean -> restore.putBoolean(key, value)
+                    is Int -> restore.putInt(key, value)
+                    is Long -> restore.putLong(key, value)
+                    is Float -> restore.putFloat(key, value)
+                    is Set<*> -> {
+                        @Suppress("UNCHECKED_CAST")
+                        restore.putStringSet(key, value as Set<String>)
+                    }
+                }
+            }
+            check(restore.commit()) { "Failed to restore original RFTV preferences after instrumentation test" }
         }
     }
 
