@@ -15,10 +15,7 @@ class PackageOperationPolicyTest {
         dependenciesChecked = true,
         hasUnresolvedDependencies = false,
         currentlyEnabled = true,
-        originalState = PackageOperationPolicy.OriginalState(
-            PackageOperationPolicy.EnabledSetting.DEFAULT,
-            applicationEnabled = true
-        )
+        hasOriginalState = true
     )
 
     private val adbAccess = PackageOperationPolicy.Access(
@@ -44,7 +41,7 @@ class PackageOperationPolicyTest {
         )
         assertFalse(PackageOperationPolicy.canDisable(safeCandidate, unknownSource).allowed)
         assertFalse(PackageOperationPolicy.canRestore(
-            safeCandidate.packageName, false, false, safeCandidate.originalState, true, unknownSource
+            safeCandidate.packageName, false, false, true, true, unknownSource
         ).allowed)
     }
 
@@ -81,21 +78,20 @@ class PackageOperationPolicyTest {
             safeCandidate.copy(currentlyEnabled = false), adbAccess
         ).allowed)
         assertFalse(PackageOperationPolicy.canDisable(
-            safeCandidate.copy(originalState = null), adbAccess
+            safeCandidate.copy(hasOriginalState = false), adbAccess
         ).allowed)
     }
 
     @Test
     fun restoreRequiresRftvOwnershipAndOriginalSnapshot() {
-        val original = safeCandidate.originalState
         assertTrue(PackageOperationPolicy.canRestore(
-            safeCandidate.packageName, false, false, original, true, adbAccess
+            safeCandidate.packageName, false, false, safeCandidate.hasOriginalState, true, adbAccess
         ).allowed)
         assertFalse(PackageOperationPolicy.canRestore(
-            safeCandidate.packageName, false, false, original, false, adbAccess
+            safeCandidate.packageName, false, false, safeCandidate.hasOriginalState, false, adbAccess
         ).allowed)
         assertFalse(PackageOperationPolicy.canRestore(
-            safeCandidate.packageName, false, false, null, true, adbAccess
+            safeCandidate.packageName, false, false, false, true, adbAccess
         ).allowed)
     }
 
