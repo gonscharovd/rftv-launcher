@@ -676,22 +676,24 @@ internal class TvManagerPackageController(
     }
 
     @Suppress("DEPRECATION")
-    private fun packageSigningDigest(packageInfo: PackageInfo): String? = try {
-        val signatures = if (Build.VERSION.SDK_INT >= 28) {
-            packageInfo.signingInfo?.apkContentsSigners
-        } else {
-            packageInfo.signatures
-        } ?: return null
-        if (signatures.isEmpty()) return null
-        val signerDigests = signatures.map { signature ->
-            MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+    private fun packageSigningDigest(packageInfo: PackageInfo): String? {
+        return try {
+            val signatures = if (Build.VERSION.SDK_INT >= 28) {
+                packageInfo.signingInfo?.apkContentsSigners
+            } else {
+                packageInfo.signatures
+            } ?: return null
+            if (signatures.isEmpty()) return null
+            val signerDigests = signatures.map { signature ->
+                MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                    .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            }.sorted()
+            MessageDigest.getInstance("SHA-256")
+                .digest(signerDigests.joinToString(":").toByteArray(Charsets.UTF_8))
                 .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-        }.sorted()
-        MessageDigest.getInstance("SHA-256")
-            .digest(signerDigests.joinToString(":").toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-    } catch (_: Exception) {
-        null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun restoreState(
