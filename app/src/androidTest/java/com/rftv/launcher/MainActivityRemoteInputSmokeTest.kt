@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import java.util.concurrent.atomic.AtomicReference
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnit4
 import org.junit.Assert.assertNotNull
@@ -27,19 +28,19 @@ class MainActivityRemoteInputSmokeTest {
             val decor = activity.window.decorView
             val allApps = waitForView(decor, ALL_APPS_TAG)
             val previousDockTile = waitUntil("a launchable favorite must be present in the Dock") {
-                allApps.focusSearch(View.FOCUS_LEFT)?.takeIf { it !== allApps }
+                focusSearch(allApps, View.FOCUS_LEFT)?.takeIf { it !== allApps }
             }
 
             focus(allApps)
             press(KeyEvent.KEYCODE_DPAD_LEFT)
-            assertSame("LEFT from All apps must focus the previous Dock tile", previousDockTile, decor.findFocus())
+            assertSame("LEFT from All apps must focus the previous Dock tile", previousDockTile, focusedView(decor))
 
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            assertSame("RIGHT must return to the All apps Dock tile", allApps, decor.findFocus())
+            assertSame("RIGHT must return to the All apps Dock tile", allApps, focusedView(decor))
 
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             val catalogFocus = waitUntil("the catalog must focus a real installed application tile") {
-                decor.findFocus()?.takeIf { focused ->
+                focusedView(decor)?.takeIf { focused ->
                     focused !== allApps &&
                         focused.tag is String &&
                         focused.contentDescription != null &&
@@ -50,9 +51,9 @@ class MainActivityRemoteInputSmokeTest {
 
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from the catalog must restore the All apps Dock tile") {
-                decor.findViewWithTag<View>(ALL_APPS_TAG)?.hasFocus() == true
+                findViewOnMain(decor) { it.tag == ALL_APPS_TAG }?.hasFocus() == true
             }
-            assertSame(decor.findViewWithTag<View>(ALL_APPS_TAG), decor.findFocus())
+            assertSame(findViewOnMain(decor) { it.tag == ALL_APPS_TAG }, focusedView(decor))
         }
     }
 
@@ -68,19 +69,19 @@ class MainActivityRemoteInputSmokeTest {
 
                 val overlay = waitForView(decor, CONTROL_CENTER_TAG)
                 val firstFocus = waitUntil("Control Center must acquire focus inside its overlay") {
-                    decor.findFocus()?.takeIf { isDescendantOf(it, overlay) }
+                    focusedView(decor)?.takeIf { isDescendantOf(it, overlay) }
                 }
                 press(KeyEvent.KEYCODE_DPAD_RIGHT)
-                val secondFocus = decor.findFocus()
+                val secondFocus = focusedView(decor)
                 assertNotNull("DPAD_RIGHT must leave a focused Control Center item", secondFocus)
                 assertNotSame("DPAD_RIGHT must move to another Control Center tile", firstFocus, secondFocus)
                 assertTrue("Focus must remain inside Control Center", isDescendantOf(secondFocus!!, overlay))
 
                 press(KeyEvent.KEYCODE_BACK)
                 waitUntil("Back must restore focus to the exact Control Center trigger") {
-                    trigger.hasFocus() && decor.findViewWithTag<View>(CONTROL_CENTER_TAG) == null
+                    trigger.hasFocus() && findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } == null
                 }
-                assertSame(trigger, decor.findFocus())
+                assertSame(trigger, focusedView(decor))
             }
         }
     }
@@ -101,10 +102,10 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
 
             val firstSettingsFocus = waitUntil("Settings must establish an initial focus") {
-                decor.findFocus()?.takeIf { isDescendantOf(it, decor) && it !== settingsTile }
+                focusedView(decor)?.takeIf { isDescendantOf(it, decor) && it !== settingsTile }
             }
             press(KeyEvent.KEYCODE_DPAD_DOWN)
-            val nextSettingsFocus = decor.findFocus()
+            val nextSettingsFocus = focusedView(decor)
             assertNotNull("Settings must retain focus after DPAD_DOWN", nextSettingsFocus)
             assertNotSame("DPAD_DOWN must move between Settings navigation items", firstSettingsFocus, nextSettingsFocus)
             assertTrue("Settings focus must remain inside the Activity window", isDescendantOf(nextSettingsFocus!!, decor))
@@ -129,15 +130,33 @@ class MainActivityRemoteInputSmokeTest {
 
     private fun waitForView(root: View, tag: String): View =
         waitUntil("view with tag '$tag' must be present") {
-            root.findViewWithTag<View>(tag)
+            findViewOnMain(root) { it.tag == tag }
         }
+
+    private fun focusedView(root: View): View? {
+        val result = AtomicReference<View?>()
+        instrumentation.runOnMainSync { result.set(root.findFocus()) }
+        return result.get()
+    }
+
+    private fun focusSearch(view: View, direction: Int): View? {
+        val result = AtomicReference<View?>()
+        instrumentation.runOnMainSync { result.set(view.focusSearch(direction)) }
+        return result.get()
+    }
+
+    private fun findViewOnMain(root: View, predicate: (View) -> Boolean): View? {
+        val result = AtomicReference<View?>()
+        instrumentation.runOnMainSync { result.set(findView(root, predicate)) }
+        return result.get()
+    }
 
     private fun focus(view: View) {
         instrumentation.runOnMainSync {
             assertTrue("Expected view must be visible and focusable: tag=${view.tag}", view.requestFocus())
         }
         instrumentation.waitForIdleSync()
-        assertSame(view, view.rootView.findFocus())
+        assertSame(view, focusedView(view.rootView))
     }
 
     private fun press(keyCode: Int) {
