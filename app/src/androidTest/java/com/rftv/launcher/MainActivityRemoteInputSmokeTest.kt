@@ -122,6 +122,21 @@ class MainActivityRemoteInputSmokeTest {
             assertNotNull("Settings must retain focus after DPAD_DOWN", nextSettingsFocus)
             assertNotSame("DPAD_DOWN must move between Settings navigation items", firstSettingsFocus, nextSettingsFocus)
             assertTrue("Settings focus must remain inside the Activity window", isDescendantOf(nextSettingsFocus!!, decor))
+
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            val appCatalogEntry = waitUntil("the Applications section must expose its catalog subpage") {
+                findViewOnMain(decor) { it.tag == SETTINGS_APP_CATALOG_TAG }
+            }
+            assertSame("RIGHT from the Settings sidebar must enter its detail column", appCatalogEntry, focusedView(decor))
+
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("the Settings catalog subpage must open") {
+                focusedView(decor)?.takeIf { it !== appCatalogEntry && isDescendantOf(it, decor) }
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from the Settings subpage must restore its exact entry tile") {
+                findViewOnMain(decor) { it.tag == SETTINGS_APP_CATALOG_TAG }?.hasFocus() == true
+            }
         }
     }
 
@@ -280,6 +295,7 @@ class MainActivityRemoteInputSmokeTest {
         const val ALL_APPS_TAG = "rftv-all-apps-trigger"
         const val CONTROL_CENTER_TRIGGER_TAG = "rftv-control-center-trigger"
         const val CONTROL_CENTER_TAG = "rftv-control-center"
+        const val SETTINGS_APP_CATALOG_TAG = "settings:return:app-catalog"
         const val WAIT_TIMEOUT_MS = 15_000L
         const val POLL_INTERVAL_MS = 50L
     }
