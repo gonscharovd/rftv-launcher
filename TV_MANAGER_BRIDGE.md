@@ -2,7 +2,7 @@
 
 ## Status
 
-The implementation described here is present in main commit c670dbce78531f31061996b5a8fb42367cc041b7 and included in stable Release v0.9.27. Physical operation on the target Sber TV remains unverified.
+The baseline implementation described here is included in stable Release v0.9.27 and main commit da448b204a237cfd34d86fb939548fa52cda9afe (PR #131 changed documentation only). This maintenance branch removes the unreachable Shizuku transport without changing the shipped release. Physical operation on the target Sber TV remains unverified.
 
 **Stable implementation: v0.9.27.** The current TV Manager uses the built-in `LocalAdbShellBridge` as its only built-in privileged package-operation provider. The unreachable Shizuku permission/bind path and its dependencies were removed in the 2026-12-22 maintenance branch. The first target-device check remains read-only.
 
