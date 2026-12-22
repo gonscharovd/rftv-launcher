@@ -78,6 +78,7 @@
 - PR #15 открыт, но его ветка на 237 commits позади main; не объединять без переноса и проверки отдельных изменений.
 - CleanYourTV automation branch имеет один commit поверх main; создание PR заблокировано repository Actions policy.
 - Следующие приоритеты: физическая приёмка, исправление repository Actions permissions, расширение UI/DPAD автотестов и измерения производительности.
+- PR #130 открыт: https://github.com/gonscharovd/rftv-launcher/pull/130; его CI выполняется.
 - Используйте PROJECT_STATE.md как единственный актуальный срез. Старые разделы ниже — исторические записи, не активный backlog.
 
 ## PR #111 — UI, App Management and Screensaver v0.9.21 (merged and released)

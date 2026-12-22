@@ -11,9 +11,15 @@
 - Main Android CI [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) — SUCCESS. Publisher [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) — SUCCESS; v0.9.27 опубликован.
 - PR #129 merged в main. Включены PR #126 (RAM refresh/focus), #127 (screensaver dismissal и LOW-confidence package guard), #128 (snapshot/journal integrity gates).
 - Физическая установка и приёмка v0.9.27 на Sber SDX-50U4123B не подтверждены. Не считать UI/DPAD/OTA/ADB поведение физически проверенным.
-- PR #15 открыт, не объединён. Его ветка docs/project-memory-system отстаёт от main на 237 commits и содержит 55 уникальных commits; прямое слияние небезопасно. Полезные правила и решения переработаны в актуальных docs в отдельной ветке синхронизации.
+- PR #15 открыт, не объединён. Текущий PR #130 содержит синхронизацию документации и проходит CI: https://github.com/gonscharovd/rftv-launcher/pull/130. Его ветка docs/project-memory-system отстаёт от main на 237 commits и содержит 55 уникальных commits; прямое слияние небезопасно. Полезные правила и решения переработаны в актуальных docs в отдельной ветке синхронизации.
 - automation/update-tv-profiles содержит один commit e98475c5c8a313f3300982560d00efc7237a051a поверх main и обновляет только reference catalogue. Автоматический PR не создан: run [50842943807](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943807) завершился ошибкой GitHub Actions policy «not permitted to create or approve pull requests». Импорт и тесты прошли; изменение не объединено.
-- Инвентаризация обнаружила 135 branch refs. Ветки не удалялись: возраст или имя не доказывают безопасность удаления. PR #15 и automation branch сохранены.
+- Инвентаризация обнаружила 136 branch refs (включая текущую audit branch). Ветки не удалялись: возраст или имя не доказывают безопасность удаления. PR #15 и automation branch сохранены.
+
+## Закрытые без merge, но superseded PR
+
+- PR #122 superseded merged PR #123.
+- PR #79, #80 и #81 superseded merged PR #82.
+- Ветки не удалялись: отдельная проверка каждого ref требуется перед удалением.
 
 ## Активные задачи
 
