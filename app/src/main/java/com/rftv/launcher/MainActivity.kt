@@ -5483,7 +5483,7 @@ class MainActivity : Activity() {
                         contentDescription = when {
                             toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
                                 "Восстановить исходное состояние ${app.packageName}"
-                            owned != null -> "Для ${app.packageName} сохранён snapshot; восстановление через Настройки менеджера"
+                            owned != null -> "Для ${app.packageName} сохранён snapshot; используй отдельное действие восстановления ниже"
                             disabled -> "Пакет уже отключён до RFTV: ${app.packageName}"
                             protected -> "Защищённый пакет: ${app.packageName}"
                             suspended -> "Пакет приостановлен системой: ${app.packageName}"
