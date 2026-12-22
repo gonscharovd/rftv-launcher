@@ -112,6 +112,64 @@ class MainActivityRemoteInputSmokeTest {
         }
     }
 
+    @Test
+    fun dockActionsDialogDismissesWithBackAndRestoresTheFocusedTile() {
+        withMainActivity { activity ->
+            val decor = activity.window.decorView
+            val allApps = waitForView(decor, ALL_APPS_TAG)
+            val dockTile = waitUntil("a launchable favorite must be present in the Dock") {
+                focusSearch(allApps, View.FOCUS_LEFT)?.takeIf { it !== allApps }
+            }
+
+            focus(dockTile)
+            instrumentation.runOnMainSync {
+                assertTrue("The focused Dock tile must expose its actions dialog", dockTile.performLongClick())
+            }
+            waitUntilTrue("The Dock actions dialog must take window focus") {
+                !activity.hasWindowFocus()
+            }
+
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back must dismiss the dialog and restore the original Dock focus") {
+                activity.hasWindowFocus() && focusedView(decor) === dockTile
+            }
+        }
+    }
+
+    @Test
+    fun screensaverLaunchesAndDismissesOnOrdinaryRemoteInput() {
+        withMainActivity { activity ->
+            val monitor = instrumentation.addMonitor(ScreensaverActivity::class.java.name, null, false)
+            try {
+                val decor = activity.window.decorView
+                val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                focus(trigger)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                val screensaverTile = waitUntil("Control Center must expose the Screensaver tile") {
+                    findViewOnMain(overlay) { it.contentDescription == "Заставка" }
+                }
+                focus(screensaverTile)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+
+                val screensaver = instrumentation.waitForMonitorWithTimeout(monitor, WAIT_TIMEOUT_MS)
+                    as? ScreensaverActivity
+                assertNotNull("Selecting Screensaver must launch ScreensaverActivity", screensaver)
+
+                press(KeyEvent.KEYCODE_DPAD_LEFT)
+                waitUntilTrue("An ordinary remote key must dismiss the ScreensaverActivity") {
+                    screensaver!!.isFinishing || screensaver.isDestroyed
+                }
+                waitUntilTrue("MainActivity must regain window focus after dismissing the screensaver") {
+                    activity.hasWindowFocus()
+                }
+            } finally {
+                instrumentation.removeMonitor(monitor)
+            }
+        }
+    }
+
     private fun withMainActivity(block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val intent = Intent(context, MainActivity::class.java).apply {
