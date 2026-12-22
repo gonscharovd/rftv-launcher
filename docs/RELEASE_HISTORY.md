@@ -17,7 +17,6 @@
 - Содержит TV Manager snapshot/journal HMAC authentication, ограниченный legacy restore-only migration и package install identity verification.
 - Физическая приёмка на Android TV не подтверждена.
 
-# RFTV Launcher — история стабильных Release
 
 Источник артефактных сведений — GitHub Releases и Publisher. История не заменяет проверку live Release при каждом обновлении.
 
