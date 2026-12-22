@@ -3,8 +3,8 @@
 **Срез:** 2026-12-22  
 **Репозиторий:** https://github.com/gonscharovd/rftv-launcher  
 **Основная ветка:** `main`  
-**Main HEAD на момент аудита:** `f250bcd586be94e432e22037789926212e95202b`  
-**Последнее изменение main:** PR #134 — защита и восстановление операций TV Manager.  
+**Main HEAD на момент актуализации:** `0034e88f04719878f51d3b63510f8fceabd0a817`  
+**Последнее изменение main:** PR #136 — исправление повторного использования устаревших wallpaper assets и актуализация технической документации.  
 **Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — одна из тестовых сред, не универсальная основа.
 
 > Этот документ — текущая сводка. Статусы CI, PR и Releases сверяются с GitHub; наличие кода или JVM-теста не означает физическую приёмку на устройстве.
@@ -32,7 +32,7 @@
 
 ### PR
 
-- [PR #134](https://github.com/gonscharovd/rftv-launcher/pull/134) — merged в main; Keystore HMAC для store TV Manager, ограниченная миграция legacy snapshots, проверки package identity и restore.
+- [PR #134](https://github.com/gonscharovd/rftv-launcher/pull/134) — merged в main; Keystore HMAC для store TV Manager, ограниченная миграция legacy snapshots, проверки package identity и restore.\n- [PR #136](https://github.com/gonscharovd/rftv-launcher/pull/136) — merged в main (`0034e88`); исправлено повторное использование JPEG после изменения URL wallpaper source, обновлена карта готовности/архитектура/release history.
 - [PR #135](https://github.com/gonscharovd/rftv-launcher/pull/135) — открыт; обновляет только upstream revision/import date справочного CleanYourTV каталога. Его CI run получил `action_required`, поэтому автоматические проверки PR не подтверждены. Не считать его частью main и не сливать до успешной проверки.
 - На момент среза других открытых PR API GitHub не вернул.
 
@@ -93,9 +93,9 @@
 | P2 | Wallpaper build source mutable/network-dependent | Внешний источник может поменять/удалить изображение или быть недоступен | Проверять URL/source state и целостность; позже закрепить content digests |
 | P2 | QUERY_ALL_PACKAGES и REQUEST_INSTALL_PACKAGES | Возможны ограничения отдельных OEM/дистрибуционных каналов | Сохранять обоснование и тестировать фактические permissions/install flow |
 
-## 7. Исправление в работе
+## 7. Завершённое исправление build pipeline
 
-В ходе инвентаризации найден воспроизводимый дефект build pipeline: при изменении URL фотографии Gradle запускал `packageWallpapers`, но задача пропускала скачивание, если в build directory уже лежал JPEG больше 10 KB. APK мог получить старое изображение под новым URL. Исправление добавляет source URL marker вне Android assets и повторно скачивает изображение при изменении источника. Проверка PR/CI должна подтвердить исправление перед merge.
+В ходе инвентаризации найден воспроизводимый дефект build pipeline: при изменении URL фотографии Gradle запускал `packageWallpapers`, но задача пропускала скачивание, если в build directory уже лежал JPEG больше 10 KB. APK мог получить старое изображение под новым URL. Исправление добавляет source URL marker вне Android assets и повторно скачивает изображение при изменении источника. Изменение merged в PR #136; PR CI [51003925247](https://github.com/gonscharovd/rftv-launcher/actions/runs/51003925247) и main CI [51004481223](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481223) завершились SUCCESS.
 
 ## 8. Ограничения и правила следующих итераций
 
