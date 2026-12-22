@@ -5538,7 +5538,7 @@ class MainActivity : Activity() {
                                     }
                                 }.setOnCancelListener { resetToggle(toggle) }
                                 .show()
-                        } else if (toggleAction == ManualPackageTogglePolicy.Action.RESTORE && checked) {
+                        } else if (toggleAction == ManualPackageTogglePolicy.Action.RESTORE && checked && owned != null) {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Восстановить пакет?")
                                 .setMessage("$label\n${app.packageName}\n\nRFTV вернёт точное сохранённое состояние: ${owned.originalEnabledSetting}.")
