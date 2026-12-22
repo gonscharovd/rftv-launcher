@@ -149,6 +149,52 @@ class PackageOperationPolicyTest {
     }
 
     @Test
+    fun manualToggleOnlyDisablesEnabledSafePackagesOrRestoresRftvOwnedSnapshots() {
+        assertFalse(ManualPackageTogglePolicy.isEnabled(
+            channelReady = true,
+            currentlyDisabled = true,
+            hasRftvSnapshot = false,
+            canDisable = true
+        ))
+        assertTrue(ManualPackageTogglePolicy.action(true, false) == ManualPackageTogglePolicy.Action.NONE)
+
+        assertTrue(ManualPackageTogglePolicy.isEnabled(
+            channelReady = true,
+            currentlyDisabled = true,
+            hasRftvSnapshot = true,
+            canDisable = false
+        ))
+        assertTrue(ManualPackageTogglePolicy.action(true, true) == ManualPackageTogglePolicy.Action.RESTORE)
+
+        assertTrue(ManualPackageTogglePolicy.isEnabled(
+            channelReady = true,
+            currentlyDisabled = false,
+            hasRftvSnapshot = false,
+            canDisable = true
+        ))
+        assertTrue(ManualPackageTogglePolicy.action(false, false) == ManualPackageTogglePolicy.Action.DISABLE)
+
+        assertFalse(ManualPackageTogglePolicy.isEnabled(
+            channelReady = true,
+            currentlyDisabled = false,
+            hasRftvSnapshot = false,
+            canDisable = false
+        ))
+        assertFalse(ManualPackageTogglePolicy.isEnabled(
+            channelReady = true,
+            currentlyDisabled = false,
+            hasRftvSnapshot = true,
+            canDisable = true
+        ))
+        assertFalse(ManualPackageTogglePolicy.isEnabled(
+            channelReady = false,
+            currentlyDisabled = true,
+            hasRftvSnapshot = true,
+            canDisable = false
+        ))
+    }
+
+    @Test
     fun batchFailureRequiresRollbackOnlyAfterAtLeastOneAppliedChange() {
         assertFalse(PackageOperationPolicy.shouldRollbackBatch(0, true))
         assertFalse(PackageOperationPolicy.shouldRollbackBatch(3, false))
