@@ -114,9 +114,43 @@ internal object PackageOperationPolicy {
         return allow("Можно восстановить только сохранённое исходное состояние этого пакета.")
     }
 
+    /** A confirmation is valid only for the exact nonempty set shown to the owner. */
+    fun matchesConfirmedBatch(confirmed: List<String>, current: List<String>): Boolean =
+        confirmed.isNotEmpty() && confirmed.size == confirmed.toSet().size &&
+            current.size == current.toSet().size && confirmed.toSet() == current.toSet()
+
     fun shouldRollbackBatch(appliedCount: Int, failed: Boolean): Boolean =
         appliedCount > 0 && failed
 
     private fun allow(reason: String) = Decision(true, reason)
     private fun deny(reason: String) = Decision(false, reason)
+}
+
+/**
+ * Keeps the manual cleanup switch aligned with the only two reversible actions:
+ * disable an enabled package with no RFTV snapshot, or restore a package that
+ * RFTV previously disabled. A package disabled before RFTV is never enabled here.
+ */
+internal object ManualPackageTogglePolicy {
+    enum class Action { DISABLE, RESTORE, NONE }
+
+    fun action(currentlyDisabled: Boolean, hasRftvSnapshot: Boolean): Action = when {
+        currentlyDisabled && hasRftvSnapshot -> Action.RESTORE
+        !currentlyDisabled && !hasRftvSnapshot -> Action.DISABLE
+        else -> Action.NONE
+    }
+
+    fun isEnabled(
+        channelReady: Boolean,
+        currentlyDisabled: Boolean,
+        hasRftvSnapshot: Boolean,
+        canDisable: Boolean
+    ): Boolean {
+        if (!channelReady) return false
+        return when (action(currentlyDisabled, hasRftvSnapshot)) {
+            Action.RESTORE -> true
+            Action.DISABLE -> canDisable
+            Action.NONE -> false
+        }
+    }
 }

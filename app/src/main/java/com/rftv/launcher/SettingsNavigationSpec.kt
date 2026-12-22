@@ -7,6 +7,7 @@ internal object SettingsNavigationSpec {
     const val RETURN_APP_CATALOG = "settings:return:app-catalog"
     const val RETURN_HIDDEN_APPS = "settings:return:hidden-apps"
     const val RETURN_TV_DEVICE_INFO = "settings:return:tv-device-info"
+    const val RETURN_TV_MANAGER_SETTINGS = "settings:return:tv-manager-settings"
     const val RETURN_TV_CLEANUP = "settings:return:tv-cleanup"
     const val RETURN_TV_DISABLED = "settings:return:tv-disabled"
     const val RETURN_TV_LOG = "settings:return:tv-log"
