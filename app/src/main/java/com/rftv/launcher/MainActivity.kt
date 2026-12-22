@@ -1983,15 +1983,30 @@ class MainActivity : Activity() {
                 else -> false
             }
         }
+        // onShow/post can run before the dialog's window receives input focus.
+        // Establish the initial action once the dialog actually owns that focus;
+        // never reset an already established action on a later window-focus regain.
+        var initialActionFocused = false
+        fun establishInitialActionFocus() {
+            if (initialActionFocused || !dialog.isShowing ||
+                dialog.window?.decorView?.hasWindowFocus() != true) return
+            val first = actionViews.first()
+            initialActionFocused = first.requestFocus() && dialog.currentFocus === first
+        }
+        val windowFocusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            if (focused) establishInitialActionFocus()
+        }
         dialog.setOnShowListener {
+            val decor = dialog.window?.decorView
+            decor?.viewTreeObserver?.addOnWindowFocusChangeListener(windowFocusListener)
             actionViews.first().requestFocus()
-            dialogContent.post {
-                if (dialog.isShowing && dialog.currentFocus !in actionViews) {
-                    actionViews.first().requestFocus()
-                }
-            }
+            establishInitialActionFocus()
+            dialogContent.post { establishInitialActionFocus() }
         }
         dialog.setOnDismissListener {
+            dialog.window?.decorView?.viewTreeObserver?.let { observer ->
+                if (observer.isAlive) observer.removeOnWindowFocusChangeListener(windowFocusListener)
+            }
             if (activeDockActionsDialog === dialog) activeDockActionsDialog = null
             if (!activityDestroyed && page == "home" && returnToDock) {
                 pendingDockDialogFocusTag = returnFocusTag
