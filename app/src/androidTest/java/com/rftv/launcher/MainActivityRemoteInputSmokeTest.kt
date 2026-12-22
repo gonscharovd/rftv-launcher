@@ -38,6 +38,8 @@ class MainActivityRemoteInputSmokeTest {
                 focusedView(decor)?.takeIf { it === expectedInitialDockFocus }
             }
             assertSame("Initial focus must land on the first favorite Dock tile", expectedInitialDockFocus, actualInitialDockFocus)
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            assertSame("LEFT at the first Dock tile must not escape the Dock", expectedInitialDockFocus, focusedView(decor))
             val previousDockTile = waitUntil("a launchable favorite must be present in the Dock") {
                 focusSearch(allApps, View.FOCUS_LEFT)?.takeIf { it !== allApps }
             }
