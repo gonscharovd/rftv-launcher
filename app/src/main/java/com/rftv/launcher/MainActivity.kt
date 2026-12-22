@@ -5684,7 +5684,7 @@ class MainActivity : Activity() {
                             page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
                         rows = loadedRows
                         inventoryLoaded = true
-                        render(search.text?.toString().orEmpty())
+                        render()
                     }
                 } catch (error: Exception) {
                     runOnUiThread {
@@ -5692,7 +5692,7 @@ class MainActivity : Activity() {
                             page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
                         scanError = error.message ?: "PackageManager недоступен"
                         inventoryLoaded = true
-                        render(search.text?.toString().orEmpty())
+                        render()
                     }
                 }
             }
