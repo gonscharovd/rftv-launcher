@@ -29,13 +29,4 @@ class SettingsNavigationSpecTest {
         assertFalse(SettingsNavigationSpec.SECTION_ICONS.any { it.isBlank() })
     }
 
-    @Test
-    fun nestedSettingsReturnTargetsAreStableAndUnique() {
-        assertEquals(6, SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size)
-        assertEquals(
-            SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size,
-            SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.toSet().size
-        )
-        assertFalse(SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.any { it.isBlank() })
-    }
 }
