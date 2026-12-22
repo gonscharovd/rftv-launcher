@@ -4841,7 +4841,7 @@ class MainActivity : Activity() {
             var rows: List<PackageRow> = emptyList()
             var loaded = false
             var scanError: String? = null
-            fun render() {
+            fun render(query: String) {
                 list.removeAllViews()
                 if (!loaded) {
                     list.addView(infoCard("СКАНИРОВАНИЕ", "Читаем полный список пакетов", "Операция выполняется в фоне, интерфейс остаётся доступен."))
@@ -4876,7 +4876,14 @@ class MainActivity : Activity() {
                     })
                 }
             }
-            render()
+            search.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    render(s?.toString().orEmpty())
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+            render("")
             body.addView(list, LinearLayout.LayoutParams(-1, -2))
             body.addView(glassButton("Экспортировать полный список") {
                 if (!loaded || scanError != null) {
@@ -4930,7 +4937,7 @@ class MainActivity : Activity() {
                             page != "panel" || activePanelTitle != "Установленные пакеты") return@runOnUiThread
                         rows = loadedRows
                         loaded = true
-                        render()
+                        render(search.text?.toString().orEmpty())
                     }
                 } catch (error: Exception) {
                     runOnUiThread {
