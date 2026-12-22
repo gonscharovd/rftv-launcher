@@ -220,7 +220,7 @@ class MainActivityRemoteInputSmokeTest {
             }
             assertTrue(
                 "The Dock actions dialog must reopen",
-                device.wait(Until.hasObject(By.text("Отмена")), WAIT_TIMEOUT_MS)
+                device.wait(Until.hasObject(By.text(Pattern.compile("(?i)отмена"))), WAIT_TIMEOUT_MS)
             )
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back must dismiss the dialog and restore the original Dock focus") {
