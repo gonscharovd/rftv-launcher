@@ -5006,6 +5006,9 @@ class MainActivity : Activity() {
         val matchedProfileEntry = TvManagerProfiles.matchingProfiles()
             .flatMap { it.packages }
             .firstOrNull { it.packageId == app.packageName }
+        val packagePreview = tvManagerController.preview(
+            app.packageName, PackageOperationPolicy.Mode.MANUAL, hasActiveSnapshot = false
+        )
         val analysis = PackageAnalysisPolicy.analyze(
             PackageAnalysisPolicy.Signals(
                 packageName = app.packageName,
@@ -5026,17 +5029,17 @@ class MainActivity : Activity() {
                 } catch (_: Exception) { false },
                 profilePurpose = matchedProfileEntry?.note,
                 profileRisk = matchedProfileEntry?.risk,
-                isProtected = tvManagerController.preview(
-                    app.packageName, PackageOperationPolicy.Mode.MANUAL, hasActiveSnapshot = false
-                )?.isProtected != false
+                isProtected = packagePreview?.isProtected == true
             )
         )
-        val analysisSeverity = when (analysis.severity) {
+        val analysisSeverity = if (packagePreview == null) {
+            "ТРЕБУЕТ ПРОВЕРКИ"
+        } else when (analysis.severity) {
             PackageAnalysisPolicy.Severity.CRITICAL -> "КРИТИЧЕСКИЙ КОМПОНЕНТ"
             PackageAnalysisPolicy.Severity.REVIEW -> "ТРЕБУЕТ ПРОВЕРКИ"
             PackageAnalysisPolicy.Severity.INFORMATIONAL -> "ИНФОРМАЦИЯ"
         }
-        val analysisConfidence = when (analysis.confidence) {
+        val analysisConfidence = if (packagePreview == null) "Низкая" else when (analysis.confidence) {
             PackageAnalysisPolicy.Confidence.HIGH -> "Высокая"
             PackageAnalysisPolicy.Confidence.MEDIUM -> "Средняя"
             PackageAnalysisPolicy.Confidence.LOW -> "Низкая"
