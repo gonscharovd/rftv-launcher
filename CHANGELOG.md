@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.28] — 2026-12-22 — stable Release
+
+- TV Manager: snapshot и журнал операций защищены HMAC-SHA256 с неэкспортируемым ключом Android Keystore.
+- TV Manager: новые операции блокируются при нарушении целостности хранилища; для старых snapshot предусмотрен ограниченный restore-only сценарий с проверкой fingerprint и доказательств операции.
+- TV Manager: перед восстановлением сверяется идентичность пакета (firstInstallTime и SHA-256 сертификата подписи); переустановка или смена signer блокирует восстановление.
+- Если пакет уже находится в исходном состоянии, snapshot можно безопасно закрыть без ADB-команды.
+- Package: `com.rftv.launcher`, versionName `0.9.28`, versionCode `40`.
+- Stable Release: [v0.9.28](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28), published 2026-12-22; four assets, draft=false, prerelease=false.
+- Signed APK: 12,292,610 bytes; SHA-256 `997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58`; permanent Release signing certificate retained and verified by CI.
+- Main Android CI [51001848849](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001848849) — SUCCESS; Stable Release Publisher [51002412209](https://github.com/gonscharovd/rftv-launcher/actions/runs/51002412209) — SUCCESS.
+- Физическая приёмка на Android TV не подтверждена.
+
+
 ## [0.9.27] — 2026-12-21 — stable Release
 
 - Control Center: обновление показателя RAM больше не запускает принудительный GC/finalization; после обновления плитки фокус возвращается на RAM, а не перескакивает на Wi-Fi.

@@ -138,9 +138,17 @@ val packageWallpapers by tasks.registering {
             val photoIndex = if (isNight) index - 10 else index
             val name = "${if (isNight) "night" else "day"}-$photoIndex.jpg"
             val target = wallpaperDir.resolve(name)
-            if (target.isFile && target.length() > 10_000L) return@forEachIndexed
-
             val address = match.groupValues[4]
+            // A valid-looking cached JPEG is not sufficient: the catalogue URL may
+            // have changed while Gradle's generated asset directory is still present.
+            // Keep source markers outside the Android assets tree so they never ship.
+            val sourceStateDir = root.resolveSibling("rftv-wallpaper-sources")
+            sourceStateDir.mkdirs()
+            val sourceMarker = sourceStateDir.resolve("$name.url")
+            if (target.isFile && target.length() > 10_000L &&
+                sourceMarker.isFile && sourceMarker.readText() == address
+            ) return@forEachIndexed
+
             val connection = URL(address).openConnection() as HttpURLConnection
             val part = wallpaperDir.resolve("$name.part")
             try {
@@ -175,6 +183,7 @@ val packageWallpapers by tasks.registering {
                 }
                 if (target.exists()) target.delete()
                 check(part.renameTo(target)) { "Could not write bundled wallpaper $name" }
+                sourceMarker.writeText(address)
             } finally {
                 part.delete()
                 connection.disconnect()

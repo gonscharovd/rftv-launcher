@@ -2,6 +2,24 @@
 
 Источник артефактных сведений — GitHub Releases и Publisher. История не заменяет проверку live Release при каждом обновлении.
 
+## v0.9.28 — stable, 2026-12-22
+
+- [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28)
+- PR #134 merged в main: `f250bcd586be94e432e22037789926212e95202b`.
+- versionName / versionCode: 0.9.28 / 40.
+- APK: 12,292,610 bytes.
+- SHA-256: 997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58.
+- Permanent certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917; retained and verified by CI.
+- Package `com.rftv.launcher`; minSdk 24, targetSdk 28, compileSdk 35; no native libraries.
+- Four assets: app-release.apk, app-release.apk.sha256, apk-metadata.txt, signature.txt.
+- Main CI [51001848849](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001848849) — SUCCESS.
+- Publisher [51002412209](https://github.com/gonscharovd/rftv-launcher/actions/runs/51002412209) — SUCCESS.
+- Содержит TV Manager snapshot/journal HMAC authentication, ограниченный legacy restore-only migration и package install identity verification.
+- Физическая приёмка на Android TV не подтверждена.
+
+
+Источник артефактных сведений — GitHub Releases и Publisher. История не заменяет проверку live Release при каждом обновлении.
+
 ## v0.9.27 — stable, 2026-12-21
 
 - [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27)

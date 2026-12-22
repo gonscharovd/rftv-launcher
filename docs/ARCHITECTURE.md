@@ -1,6 +1,6 @@
 # RFTV Launcher — архитектура
 
-**Срез кода:** main 257e96c345738dc3a43732485f62315e0794f842 (2026-12-22; документационный merge, runtime-код не менялся).
+**Срез кода:** main f250bcd586be94e432e22037789926212e95202b (2026-12-22; после PR #134). **Stable Release:** v0.9.28 (versionCode 40).
 **Package / namespace:** com.rftv.launcher
 **Build:** Kotlin 2.0.21, Android Views, Gradle 8.9, AGP 8.7.3, JDK 17, compileSdk 35, minSdk 24, targetSdk 28.
 
@@ -10,7 +10,7 @@
 
 ### Главный экран и оболочка
 
-- MainActivity.kt — HOME/LEANBACK entry point, Home, Dock, каталог, overlays, Control Center, Settings, weather and OTA entry points. Файл около 6,518 строк; в нём сосредоточено много UI/поведения.
+- MainActivity.kt — HOME/LEANBACK entry point, Home, Dock, каталог, overlays, Control Center, Settings, weather and OTA entry points. Файл 6,473 строки; в нём сосредоточено много UI/поведения.
 - RftvDesignSystem.kt — семантические цветовые/размерные токены, surfaces, focus и motion helpers.
 - RftvControlIconView.kt, RftvWeatherIconView.kt, DockTooltipDrawable.kt — переиспользуемые элементы визуального слоя.
 - AppCatalogLoader.kt, AppCatalogPolicy.kt, CatalogReturnPolicy.kt — инвентаризация, правила каталога и возврат фокуса.
@@ -64,7 +64,7 @@
 - Kadb 1.2.1 и pure-JVM SPAKE2 implementation для встроенного ADB.
 - JUnit 4.13.2 для JVM tests.
 
-В проекте нет нативных ADB .so; CI проверяет отсутствие native libraries в APK. Release v0.9.27 ABI-independent. Не менять зависимость/исключения без проверки итогового APK.
+В проекте нет нативных ADB .so; CI проверяет отсутствие native libraries в APK. Release v0.9.28 прошёл signed artifact verification; CI проверяет отсутствие неожиданных native payload/ABI и подпись. Не менять зависимость/исключения без проверки итогового APK. Не менять зависимость/исключения без проверки итогового APK.
 
 ## Build and verification
 

@@ -1,144 +1,108 @@
-# RFTV Launcher — текущее состояние проекта
+# RFTV Launcher — актуальное состояние и карта готовности
 
-**Срез:** 2026-12-22
-**Репозиторий:** https://github.com/gonscharovd/rftv-launcher
-**Основная ветка:** main
-**Main HEAD:** 257e96c345738dc3a43732485f62315e0794f842
-**Последний merged PR:** [#129 — release: prepare stable RFTV Launcher 0.9.27](https://github.com/gonscharovd/rftv-launcher/pull/129)
+**Срез:** 2026-12-22  
+**Репозиторий:** https://github.com/gonscharovd/rftv-launcher  
+**Основная ветка:** `main`  
+**Main HEAD на момент аудита:** `f250bcd586be94e432e22037789926212e95202b`  
+**Последнее изменение main:** PR #134 — защита и восстановление операций TV Manager.  
+**Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — одна из тестовых сред, не универсальная основа.
 
-> Это единственный актуальный сводный источник текущего состояния. Исторические документы и handoff-файлы не заменяют live GitHub.
+> Этот документ — текущая сводка. Статусы CI, PR и Releases сверяются с GitHub; наличие кода или JVM-теста не означает физическую приёмку на устройстве.
 
-## Стабильный Release
+## 1. Текущий Release и CI
 
-- Release: [RFTV Launcher v0.9.27](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27)
-- Статус: stable, опубликован 2026-12-21; draft=false, prerelease=false.
-- Package: com.rftv.launcher
-- versionName / versionCode: 0.9.27 / 39
-- minSdk / targetSdk / compileSdk: 24 / 28 / 35
-- APK asset: app-release.apk
-- Размер: 12,310,554 bytes
-- SHA-256: 51cb5e43e23bf9e50367598e50f14520f021973efc9c6ccad3f14d7b1a1d613f
-- ABI: native libraries отсутствуют; APK ABI-independent.
-- Постоянный signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
-- Release содержит четыре assets: APK, checksum, apk metadata и signature report.
+### Stable Release
 
-### CI / Publisher
+- [RFTV Launcher v0.9.28](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28) — опубликован 2026-12-22; `draft=false`, `prerelease=false`.
+- Package: `com.rftv.launcher`.
+- versionName / versionCode: `0.9.28 / 40`.
+- minSdk / targetSdk / compileSdk: `24 / 28 / 35`.
+- APK: `app-release.apk`, 12,292,610 bytes.
+- SHA-256: `997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58`.
+- В Release опубликованы APK, SHA-256 checksum, APK metadata и signature report.
+- Signed Release verification прошла в CI; workflow проверяет package, SDK, ABI/native payload, подпись и checksum. Постоянный Release signing key не менялся.
+
+### Подтверждённые workflow
 
 | Проверка | Run | Результат |
 |---|---:|---|
-| Main Android CI | [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) | SUCCESS |
-| Stable Release Publisher | [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) | SUCCESS |
-| CleanYourTV catalogue updater | [50842943807](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943807) | FAILURE — только создание PR |
+| Main Android CI | [51001848849](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001848849) | SUCCESS — unit tests, lint, Debug и подписанный Release, wallpaper/APK checks |
+| Stable Release Publisher | [51002412209](https://github.com/gonscharovd/rftv-launcher/actions/runs/51002412209) | SUCCESS — артефакт проверен и v0.9.28 опубликован |
+| TV Profiles PR CI | [51001909572](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001909572) | ACTION_REQUIRED — jobs не стартовали; это не результат проваленной сборки |
 
-PR #129 merged в main; его исходная ветка release/v0.9.27. Publisher подтвердил Release v0.9.27. Это не означает физическую приёмку на телевизоре.
+### PR
 
-## Зафиксированная граница продукта (2026-12-22)
+- [PR #134](https://github.com/gonscharovd/rftv-launcher/pull/134) — merged в main; Keystore HMAC для store TV Manager, ограниченная миграция legacy snapshots, проверки package identity и restore.
+- [PR #135](https://github.com/gonscharovd/rftv-launcher/pull/135) — открыт; обновляет только upstream revision/import date справочного CleanYourTV каталога. Его CI run получил `action_required`, поэтому автоматические проверки PR не подтверждены. Не считать его частью main и не сливать до успешной проверки.
+- На момент среза других открытых PR API GitHub не вернул.
 
-- Универсальный базовый Android TV Launcher; Sber — тестовая среда, не единственная целевая платформа.
-- TV Manager — необязательный дополнительный сервис; при отсутствии привилегий остаётся диагностическим.
-- Ручная заставка обязательна; DreamService — OEM-зависимое дополнение.
-- Каталог сохраняет текущую сортировку и избранное; расширение сортировки не планируется.
-- Редактор внешнего вида не добавляется; дизайн-система и текущие настройки фиксируются.
-- Новые пользовательские функции заморожены; приоритет — стабильность и удаление неиспользуемых механизмов.
+## 2. Архитектура и объём
 
-## Реализация на текущем main
+- Один Android application module `:app`, Kotlin + Android Views; Compose не используется.
+- Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, JDK 17; package/namespace `com.rftv.launcher`.
+- 51 production-файл в `app/src/main/java`, 41 JVM test-файл в `app/src/test`.
+- `MainActivity.kt` — 6,473 строки / около 339 KB; объединяет HOME, Dock, каталог, overlays, Control Center, Settings и часть lifecycle/OTA wiring. Это заметный maintenance-риск, но не основание для переписывания без конкретной причины.
+- Политики и сервисы вынесены в отдельные классы: каталог, фокус Settings, wallpaper carousel, backdrop task ownership/cancellation, weather, screensaver, OTA versioning, TV Manager analysis/operation/store.
+- Основные входы приложения — HOME и LEANBACK_LAUNCHER; touchscreen и Leanback feature объявлены optional.
 
-- Нативное Android-приложение на Kotlin + Android Views, один app module :app.
-- Home с фотографическими обоями, часами и датой в верхней левой области, погодной плашкой и входом в Control Center в верхнем ряду.
-- Dock с избранными приложениями, All Apps, перемещением избранных, запуском, скрытием/восстановлением приложений и сохранением порядка.
-- Каталог приложений, скрытые приложения, настройки и Control Center с DPAD-навигацией и возвратом фокуса.
-- 20 реальных фотографических обоев (10 дневных, 10 ночных), выбор/карусель и локальный кэш.
-- Общий экран заставки для ручного Activity и DreamService: часы рядом с календарём, погода, центрированные курсы ЦБ РФ и единая лента «Новости» до шести заголовков.
-- TV Manager (дополнительный сервис): три раздела — Automatic cleanup, Manual cleanup, TV data; traffic-light policy, встроенный Local ADB, сохранение исходного состояния, журнал, read-back, rollback и integrity gates. Без привилегированного транспорта доступна только диагностика.
-- OTA: получение стабильного Release и проверка package/version/ABI/SHA-256/signing certificate перед штатной установкой Android.
+## 3. Карта готовности пользовательских сценариев
 
-## Границы и непроверенные утверждения
-
-- Физическая установка v0.9.27 и приёмка на Sber SDX-50U4123B **не подтверждены**.
-- Local ADB pairing/reconnect и реальные package operations на Sber Android 9 **не подтверждены физически**. Первая проверка должна быть read-only: соединение, фактический UID, inventory и package details.
-- Shizuku удалён из runtime: requestPermission не имел call site, поэтому пользовательский путь подключения был недостижим. AIDL сохранён для Local ADB; transport identity теперь задаётся явно как Local ADB root/shell и сверяется с фактическим UID.
-- Android 11+ Wireless debugging реализован в коде; на отдельном Android 11+ физическом устройстве в рамках этого аудита не проверялся.
-- Automatic cleanup не должен выдавать GREEN-кандидатов для Sber SDX-50U4123B: точный firmware/profile и optional-package inventory не подтверждены.
-- DreamService availability, OEM remote handling, физический DPAD, визуальная читаемость, FPS/heap/blur latency требуют устройства.
-- CI содержит JVM tests, Android Lint и сборочные/артефактные проверки. Android instrumentation, screenshot и полные автоматические DPAD traversal tests в дереве не обнаружены.
-- MainActivity.kt — 6,518 строк на текущем main. Это поддерживаемый долг сопровождения, а не повод для безусловного переписывания.
-
-## Pull requests и ветки
-
-### Открытые PR
-
-- [PR #15 — portable project memory system](https://github.com/gonscharovd/rftv-launcher/pull/15) закрыт без merge как superseded актуальной документацией PR #130.
-- Его ветка docs/project-memory-system имеет 55 commits ahead и 237 commits behind относительно текущего main; merge base — 3b871fd2916ffe8b05fc8c3ee57e0451bab8c1b2.
-- В PR полезны идеи автономных инженерных действий, единого продуктового gate и запрета копировать функции доноров без согласования. Эти принципы перенесены в актуальные документы отдельной feature-ветки. Сами 11 файлов PR основаны на состоянии 2026-11-09 и не должны сливаться как есть.
-- Ветка `docs/project-memory-system` пока сохранена; удаление refs выполняется после отдельной проверки уникальных commits.
-- [PR #130 — documentation reconciliation](https://github.com/gonscharovd/rftv-launcher/pull/130) merged в main (squash commit `257e96c345738dc3a43732485f62315e0794f842`); Android CI на head `85a7b13025908f34548aa32a7e1d46479e12a0f7` — SUCCESS.
-
-### CleanYourTV automation
-
-- Ветка automation/update-tv-profiles находится на commit e98475c5c8a313f3300982560d00efc7237a051a, на один commit впереди main.
-- Изменяется только app/src/main/assets/tv_manager/tv_profiles.json.
-- Импорт и unit tests в workflow прошли; шаг создания PR упал: GitHub Actions не разрешено создавать/одобрять PR.
-- pull-requests: write в YAML недостаточно, если repository setting запрещает Actions создавать PR. Для восстановления нужно включить соответствующий repository setting либо настроить ограниченный PAT/GitHub App token. Не обходить это широкими разрешениями без необходимости.
-- PR для этой ветки не существует. Каталог остаётся reference-only; не объединять без проверки diff и источника данных.
-
-### Закрытые, но не объединённые PR
-
-- PR #122 закрыт без merge; соответствующая работа продолжена и merged через PR #123.
-- PR #79, #80 и #81 закрыты без merge; последующий PR #82 с тем же направлением UI-polish merged.
-- Эти PR не являются открытой работой; их исторические ветки не удалялись в рамках аудита.
-
-### Branches without an open PR
-
-The following refs were compared against main. No automatic cherry-pick or deletion was performed.
-
-| Branch | Difference from main | Contents / assessment |
-|---|---:|---|
-| automation/update-tv-profiles | 1 ahead / 0 behind | Current reference catalogue update; import and tests passed, PR creation blocked by Actions repository policy. No PR exists. |
-| audit/product-polish-v0.9.26 | 1 ahead / 4 behind | Its unique commit duplicates the RAM focus/no-forced-GC fix already merged through PR #126. No additional feature work to merge. |
-| feature/release-candidate-validation | 1 ahead / 252 behind | One CHANGELOG-only edit to old release-candidate wording; obsolete and not a release source. |
-| feature/visual-shell-foundation | 1 ahead / 114 behind | One old docs/TVOS_VISUAL_AUDIT.md donor audit from 2026-11-10; contains superseded product geometry and must not override current PRODUCT_SPEC. |
-| docs/release-v0.9.13-status | 0 ahead / 75 behind | Fully behind; no unique changes. |
-| feat/system-settings-weather-home-launcher | 0 ahead / 16 behind | Fully behind; no unique changes. |
-| feature/0.9.0-tvos-visual-wallpaper-weather | 0 ahead / 220 behind | Fully behind; no unique changes. |
-| stabilization/v0.9.23-polish | 0 ahead / 16 behind | Fully behind; no unique changes. |
-
-### Historical refs already associated with merged PRs
-
-- refactor/dock-visual-tokens — PR #18 merged.
-- refactor/home-dock-visual-consistency — PR #19 merged.
-- refactor/glass-surface-consistency — PR #20 merged.
-- fix/weather-network-timeouts — PR #22 merged; current weather architecture has since moved to RftvWeatherRepository and networkExecutor.
-- release/0.4.0-candidate — PR #23 merged; old v0.4.0 candidate, not an active release branch.
-
-These branch refs may still appear ahead in GitHub compare because merge commits were squashed/rebased. They are historical refs, not proof of unmerged active work. Other old branches associated with merged PRs remain until a separate safe cleanup pass; no branch deletion was performed.
-
-### Остальные ветки
-
-Инвентаризация GitHub вернула 136 branch refs (включая текущую audit branch). Возраст/название не доказывают, что ветка безопасна к удалению. В рамках этого аудита ветки не удалялись. Для каждой ветки с уникальными commits требуется отдельная проверка сравнения с main и связи с PR.
-
-## Следующие задачи
-
-| P0 | Удаление недостижимого Shizuku transport | IMPLEMENTED / CI_PENDING | Удалены зависимости, Provider, bridge, user-service и MainActivity wiring; AIDL оставлен для Local ADB. Проверить CI PR и оставшиеся source references. |
-| P0 | Инвентаризация остальных неиспользуемых механизмов | IN_PROGRESS | Продолжить проверку ресурсов, permissions, workers, экранов и зависимостей после первого CI-прохода. |
-| P1 | Очистка веток и закрытие устаревших PR | IN_PROGRESS | PR #15 закрыт без merge; проверить все refs и сохранить только нужные активные/исторически полезные ветки. |
-
-| ID | Задача | Статус | Следующий шаг |
+| Область | Реализация | Автоматическая проверка | Физическая проверка |
 |---|---|---|---|
-| P0 | Физическая приёмка v0.9.27 на Sber | BLOCKED / DEVICE_TESTED отсутствует | Владелец устанавливает Release через OTA и проходит DEVICE_TESTING.md. |
-| P1 | Разрешение на PR из GitHub Actions | BLOCKED | Настроить repository setting или scoped token; повторно запустить updater. |
-| P1 | UI/DPAD automation | PLANNED | Определить instrumentation harness и добавить точечные тесты. |
-| P1 | Измерения производительности | PLANNED | Снять воспроизводимые метрики на Sber после OTA. |
-| P2 | Снижение связанности MainActivity | DEFERRED | Точечное извлечение компонентов при необходимости, без wholesale rewrite. |
+| HOME: часы, дата, погода, фотофон | Реализовано; weather repository с кэшем и fallback | Weather repository/policy tests; сборка и проверка 20 изображений | Не подтверждена |
+| День/ночь, ручной выбор и карусель обоев | 20 фотографий, 10 day + 10 night; локальные assets и runtime cache | Carousel/URL tests; CI проверяет 20 JPEG в APK | Не подтверждена |
+| Dock, каталог, избранное, скрытые приложения, запуск | Реализовано | Loader/policy/return tests | DPAD, запуск и возврат не подтверждены |
+| Control Center, Settings, overlays, dialogs | Реализовано в Views; есть отдельные navigation/focus policies | Settings navigation/focus и backdrop policy tests | Полный обход пультом и возврат фокуса не подтверждены |
+| Screensaver | Ручной Activity и optional DreamService; общий dashboard, cache, dismiss/session policy | Repository/session/dismiss/display tests | Ручной запуск, таймеры, OEM DreamService и выход пультом не подтверждены |
+| TV Manager: сведения, анализ, профили, операции | Реализованы диагностика, traffic-light policy, preview, snapshots/journal, read-back/rollback и store integrity | Policy, package identity, integrity, MAC и rollback tests | Реальные package operations не проводились |
+| Local ADB | Pure JVM/Kotlin/Java host; API 11+ wireless pairing в коде; API 24–30 legacy loopback probe зависит от OEM | LocalAdbShellBridge JVM tests | Pairing/reconnect/UID/endpoint на ТВ не подтверждены |
+| OTA | Stable Releases, checksum, package/version/ABI/signature checks, штатный Android installer | ReleaseVersionPolicy tests; signed artifact и publisher CI успешны | Реальная установка и сохранение настроек не подтверждены |
 
-## Документы
+**Физическая приёмка:** ни один текущий экран/сценарий не отмечается как пройденный на телевизоре на основании только CI. Последняя подтверждённая аппаратная матрица отсутствует.
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — структура исходников и runtime.
-- [PRODUCT_SPEC.md](PRODUCT_SPEC.md) — согласованное поведение продукта.
-- [ROADMAP.md](../ROADMAP.md) — активные задачи и исторический журнал.
-- [UI_AUDIT.md](UI_AUDIT.md) — аудит интерфейса.
-- [TV_MANAGER.md](../TV_MANAGER.md), [TV_MANAGER_BRIDGE.md](../TV_MANAGER_BRIDGE.md) — пакетная безопасность и ADB.
-- [DEVICE_TESTING.md](../DEVICE_TESTING.md) — физическая приёмка.
-- [RELEASE_HISTORY.md](RELEASE_HISTORY.md) — стабильные выпуски.
-- [DECISIONS.md](DECISIONS.md) — журнал решений.
-- [WORKING_RULES.md](WORKING_RULES.md) — правила работы.
-- [PROJECT_MEMORY.md](PROJECT_MEMORY.md) — исторические записи, не текущий источник состояния.
+## 4. Universal compatibility и системные зависимости
+
+- `minSdk=24` (Android 7.0), `targetSdk=28`, `compileSdk=35`. Не повышать SDK без отдельного compatibility/policy прохода.
+- В CI проверяется отсутствие ABI-specific native libraries; ADB implementation использует pure JVM dependencies. Это снижает ABI-риск, но не доказывает совместимость с каждым OEM.
+- Manifest объявляет Leanback и touchscreen optional. HOME/LEANBACK intent filters обеспечивают launcher entry points.
+- `DreamService` зарегистрирован, но доступность и возможность выбора зависят от прошивки/OEM; ручной Screensaver Activity — отдельный путь.
+- Android 11+ wireless debugging требует системной поддержки Wireless debugging, mDNS/network discovery и пользовательского pairing. На Android 7–10 предусмотрен ограниченный loopback probe на 127.0.0.1:5555; это не универсальный Android API и может быть закрыт OEM.
+- Wi-Fi multicast discovery зависит от Wi-Fi/network stack и multicast lock. System settings panels и TV Input API зависят от OEM; отсутствие должно вести к fallback, а не к фиктивному успешному переключателю.
+- Manifest permissions: INTERNET, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES. Реальное предоставление location, package visibility и unknown-source install permission зависит от Android/OEM/пользователя.
+- Weather repository имеет Chelyabinsk как начальную локацию и сохраняемые location coordinates/name/timezone. Это fallback, не универсальное определение местоположения; доступность геопровайдеров на TV не гарантирована.
+- Нет доказанной матрицы физических устройств API 24/28/30/33/35, ARMv7/ARM64 и OEM skins. Универсальность пока подтверждена архитектурными ограничениями и CI, но не широким аппаратным тестированием.
+
+## 5. Фоновые процессы и ресурсы
+
+- Weather: Open-Meteo с независимыми fallback sources, 15-минутная freshness cache, bounded response size/timeouts; не должен выполняться на main thread.
+- Screensaver dashboard: независимое получение категорий, ограниченные сетевые таймауты, кэш последнего успешного ответа; новости используют ограниченный executor.
+- Backdrop/blur: async request generation, latest-task slots, cancellation и pending resource registry для отмены устаревших задач и освобождения ресурсов.
+- Wallpaper: изображения упаковываются в APK на этапе сборки; runtime не обязан обращаться к Unsplash для первого отображения.
+- Риск: сборка обоев зависит от внешней сети/Unsplash; CI может быть заблокирован сетевой недоступностью источника. URL и контент не закреплены криптографическими digest в каталоге.
+
+## 6. Найденные риски и приоритеты
+
+| Приоритет | Риск | Почему важно | Действие |
+|---|---|---|---|
+| P1 | Нет instrumentation/UI suite для полного DPAD/focus/lifecycle | JVM policy tests не ловят реальные focus traps, overlay layering, возврат из приложений и OEM remote behavior | Следующий крупный этап — тестируемые UI-сценарии и физическая матрица; без переписывания UI |
+| P1 | Универсальность не проверена на разных API/OEM | Optional APIs, DreamService, NSD, system panels и package operations имеют разные OEM-поведения | Capability matrix + безопасные fallbacks; подтверждать на реальных устройствах |
+| P1 | MainActivity — 6,473 строки | Высокая связанность и стоимость регрессии | Извлекать только изолированные блоки по мере исправления конкретных дефектов |
+| P1 | Weather initial location — Chelyabinsk fallback | На другом устройстве/регионе пользователь может видеть неподходящий город при отсутствии location | Проверить UX выбора/сохранения города и fallback; не считать GPS обязательным |
+| P2 | Local ADB transport зависит от firmware | API 24+ не гарантирует локальный adbd или wireless debugging | Сначала read-only проверка UID/inventory; не выполнять package mutations без device-specific подтверждения |
+| P2 | DreamService и system controls OEM-dependent | Код/manifest не гарантируют доступность настроек/системных экранов | Capability checks и понятные unsupported states |
+| P2 | Wallpaper build source mutable/network-dependent | Внешний источник может поменять/удалить изображение или быть недоступен | Проверять URL/source state и целостность; позже закрепить content digests |
+| P2 | QUERY_ALL_PACKAGES и REQUEST_INSTALL_PACKAGES | Возможны ограничения отдельных OEM/дистрибуционных каналов | Сохранять обоснование и тестировать фактические permissions/install flow |
+
+## 7. Исправление в работе
+
+В ходе инвентаризации найден воспроизводимый дефект build pipeline: при изменении URL фотографии Gradle запускал `packageWallpapers`, но задача пропускала скачивание, если в build directory уже лежал JPEG больше 10 KB. APK мог получить старое изображение под новым URL. Исправление добавляет source URL marker вне Android assets и повторно скачивает изображение при изменении источника. Проверка PR/CI должна подтвердить исправление перед merge.
+
+## 8. Ограничения и правила следующих итераций
+
+- Не добавлять новые пользовательские функции до закрытия P1 по стабильности и совместимости.
+- Не менять дизайн/SharedPreferences keys/minSdk/targetSdk без конкретного дефекта и проверки миграций.
+- Не переписывать MainActivity целиком.
+- TV Manager не удаляет пакеты и не отключает автоматически неизвестные/критические/низкоуверенные компоненты; профиль донора — только reference data.
+- Любая package mutation требует preview, явного подтверждения, сохранённого original state, read-back и rollback.
+- Release публиковать только после успешного CI, проверки signed APK, package/version/ABI/size/SHA-256/certificate и соответствия опубликованного asset собранному артефакту.
+- Физическую проверку на ТВ отмечать отдельно от CI и JVM tests.
