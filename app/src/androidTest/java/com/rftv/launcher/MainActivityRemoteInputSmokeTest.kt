@@ -94,11 +94,26 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             assertSame("RIGHT at the catalog row boundary must not wrap or escape", rightBoundaryTile, focusedView(decor))
 
-            val bottomBoundaryTile = appGrid.getChildAt(appGrid.childCount - 1)
-            focus(bottomBoundaryTile)
+            // Reach the last available row by actual remote input, including rows
+            // outside the viewport. Direct requestFocus on an offscreen tile can
+            // race Android ScrollView's layout and does not model a remote user.
+            focus(catalogFocus)
+            var gridIndex = appGrid.indexOfChild(catalogFocus)
+            while (gridIndex + appGrid.columnCount < appGrid.childCount) {
+                gridIndex += appGrid.columnCount
+                val expected = appGrid.getChildAt(gridIndex)
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("DOWN must reach catalog tile $gridIndex") { focusedView(decor) === expected }
+            }
+            while (gridIndex % appGrid.columnCount < appGrid.columnCount - 1 && gridIndex + 1 < appGrid.childCount) {
+                gridIndex++
+                val expected = appGrid.getChildAt(gridIndex)
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                waitUntilTrue("RIGHT must reach catalog tile $gridIndex") { focusedView(decor) === expected }
+            }
+            val bottomBoundaryTile = appGrid.getChildAt(gridIndex)
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             assertSame("DOWN at the catalog grid boundary must not escape to another surface", bottomBoundaryTile, focusedView(decor))
-            focus(catalogFocus)
 
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from the catalog must restore the All apps Dock tile") {
