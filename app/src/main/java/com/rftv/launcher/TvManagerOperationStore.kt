@@ -3,7 +3,6 @@ package com.rftv.launcher
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
@@ -333,7 +332,7 @@ internal class TvManagerOperationStore(context: Context) {
             KeyGenParameterSpec.Builder(
                 MAC_KEY_ALIAS,
                 KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
-            ).setDigests(KeyProperties.DIGEST_SHA256).build()
+            ).setKeySize(256).setDigests(KeyProperties.DIGEST_SHA256).build()
         )
         generator.generateKey()
     }.getOrNull()

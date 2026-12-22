@@ -613,11 +613,7 @@ internal class TvManagerPackageController(
             )
         )
         if (!decision.allowed) return OperationResult(false, decision.reason, snapshot)
-        val result = if (observedState == snapshot.originalEnabledSetting) {
-            true
-        } else {
-            restoreState(service, snapshot)
-        }
+        val result = restoreState(service, snapshot)
         val verified = result && verifyState(packageName, snapshot.originalEnabledSetting)
         if (!verified) {
             runCatching { store.recordRestored(snapshot, currentState(packageName), false) }
