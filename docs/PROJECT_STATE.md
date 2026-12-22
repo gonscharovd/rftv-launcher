@@ -56,6 +56,7 @@ PR #129 merged в main; его исходная ветка release/v0.9.27. Publ
 
 - Физическая установка v0.9.27 и приёмка на Sber SDX-50U4123B **не подтверждены**.
 - Local ADB pairing/reconnect и реальные package operations на Sber Android 9 **не подтверждены физически**. Первая проверка должна быть read-only: соединение, фактический UID, inventory и package details.
+- Shizuku удалён из runtime: requestPermission не имел call site, поэтому пользовательский путь подключения был недостижим. AIDL сохранён для Local ADB; transport identity теперь задаётся явно как Local ADB root/shell и сверяется с фактическим UID.
 - Android 11+ Wireless debugging реализован в коде; на отдельном Android 11+ физическом устройстве в рамках этого аудита не проверялся.
 - Automatic cleanup не должен выдавать GREEN-кандидатов для Sber SDX-50U4123B: точный firmware/profile и optional-package inventory не подтверждены.
 - DreamService availability, OEM remote handling, физический DPAD, визуальная читаемость, FPS/heap/blur latency требуют устройства.
@@ -117,7 +118,8 @@ These branch refs may still appear ahead in GitHub compare because merge commits
 
 ## Следующие задачи
 
-| P0 | Инвентаризация неиспользуемых механизмов (начать с Shizuku, legacy bridges, зависимостей/Manifest) | IN_PROGRESS | Установить реальные call sites, доступные сценарии, уникальную пользу и риск удаления. |
+| P0 | Удаление недостижимого Shizuku transport | IMPLEMENTED / CI_PENDING | Удалены зависимости, Provider, bridge, user-service и MainActivity wiring; AIDL оставлен для Local ADB. Проверить CI PR и оставшиеся source references. |
+| P0 | Инвентаризация остальных неиспользуемых механизмов | IN_PROGRESS | Продолжить проверку ресурсов, permissions, workers, экранов и зависимостей после первого CI-прохода. |
 | P1 | Очистка веток и закрытие устаревших PR | IN_PROGRESS | PR #15 закрыт без merge; проверить все refs и сохранить только нужные активные/исторически полезные ветки. |
 
 | ID | Задача | Статус | Следующий шаг |
