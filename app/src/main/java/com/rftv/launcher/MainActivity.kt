@@ -1,6 +1,5 @@
 package com.rftv.launcher
 
-import com.rftv.launcher.tvmanager.TvManagerScreen
 
 import android.app.Activity
 import android.Manifest
@@ -126,9 +125,6 @@ class MainActivity : Activity() {
     @Volatile private var tvManagerAccessMode = PackageOperationPolicy.AccessMode.NONE
     private var tvManagerFocusPackage: String? = null
     private var tvManagerInventoryGeneration: Int = 0
-    private var tvManagerAnalysisComplete = false
-    private var tvManagerSafePackageCount = 0
-    private var tvManagerDisabledPackageCount = 0
 
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var activityDestroyed = false
@@ -3609,11 +3605,11 @@ class MainActivity : Activity() {
         detailScroll.addView(detail)
         contentColumn.addView(detailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val sections = listOf(
-            Triple("Внешний вид", "Тема, обои, Dock и заставка", { }),
-            Triple("Приложения", "Все приложения и скрытые", { }),
-            Triple("TV Manager", "Устройство и анализ пакетов", { showTvManager(resetAnalysis = true) }),
-            Triple("О лаунчере", "Версия и OTA-обновления", { }),
-            Triple("Система", "Погода и лаунчер по умолчанию", { })
+            "Внешний вид" to "Тема, обои, Dock и заставка",
+            "Приложения" to "Все приложения и скрытые",
+            "TV Manager" to "Данные, настройки и очистка пакетов",
+            "О лаунчере" to "Версия и OTA-обновления",
+            "Система" to "Погода и лаунчер по умолчанию"
         )
         val navItems = mutableListOf<LinearLayout>()
         settingsNavViews.clear()
@@ -3685,20 +3681,25 @@ class MainActivity : Activity() {
                 }
                 2 -> {
                     detail.addView(nestedSettingsTile(
+                        SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
+                        "Данные о ТВ",
+                        "Модель, прошивка, CPU, память, экран и приложения"
+                    ) { showTvDeviceInfo() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+                    detail.addView(nestedSettingsTile(
+                        SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
+                        "Настройки менеджера",
+                        "Локальный ADB, разрешения, журнал и восстановление"
+                    ) { showTvManagerSettings() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+                    detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_CLEANUP,
                         "Автоматическая очистка",
-                        "Проверить наличие зелёных пакетов для этой модели ТВ"
+                        "Предпросмотр только подтверждённых безопасных кандидатов"
                     ) { showTvAutomaticCleanup() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DISABLED,
                         "Ручная очистка",
-                        "Все пакеты со светофором, статусом и поиском"
-                    ) { showTvManualCleanup() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
-                    detail.addView(nestedSettingsTile(
-                        SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
-                        "Данные по ТВ",
-                        "Характеристики, ADB и восстановление пакетов"
-                    ) { showTvDeviceInfo() }, LinearLayout.LayoutParams(-1, dp(68)))
+                        "Полный список · GREEN → YELLOW → RED · без поиска"
+                    ) { showTvManualCleanup() }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
                 3 -> addAboutSystemSettings(detail)
                 else -> addSystemSettings(detail)
@@ -4548,83 +4549,6 @@ class MainActivity : Activity() {
         return picker
     }
 
-    private fun showTvManager(resetAnalysis: Boolean = false) {
-        if (resetAnalysis) {
-            tvManagerAnalysisComplete = false
-            tvManagerSafePackageCount = 0
-            tvManagerDisabledPackageCount = 0
-        }
-        renderTvManager(
-            integrityOk = tvManagerController.integrityVerified(),
-            restoreAvailable = tvManagerController.restoreAvailable()
-        )
-    }
-
-    private fun analyzeTvManager() {
-        val generation = ++tvManagerInventoryGeneration
-        showPanel("TV Manager") { body ->
-            body.addView(infoCard(
-                "АНАЛИЗ ПАКЕТОВ",
-                "Проверяем установленные приложения…",
-                "Читаем PackageManager и проверяем профиль безопасности. Изменения пакетов не выполняются."
-            ))
-        }
-        tvManagerExecutor.execute {
-            try {
-                // Analysis is read-only. ADB pairing/connection is requested only when
-                // the user enters a package operation that actually needs shell access.
-                val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-                    .filter { it.packageName != packageName }
-                val packageStates = apps.map { isPackageDisabled(it.packageName, it.enabled) }
-                val disabled = packageStates.count { it == true }
-                val safeCount = tvManagerController.automaticCandidates().size
-                val integrityOk = tvManagerController.integrityVerified()
-                val restoreAvailable = tvManagerController.restoreAvailable()
-                runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
-                        page != "panel" || activePanelTitle != "TV Manager") return@runOnUiThread
-                    tvManagerAnalysisComplete = true
-                    tvManagerSafePackageCount = safeCount
-                    tvManagerDisabledPackageCount = disabled
-                    renderTvManager(integrityOk = integrityOk, restoreAvailable = restoreAvailable)
-                }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed &&
-                        page == "panel" && activePanelTitle == "TV Manager") {
-                        showPanel("TV Manager") { body ->
-                            body.addView(infoCard(
-                                "ОШИБКА АНАЛИЗА",
-                                "Список пакетов недоступен",
-                                error.message ?: "Не удалось получить список пакетов"
-                            ))
-                            body.addView(glassButton("Повторить анализ") { analyzeTvManager() },
-                                LinearLayout.LayoutParams(-2, dp(48)))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun renderTvManager(integrityOk: Boolean, restoreAvailable: Boolean) {
-        showPanel("TV Manager") { body ->
-            val connected = localAdbShellBridge.isConnected()
-            val screen = TvManagerScreen(
-                context = this,
-                darkTheme = isDarkTheme(),
-                deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
-                connectionStatus = if (connected) "Подключён · UID shell" else "Не подключён · доступен только просмотр",
-                storeIntegrityVerified = integrityOk,
-                storeRestoreAvailable = restoreAvailable,
-                onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
-                onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
-                onData = { navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() } }
-            ).build()
-            body.addView(screen, LinearLayout.LayoutParams(-1, -1))
-        }
-    }
-
     private fun isPackageDisabled(packageId: String, manifestEnabled: Boolean): Boolean? {
         return try {
             when (packageManager.getApplicationEnabledSetting(packageId)) {
@@ -4640,7 +4564,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun restoreAllTvManagerPackagesFromDeviceInfo() {
+    private fun restoreAllTvManagerPackagesFromSettings() {
         val screenGeneration = tvManagerInventoryGeneration
         tvManagerExecutor.execute {
             val restoreAvailable = tvManagerController.restoreAvailable()
@@ -4650,7 +4574,7 @@ class MainActivity : Activity() {
             } else emptyList()
             runOnUiThread {
                 if (activityDestroyed || isFinishing || isDestroyed ||
-                    page != "panel" || activePanelTitle != "Данные по ТВ" ||
+                    page != "panel" || activePanelTitle != "Настройки менеджера" ||
                     screenGeneration != tvManagerInventoryGeneration
                 ) return@runOnUiThread
                 when {
@@ -4673,19 +4597,113 @@ class MainActivity : Activity() {
                                 val failed = results.size - success
                                 runOnUiThread {
                                     if (!activityDestroyed && !isFinishing && !isDestroyed &&
-                                        page == "panel" && activePanelTitle == "Данные по ТВ"
+                                        page == "panel" && activePanelTitle == "Настройки менеджера"
                                     ) {
                                         Toast.makeText(
                                             this, "Восстановлено: $success · ошибок: $failed",
                                             Toast.LENGTH_LONG
                                         ).show()
-                                        showTvDeviceInfo()
+                                        showTvManagerSettings()
                                     }
                                 }
                             }
                         }.show()
                 }
             }
+        }
+    }
+
+    private fun showTvManagerSettings() {
+        val generation = ++tvManagerInventoryGeneration
+        showPanel("Настройки менеджера", fullScreen = true) { body ->
+            body.addView(infoCard(
+                "ПРОВЕРКА ХРАНИЛИЩА",
+                "Проверяем журнал и сохранённые состояния…",
+                "До завершения проверки операции с пакетами не выполняются."
+            ))
+        }
+        tvManagerExecutor.execute {
+            val integrityOk = tvManagerController.integrityVerified()
+            val restoreAvailable = tvManagerController.restoreAvailable()
+            val snapshots = if (restoreAvailable) {
+                runCatching { tvManagerController.activeSnapshots() }.getOrDefault(emptyList())
+            } else emptyList()
+            val exactProfileMatched = runCatching {
+                TvManagerProfiles.matchingProfiles().isNotEmpty()
+            }.getOrDefault(false)
+            runOnUiThread {
+                if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                    page != "panel" || activePanelTitle != "Настройки менеджера"
+                ) return@runOnUiThread
+                renderTvManagerSettings(
+                    integrityOk = integrityOk,
+                    restoreAvailable = restoreAvailable,
+                    snapshotCount = snapshots.size,
+                    exactProfileMatched = exactProfileMatched
+                )
+            }
+        }
+    }
+
+    private fun renderTvManagerSettings(
+        integrityOk: Boolean,
+        restoreAvailable: Boolean,
+        snapshotCount: Int,
+        exactProfileMatched: Boolean
+    ) {
+        val connected = localAdbShellBridge.isConnected()
+        val storeStatus = when {
+            integrityOk -> "Журнал и snapshots проверены"
+            restoreAvailable -> "Доступно только восстановление старых операций"
+            else -> "Операции заблокированы: проверка не пройдена"
+        }
+        val storeDescription = when {
+            integrityOk -> "Активных snapshots: $snapshotCount. Для каждого изменения сохраняется исходное состояние, идентичность пакета и подпись."
+            restoreAvailable -> "Активных legacy snapshots: $snapshotCount. Новые изменения запрещены; доступно только безопасное восстановление подтверждённых операций."
+            else -> "Нельзя отключать или восстанавливать пакеты, пока целостность хранилища не подтверждена."
+        }
+        showPanel("Настройки менеджера", fullScreen = true) { body ->
+            body.addView(infoCard(
+                "ЛОКАЛЬНЫЙ ADB",
+                if (connected) "Подключён · UID ${localAdbShellBridge.connectedUid}" else "Не подключён · доступен только просмотр",
+                localAdbShellBridge.status
+            ))
+            body.addView(glassButton(
+                if (connected) "Переподключить локальный ADB" else "Подключить локальный ADB"
+            ) { connectTvManagerAdb() }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(8) })
+            body.addView(controlTile(
+                "ADB и разрешения",
+                "Отладка, адрес, порт, UID и реально доступные полномочия"
+            ) {
+                navigateToNestedPanel({ showTvManagerSettings() }) { showTvAdb() }
+            }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(12) })
+
+            body.addView(infoCard(
+                "ПРОФИЛЬ УСТРОЙСТВА",
+                if (exactProfileMatched) "Найден точный профиль" else "Точный профиль не подтверждён",
+                if (exactProfileMatched) {
+                    "Профиль — только один из этапов проверки. Каждый пакет отдельно проверяется по критичности, уверенности и зависимостям."
+                } else {
+                    "Справочные наблюдения других моделей не дают разрешения на отключение. Автоматические изменения для этого ТВ остаются заблокированы."
+                }
+            ))
+            body.addView(infoCard(
+                "ПОЛИТИКА БЕЗОПАСНОСТИ",
+                "Пакеты не удаляются",
+                "Критические, неизвестные и низкоуверенные компоненты защищены. Ручное изменение требует предупреждения и сохранения исходного состояния. Автоматический режим допускает только строго проверенные кандидаты."
+            ))
+            body.addView(infoCard("ЦЕЛОСТНОСТЬ И ВОССТАНОВЛЕНИЕ", storeStatus, storeDescription))
+            if (restoreAvailable && snapshotCount > 0) {
+                body.addView(glassButton("Восстановить исходные состояния ($snapshotCount)") {
+                    restoreAllTvManagerPackagesFromSettings()
+                }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(8) })
+            }
+            body.addView(controlTile(
+                "Журнал операций",
+                "Snapshots, отключения, проверки и результаты восстановления"
+            ) {
+                navigateToNestedPanel({ showTvManagerSettings() }) { showTvOperationLog() }
+            }, LinearLayout.LayoutParams(-1, dp(68)))
         }
     }
 
@@ -4773,22 +4791,10 @@ class MainActivity : Activity() {
             body.addView(infoCard("ПРИЛОЖЕНИЯ",
                 "${systemApps.size} системных · ${userApps.size} пользовательских",
                 "Полный перечень пакетов доступен в следующем подразделе."))
-            val adbConnected = localAdbShellBridge.isConnected()
-            body.addView(infoCard("ЛОКАЛЬНЫЙ ADB",
-                if (adbConnected) "Подключён · UID ${localAdbShellBridge.connectedUid}" else "Не подключён",
-                localAdbShellBridge.status))
-            body.addView(glassButton(
-                if (adbConnected) "Переподключить локальный ADB" else "Подключить локальный ADB"
-            ) { connectTvManagerAdb() }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(8) })
-            body.addView(glassButton("Восстановить все пакеты, отключённые RFTV") {
-                restoreAllTvManagerPackagesFromDeviceInfo()
-            }, LinearLayout.LayoutParams(-2, dp(48)).apply { bottomMargin = dp(8) })
             body.addView(controlTile("Установленные пакеты", "Поиск, фильтр и цветовая классификация") {
                 navigateToNestedPanel({ showTvDeviceInfo() }) { showTvPackages() }
             }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
-            body.addView(controlTile("ADB и разрешения", "Состояние отладки, IP, порт и реальные возможности") {
-                navigateToNestedPanel({ showTvDeviceInfo() }) { showTvAdb() }
-            }, LinearLayout.LayoutParams(-1, dp(68)))
+
         }
     }
 
@@ -5091,7 +5097,7 @@ class MainActivity : Activity() {
     private fun refreshTvManagerScreen() {
         if (page != "panel") return
         when {
-            activePanelTitle == "TV Manager" -> showTvManager()
+            activePanelTitle == "Настройки менеджера" -> showTvManagerSettings()
             activePanelTitle == "ADB и разрешения" -> showTvAdb()
             activePanelTitle == "Очистка ТВ" -> showTvCleanup()
             activePanelTitle.startsWith("Ручная очистка") -> showTvManualCleanup()
