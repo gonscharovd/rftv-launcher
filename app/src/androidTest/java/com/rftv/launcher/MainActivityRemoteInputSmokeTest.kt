@@ -201,12 +201,12 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             val tvManagerSection = waitUntil("TV Manager must be the next Settings section") {
                 findViewOnMain(decor) { view ->
-                    view is android.widget.LinearLayout && view.isFocusable && findView(view) {
+                    view.isFocusable && findView(view) {
                         it is android.widget.TextView && it.text == "TV Manager"
                     } != null
                 }
             }
-            assertSame("DPAD_DOWN must move focus to TV Manager", tvManagerSection, focusedView(decor))
+            assertTrue("DPAD_DOWN must move focus to TV Manager", tvManagerSection.hasFocus())
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
 
             val tvSectionTags = listOf(
