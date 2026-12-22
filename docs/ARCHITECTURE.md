@@ -1,6 +1,6 @@
 # RFTV Launcher — архитектура
 
-**Срез кода:** main f250bcd586be94e432e22037789926212e95202b (2026-12-22; после PR #134). **Stable Release:** v0.9.28 (versionCode 40).
+**Срез кода:** main 0034e88f04719878f51d3b63510f8fceabd0a817 (2026-12-22; после PR #136). **Stable Release:** v0.9.28 (versionCode 40).
 **Package / namespace:** com.rftv.launcher
 **Build:** Kotlin 2.0.21, Android Views, Gradle 8.9, AGP 8.7.3, JDK 17, compileSdk 35, minSdk 24, targetSdk 28.
 
@@ -22,7 +22,7 @@
 - WallpaperImageUrls.kt — ключи/пути/варианты URL и локальные asset mappings.
 - WallpaperCarouselPolicy.kt — выбор и карусель.
 - GlassBackdrop.kt, LatestRequestTask.kt, LatestTaskSlot.kt, PendingResourceRegistry.kt, RequestGeneration.kt — асинхронный backdrop pipeline, отмена устаревших задач и ownership ресурсов.
-- 20 фотографий валидируются/упаковываются в build pipeline и доступны из локального кэша; runtime не должен зависеть от доступности Unsplash для первого отображения.
+- 20 фотографий валидируются/упаковываются в build pipeline и доступны из локального кэша; runtime не должен зависеть от доступности Unsplash для первого отображения. Build-time source URL markers хранятся вне assets; при изменении URL старый JPEG больше не переиспользуется.
 
 ### Screensaver
 
