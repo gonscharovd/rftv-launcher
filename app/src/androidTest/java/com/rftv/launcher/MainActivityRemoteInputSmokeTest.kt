@@ -193,6 +193,60 @@ class MainActivityRemoteInputSmokeTest {
             waitUntilTrue("Back from the Settings subpage must restore its exact entry tile") {
                 findViewOnMain(decor) { it.tag == SETTINGS_APP_CATALOG_TAG }?.hasFocus() == true
             }
+
+            // Move from Applications to TV Manager using the remote, then verify
+            // all four destinations and the search-free manual package list.
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            val tvManagerSection = waitUntil("TV Manager must be the next Settings section") {
+                findViewOnMain(decor) { view ->
+                    view is android.widget.LinearLayout && view.isFocusable && findView(view) {
+                        it is android.widget.TextView && it.text == "TV Manager"
+                    } != null
+                }
+            }
+            assertSame("DPAD_DOWN must move focus to TV Manager", tvManagerSection, focusedView(decor))
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+            val tvSectionTags = listOf(
+                SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
+                SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
+                SettingsNavigationSpec.RETURN_TV_CLEANUP,
+                SettingsNavigationSpec.RETURN_TV_DISABLED
+            )
+            tvSectionTags.forEach { tag ->
+                assertNotNull("TV Manager must expose destination $tag", findViewOnMain(decor) { it.tag == tag })
+            }
+            assertTrue(
+                "The first TV Manager destination must receive focus",
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
+            )
+            for (tag in tvSectionTags.drop(1)) {
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("DPAD_DOWN must focus TV Manager destination $tag") {
+                    findViewOnMain(decor) { it.tag == tag }?.hasFocus() == true
+                }
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Manual cleanup must finish loading its package list") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ПАКЕТЫ" }
+            }
+            assertNull(
+                "Manual cleanup must not show a package-name search field",
+                findViewOnMain(decor) { it is android.widget.EditText }
+            )
+            val allFilter = waitUntil("Manual cleanup must expose its traffic-light filters") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Все" }
+            }
+            focus(allFilter)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("DPAD_DOWN from filters must enter the package list") {
+                focusedView(decor)?.contentDescription?.startsWith("Подробности пакета") == true
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
+            }
         }
     }
 
