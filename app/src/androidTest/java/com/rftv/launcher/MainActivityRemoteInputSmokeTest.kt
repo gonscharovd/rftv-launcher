@@ -41,9 +41,8 @@ class MainActivityRemoteInputSmokeTest {
             assertSame("Initial focus must land on the first favorite Dock tile", expectedInitialDockFocus, actualInitialDockFocus)
             press(KeyEvent.KEYCODE_DPAD_LEFT)
             assertSame("LEFT at the first Dock tile must not escape the Dock", expectedInitialDockFocus, focusedView(decor))
-            val previousDockTile = waitUntil("a launchable favorite must be present in the Dock") {
-                focusSearch(allApps, View.FOCUS_LEFT)?.takeIf { it !== allApps }
-            }
+            val previousDockTile = previousDockFavorite(allApps)
+            assertNotSame("All apps must have a favorite immediately before it", allApps, previousDockTile)
 
             focus(allApps)
             press(KeyEvent.KEYCODE_DPAD_LEFT)
@@ -191,9 +190,11 @@ class MainActivityRemoteInputSmokeTest {
             val decor = activity.window.decorView
             waitForDockFavorite(decor) // Ensure this is the rebuilt Dock, not its initial empty state.
             val allApps = waitForView(decor, ALL_APPS_TAG)
-            val dockTile = waitUntil("a launchable favorite must be present in the Dock") {
-                focusSearch(allApps, View.FOCUS_LEFT)?.takeIf { it !== allApps }
-            }
+            val dockTile = waitForDockFavorite(decor)
+            assertTrue(
+                "The selected Dock favorite must be a direct sibling of All apps",
+                dockTile.parent === allApps.parent
+            )
 
             focus(dockTile)
             instrumentation.runOnMainSync {
@@ -356,6 +357,23 @@ class MainActivityRemoteInputSmokeTest {
                     } == true
             }
         }
+
+    private fun previousDockFavorite(allApps: View): View {
+        val result = AtomicReference<View?>()
+        instrumentation.runOnMainSync {
+            val row = allApps.parent as? ViewGroup
+                ?: throw AssertionError("All apps must be a direct child of the Dock row")
+            val allAppsIndex = row.indexOfChild(allApps)
+            assertTrue("All apps must have a favorite immediately before it", allAppsIndex > 0)
+            val previous = row.getChildAt(allAppsIndex - 1)
+            assertTrue(
+                "The previous Dock sibling must be a launchable favorite",
+                previous.tag is String && previous.tag != ALL_APPS_TAG
+            )
+            result.set(previous)
+        }
+        return result.get() ?: throw AssertionError("The previous Dock favorite must exist")
+    }
 
     private fun focusedView(root: View): View? {
         val result = AtomicReference<View?>()
