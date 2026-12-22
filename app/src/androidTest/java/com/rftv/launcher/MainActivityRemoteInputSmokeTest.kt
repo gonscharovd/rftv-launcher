@@ -234,7 +234,7 @@ class MainActivityRemoteInputSmokeTest {
             }
             assertNull(
                 "Manual cleanup must not show a package-name search field",
-                findViewOnMain(decor) { it is android.widget.EditText }
+                findViewOnMain(decor) { it is android.widget.EditText && it.isShown }
             )
             val allFilter = waitUntil("Manual cleanup must expose its traffic-light filters") {
                 findViewOnMain(decor) { it is android.widget.TextView && it.text == "Все" }
