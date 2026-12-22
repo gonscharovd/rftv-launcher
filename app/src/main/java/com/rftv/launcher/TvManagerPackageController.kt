@@ -47,7 +47,8 @@ internal object TvManagerBinderFailureRollback {
 internal class TvManagerPackageController(
     context: Context,
     private val serviceProvider: () -> ITvManagerShellService?,
-    private val serviceUidProvider: () -> Int
+    private val serviceUidProvider: () -> Int,
+    private val serviceAccessModeProvider: () -> PackageOperationPolicy.AccessMode
 ) {
     data class Preview(
         val packageName: String,
@@ -266,17 +267,19 @@ internal class TvManagerPackageController(
                     !packageInExactReferenceProfile
             )
         )
-        val uid = serviceUidProvider()
-        val accessMode = when (uid) {
-            0 -> PackageOperationPolicy.AccessMode.SHIZUKU_ROOT
-            2000 -> PackageOperationPolicy.AccessMode.SHIZUKU_ADB
-            else -> PackageOperationPolicy.AccessMode.NONE
+        val accessMode = serviceAccessModeProvider()
+        val expectedUid = when (accessMode) {
+            PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT -> 0
+            PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL -> 2000
+            else -> -1
         }
+        val uid = serviceUidProvider()
+        val accessVerified = expectedUid >= 0 && uid == expectedUid && serviceProvider() != null
         val access = PackageOperationPolicy.Access(
             mode = accessMode,
-            packageStateChange = uid == 0 || uid == 2000,
+            packageStateChange = accessVerified,
             hidePackage = false,
-            verified = serviceProvider() != null && (uid == 0 || uid == 2000)
+            verified = accessVerified
         )
         val state = PackageOperationPolicy.EnabledSetting.from(enabledSetting)
         val original = state?.let {
@@ -427,8 +430,14 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return OperationResult(false, "Не удалось повторно проверить UID привилегированного сервиса.")
         }
-        if (uid != 0 && uid != 2000) {
-            return OperationResult(false, "UID сервиса изменился или не является shell/root.")
+        val accessMode = serviceAccessModeProvider()
+        val expectedUid = when (accessMode) {
+            PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT -> 0
+            PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL -> 2000
+            else -> -1
+        }
+        if (expectedUid < 0 || uid != expectedUid) {
+            return OperationResult(false, "Источник привилегированного доступа не совпадает с проверенным Local ADB UID.")
         }
         val originalState = preview.enabledSetting
         val operationId = TvManagerOperationStore.newOperationId()
@@ -439,7 +448,11 @@ internal class TvManagerPackageController(
             originalEnabledSetting = originalState,
             applicationEnabled = app.enabled,
             originalHidden = false,
-            provider = if (uid == 0) "Shizuku root" else "Local ADB shell",
+            provider = if (accessMode == PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT) {
+                "Local ADB root"
+            } else {
+                "Local ADB shell"
+            },
             deviceFingerprint = Build.FINGERPRINT,
             createdAt = System.currentTimeMillis()
         )
@@ -529,13 +542,14 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return OperationResult(false, "Не удалось проверить UID привилегированного сервиса.", snapshot)
         }
-        if (uid != 0 && uid != 2000) {
-            return OperationResult(false, "UID сервиса изменился или не является shell/root.", snapshot)
+        val accessMode = serviceAccessModeProvider()
+        val expectedUid = when (accessMode) {
+            PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT -> 0
+            PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL -> 2000
+            else -> -1
         }
-        val accessMode = when (uid) {
-            0 -> PackageOperationPolicy.AccessMode.SHIZUKU_ROOT
-            2000 -> PackageOperationPolicy.AccessMode.SHIZUKU_ADB
-            else -> PackageOperationPolicy.AccessMode.NONE
+        if (expectedUid < 0 || uid != expectedUid) {
+            return OperationResult(false, "Источник привилегированного доступа не совпадает с проверенным Local ADB UID.", snapshot)
         }
         val decision = PackageOperationPolicy.canRestore(
             packageName = packageName,
