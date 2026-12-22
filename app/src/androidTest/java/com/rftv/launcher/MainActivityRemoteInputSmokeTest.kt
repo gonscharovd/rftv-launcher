@@ -286,10 +286,11 @@ class MainActivityRemoteInputSmokeTest {
             val intent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
-            activity = instrumentation.startActivitySync(intent)
+            val launchedActivity = instrumentation.startActivitySync(intent)
+            activity = launchedActivity
             instrumentation.waitForIdleSync()
-            assertTrue("MainActivity must remain active after launch", !activity.isFinishing)
-            block(activity)
+            assertTrue("MainActivity must remain active after launch", !launchedActivity.isFinishing)
+            block(launchedActivity)
         } finally {
             activity?.let { launched ->
                 instrumentation.runOnMainSync { launched.finish() }
