@@ -31,10 +31,8 @@ class MainActivityRemoteInputSmokeTest {
     fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
-            val allApps = waitForView(decor, ALL_APPS_TAG)
-            waitForDockFavorite(allApps) // Wait for the actual favorite sibling, not any tagged descendant.
-            val dockRow = allApps.parent as View
-            val expectedInitialDockFocus = (dockRow as? ViewGroup)?.getChildAt(0)
+            val (allApps, firstDockFavorite) = waitForDockFavorite(decor)
+            val expectedInitialDockFocus = firstDockFavorite
             assertNotNull("The Dock must contain its first favorite tile", expectedInitialDockFocus)
             val actualInitialDockFocus = waitUntil("MainActivity must initially focus the first favorite Dock tile") {
                 focusedView(decor)?.takeIf { it === expectedInitialDockFocus }
@@ -189,8 +187,7 @@ class MainActivityRemoteInputSmokeTest {
     fun dockActionsDialogDismissesWithBackAndRestoresTheFocusedTile() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
-            val allApps = waitForView(decor, ALL_APPS_TAG)
-            val dockTile = waitForDockFavorite(allApps)
+            val (allApps, dockTile) = waitForDockFavorite(decor)
             assertTrue("The selected Dock favorite must be a direct sibling of All apps", dockTile.parent === allApps.parent)
 
             focus(dockTile)
@@ -354,17 +351,24 @@ class MainActivityRemoteInputSmokeTest {
             findViewOnMain(root) { it.tag == tag }
         }
 
-    private fun waitForDockFavorite(allApps: View): View {
+    /**
+     * Wait for the populated Dock, not the initial placeholder row. The app catalog loads
+     * asynchronously and buildDockContent() replaces the entire row when it completes,
+     * so retaining the first All Apps View can leave the test inspecting a detached row.
+     */
+    private fun waitForDockFavorite(root: View): Pair<View, View> {
         val deadline = SystemClock.elapsedRealtime() + WAIT_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
-            val result = AtomicReference<View?>()
+            val result = AtomicReference<Pair<View, View>?>()
             instrumentation.runOnMainSync {
-                val row = allApps.parent as? ViewGroup
-                val index = row?.indexOfChild(allApps) ?: -1
-                if (row != null && index > 0) {
-                    result.set(row.getChildAt(index - 1).takeIf {
-                        it.tag is String && it.tag != ALL_APPS_TAG
-                    })
+                val allApps = findView(root) { it.tag == ALL_APPS_TAG }
+                val row = allApps?.parent as? ViewGroup
+                val index = if (row != null && allApps != null) row.indexOfChild(allApps) else -1
+                if (row != null && allApps != null && index > 0) {
+                    val favorite = row.getChildAt(index - 1)
+                    if (favorite.tag is String && favorite.tag != ALL_APPS_TAG) {
+                        result.set(allApps to favorite)
+                    }
                 }
             }
             result.get()?.let { return it }
@@ -372,55 +376,19 @@ class MainActivityRemoteInputSmokeTest {
             SystemClock.sleep(POLL_INTERVAL_MS)
         }
 
-        val context = instrumentation.targetContext
-        val preferences = context.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
-        val storedFavorites = preferences.getString("favorite_packages_order", "").orEmpty()
-        val hiddenPackages = preferences.getStringSet("hidden_packages", emptySet()) ?: emptySet()
-        val packageManager = context.packageManager
-        val launchablePackages = packageManager
-            .getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
-            .asSequence()
-            .filter { it.packageName != context.packageName }
-            .filter { application ->
-                packageManager.getLeanbackLaunchIntentForPackage(application.packageName) != null ||
-                    packageManager.getLaunchIntentForPackage(application.packageName) != null
-            }
-            .map { it.packageName }
-            .toList()
-        val rowState = AtomicReference("unavailable")
+        val state = AtomicReference("All Apps view unavailable")
         instrumentation.runOnMainSync {
-            val row = allApps.parent as? ViewGroup
-            rowState.set(
-                if (row == null) "parent=${allApps.parent?.javaClass?.name}"
-                else "childCount=${row.childCount}, index=${row.indexOfChild(allApps)}, tags=" +
-                    (0 until row.childCount).joinToString(",") { row.getChildAt(it).tag?.toString() ?: "<null>" }
+            val allApps = findView(root) { it.tag == ALL_APPS_TAG }
+            val row = allApps?.parent as? ViewGroup
+            state.set(
+                if (row == null) "allApps=${allApps != null}, parent=${allApps?.parent?.javaClass?.simpleName}"
+                else "allAppsIndex=${row.indexOfChild(allApps)}, rowChildCount=${row.childCount}, " +
+                    "rowTags=" + (0 until row.childCount).joinToString(",") {
+                        row.getChildAt(it).tag?.toString() ?: "<untagged>"
+                    }
             )
         }
-        var owner: android.content.Context? = allApps.context
-        while (owner != null && owner !is Activity) {
-            owner = (owner as? android.content.ContextWrapper)?.baseContext
-        }
-        fun readActivityField(name: String): Any? = runCatching {
-            val activity = owner ?: return@runCatching null
-            activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(activity)
-        }.getOrNull()
-        fun packageNames(value: Any?): List<String> = (value as? List<*>)?.mapNotNull { app ->
-            app?.javaClass?.getDeclaredField("packageName")?.let { field ->
-                field.isAccessible = true
-                field.get(app) as? String
-            }
-        }.orEmpty()
-        val runtimeInstalled = packageNames(readActivityField("installedApps"))
-        val runtimeFavorites = (readActivityField("favoritePackages") as? List<*>)?.filterIsInstance<String>().orEmpty()
-        val runtimeHidden = (readActivityField("hiddenPackages") as? Set<*>)?.filterIsInstance<String>().orEmpty()
-        val runtimePage = readActivityField("page")
-        throw AssertionError(
-            "Dock favorite missing. storedFavorites=$storedFavorites; hiddenPackages=$hiddenPackages; " +
-                "launchablePackageCount=${launchablePackages.size}; launchableSample=${launchablePackages.take(12)}; " +
-                "runtimeInstalledCount=${runtimeInstalled.size}; runtimeInstalledSample=${runtimeInstalled.take(20)}; " +
-                "runtimeFavorites=$runtimeFavorites; runtimeHidden=$runtimeHidden; runtimePage=$runtimePage; " +
-                "favoriteIntersection=${runtimeFavorites.intersect(runtimeInstalled.toSet())}; dockRow={$rowState}"
-        )
+        throw AssertionError("Populated Dock favorite did not appear before timeout: ${state.get()}")
     }
 
     private fun previousDockFavorite(allApps: View): View {
