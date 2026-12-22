@@ -327,6 +327,7 @@ class MainActivityRemoteInputSmokeTest {
             var screensaver: ScreensaverActivity? = null
             try {
                 val decor = activity.window.decorView
+                waitForDockFavorite(decor)
                 val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
                 focus(trigger)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
