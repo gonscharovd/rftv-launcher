@@ -80,11 +80,11 @@ class PackageTrafficLightPolicyTest {
     }
 
     @Test
-    fun packageObservedOnOtherModelsIsYellowAndNeverGreenByThatObservation() {
+    fun referencePackageWithoutExactModelFirmwareMatchRemainsYellow() {
         assertEquals(
             PackageTrafficLightPolicy.Status.YELLOW,
             PackageTrafficLightPolicy.classify(
-                PackageTrafficLightPolicy.Facts(knownOnOtherModels = true)
+                independentlyVerifiedExactProfilePackage.copy(exactModelFirmwareProfileMatched = false)
             )
         )
     }
