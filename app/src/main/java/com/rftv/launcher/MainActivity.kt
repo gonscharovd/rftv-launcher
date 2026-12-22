@@ -5499,7 +5499,7 @@ class MainActivity : Activity() {
                         restoringToggle = true
                         button.isChecked = !disabled
                         restoringToggle = false
-                        button.isEnabled = toggleEnabled
+                        button.isEnabled = toggleEnabled && localAdbShellBridge.isConnected()
                     }
                     toggle.setOnCheckedChangeListener { button, checked ->
                         if (restoringToggle) return@setOnCheckedChangeListener
