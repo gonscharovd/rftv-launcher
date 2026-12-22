@@ -77,20 +77,30 @@ PR #129 merged в main; его исходная ветка release/v0.9.27. Publ
 - PR #79, #80 и #81 закрыты без merge; последующий PR #82 с тем же направлением UI-polish merged.
 - Эти PR не являются открытой работой; их исторические ветки не удалялись в рамках аудита.
 
-### Orphaned / stale feature branches without an open PR
+### Branches without an open PR
 
-The following refs were compared against current main. They remain preserved; no automatic cherry-pick or deletion was performed.
+The following refs were compared against main. No automatic cherry-pick or deletion was performed.
 
-| Branch | Unique commits vs main | Changed area | Assessment |
-|---|---:|---|---|
-| fix/weather-network-timeouts | 1 ahead / 233 behind | MainActivity weather request | Old direct-request implementation from 2026-11-09; current architecture has a separate weather repository/pipeline. Re-evaluate only if a current defect remains. |
-| refactor/dock-visual-tokens | 3 ahead / 237 behind | MainActivity, RftvDesignSystem, design tests | Old token/test changes; review against current design system before reuse. |
-| refactor/glass-surface-consistency | 4 ahead / 235 behind | MainActivity, RftvDesignSystem, design tests | Old glass-stroke token refactor; do not merge without checking current token usage. |
-| refactor/home-dock-visual-consistency | 4 ahead / 236 behind | MainActivity, RftvDesignSystem, design tests | Old Dock focus-alpha token refactor; do not merge without checking current implementation. |
-| release/0.4.0-candidate | 4 ahead / 232 behind | README, DEVICE_TESTING, CHANGELOG, Gradle | Obsolete v0.4.0/versionCode 4 candidate; must not be merged or published. |
-| stabilization/v0.9.23-polish | 0 ahead / 16 behind | No diff against main | Fully behind; no unique commits to recover. |
+| Branch | Difference from main | Contents / assessment |
+|---|---:|---|
+| automation/update-tv-profiles | 1 ahead / 0 behind | Current reference catalogue update; import and tests passed, PR creation blocked by Actions repository policy. No PR exists. |
+| audit/product-polish-v0.9.26 | 1 ahead / 4 behind | Its unique commit duplicates the RAM focus/no-forced-GC fix already merged through PR #126. No additional feature work to merge. |
+| feature/release-candidate-validation | 1 ahead / 252 behind | One CHANGELOG-only edit to old release-candidate wording; obsolete and not a release source. |
+| feature/visual-shell-foundation | 1 ahead / 114 behind | One old docs/TVOS_VISUAL_AUDIT.md donor audit from 2026-11-10; contains superseded product geometry and must not override current PRODUCT_SPEC. |
+| docs/release-v0.9.13-status | 0 ahead / 75 behind | Fully behind; no unique changes. |
+| feat/system-settings-weather-home-launcher | 0 ahead / 16 behind | Fully behind; no unique changes. |
+| feature/0.9.0-tvos-visual-wallpaper-weather | 0 ahead / 220 behind | Fully behind; no unique changes. |
+| stabilization/v0.9.23-polish | 0 ahead / 16 behind | Fully behind; no unique changes. |
 
-These refs are not open PRs. Their old commits are preserved for history, but the current project must not treat them as active work. Other old branches associated with merged PRs remain until a separate safe cleanup pass; no branch deletion was performed.
+### Historical refs already associated with merged PRs
+
+- refactor/dock-visual-tokens — PR #18 merged.
+- refactor/home-dock-visual-consistency — PR #19 merged.
+- refactor/glass-surface-consistency — PR #20 merged.
+- fix/weather-network-timeouts — PR #22 merged; current weather architecture has since moved to RftvWeatherRepository and networkExecutor.
+- release/0.4.0-candidate — PR #23 merged; old v0.4.0 candidate, not an active release branch.
+
+These branch refs may still appear ahead in GitHub compare because merge commits were squashed/rebased. They are historical refs, not proof of unmerged active work. Other old branches associated with merged PRs remain until a separate safe cleanup pass; no branch deletion was performed.
 
 ### Остальные ветки
 
