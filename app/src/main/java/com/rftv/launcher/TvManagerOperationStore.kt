@@ -131,7 +131,8 @@ internal class TvManagerOperationStore(context: Context) {
                 val entry = journal.optJSONObject(index) ?: return@any false
                 entry.optString("operationId") == snapshot.operationId &&
                     entry.optString("packageName") == packageName &&
-                    entry.optString("action") == "SNAPSHOT_SAVED"
+                    entry.optString("action") == "SNAPSHOT_SAVED" &&
+                    entry.optInt("beforeState", Int.MIN_VALUE) == snapshot.originalEnabledSetting
             }
         }
     }
@@ -140,13 +141,18 @@ internal class TvManagerOperationStore(context: Context) {
     fun canRestoreLegacySnapshot(packageName: String): Boolean {
         if (!hasLegacySnapshot(packageName)) return false
         val snapshot = activeSnapshot(packageName) ?: return false
-        val restoreEvidence = setOf("DISABLED", "ROLLBACK_FAILED", "RESTORE_FAILED", "ROLLBACK_RESTORED")
+        val restoreEvidence = setOf("DISABLED", "ROLLBACK_FAILED", "RESTORE_FAILED")
         return readJournal().let { journal ->
             (0 until journal.length()).any { index ->
                 val entry = journal.optJSONObject(index) ?: return@any false
+                val action = entry.optString("action")
                 entry.optString("operationId") == snapshot.operationId &&
                     entry.optString("packageName") == packageName &&
-                    entry.optString("action") in restoreEvidence
+                    action in restoreEvidence &&
+                    entry.optInt("beforeState", Int.MIN_VALUE) == snapshot.originalEnabledSetting &&
+                    (action != "DISABLED" ||
+                        entry.optInt("afterState", Int.MIN_VALUE) ==
+                        PackageOperationPolicy.EnabledSetting.DISABLED_USER.value)
             }
         }
     }
