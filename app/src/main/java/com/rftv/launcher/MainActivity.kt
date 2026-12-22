@@ -634,8 +634,9 @@ class MainActivity : Activity() {
             if (focused != null && isDescendantOf(focused, dockContent) && focused.isLongClickable &&
                 focused.performLongClick()
             ) {
-                // The long-press action replaces the normal click. Consume repeats and
-                // the matching key-up so an app is never launched when its dialog opens.
+                // The long-press action replaces the normal click. Clear the pressed
+                // state and consume repeats/key-up so the focused app is never launched.
+                focused.isPressed = false
                 dockLongPressKeyCode = event.keyCode
                 return true
             }
