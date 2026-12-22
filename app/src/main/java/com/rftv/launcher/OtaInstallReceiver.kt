@@ -12,9 +12,12 @@ class OtaInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val confirmation = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                if (confirmation != null) {
+                try {
+                    if (confirmation == null) throw IllegalStateException("Нет системного окна подтверждения")
                     confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(confirmation)
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Не удалось открыть системное подтверждение установки", Toast.LENGTH_LONG).show()
                 }
             }
             PackageInstaller.STATUS_SUCCESS ->

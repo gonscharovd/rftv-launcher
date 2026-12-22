@@ -3509,7 +3509,6 @@ class MainActivity : Activity() {
             val directory = apk.parentFile ?: filesDir
             val temporary = File(directory, "rftv-update.apk.part")
             var lastPercent = -1
-            var lastProgressAt = 0L
             try {
                 apk.delete()
                 temporary.delete()
@@ -3535,16 +3534,9 @@ class MainActivity : Activity() {
                             received += count
                             if (received > identity.size) throw IllegalStateException("Загрузка превышает размер APK в GitHub Release")
                             output.write(buffer, 0, count)
-                            val percent = if (total > 0) (received * 100 / total).toInt().coerceIn(0, 99) else 0
-                            val now = System.currentTimeMillis()
-                            val shouldPost = if (total > 0) {
-                                percent != lastPercent
-                            } else {
-                                now - lastProgressAt >= 150L
-                            }
-                            if (shouldPost) {
+                            val percent = (received * 100 / total).toInt().coerceIn(0, 99)
+                            if (percent != lastPercent) {
                                 lastPercent = percent
-                                lastProgressAt = now
                                 val message = "Загрузка OTA: ${if (percent > 0) "$percent%" else "получено ${received / 1024} КБ"}"
                                 postOtaCallback { update(percent, message) }
                             }
@@ -3631,6 +3623,7 @@ class MainActivity : Activity() {
                 }
                 uncommittedSessionId = null
                 postOtaCallback {
+                    otaInstallerPreparationInProgress = false
                     otaStatus = "Пакет передан установщику Android"
                     otaStatusView?.text = otaStatus
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
@@ -3640,12 +3633,11 @@ class MainActivity : Activity() {
                     runCatching { packageManager.packageInstaller.abandonSession(id) }
                 }
                 postOtaCallback {
+                    otaInstallerPreparationInProgress = false
                     otaStatus = "Не удалось запустить установку: ${error.message ?: "ошибка"}"
                     otaStatusView?.text = otaStatus
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
                 }
-            } finally {
-                postOtaCallback { otaInstallerPreparationInProgress = false }
             }
         }
     }
