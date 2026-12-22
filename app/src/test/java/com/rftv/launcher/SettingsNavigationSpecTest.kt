@@ -30,12 +30,18 @@ class SettingsNavigationSpecTest {
     }
 
     @Test
-    fun nestedSettingsReturnTargetsAreStableAndUnique() {
-        assertEquals(6, SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size)
-        assertEquals(
-            SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.size,
-            SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.toSet().size
+    fun nestedSettingsReturnTargetsRemainStableAndUnique() {
+        val tags = listOf(
+            SettingsNavigationSpec.RETURN_APP_CATALOG,
+            SettingsNavigationSpec.RETURN_HIDDEN_APPS,
+            SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
+            SettingsNavigationSpec.RETURN_TV_CLEANUP,
+            SettingsNavigationSpec.RETURN_TV_DISABLED,
+            SettingsNavigationSpec.RETURN_TV_LOG
         )
-        assertFalse(SettingsNavigationSpec.SUBPAGE_RETURN_TAGS.any { it.isBlank() })
+        assertEquals(6, tags.size)
+        assertEquals(tags.size, tags.toSet().size)
+        assertFalse(tags.any { it.isBlank() })
     }
+
 }

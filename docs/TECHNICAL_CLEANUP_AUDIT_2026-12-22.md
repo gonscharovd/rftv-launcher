@@ -42,6 +42,18 @@ This was incorrect because Local ADB can also report UID 0. MainActivity now rec
 
 The pure policy rejects an unknown transport mode even if capability flags are accidentally set.
 
+## Second-pass dead-code cleanup
+
+A second source-level pass found and removed small pieces that had no runtime consumer:
+
+- Removed unused `PackageOperationPolicy.Action` and unsupported/unreferenced access modes `DEVICE_OWNER`, `EXTERNAL_ADB`, and `ROOT_SHELL`. The current policy now names only the built-in Local ADB modes and `NONE`.
+- Replaced `PackageOperationPolicy.OriginalState` (whose fields were never read) with an explicit `hasOriginalState` boolean. The actual original enabled state remains in the existing TV Manager snapshot store; persisted `originalHidden` metadata and all storage keys are preserved.
+- Removed the unused `knownOnOtherModels` input from the traffic-light policy. Reference observations remain available to package analysis, but only an exact model/firmware match can grant GREEN.
+- Removed an unused TV inventory unknown-state counter, unused `FocusBounds.width`, and the aggregate `SUBPAGE_RETURN_TAGS` list that had no runtime consumer (individual return-tag constants remain).
+- Kept `BatchResult.rollbackMessages`: it is populated during batch rollback and displayed by MainActivity, so it is not dead code.
+
+These are internal cleanup changes only; no screen, setting, navigation behavior, persisted key, or user-facing feature was changed.
+
 ## Initial Manifest and dependency review
 
 Manifest components retained because they have active product/system roles:

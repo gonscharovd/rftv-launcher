@@ -40,8 +40,6 @@ internal object PackageTrafficLightPolicy {
         val confidenceHigh: Boolean = false,
         val dependenciesVerified: Boolean = false,
 
-        /** Reference-only observation on another model. It never grants GREEN. */
-        val knownOnOtherModels: Boolean = false
     )
 
     fun classify(facts: Facts): Status {

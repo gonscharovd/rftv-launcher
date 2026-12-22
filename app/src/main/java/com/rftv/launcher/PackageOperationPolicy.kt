@@ -9,14 +9,10 @@ package com.rftv.launcher
 internal object PackageOperationPolicy {
     enum class AccessMode {
         NONE,
-        DEVICE_OWNER,
         LOCAL_ADB_SHELL,
-        LOCAL_ADB_ROOT,
-        EXTERNAL_ADB,
-        ROOT_SHELL
+        LOCAL_ADB_ROOT
     }
 
-    enum class Action { DISABLE, RESTORE }
     enum class Mode { AUTOMATIC, MANUAL }
 
     enum class Confidence { HIGH, MEDIUM, LOW }
@@ -33,13 +29,6 @@ internal object PackageOperationPolicy {
         }
     }
 
-    /** Exact state captured before RFTV changes anything. */
-    data class OriginalState(
-        val enabledSetting: EnabledSetting,
-        val applicationEnabled: Boolean,
-        val hiddenByDevicePolicy: Boolean = false
-    )
-
     data class Candidate(
         val packageName: String,
         val isOwnPackage: Boolean,
@@ -50,7 +39,7 @@ internal object PackageOperationPolicy {
         val dependenciesChecked: Boolean,
         val hasUnresolvedDependencies: Boolean,
         val currentlyEnabled: Boolean,
-        val originalState: OriginalState?
+        val hasOriginalState: Boolean
     )
 
     data class Access(
@@ -82,7 +71,7 @@ internal object PackageOperationPolicy {
             }
         }
         if (!candidate.currentlyEnabled) return deny("Пакет уже отключён; RFTV не должен перезаписывать его состояние.")
-        if (candidate.originalState == null) return deny("Исходное состояние не сохранено.")
+        if (!candidate.hasOriginalState) return deny("Исходное состояние не сохранено.")
         if (!access.verified) return deny("Привилегированный канал не прошёл проверку.")
         if (access.mode == AccessMode.NONE) return deny("Не определён поддерживаемый источник привилегированного доступа.")
         if (!access.packageStateChange && !access.hidePackage) return deny("Нет подтверждённой возможности управлять пакетами.")
@@ -110,7 +99,7 @@ internal object PackageOperationPolicy {
         packageName: String,
         isOwnPackage: Boolean,
         isProtected: Boolean,
-        originalState: OriginalState?,
+        hasOriginalState: Boolean,
         changedByRftv: Boolean,
         access: Access
     ): Decision {
@@ -118,7 +107,7 @@ internal object PackageOperationPolicy {
         if (isOwnPackage) return deny("Восстановление собственного пакета RFTV через TV Manager запрещено.")
         if (isProtected) return deny("Защищённый пакет нельзя изменять через общий механизм восстановления.")
         if (!changedByRftv) return deny("Нет подтверждённой записи, что пакет изменял RFTV.")
-        if (originalState == null) return deny("Не найдено исходное состояние пакета.")
+        if (!hasOriginalState) return deny("Не найдено исходное состояние пакета.")
         if (!access.verified) return deny("Привилегированный канал не прошёл проверку.")
         if (access.mode == AccessMode.NONE) return deny("Не определён поддерживаемый источник привилегированного доступа.")
         if (!access.packageStateChange && !access.hidePackage) return deny("Нет подтверждённой возможности управлять пакетами.")

@@ -4467,7 +4467,6 @@ class MainActivity : Activity() {
                     .filter { it.packageName != packageName }
                 val packageStates = apps.map { isPackageDisabled(it.packageName, it.enabled) }
                 val disabled = packageStates.count { it == true }
-                val unknownStates = packageStates.count { it == null }
                 val safeCount = tvManagerController.automaticCandidates().size
                 val integrityOk = tvManagerController.integrityVerified()
                 runOnUiThread {
