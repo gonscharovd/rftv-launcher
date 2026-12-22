@@ -191,10 +191,8 @@ class MainActivityRemoteInputSmokeTest {
             assertTrue("The selected Dock favorite must be a direct sibling of All apps", dockTile.parent === allApps.parent)
 
             focus(dockTile)
-            instrumentation.runOnMainSync {
-                assertTrue("The focused Dock tile must expose its actions dialog", dockTile.performLongClick())
-            }
-            waitUntilTrue("The Dock actions dialog must take window focus") {
+            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("A real long-press on the focused Dock tile must open its actions dialog") {
                 !activity.hasWindowFocus()
             }
 
@@ -215,9 +213,7 @@ class MainActivityRemoteInputSmokeTest {
                 activity.hasWindowFocus() && focusedView(decor) === dockTile
             }
 
-            instrumentation.runOnMainSync {
-                assertTrue("The Dock actions dialog must reopen for Back coverage", dockTile.performLongClick())
-            }
+            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
             assertTrue(
                 "The Dock actions dialog must reopen",
                 device.wait(Until.hasObject(By.text(Pattern.compile("(?i)отмена"))), WAIT_TIMEOUT_MS)
@@ -439,6 +435,13 @@ class MainActivityRemoteInputSmokeTest {
         // requires INJECT_EVENTS on API 28. Run the Android input command as shell
         // through UiDevice so the test exercises the same global remote-key path.
         UiDevice.getInstance(instrumentation).executeShellCommand("input keyevent $keyCode")
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun pressLong(keyCode: Int) {
+        // Use Android's input tool to generate a real long key press from shell UID,
+        // rather than invoking View.performLongClick() and bypassing DPAD dispatch.
+        UiDevice.getInstance(instrumentation).executeShellCommand("input keyevent --longpress $keyCode")
         instrumentation.waitForIdleSync()
     }
 
