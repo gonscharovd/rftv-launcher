@@ -201,11 +201,13 @@ internal class TvManagerPackageController(
     fun preview(
         packageName: String,
         mode: PackageOperationPolicy.Mode,
-        hasActiveSnapshot: Boolean? = null
+        hasActiveSnapshot: Boolean? = null,
+        storeIntegrityVerified: Boolean? = null
     ): Preview? {
         // The shell bridge intentionally targets only Android's primary user.
         if (android.os.Process.myUid() / 100000 != 0) return null
-        if (!store.integrityVerified()) return null
+        val integrityOk = storeIntegrityVerified ?: store.integrityVerified()
+        if (!integrityOk) return null
         if (!PACKAGE_NAME.matches(packageName) || packageName == appContext.packageName) return null
         val app = try {
             packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
@@ -224,12 +226,12 @@ internal class TvManagerPackageController(
             (enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
         val profileEntry = profileEntries[packageName]
         val exactProfile = profileEntry != null
-        val protected = isHardProtected(packageName)
         val packageInfo = try {
             packageManager.getPackageInfo(packageName, 0)
         } catch (_: Exception) {
             return null
         }
+        val protected = isHardProtected(packageName, app, packageInfo)
         val matchingReferenceProfiles = exactReferenceProfilesForDevice
         val referenceProfilesForPackage = referenceProfilesByPackage[packageName].orEmpty()
         val referenceEntry = referenceProfilesForPackage.firstOrNull()
@@ -343,10 +345,17 @@ internal class TvManagerPackageController(
     )
 
     fun automaticCandidates(): List<Preview> {
+        if (!store.integrityVerified()) return emptyList()
         refreshProtectionSnapshot()
         return profileEntries.values
             .filter { it.verifiedOptional && it.confidenceHigh && it.dependenciesVerified }
-            .mapNotNull { preview(it.packageId, PackageOperationPolicy.Mode.AUTOMATIC) }
+            .mapNotNull {
+                preview(
+                    it.packageId,
+                    PackageOperationPolicy.Mode.AUTOMATIC,
+                    storeIntegrityVerified = true
+                )
+            }
             .filter { it.trafficLight == PackageTrafficLightPolicy.Status.GREEN && it.decision.allowed }
     }
 
@@ -402,7 +411,7 @@ internal class TvManagerPackageController(
             )
         }
         if (mode == PackageOperationPolicy.Mode.MANUAL) refreshProtectionSnapshot()
-        val preview = preview(packageName, mode)
+        val preview = preview(packageName, mode, storeIntegrityVerified = true)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
         if (!preview.decision.allowed) return OperationResult(false, preview.decision.reason)
         if (preview.decision.requiresExplicitWarning && !warningConfirmed) {
@@ -736,25 +745,22 @@ internal class TvManagerPackageController(
         Int.MIN_VALUE
     }
 
-    private fun isHardProtected(packageName: String): Boolean {
+    private fun isHardProtected(
+        packageName: String,
+        app: ApplicationInfo,
+        packageInfo: PackageInfo
+    ): Boolean {
         val id = packageName.lowercase()
         if (id == appContext.packageName || PackageAnalysisPolicy.isProtectedPackage(id)) return true
         if (TvManagerDynamicProtectionPolicy.isProtected(packageName, dynamicProtectedPackages)) return true
 
         // These platform identities are hard-deny rules, independent of donor profiles.
-        return try {
-            val tvInputPackages = tvInputServicePackages ?: return true
-            val app = packageManager.getApplicationInfo(packageName, 0)
-            val packageInfo = packageManager.getPackageInfo(packageName, 0)
-            PackageAnalysisPolicy.isHardProtectedMetadata(
-                sharedUserId = packageInfo.sharedUserId,
-                isPersistent = (app.flags and ApplicationInfo.FLAG_PERSISTENT) != 0,
-                providesTvInputService = packageName in tvInputPackages
-            )
-        } catch (_: Exception) {
-            // Missing/unreadable metadata must never be treated as a positive safety signal.
-            true
-        }
+        val tvInputPackages = tvInputServicePackages ?: return true
+        return PackageAnalysisPolicy.isHardProtectedMetadata(
+            sharedUserId = packageInfo.sharedUserId,
+            isPersistent = (app.flags and ApplicationInfo.FLAG_PERSISTENT) != 0,
+            providesTvInputService = packageName in tvInputPackages
+        )
     }
 
     private companion object {
