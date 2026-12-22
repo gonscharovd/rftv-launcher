@@ -306,17 +306,19 @@ class MainActivityRemoteInputSmokeTest {
             try {
                 focus(dockTile)
                 pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+                val launcher = activity as MainActivity
                 waitUntilTrue("A real long-press on the focused Dock tile must open its actions dialog") {
-                    !activity.hasWindowFocus()
+                    findViewOnMain(decor) { it.tag == "rftv-dock-actions-modal" && it.isShown } != null
                 }
 
-                val launcher = activity as MainActivity
                 fun dialogAction(): String? {
                     val result = AtomicReference<String?>()
                     instrumentation.runOnMainSync {
-                        val dialog = launcher.activeDockActionsDialog
-                        if (dialog?.isShowing == true && dialog.window?.decorView?.hasWindowFocus() == true) {
-                            result.set((dialog.currentFocus as? android.widget.TextView)?.text?.toString())
+                        val modal = launcher.activeDockActionsOverlay
+                        val focused = decor.findFocus()
+                        if (modal?.isShown == true && activity.hasWindowFocus() && focused != null &&
+                            isDescendantOf(focused, modal)) {
+                            result.set((focused as? android.widget.TextView)?.text?.toString())
                         }
                     }
                     return result.get()
@@ -325,12 +327,33 @@ class MainActivityRemoteInputSmokeTest {
                     val result = AtomicReference(false)
                     instrumentation.runOnMainSync {
                         val current = decor.findFocus()
-                        result.set(launcher.activeDockActionsDialog == null && activity.hasWindowFocus() &&
+                        result.set(launcher.activeDockActionsOverlay == null && activity.hasWindowFocus() &&
                             current != null && current.tag == expectedPackage && current.isAttachedToWindow && current.isShown && current.isFocusable)
                     }
                     return result.get()
                 }
-                waitUntilTrue("The dialog must initially focus Move") { dialogAction() == "Переместить" }
+                try {
+                    waitUntilTrue("The dialog must initially focus Move") { dialogAction() == "Переместить" }
+                } catch (failure: AssertionError) {
+                    val state = AtomicReference<String>()
+                    instrumentation.runOnMainSync {
+                        val modal = launcher.activeDockActionsOverlay
+                        state.set(
+                            "activityWindowFocus=${activity.hasWindowFocus()}, " +
+                                "activityFocus=${describeView(decor.findFocus())}, " +
+                                "modalShowing=${modal?.isShown}, " +
+                                "modalAttached=${modal?.isAttachedToWindow}, " +
+                                "focusWithinModal=${modal != null && decor.findFocus()?.let { isDescendantOf(it, modal) } == true}, " +
+                                "dialogLabel=${(decor.findFocus() as? android.widget.TextView)?.text}, " +
+                                "launches=${launchMonitor.hits}"
+                        )
+                    }
+                    throw AssertionError(
+                        "Initial Dock dialog focus failed: ${state.get()}\n" +
+                            dumpWindowHierarchy(UiDevice.getInstance(instrumentation)),
+                        failure
+                    )
+                }
                 press(KeyEvent.KEYCODE_DPAD_UP)
                 assertEquals("Up boundary must keep Move focused", "Переместить", dialogAction())
                 for (label in listOf("Убрать из избранного", "Настройки приложения", "Отмена")) {
