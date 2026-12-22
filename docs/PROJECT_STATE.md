@@ -26,8 +26,6 @@
 
 | Проверка | Run | Результат |
 |---|---:|---|
-| Проверка | Run | Результат |
-|---|---:|---|
 | Main Android CI after PR #136 | [51004481223](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481223) | SUCCESS — unit tests, lint, Debug, signed Release build, wallpaper/APK checks |
 | Stable Release Publisher after PR #136 | [51005044888](https://github.com/gonscharovd/rftv-launcher/actions/runs/51005044888) | SUCCESS — повторная публикация пропущена: versionCode 40 уже покрыт v0.9.28 |
 | TV Profiles updater | [51004481227](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481227) | SUCCESS — importer tests и PR update step |
