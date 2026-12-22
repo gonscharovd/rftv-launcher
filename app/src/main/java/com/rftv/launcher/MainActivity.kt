@@ -4447,7 +4447,10 @@ class MainActivity : Activity() {
             tvManagerSafePackageCount = 0
             tvManagerDisabledPackageCount = 0
         }
-        renderTvManager(integrityOk = tvManagerController.integrityVerified())
+        renderTvManager(
+            integrityOk = tvManagerController.integrityVerified(),
+            restoreAvailable = tvManagerController.restoreAvailable()
+        )
     }
 
     private fun analyzeTvManager() {
@@ -4469,13 +4472,14 @@ class MainActivity : Activity() {
                 val disabled = packageStates.count { it == true }
                 val safeCount = tvManagerController.automaticCandidates().size
                 val integrityOk = tvManagerController.integrityVerified()
+                val restoreAvailable = tvManagerController.restoreAvailable()
                 runOnUiThread {
                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                         page != "panel" || activePanelTitle != "TV Manager") return@runOnUiThread
                     tvManagerAnalysisComplete = true
                     tvManagerSafePackageCount = safeCount
                     tvManagerDisabledPackageCount = disabled
-                    renderTvManager(integrityOk = integrityOk)
+                    renderTvManager(integrityOk = integrityOk, restoreAvailable = restoreAvailable)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -4496,7 +4500,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderTvManager(integrityOk: Boolean) {
+    private fun renderTvManager(integrityOk: Boolean, restoreAvailable: Boolean) {
         showPanel("TV Manager") { body ->
             val connected = localAdbShellBridge.isConnected()
             val screen = TvManagerScreen(
@@ -4505,6 +4509,7 @@ class MainActivity : Activity() {
                 deviceTitle = "${Build.MANUFACTURER} ${Build.MODEL}",
                 connectionStatus = if (connected) "Подключён · UID shell" else "Не подключён · доступен только просмотр",
                 storeIntegrityVerified = integrityOk,
+                storeRestoreAvailable = restoreAvailable,
                 onAutomatic = { navigateToNestedPanel({ showTvManager() }) { showTvAutomaticCleanup() } },
                 onManual = { navigateToNestedPanel({ showTvManager() }) { showTvManualCleanup() } },
                 onData = { navigateToNestedPanel({ showTvManager() }) { showTvDeviceInfo() } }
