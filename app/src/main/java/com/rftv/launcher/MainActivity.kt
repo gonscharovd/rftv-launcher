@@ -1848,6 +1848,38 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Отмена", null)
             .create()
+        dialog.setOnShowListener {
+            val cancelButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
+                isFocusable = true
+                isFocusableInTouchMode = true
+            }
+            val actionList = dialog.listView
+            actionList?.apply {
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setSelection(0)
+                setOnKeyListener { _, keyCode, event ->
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && selectedItemPosition >= actions.lastIndex) {
+                        if (event.action == KeyEvent.ACTION_DOWN) cancelButton?.requestFocus()
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+            cancelButton?.setOnKeyListener { _, keyCode, event ->
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        actionList?.setSelection(actions.lastIndex)
+                        actionList?.requestFocus()
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+            actionList?.requestFocus()
+        }
         dialog.setOnDismissListener {
             if (page == "home" && returnFocusTag != null) {
                 pendingDockDialogFocusTag = returnFocusTag
