@@ -96,7 +96,7 @@ class MainActivityRemoteInputSmokeTest {
 
             val overlay = waitForView(decor, CONTROL_CENTER_TAG)
             val settingsTile = waitUntil("Control Center must expose the launcher Settings tile") {
-                findView(overlay) { it.contentDescription == "Настройки лаунчера" }
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
             }
             focus(settingsTile)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
