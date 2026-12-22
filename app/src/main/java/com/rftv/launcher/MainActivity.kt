@@ -119,6 +119,8 @@ class MainActivity : Activity() {
     private lateinit var homeWeatherText: TextView
     private lateinit var wallpaperView: ImageView
     private var lastAppliedWallpaperKey: String? = null
+    // Selected preference and displayed pixels may temporarily differ while recovering.
+    private var requestedWallpaperKey: String? = null
     @Volatile private var tvManagerShellService: ITvManagerShellService? = null
     private val localAdbShellBridge by lazy { LocalAdbShellBridge(this) }
     @Volatile private var tvManagerShellUid: Int = -1
@@ -221,9 +223,9 @@ class MainActivity : Activity() {
             handler.postDelayed(packageRefreshTask, 350L)
         }
     }
-    // One failed URL is not retried on every clock tick; retry is user-initiated.
+    // Failure state is bounded and scoped per image key; clock ticks respect cooldown.
     private val wallpaperLoadingKeys = ConcurrentHashMap.newKeySet<String>()
-    private val wallpaperFailedKeys = ConcurrentHashMap.newKeySet<String>()
+    private val wallpaperRetryPolicy = WallpaperRetryPolicy()
     private val wallpaperFallbackAttempted = ConcurrentHashMap.newKeySet<String>()
     private val installedApps = mutableListOf<TvApp>()
     // Do not focus the temporary All Apps-only Dock before the async package inventory arrives.
@@ -1169,6 +1171,11 @@ class MainActivity : Activity() {
         val index = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, palette.lastIndex)
         val selectionKey = WallpaperImageUrls.selectionKey(dark, index)
         if (wallpaperBitmapSelectionKey == selectionKey && wallpaperView.drawable != null) {
+            if (requestedWallpaperKey != selectionKey) {
+                requestedWallpaperKey = selectionKey
+                homeWallpaperTasks.cancel()
+                wallpaperView.tag = WallpaperImageUrls.cacheKey(dark, index, false)
+            }
             lastAppliedWallpaperKey = selectionKey
             setActiveGlassBackdropKey(selectionKey)
             wallpaperView.visibility = View.VISIBLE
@@ -1176,17 +1183,23 @@ class MainActivity : Activity() {
             refreshGlassBackdrop()
             return
         }
-        invalidateDockGlassBackdrop()
-        wallpaperBitmapSelectionKey = null
-        lastAppliedWallpaperKey = selectionKey
-        setActiveGlassBackdropKey(selectionKey)
+        if (requestedWallpaperKey != selectionKey) {
+            requestedWallpaperKey = selectionKey
+            homeWallpaperTasks.cancel()
+            invalidateDockGlassBackdrop()
+            wallpaperBitmapSelectionKey = null
+            lastAppliedWallpaperKey = selectionKey
+            setActiveGlassBackdropKey(selectionKey)
+            // Invalidate any result for the old selection, even if the new key is cooling down.
+            wallpaperView.tag = WallpaperImageUrls.cacheKey(dark, index, false)
+            wallpaperFallbackAttempted.remove(selectionKey)
+            wallpaperView.background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (dark) intArrayOf(0xFF080B11.toInt(), 0xFF141923.toInt(), 0xFF090C12.toInt())
+                else intArrayOf(0xFF20252D.toInt(), 0xFF303943.toInt(), 0xFF171C23.toInt())
+            )
+        }
         wallpaperView.visibility = View.VISIBLE
-        wallpaperFallbackAttempted.remove(selectionKey)
-        wallpaperView.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (dark) intArrayOf(0xFF080B11.toInt(), 0xFF141923.toInt(), 0xFF090C12.toInt())
-            else intArrayOf(0xFF20252D.toInt(), 0xFF303943.toInt(), 0xFF171C23.toInt())
-        )
         loadPhoto(index, dark, wallpaperView)
         refreshGlassBackdrop()
     }
@@ -1200,12 +1213,12 @@ class MainActivity : Activity() {
         if (target.tag == tag && target.drawable != null &&
             (target !== wallpaperView || wallpaperBitmapSelectionKey == WallpaperImageUrls.selectionKey(dark, safeIndex))
         ) return
+        // A cooldown must not retag the ImageView and reject an in-flight temporary
+        // fallback. The Home selection itself invalidates stale requests in applyWallpaper.
+        if (!wallpaperRetryPolicy.canAttempt(tag, SystemClock.elapsedRealtime())) return
         // Keep the currently visible wallpaper until the next cached/downloaded
         // image is ready. This avoids a blank frame when the user changes photos.
         target.tag = tag
-
-        // Failed requests are not restarted by the 30-second clock refresh.
-        if (tag in wallpaperFailedKeys) return
         val requestKey = "$tag@${System.identityHashCode(target)}"
         if (!wallpaperLoadingKeys.add(requestKey)) return
         val activeConnection = AtomicReference<HttpURLConnection?>()
@@ -1295,18 +1308,16 @@ class MainActivity : Activity() {
                     return@postWallpaperBitmaps
                 }
                 if (bitmap != null) {
-                    wallpaperFailedKeys.remove(tag)
-                    prefs.edit().remove("wallpaper_last_error").apply()
-                    if (target === wallpaperView && page == "home") {
-                        val selectedIndex = if (dark) wallpaperDark else wallpaperLight
-                        val selectedKey = WallpaperImageUrls.selectionKey(dark, selectedIndex)
-                        if (safeIndex != selectedIndex && wallpaperFallbackAttempted.contains(selectedKey)) {
-                            if (dark) wallpaperDark = safeIndex else wallpaperLight = safeIndex
-                            prefs.edit().putInt(if (dark) "wallpaper_dark" else "wallpaper_light", safeIndex).apply()
-                            lastAppliedWallpaperKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
-                            setActiveGlassBackdropKey(lastAppliedWallpaperKey)
-                            wallpaperFallbackAttempted.remove(selectedKey)
-                            android.util.Log.i("RFTVWallpaper", "Fallback wallpaper selected and persisted: ${lastAppliedWallpaperKey}")
+                    wallpaperRetryPolicy.recordSuccess(tag)
+                    if (target === wallpaperView) {
+                        val displayedKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
+                        // Blur keys follow the actually visible image. A fallback is not the
+                        // user's wallpaper selection and must never mutate preferences.
+                        lastAppliedWallpaperKey = displayedKey
+                        setActiveGlassBackdropKey(displayedKey)
+                        if (displayedKey == requestedWallpaperKey) {
+                            wallpaperFallbackAttempted.remove(displayedKey)
+                            prefs.edit().remove("wallpaper_last_error").apply()
                         }
                     }
                     if (!thumbnail && target === wallpaperView && target.drawable == null) {
@@ -1339,17 +1350,18 @@ class MainActivity : Activity() {
                         }
                     }
                 } else if (failure) {
-                    wallpaperFailedKeys.add(tag)
+                    wallpaperRetryPolicy.recordFailure(tag, SystemClock.elapsedRealtime())
                     target.contentDescription = "Не удалось загрузить обои: ${photo.title}"
                     if (target === wallpaperView && page == "home") {
-                        val selectedIndex = if (dark) wallpaperDark else wallpaperLight
+                        val selectedIndex = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, photos.lastIndex)
                         val selectedKey = WallpaperImageUrls.selectionKey(dark, selectedIndex)
-                        if (wallpaperFallbackAttempted.add(selectedKey)) {
-                            android.util.Log.w("RFTVWallpaper", "Primary wallpaper failed; trying next photo. selected=$selectedKey")
+                        if (safeIndex == selectedIndex && requestedWallpaperKey == selectedKey &&
+                            target.drawable == null && wallpaperFallbackAttempted.add(selectedKey)) {
+                            android.util.Log.w("RFTVWallpaper", "Primary wallpaper failed; showing temporary fallback. selected=$selectedKey")
                             loadPhoto((safeIndex + 1) % photos.size, dark, target)
-                        } else {
-                            android.util.Log.e("RFTVWallpaper", "Primary and fallback wallpapers failed. selected=$selectedKey")
-                            Toast.makeText(this, "Не удалось загрузить фотографии обоев. Ошибка сохранена в журнале.", Toast.LENGTH_LONG).show()
+                        } else if (safeIndex == selectedIndex && wallpaperRetryPolicy.isExhausted(tag)) {
+                            android.util.Log.e("RFTVWallpaper", "Wallpaper retries exhausted; keeping preference. selected=$selectedKey")
+                            Toast.makeText(this, "Не удалось загрузить выбранные обои. Попробуйте выбрать их повторно.", Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -1514,6 +1526,7 @@ class MainActivity : Activity() {
             contentDescription = "Фотографические обои RFTV"
         }
         lastAppliedWallpaperKey = null
+        requestedWallpaperKey = null
         root.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
         // A restrained edge gradient keeps white tvOS-style typography readable without
         // tinting the photograph into a flat blue background.
@@ -4650,6 +4663,10 @@ class MainActivity : Activity() {
                         wallpaperLight = index
                         prefs.edit().putInt("wallpaper_light", index).apply()
                     }
+                    // An explicit choice begins a new bounded attempt sequence for that photo.
+                    wallpaperRetryPolicy.reset(WallpaperImageUrls.cacheKey(dark, index, false))
+                    wallpaperRetryPolicy.reset(WallpaperImageUrls.cacheKey(dark, index, true))
+                    requestedWallpaperKey = null
                     lastAppliedWallpaperKey = null
                     applyWallpaper()
                     settingsDetailScrollY = settingsContentColumnView
