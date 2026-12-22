@@ -204,7 +204,8 @@ internal class TvManagerOperationStore(context: Context) {
                 // Only once every legacy active snapshot has been restored do we
                 // enroll the informational history into the authenticated store.
                 if (active.length() == 0) {
-                    writeAuthenticated(active, journal) || true
+                    writeAuthenticated(active, journal)
+                    true
                 } else {
                     true
                 }

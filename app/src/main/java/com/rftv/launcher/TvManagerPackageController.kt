@@ -572,6 +572,20 @@ internal class TvManagerPackageController(
                 snapshot
             )
         }
+        if (observedState == snapshot.originalEnabledSetting) {
+            val closed = runCatching {
+                store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)
+            }.getOrDefault(false)
+            return if (closed) {
+                OperationResult(true, "Исходное состояние уже восстановлено; snapshot закрыт.")
+            } else {
+                OperationResult(
+                    false,
+                    "Состояние уже исходное, но журнал не удалось обновить. Snapshot сохранён для повторной проверки.",
+                    snapshot
+                )
+            }
+        }
         val service = serviceProvider()
             ?: return OperationResult(false, "Привилегированный канал недоступен.", snapshot)
         val uid = try {
@@ -671,11 +685,11 @@ internal class TvManagerPackageController(
         if (signatures.isEmpty()) return null
         val signerDigests = signatures.map { signature ->
             MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
-                .joinToString("") { byte -> "%02x".format(byte) }
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         }.sorted()
         MessageDigest.getInstance("SHA-256")
             .digest(signerDigests.joinToString(":").toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte) }
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     } catch (_: Exception) {
         null
     }
