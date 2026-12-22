@@ -278,13 +278,7 @@ internal class TvManagerPackageController(
             verified = accessVerified
         )
         val state = PackageOperationPolicy.EnabledSetting.from(enabledSetting)
-        val original = state?.let {
-            PackageOperationPolicy.OriginalState(
-                enabledSetting = it,
-                applicationEnabled = app.enabled,
-                hiddenByDevicePolicy = false
-            )
-        }
+        val hasOriginalState = state != null
         val policyDecision = PackageOperationPolicy.canDisable(
             PackageOperationPolicy.Candidate(
                 packageName = packageName,
@@ -300,7 +294,7 @@ internal class TvManagerPackageController(
                 dependenciesChecked = profileEntry?.dependenciesVerified == true,
                 hasUnresolvedDependencies = profileEntry?.dependenciesVerified != true,
                 currentlyEnabled = !disabled && !suspended,
-                originalState = original
+                hasOriginalState = hasOriginalState
             ),
             access,
             mode
@@ -544,9 +538,7 @@ internal class TvManagerPackageController(
             isOwnPackage = packageName == appContext.packageName,
             // Only this exact RFTV-owned snapshot may restore a formerly enabled package.
             isProtected = false,
-            originalState = PackageOperationPolicy.EnabledSetting.from(snapshot.originalEnabledSetting)?.let {
-                PackageOperationPolicy.OriginalState(it, snapshot.applicationEnabled, snapshot.originalHidden)
-            },
+            hasOriginalState = PackageOperationPolicy.EnabledSetting.from(snapshot.originalEnabledSetting) != null,
             changedByRftv = true,
             access = PackageOperationPolicy.Access(
                 mode = accessMode,
