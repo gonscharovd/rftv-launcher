@@ -229,6 +229,8 @@ class MainActivity : Activity() {
     private val wallpaperFailedKeys = ConcurrentHashMap.newKeySet<String>()
     private val wallpaperFallbackAttempted = ConcurrentHashMap.newKeySet<String>()
     private val installedApps = mutableListOf<TvApp>()
+    // Do not focus the temporary All Apps-only Dock before the async package inventory arrives.
+    private var appCatalogLoaded = false
     private var controlCenterReturnFocus: View? = null
     private var controlCenterDockPreviousVisibility: Int? = null
     private var controlCenterWallpaperRefreshPending = false
@@ -917,6 +919,7 @@ class MainActivity : Activity() {
             appDetailsReturnFocusPackage ?: (focusedView?.tag as? String)
         } else focusedView?.tag as? String
         val wasHome = page == "home"
+        val shouldFocusInitialDock = wasHome && previousApps.isEmpty() && focusedView == null
         val focusWasInDock = wasHome && focusedView != null &&
             ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
         val catalogWasVisible = page == "panel" && activePanelTitle == "Каталог приложений"
@@ -926,6 +929,7 @@ class MainActivity : Activity() {
 
         installedApps.clear()
         installedApps.addAll(loadedApps)
+        appCatalogLoaded = true
         val available = installedApps.map { it.packageName }.toSet()
         favoritePackages.clear()
         favoritePackages.addAll(
@@ -956,6 +960,11 @@ class MainActivity : Activity() {
                     val target = targetTag?.let { dockContent.findViewWithTag<View>(it) }
                     if (target?.requestFocus() != true) focusFirstApp()
                 }
+            } else if (shouldFocusInitialDock) {
+                // The initial placeholder row contains only All Apps. Once favorites are
+                // populated, establish the intended first-favorite focus without stealing
+                // focus if the user moved to another Home control while loading.
+                dockContent.post { focusFirstApp() }
             }
         } else if (catalogWasVisible) {
             val availableCatalogOrder = installedApps.filter { it.packageName !in hiddenPackages }
@@ -979,6 +988,12 @@ class MainActivity : Activity() {
         pendingAppCatalogCompletion = null
         if (!activityDestroyed) {
             android.util.Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
+            if (!appCatalogLoaded) {
+                appCatalogLoaded = true
+                if (page == "home" && ::dockContent.isInitialized && currentFocus == null) {
+                    dockContent.post { focusFirstApp() }
+                }
+            }
         }
     }
 
@@ -1736,7 +1751,7 @@ class MainActivity : Activity() {
     }
 
     private fun focusFirstApp() {
-        if (!::dockContent.isInitialized) return
+        if (!appCatalogLoaded || !::dockContent.isInitialized) return
         val rowScroll = dockContent.getChildAt(0) as? HorizontalScrollView ?: return
         val row = rowScroll.getChildAt(0) as? LinearLayout ?: return
         row.getChildAt(0)?.requestFocus()
