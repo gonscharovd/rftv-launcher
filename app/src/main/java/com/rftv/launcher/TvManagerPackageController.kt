@@ -543,10 +543,10 @@ internal class TvManagerPackageController(
             )
         }
         val observedState = currentState(packageName)
-        val identityMatches = if (snapshot.hasPackageIdentity()) {
+        val identityMatches = if (integrityStatus == TvManagerOperationStore.IntegrityStatus.VERIFIED) {
             val currentInfo = currentPackageInfo(packageName)
             val currentDigest = currentInfo?.let(::packageSigningDigest)
-            currentInfo != null && currentDigest != null &&
+            snapshot.hasPackageIdentity() && currentInfo != null && currentDigest != null &&
                 TvManagerPackageIdentityPolicy.matches(
                     snapshot.firstInstallTime,
                     snapshot.signingCertificateSha256,
