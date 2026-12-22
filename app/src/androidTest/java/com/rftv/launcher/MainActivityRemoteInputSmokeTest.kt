@@ -30,8 +30,8 @@ class MainActivityRemoteInputSmokeTest {
     fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
-            waitForDockFavorite(decor) // Wait for the asynchronous PackageManager catalog rebuild.
             val allApps = waitForView(decor, ALL_APPS_TAG)
+            waitForDockFavorite(allApps) // Wait for the actual favorite sibling, not any tagged descendant.
             val dockRow = allApps.parent as View
             val expectedInitialDockFocus = (dockRow as? ViewGroup)?.getChildAt(0)
             assertNotNull("The Dock must contain its first favorite tile", expectedInitialDockFocus)
@@ -190,11 +190,8 @@ class MainActivityRemoteInputSmokeTest {
             val decor = activity.window.decorView
             waitForDockFavorite(decor) // Ensure this is the rebuilt Dock, not its initial empty state.
             val allApps = waitForView(decor, ALL_APPS_TAG)
-            val dockTile = waitForDockFavorite(decor)
-            assertTrue(
-                "The selected Dock favorite must be a direct sibling of All apps",
-                dockTile.parent === allApps.parent
-            )
+            val dockTile = waitForDockFavorite(allApps)
+            assertTrue("The selected Dock favorite must be a direct sibling of All apps", dockTile.parent === allApps.parent)
 
             focus(dockTile)
             instrumentation.runOnMainSync {
@@ -347,15 +344,19 @@ class MainActivityRemoteInputSmokeTest {
             findViewOnMain(root) { it.tag == tag }
         }
 
-    private fun waitForDockFavorite(root: View): View =
-        waitUntil("the asynchronously loaded Dock must contain a launchable favorite") {
-            findViewOnMain(root) { candidate ->
-                candidate.tag is String &&
-                    candidate.tag != ALL_APPS_TAG &&
-                    (candidate.parent as? ViewGroup)?.let { row ->
-                        findView(row) { it.tag == ALL_APPS_TAG } != null
-                    } == true
+    private fun waitForDockFavorite(allApps: View): View =
+        waitUntil("the asynchronously loaded Dock must contain a launchable favorite immediately before All apps") {
+            val result = AtomicReference<View?>()
+            instrumentation.runOnMainSync {
+                val row = allApps.parent as? ViewGroup
+                val index = row?.indexOfChild(allApps) ?: -1
+                if (row != null && index > 0) {
+                    result.set(row.getChildAt(index - 1).takeIf {
+                        it.tag is String && it.tag != ALL_APPS_TAG
+                    })
+                }
             }
+            result.get()
         }
 
     private fun previousDockFavorite(allApps: View): View {
