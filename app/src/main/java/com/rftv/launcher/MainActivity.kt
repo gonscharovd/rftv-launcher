@@ -1828,57 +1828,37 @@ class MainActivity : Activity() {
     }
 
     private fun showDockAppActions(app: TvApp) {
-        val actions = arrayOf("Переместить", "Убрать из избранного", "Настройки приложения")
         val returnFocusTag = currentFocus
             ?.takeIf { ::dockContent.isInitialized && isDescendantOf(it, dockContent) }
             ?.tag as? String
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(glassButton("Переместить") {
+                dialog.dismiss()
+                startDockReorder(app)
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+            addView(glassButton("Убрать из избранного") {
+                dialog.dismiss()
+                favoritePackages.remove(app.packageName)
+                persistAppLists()
+                buildDockContent()
+                dockContent.post { focusFirstApp() }
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+            addView(glassButton("Настройки приложения") {
+                dialog.dismiss()
+                openAppDetails(app)
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+            addView(glassButton("Отмена") {
+                dialog.dismiss()
+            }, LinearLayout.LayoutParams(-1, dp(48)))
+        }
         val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
-            .setItems(actions) { _, which ->
-                when (which) {
-                    0 -> startDockReorder(app)
-                    1 -> {
-                        favoritePackages.remove(app.packageName)
-                        persistAppLists()
-                        buildDockContent()
-                        dockContent.post { focusFirstApp() }
-                    }
-                    2 -> openAppDetails(app)
-                }
-            }
-            .setNegativeButton("Отмена", null)
+            .setView(dialogContent)
             .create()
         dialog.setOnShowListener {
-            val cancelButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
-                isFocusable = true
-                isFocusableInTouchMode = true
-            }
-            val actionList = dialog.listView
-            actionList?.apply {
-                isFocusable = true
-                isFocusableInTouchMode = true
-                setSelection(0)
-                setOnKeyListener { _, keyCode, event ->
-                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && selectedItemPosition >= actions.lastIndex) {
-                        if (event.action == KeyEvent.ACTION_DOWN) cancelButton?.requestFocus()
-                        true
-                    } else {
-                        false
-                    }
-                }
-            }
-            cancelButton?.setOnKeyListener { _, keyCode, event ->
-                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                    if (event.action == KeyEvent.ACTION_DOWN) {
-                        actionList?.setSelection(actions.lastIndex)
-                        actionList?.requestFocus()
-                    }
-                    true
-                } else {
-                    false
-                }
-            }
-            actionList?.requestFocus()
+            dialogContent.getChildAt(0)?.requestFocus()
         }
         dialog.setOnDismissListener {
             if (page == "home" && returnFocusTag != null) {
