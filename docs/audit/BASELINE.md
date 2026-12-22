@@ -1,5 +1,8 @@
 # RFTV Launcher — исходная точка технического аудита
 
+> **Historical snapshot / plan.** This file is retained as dated audit evidence and is not the current project state. Use [docs/PROJECT_STATE.md](../PROJECT_STATE.md) for the live baseline and [docs/ROADMAP.md](../ROADMAP.md) for active work. Revalidate any branch, version, status or candidate against current GitHub before acting.
+
+
 Дата проверки: 2026-12-21  
 Базовая ветка: `main`  
 Базовый commit: `94f30182738b39ab7f632960861d600033b70a03`  

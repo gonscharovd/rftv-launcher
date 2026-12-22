@@ -2,11 +2,11 @@
 
 ## Priority and current implementation status
 
-**Current stable implementation: v0.9.26.** The three-state traffic-light policy, bundled CleanYourTV reference asset, three-mode TV Manager entry screen and separated view of RFTV-owned versus previously disabled packages are merged into main and included in the stable Release. Package operations remain fail-closed and use the built-in local ADB bridge; Android 11+ uses Wireless debugging pairing, Android 7–10 probes loopback TCP 5555. If the OEM firmware does not expose a usable ADB endpoint, analysis and the traffic light remain available in read-only mode.
+**Current stable implementation: v0.9.27.** The three-state traffic-light policy, bundled CleanYourTV reference asset, three-mode TV Manager entry screen and separated view of RFTV-owned versus previously disabled packages are merged into main and included in the stable Release. Package operations remain fail-closed and use the built-in local ADB bridge; Android 11+ uses Wireless debugging pairing, Android 7–10 probes loopback TCP 5555. If the OEM firmware does not expose a usable ADB endpoint, analysis and the traffic light remain available in read-only mode.
 
 
 
-The initial PackageManager inventory and Shizuku-based operation foundation shipped in **RFTV Launcher v0.9.0** (versionCode 12). The embedded Local ADB bridge, traffic-light policy and current three-section UI were integrated later (v0.9.24–v0.9.26). The local ADB bridge and package-operation flow have not yet been validated on the target Sber TV; initial acceptance is read-only.
+The initial PackageManager inventory and Shizuku-based operation foundation shipped in **RFTV Launcher v0.9.0** (versionCode 12). The embedded Local ADB bridge, traffic-light policy and current three-section UI were integrated later (v0.9.24–v0.9.27). The local ADB bridge and package-operation flow have not yet been validated on the target Sber TV; initial acceptance is read-only.
 
 - Device and package inventory through Android PackageManager.
 - Package details: requested permissions, granted/denied state, declared services/receivers/activities, category, risk, confidence and analysis limitations.
@@ -17,9 +17,9 @@ The initial PackageManager inventory and Shizuku-based operation foundation ship
 - Automatic batch orchestration with fail-fast behavior and reverse-order rollback. It remains unavailable until an exact tested profile explicitly marks optional packages, high confidence and verified dependencies.
 - No package was disabled during development. Physical device testing has not yet been performed; the first target-device validation must remain read-only.
 
-## v0.9.26 interface structure and acceptance rules
+## v0.9.27 interface structure and acceptance rules
 
-The v0.9.26 TV Manager entry surface contains exactly three user-facing sections:
+The v0.9.27 TV Manager entry surface contains exactly three user-facing sections:
 
 1. **Automatic cleanup** — performs a read-only candidate scan and displays only GREEN candidates that pass exact model/firmware matching, high-confidence analysis, dependency verification and protected-package checks. Entering the screen never disables packages.
 2. **Manual cleanup** — searchable package inventory with app icon, package name, traffic-light indicator and enabled/disabled status. Rows are sorted GREEN, then YELLOW, then RED. GREEN means verified for the exact device/firmware; YELLOW means reference observations exist on other configurations or no exact confirmation exists; RED means system/protected and cannot be disabled.
@@ -31,7 +31,7 @@ On the confirmed Sber SDX-50U4123B / StarOS 1.103.91 target, no exact imported p
 
 Secondary panels rely on the physical Back key; redundant visible Back/Close buttons have been removed. First physical acceptance must remain read-only.
 
-In v0.9.26, Manual cleanup is presented as a full-screen panel without a duplicate top header. The package inventory is part of the panel's single vertical ScrollView (no nested fixed-height package scroller), and both the package row and Switch expose a visible focus treatment. TV data also uses the full-screen panel geometry to avoid crowding long device-information content. These changes passed CI; physical Sber layout/DPAD acceptance remains pending.
+In v0.9.27, Manual cleanup is presented as a full-screen panel without a duplicate top header. The package inventory is part of the panel's single vertical ScrollView (no nested fixed-height package scroller), and both the package row and Switch expose a visible focus treatment. TV data also uses the full-screen panel geometry to avoid crowding long device-information content. These changes passed CI; physical Sber layout/DPAD acceptance remains pending.
 
 ## Package analysis: evidence and limits
 
@@ -127,12 +127,18 @@ A new profile must be based on a traceable source and a verified inventory from 
 A reference-only profile may identify a model, but it must not enable automatic cleanup without an independently tested optional-package list.
 
 
-## Owner-required safety gaps to close before any future enable/disable release
+## Historical audit note — superseded by current implementation
 
-The source audit as of 2026-11-10 found explicit protected package IDs/prefixes and dynamic HOME/Settings/input/screen-saver protection, but did not find explicit hard-protection checks for shared UID `android.uid.system`, `ApplicationInfo.FLAG_PERSISTENT`, or TvInputService role. The current package policy must not be described as fully implementing the owner's red-rule set until these are covered by code and tests.
+The following paragraphs were written during the 2026-11-10 source audit and are retained only as historical context. They are **not current implementation gaps**: later source changes added the protections described below.
 
-Unknown packages must be yellow, and green must require verified evidence. Current heuristic analysis uses low-confidence/informational and review severities; do not equate this automatically with the owner's exact three-color policy.
+Current main includes hard-protection checks for shared UID android.uid.system, persistent applications and packages providing TvInputService, in addition to explicit package rules and dynamic HOME/Settings/IME/screensaver/TV input protection. This is implemented in PackageTrafficLightPolicy.kt and TvManagerPackageController.kt, with JVM policy/controller tests.
 
-There is no signed online profile database in the current implementation. The imported CleanYourTV profiles are local reference data and do not match SDX-50U4123B / Android 9 / MT9632. No green or automatic candidates are available for that target. Any future online source must be signature-verified, cached for offline use and subordinate to local red protections.
-
-Without a verified local ADB shell channel, package modification must remain unavailable while analysis and the traffic light remain read-only. The new local ADB bridge has not been validated on the physical target TV.
+Current safety contract:
+- RED protection is absolute and cannot be overridden by imported donor data.
+- GREEN requires an exact model/firmware profile, explicit optional-package evidence, high confidence and verified dependencies.
+- All unmatched/unknown packages remain YELLOW; LOW-confidence and unknown packages cannot be disabled in Manual mode.
+- Snapshot and journal integrity must be verified before manual/automatic disable, single restore or restore-all. Failure blocks the operation and must be shown as an explicit error state.
+- Restore returns only to a verified RFTV-owned original snapshot; it never enables every package or adopts packages disabled before RFTV.
+- The current Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / MT9632 has no validated exact profile. Automatic GREEN candidates must remain unavailable, and first physical validation must be read-only.
+- No signed online profile database is implemented. Bundled CleanYourTV records are local reference-only observations and never grant GREEN status.
+- The bridge, pairing and package operations are source/CI tested but have not been physically validated on the target Sber TV.

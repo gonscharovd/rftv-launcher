@@ -1,5 +1,8 @@
 # RFTV Launcher — находки и кандидаты на оптимизацию
 
+> **Historical snapshot / plan.** This file is retained as dated audit evidence and is not the current project state. Use [docs/PROJECT_STATE.md](../PROJECT_STATE.md) for the live baseline and [docs/ROADMAP.md](../ROADMAP.md) for active work. Revalidate any branch, version, status or candidate against current GitHub before acting.
+
+
 База: main `94f30182738b39ab7f632960861d600033b70a03`.  
 Статус: аудит/классификация; удаление кода выполняется только после доказательства безопасности.
 

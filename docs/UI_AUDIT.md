@@ -1,9 +1,9 @@
 # RFTV UI inventory and visual cohesion audit
 
-Audit date: 2026-12-21
+Current stable baseline: [v0.9.27](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27), versionCode 39, main c670dbce78531f31061996b5a8fb42367cc041b7. PR #129 merged. Main CI 50842943744 and Publisher 50843553041 succeeded; stable APK is ABI-independent and signed by the permanent certificate. PRs #126–#128 are included in v0.9.27. Physical TV acceptance remains pending. The current source-level audit and verification boundaries are recorded at the end of this document.
 Current stable baseline: PR #125 merged as `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; stable v0.9.26/versionCode38 is published and verified. PR #126 merged as `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`; PR CI `50836274187`, Main CI `50836752896` and Publisher `50837425562` succeeded (Publisher skipped duplicate v0.9.26 release). PR #127 merged as `092dd17e1ae785cfac6844e3cf72150a19e0191f`; PR CI `50838269000`, Main CI `50838825567` and Publisher `50839452387` succeeded (Publisher skipped duplicate v0.9.26 release). APK is ABI-independent and signed by the unchanged permanent certificate. MainActivity owns six distinct Activity executors; all six have explicit shutdown paths in `onDestroy`. The independent screensaver dashboard repository also owns a process-lifetime shared executor. Physical TV acceptance remains pending OTA installation. PR #15 is untouched. PR #128 merged as `83e62e0a0ebed50e39043349d471574a2c7463c5`; PR CI `50840400327`, Main CI `50841070145` and Publisher `50841621459` succeeded (Publisher skipped duplicate v0.9.26 release).
 
-This audit now includes a source-level follow-up after v0.9.26: RAM refresh focus restoration/forced-GC removal (PR #126), plus a confirmed screensaver remote-dismissal discrepancy queued for the next implementation block. See section 19 for the detailed evidence and verification boundary.
+This document is a chronological source-level audit. Earlier entries retain the status recorded at their audit date; current v0.9.27 state supersedes candidate/pending wording in historical sections. See the latest audit entry at the end for the current baseline.
 PR #85 merge commit: `3e6f5c77e3a0e35188e2c5c9a9f00a7300d16680`. PR CI `50606027486`, Main CI `50606242888`, post-doc Main CI `50606948735` and Publisher `50607167693` succeeded.  
 This document separates source-level findings from physical TV acceptance. The earlier independent audit was documentation-only; the v0.9.25 user-facing corrections are recorded below and in the Sber acceptance checklist.
 
@@ -751,3 +751,18 @@ Baseline: main `38e707e1be5e6b5b901c1d83b874cbbdbb7ca3c7`, stable v0.9.21/versio
 - Changelog consolidates PR #126 (RAM focus/GC), PR #127 (screensaver remote dismissal and low-confidence TV Manager lock) and PR #128 (snapshot/journal integrity status and mutation/restore gates).
 - Stable v0.9.26 remains the latest published Release until this candidate passes PR CI, Main CI signed artifact verification and Publisher. No Debug APK is to be installed.
 - Physical visual, DPAD, volume-key, Sber OEM and TV Manager acceptance remain pending owner OTA installation.
+
+
+## 23. Current baseline — stable v0.9.27 (2026-12-22)
+
+- Main HEAD: c670dbce78531f31061996b5a8fb42367cc041b7; PR #129 merged. Stable Release v0.9.27 / versionCode 39 is published.
+- Main Android CI [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) and Publisher [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) succeeded. APK size 12,310,554 bytes; SHA-256 51cb5e43e23bf9e50367598e50f14520f021973efc9c6ccad3f14d7b1a1d613f; permanent certificate fingerprint remains 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
+- PR #126 removed forced GC from RAM refresh and restores focus to the RAM tile.
+- PR #127 makes ordinary remote input dismiss both RFTV screensaver paths and blocks LOW-confidence/unknown package mutations.
+- PR #128 makes snapshot/journal integrity a mandatory gate for manual/automatic disable and restoration; invalid stores surface an explicit blocked/error state.
+- Source confirms the Home clock/date lockup is in the upper-left safe area; the weather pill and Control Center trigger are in the top row. Do not copy the older product-context statement that places the Home clock in the center.
+- The screensaver uses a shared dashboard: clock beside a current-month calendar, weather, centered CBR rates and one unified News card containing up to six interleaved Russia/World headlines. The calendar remains; there is no duplicate date label under the clock.
+- MainActivity.kt currently contains 6,518 lines. Avoid a wholesale rewrite; extract only stable responsibilities with tests.
+- Automated suite currently has JVM unit tests and Android Lint/build checks. No Android instrumentation, screenshot or automated full DPAD traversal tests were found in the repository tree.
+- Physical visual, DPAD, volume-key, DreamService/OEM, OTA and Local ADB acceptance on Sber remain unverified. First TV Manager validation must remain read-only.
+- This is a source/code/CI audit, not a physical device acceptance report.

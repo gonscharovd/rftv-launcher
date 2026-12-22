@@ -1,0 +1,52 @@
+# RFTV Launcher — история стабильных Release
+
+Источник артефактных сведений — GitHub Releases и Publisher. История не заменяет проверку live Release при каждом обновлении.
+
+## v0.9.27 — stable, 2026-12-21
+
+- [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27)
+- PR #129 merged в main c670dbce78531f31061996b5a8fb42367cc041b7.
+- versionName / versionCode: 0.9.27 / 39.
+- APK: 12,310,554 bytes.
+- SHA-256: 51cb5e43e23bf9e50367598e50f14520f021973efc9c6ccad3f14d7b1a1d613f.
+- Permanent certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
+- Package com.rftv.launcher; minSdk 24, targetSdk 28, compileSdk 35; no native libraries.
+- Four assets: app-release.apk, app-release.apk.sha256, apk-metadata.txt, signature.txt.
+- Main CI [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) — SUCCESS.
+- Publisher [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) — SUCCESS.
+- Содержит исправления PR #126 (RAM/focus), #127 (screensaver remote dismissal и LOW-confidence package guard), #128 (snapshot/journal integrity gates).
+- Физическая приёмка на Sber не подтверждена.
+
+## v0.9.26 — stable, 2026-12-21
+
+- [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.26)
+- versionName / versionCode: 0.9.26 / 38.
+- APK: 12,309,222 bytes.
+- SHA-256: fcb27900de6ad432227d95275e65e3aea503d83d94048830f077c743830ff120.
+- Permanent certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
+- Four assets; stable, not draft/prerelease.
+- Wallpaper picker Light/Dark rows and TV Manager layout/focus improvements.
+- Физическая приёмка не подтверждена.
+
+## v0.9.25 — stable, 2026-12-21
+
+- [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.25)
+- versionName / versionCode: 0.9.25 / 37.
+- APK: 12,310,842 bytes.
+- SHA-256: ea3fddcb121b234607183ae5e019083406f9686fef5443c565fdbdc09f517f0c.
+- Permanent certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
+- TV Manager three-section UI, weather/input/focus refinements, screensaver news layout.
+- Physical acceptance pending at the time of publication.
+
+## v0.9.24 — stable, 2026-12-21
+
+- [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.24)
+- versionName / versionCode: 0.9.24 / 36.
+- APK: 12,311,034 bytes.
+- SHA-256: 9592b4be3872b1853c7b003b975c18a21cdae966697dcffe45636f191b19a0d5.
+- Permanent certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
+- Integrated Local ADB bridge and reference catalogue; physical Sber testing was not performed.
+
+## Release verification rules
+
+For each new stable Release, record tag, versionCode, package, size, APK SHA-256, permanent certificate fingerprint, asset list, CI and Publisher runs. Never infer physical acceptance from CI/Publisher success.
