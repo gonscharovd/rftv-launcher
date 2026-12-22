@@ -230,6 +230,8 @@ class MainActivity : Activity() {
     private var userInteractedBeforeAppCatalogLoad = false
     private val dockConfirmGesture = DockConfirmGesture()
     private var pendingDockDialogFocusTag: String? = null
+    internal var activeDockActionsDialog: AlertDialog? = null
+        private set
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
     private var controlCenterDockPreviousVisibility: Int? = null
@@ -497,6 +499,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        activeDockActionsDialog?.dismiss()
+        activeDockActionsDialog = null
         clearSettingsViewReferences()
         tvManagerInventoryGeneration++
         settingsDetailRefresh = null
@@ -1821,6 +1825,7 @@ class MainActivity : Activity() {
     }
 
     private fun showDockAppActions(app: TvApp) {
+        if (activeDockActionsDialog?.isShowing == true) return
         val returnFocusTag = app.packageName
         var returnToDock = true
         val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
@@ -1851,29 +1856,78 @@ class MainActivity : Activity() {
                 dialog.dismiss()
             }, LinearLayout.LayoutParams(-1, dp(48)))
         }
+        // The OEM dialog window may not provide a usable default focus search for
+        // custom TextViews. Give every action a stable directional neighbour.
+        val actionViews = (0 until dialogContent.childCount).map { dialogContent.getChildAt(it) }
+        actionViews.forEach { action ->
+            action.id = View.generateViewId()
+            action.isFocusable = true
+            action.isFocusableInTouchMode = true
+            action.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        actionViews.forEachIndexed { index, action ->
+            action.nextFocusUpId = actionViews[(index - 1).coerceAtLeast(0)].id
+            action.nextFocusDownId = actionViews[(index + 1).coerceAtMost(actionViews.lastIndex)].id
+            action.nextFocusLeftId = action.id
+            action.nextFocusRightId = action.id
+        }
+        var confirmDownTime: Long? = null
+        var confirmTarget: View? = null
         dialog.setView(dialogContent)
         dialog.setOnKeyListener { _, keyCode, event ->
             when {
                 (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) &&
                     dockConfirmGesture.consume(keyCode, event.downTime, event.action == KeyEvent.ACTION_UP) -> true
+                keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER -> {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                        confirmDownTime = event.downTime
+                        confirmTarget = dialog.currentFocus?.takeIf { it in actionViews }
+                    } else if (event.action == KeyEvent.ACTION_UP) {
+                        val target = confirmTarget
+                        val activate = confirmDownTime == event.downTime && !event.isCanceled &&
+                            target != null && target === dialog.currentFocus
+                        confirmDownTime = null
+                        confirmTarget = null
+                        if (activate) target?.performClick()
+                    }
+                    true
+                }
                 keyCode == KeyEvent.KEYCODE_BACK -> {
                     if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) dialog.dismiss()
                     true
                 }
+                keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        val index = actionViews.indexOf(dialog.currentFocus)
+                        val next = if (index < 0) 0 else
+                            (index + if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
+                                .coerceIn(0, actionViews.lastIndex)
+                        actionViews[next].requestFocus()
+                    }
+                    true
+                }
+                keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> true
                 else -> false
             }
         }
         dialog.setOnShowListener {
-            dialogContent.getChildAt(0)?.requestFocus()
+            actionViews.first().requestFocus()
+            dialogContent.post {
+                if (dialog.isShowing && dialog.currentFocus !in actionViews) {
+                    actionViews.first().requestFocus()
+                }
+            }
         }
         dialog.setOnDismissListener {
-            if (page == "home" && returnToDock) {
+            if (activeDockActionsDialog === dialog) activeDockActionsDialog = null
+            if (!activityDestroyed && page == "home" && returnToDock) {
                 pendingDockDialogFocusTag = returnFocusTag
                 if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
             } else {
                 pendingDockDialogFocusTag = null
             }
         }
+        activeDockActionsDialog = dialog
         dialog.show()
     }
 
