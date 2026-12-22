@@ -374,7 +374,9 @@ class MainActivityRemoteInputSmokeTest {
                 val row = allApps?.parent as? ViewGroup
                 val index = if (row != null && allApps != null) row.indexOfChild(allApps) else -1
                 if (row != null && allApps != null && index > 0) {
-                    val favorite = row.getChildAt(index - 1)
+                    // focusFirstApp() targets row child 0. Do not mistake the last
+                    // favorite immediately before All Apps for the first Dock tile.
+                    val favorite = row.getChildAt(0)
                     if (favorite.tag is String && favorite.tag != ALL_APPS_TAG) {
                         result.set(allApps to favorite)
                     }
