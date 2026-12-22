@@ -111,6 +111,9 @@ class MainActivityRemoteInputSmokeTest {
     fun controlCenterMovesFocusAndBackRestoresTheExactTriggerAcrossRepeatedOpenClose() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
+            // Wait for the asynchronous app inventory before moving focus programmatically;
+            // otherwise the initial catalog callback may legitimately focus the first Dock tile.
+            waitForDockFavorite(decor)
             val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
 
             repeat(2) { iteration ->
@@ -140,6 +143,7 @@ class MainActivityRemoteInputSmokeTest {
     fun settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
+            waitForDockFavorite(decor)
             val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
             focus(trigger)
             press(KeyEvent.KEYCODE_ENTER)
