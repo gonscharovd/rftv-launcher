@@ -1,6 +1,6 @@
 # RFTV Launcher — единая память проекта
 
-Последняя сверка: 2026-12-21. Актуальный main: `83e62e0a0ebed50e39043349d471574a2c7463c5`; PR #128 merged. Stable v0.9.26/versionCode38 остаётся последним опубликованным релизом и проверен Publisher. Release candidate `release/v0.9.27` uses versionCode39/versionName0.9.27; not yet published. PR #15 остаётся открытым и не затрагивался. Физическая приёмка v0.9.26 на Sber владельцем ещё не подтверждена.
+**Историческая сводка, не источник текущего состояния.** На 2026-12-22 актуальные сведения находятся в [PROJECT_STATE.md](PROJECT_STATE.md), согласованные требования — в [PRODUCT_SPEC.md](PRODUCT_SPEC.md), решения — в [DECISIONS.md](DECISIONS.md), а правила работы — в [WORKING_RULES.md](WORKING_RULES.md). Ниже сохранены старые срезы и записи для истории; их статусы/версии нельзя использовать как текущие без повторной проверки GitHub.
 
 ## Репозиторий и стек
 
@@ -10,7 +10,11 @@
 - package `com.rftv.launcher`
 - Test target: Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 API 28 / ARMv7 / MediaTek MT9632. This is the first physical target, not a universal OEM profile.
 
-## Latest stable Release
+## Historical release snapshots (архив)
+
+Сведения в этом разделе и следующих исторических записях отражают дату исходной фиксации. Текущий Release v0.9.27 и его артефакты указаны в [PROJECT_STATE.md](PROJECT_STATE.md) и [RELEASE_HISTORY.md](RELEASE_HISTORY.md).
+
+## Latest stable Release (historical snapshot)
 
 - [v0.9.26](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.26), versionName `0.9.26`, versionCode `38`, stable (`draft=false`, `prerelease=false`).
 - Package `com.rftv.launcher`; minSdk `24`; targetSdk `28`; compileSdk `35`; no native libraries (ABI-independent).
@@ -65,13 +69,17 @@
 - Risks: duplicate screensaver presentation code, no instrumented/screenshot/DPAD CI tests, and no target-device performance measurements. PR #90 is merged at main `c7e6df92fd26d3b1fdb244f72fce585d5e25a3ac`; PR CI `50616509714` and Main CI `50616776000` passed. Per-target latest-task cancellation, atomic input ownership, cooperative interruption and pending-output Bitmap delivery cleanup are included. No thread/heap reduction is claimed without measurements.
 - Deferred requirement: screensaver burn-in clock drift. Configurable weather location and HOME launcher discovery are implemented on PR #115 and await merge/Release/physical acceptance. Physical testing remains pending.
 
-## Next work — final source-level polish and physical acceptance
+## Current handoff — 2026-12-22
 
-1. PR #126 is merged; Main CI and signed Release verification passed. Publisher correctly skipped a duplicate v0.9.26 Release because versionCode 38 is already stable.
-2. Current branch `fix/tvmanager-integrity-feedback-v0.9.27` corrects misleading Manual/Automatic cleanup status when snapshot/journal integrity cannot be verified. Run full PR CI before merge.
-3. Continue source review for remaining screen/navigation/performance defects. Only after the agreed polish block is complete, bump versionCode and publish a new stable Release using the permanent key.
-4. Owner installs the new stable Release through in-app OTA and checks `DEVICE_TESTING.md`; physical DPAD, visuals, heap/FPS and OEM behavior remain unverified until owner reports them.
-5. Keep TV Manager initial Sber validation read-only; exact SDX-50U4123B / StarOS 1.103.91 profile and privileged local ADB behavior are not physically validated.
+- Main HEAD: c670dbce78531f31061996b5a8fb42367cc041b7; PR #129 merged.
+- Stable Release v0.9.27 / versionCode 39 опубликован и проверен CI/Publisher.
+- Main Android CI [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) и Publisher [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) — SUCCESS.
+- Физическая установка/приёмка на Sber не подтверждена.
+- PR #15 открыт, но его ветка на 237 commits позади main; не объединять без переноса и проверки отдельных изменений.
+- CleanYourTV automation branch имеет один commit поверх main; создание PR заблокировано repository Actions policy.
+- Следующие приоритеты: физическая приёмка, исправление repository Actions permissions, расширение UI/DPAD автотестов и измерения производительности.
+- PR #130 открыт: https://github.com/gonscharovd/rftv-launcher/pull/130; его CI выполняется.
+- Используйте PROJECT_STATE.md как единственный актуальный срез. Старые разделы ниже — исторические записи, не активный backlog.
 
 ## PR #111 — UI, App Management and Screensaver v0.9.21 (merged and released)
 

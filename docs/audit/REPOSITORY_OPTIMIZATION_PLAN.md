@@ -1,5 +1,8 @@
 # RFTV Launcher — план технической оптимизации и очистки репозитория
 
+> **Historical snapshot / plan.** This file is retained as dated audit evidence and is not the current project state. Use [docs/PROJECT_STATE.md](../PROJECT_STATE.md) for the live baseline and [docs/ROADMAP.md](../ROADMAP.md) for active work. Revalidate any branch, version, status or candidate against current GitHub before acting.
+
+
 > Статус: план работ. Это не отчёт о выполненной оптимизации.  
 > Базовая точка аудита: `main` @ `94f30182738b39ab7f632960861d600033b70a03` (v0.9.23 documentation sync, 2026-12-21).  
 > Цель ближайшего цикла: безопасно очистить подтверждённые технические хвосты, стабилизировать проект и подготовить проверенный подписанный Release для физического тестирования.

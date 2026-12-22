@@ -8,6 +8,8 @@
 - TV Manager: проверка snapshot/journal обязательна перед ручным и автоматическим отключением, одиночным восстановлением и восстановлением всех пакетов. При нарушении целостности интерфейс показывает явную блокировку, а не ложный статус RED или пустой список кандидатов.
 - Сохранены package `com.rftv.launcher`, существующие ключи SharedPreferences, minSdk `24`, targetSdk `28`, compileSdk `35`, ABI и OTA-контракт. Постоянный Release signing key не менялся.
 - Package: `com.rftv.launcher`, versionName `0.9.27`, versionCode `39`.
+- Stable Release: [v0.9.27](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27), published 2026-12-21; four assets, draft=false, prerelease=false.
+- Signed APK: 12,310,554 bytes; SHA-256 `51cb5e43e23bf9e50367598e50f14520f021973efc9c6ccad3f14d7b1a1d613f`; permanent certificate SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 
 ## [0.9.26] — 2026-12-21 — stable Release
 

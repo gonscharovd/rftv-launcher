@@ -1,28 +1,76 @@
-# RFTV Launcher — рабочая дорожная карта и журнал выполнения
+# RFTV Launcher — дорожная карта
 
-Последняя актуализация: 2026-12-21. Источник истины: GitHub, PR, CI и Releases.
+Последняя актуализация: 2026-12-22. Для текущих фактов приоритет имеет [PROJECT_STATE.md](docs/PROJECT_STATE.md). Этот файл содержит активный backlog и ниже — исторический журнал работ; старые статусы в журнале не являются текущими.
 
 ## Текущее состояние
 
-- Последний стабильный Release: [v0.9.26](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.26), versionName `0.9.26`, versionCode `38`, stable (`draft=false`, `prerelease=false`), четыре assets.
-- APK: `com.rftv.launcher`, minSdk `24`, targetSdk `28`, compileSdk `35`, ABI-independent (native libraries отсутствуют). Размер `12,309,222` bytes; SHA-256 `fcb27900de6ad432227d95275e65e3aea503d83d94048830f077c743830ff120`.
-- Постоянный Release certificate SHA-256: `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917` — совпадает с предыдущими стабильными версиями.
-- PR #125 merged в `main` commit `c4fb9d52705a156dd0715465dd9e4ec856b66d91`; PR CI `50824578597`, Main CI `50831327975` и Publisher `50831951284` — SUCCESS.
-- PR #126 merged в `main` commit `a130db01db0c8a0aa4fab35e0925f0f1a82383f0`; PR latest-head CI `50836274187` и Main CI `50836752896` — SUCCESS. Publisher `50837425562` — SUCCESS, duplicate v0.9.26 publish skipped because versionCode 38 is already stable.
-- PR #127 merged в `main` commit `092dd17e1ae785cfac6844e3cf72150a19e0191f`; PR latest-head CI `50838269000` и Main CI `50838825567` — SUCCESS. Publisher `50839452387` — SUCCESS, duplicate v0.9.26 publish skipped. Signed Main artifact was verified (12,230,785 bytes; SHA-256 `59750259925b928a605492e6a0bd510ce1ab1abdaf21dea910e82bd20f09a555`; permanent certificate unchanged) but is not published; do not install it.
-- PR #128 merged в `main` commit `83e62e0a0ebed50e39043349d471574a2c7463c5`; PR latest-head CI `50840400327`, Main CI `50841070145` и Publisher `50841621459` — SUCCESS. Publisher correctly skipped duplicate v0.9.26 publishing (versionCode 38 remains stable).
-- Release candidate branch `release/v0.9.27` bumps versionName to `0.9.27` and versionCode to `39`. Changelog is prepared; signed Release/OTA verification will run after merge. Do not treat the candidate as published.
-- Stable v0.9.26 still has four verified assets, 20 wallpaper assets, permanent certificate and APK SHA-256 recorded above.
-- PR #125 упрощает выбор обоев (две строки Light/Dark с radio-индикатором, выбор OK на карточке) и исправляет геометрию/фокус TV Manager Manual Cleanup и TV Data.
-- Физическая установка/приёмка v0.9.26 на Sber SDX-50U4123B ещё не подтверждена.
-- PR #15 остаётся открытым и не затрагивался.
-- PR #127 already merged: screensaver dismisses on ordinary remote input; Manual TV Manager blocks LOW-confidence/unknown packages.
-- PR #127 already merged: screensaver dismisses on ordinary remote input; Manual TV Manager blocks LOW-confidence/unknown packages.
-- PR #128 already merged: snapshot/journal integrity failures are explicit in cleanup UI and block disable/restore paths.
-- Текущая ветка релиза: `release/v0.9.27`, основана на `83e62e0a`; versionCode 39 / versionName 0.9.27 pending signed Release verification.
-- На базе main после PR #125: 49 production Kotlin files, 1 production Java file, 38 JVM test files, 0 Android instrumentation test files. `MainActivity.kt` — 6,485 строк на merge commit PR #125; шесть executor pools закрываются в `onDestroy`.
-- TV Manager: Sber SDX-50U4123B / Android 9 / MT9632 не имеет подтверждённого exact profile; automatic cleanup не должен предлагать GREEN-кандидатов без точного профиля и проверенных зависимостей.
-- Release/OTA не считать физически принятыми: OTA-установка и тест пультом на Sber ожидают подтверждения владельца.
+- Main: c670dbce78531f31061996b5a8fb42367cc041b7 (PR #129 merged).
+- Последний стабильный Release: [v0.9.27](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27), versionName 0.9.27, versionCode 39, stable, четыре assets.
+- APK: com.rftv.launcher, minSdk 24, targetSdk 28, compileSdk 35, ABI-independent, 12,310,554 bytes; SHA-256 51cb5e43e23bf9e50367598e50f14520f021973efc9c6ccad3f14d7b1a1d613f.
+- Permanent signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
+- Main Android CI [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) — SUCCESS. Publisher [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) — SUCCESS; v0.9.27 опубликован.
+- PR #129 merged в main. Включены PR #126 (RAM refresh/focus), #127 (screensaver dismissal и LOW-confidence package guard), #128 (snapshot/journal integrity gates).
+- Физическая установка и приёмка v0.9.27 на Sber SDX-50U4123B не подтверждены. Не считать UI/DPAD/OTA/ADB поведение физически проверенным.
+- PR #15 открыт, не объединён. Текущий PR #130 содержит синхронизацию документации и проходит CI: https://github.com/gonscharovd/rftv-launcher/pull/130. Его ветка docs/project-memory-system отстаёт от main на 237 commits и содержит 55 уникальных commits; прямое слияние небезопасно. Полезные правила и решения переработаны в актуальных docs в отдельной ветке синхронизации.
+- automation/update-tv-profiles содержит один commit e98475c5c8a313f3300982560d00efc7237a051a поверх main и обновляет только reference catalogue. Автоматический PR не создан: run [50842943807](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943807) завершился ошибкой GitHub Actions policy «not permitted to create or approve pull requests». Импорт и тесты прошли; изменение не объединено.
+- Инвентаризация обнаружила 136 branch refs (включая текущую audit branch). Ветки не удалялись: возраст или имя не доказывают безопасность удаления. PR #15 и automation branch сохранены.
+
+## Закрытые без merge, но superseded PR
+
+- PR #122 superseded merged PR #123.
+- PR #79, #80 и #81 superseded merged PR #82.
+- Ветки не удалялись: отдельная проверка каждого ref требуется перед удалением.
+
+### Branches without an open PR
+
+The following refs were compared against main. No automatic cherry-pick or deletion was performed.
+
+| Branch | Difference from main | Contents / assessment |
+|---|---:|---|
+| automation/update-tv-profiles | 1 ahead / 0 behind | Current reference catalogue update; import and tests passed, PR creation blocked by Actions repository policy. No PR exists. |
+| audit/product-polish-v0.9.26 | 1 ahead / 4 behind | Its unique commit duplicates the RAM focus/no-forced-GC fix already merged through PR #126. No additional feature work to merge. |
+| feature/release-candidate-validation | 1 ahead / 252 behind | One CHANGELOG-only edit to old release-candidate wording; obsolete and not a release source. |
+| feature/visual-shell-foundation | 1 ahead / 114 behind | One old docs/TVOS_VISUAL_AUDIT.md donor audit from 2026-11-10; contains superseded product geometry and must not override current PRODUCT_SPEC. |
+| docs/release-v0.9.13-status | 0 ahead / 75 behind | Fully behind; no unique changes. |
+| feat/system-settings-weather-home-launcher | 0 ahead / 16 behind | Fully behind; no unique changes. |
+| feature/0.9.0-tvos-visual-wallpaper-weather | 0 ahead / 220 behind | Fully behind; no unique changes. |
+| stabilization/v0.9.23-polish | 0 ahead / 16 behind | Fully behind; no unique changes. |
+
+### Historical refs already associated with merged PRs
+
+- refactor/dock-visual-tokens — PR #18 merged.
+- refactor/home-dock-visual-consistency — PR #19 merged.
+- refactor/glass-surface-consistency — PR #20 merged.
+- fix/weather-network-timeouts — PR #22 merged; current weather architecture has since moved to RftvWeatherRepository and networkExecutor.
+- release/0.4.0-candidate — PR #23 merged; old v0.4.0 candidate, not an active release branch.
+
+These branch refs may still appear ahead in GitHub compare because merge commits were squashed/rebased. They are historical refs, not proof of unmerged active work. Other old branches associated with merged PRs remain until a separate safe cleanup pass; no branch deletion was performed.
+
+## Активные задачи
+
+| Приоритет | Задача | Статус | Следующий шаг |
+|---|---|---|---|
+| P0 | Физическая приёмка v0.9.27 на Sber SDX-50U4123B | BLOCKED / DEVICE_TESTED не подтверждён | Владелец устанавливает stable Release через OTA и проходит DEVICE_TESTING.md. |
+| P1 | Разблокировать автоматическое создание PR для CleanYourTV reference catalogue | BLOCKED | Включить repository setting «Allow GitHub Actions to create and approve pull requests» либо настроить ограниченный PAT/App token; затем повторно проверить workflow. |
+| P1 | Разобрать PR #15 | IN_PROGRESS | Перенести только полезные положения; не сливать отставшую ветку. После проверки нового PR принять отдельное решение о закрытии устаревшего PR #15. |
+| P1 | Расширить автоматизированную UI/DPAD проверку | PLANNED | Определить безопасный instrumentation harness; текущий CI не содержит Android instrumentation/screenshot/DPAD traversal tests. |
+| P1 | Измерить производительность на целевом ТВ | PLANNED | Зафиксировать cold launch, heap/native memory, blur latency, frame pacing и DPAD response после физической установки. |
+| P2 | Постепенно уменьшать связанность MainActivity | DEFERRED | Точечное извлечение при изменении стабильных областей; не выполнять wholesale rewrite. |
+
+## Правила прохождения задач
+
+- Исправления существующих функций и согласованных требований выполняются автономно.
+- Новые пользовательские функции, разделы, сценарии и изменения концепции предварительно согласуются.
+- Работа ведётся в feature-ветке от актуального main и проходит PR.
+- Статусы IMPLEMENTED, AUTO_TESTED, CI_PASSED, RELEASED и DEVICE_TESTED не взаимозаменяемы.
+- Не публиковать Release при провале сборки, тестов, подписи, проверки артефакта или OTA.
+- Не устанавливать Debug APK на основной телевизор.
+- Системные пакеты не удалять; неизвестные, критические и LOW-confidence кандидаты не отключать.
+- См. [WORKING_RULES.md](docs/WORKING_RULES.md).
+
+## Исторический журнал реализации
+
+ROADMAP ранее совмещал актуальный backlog с большим журналом. Сохранённые ниже записи относятся к состоянию на указанную в каждой записи дату. При конфликте с текущим состоянием используйте PROJECT_STATE и live GitHub.
 
 ## 2026-12-21 — Большая стабилизация v0.9.23 (PR #115)
 
