@@ -982,7 +982,15 @@ class MainActivity : Activity() {
 
         if (wasHome && ::dockContent.isInitialized) {
             buildDockContent()
-            if (focusWasInDock) {
+            if (shouldFocusInitialDock) {
+                // The temporary All Apps-only row may already hold programmatic default
+                // focus. That is not user navigation: once the first inventory arrives,
+                // move to the first favorite. onUserInteraction() disables this path as
+                // soon as the user actually operates the Home screen during loading.
+                dockContent.post { focusFirstApp() }
+            } else if (focusWasInDock) {
+                // Preserve an intentional Dock selection across asynchronous catalog
+                // refreshes, including a user-selected All Apps tile.
                 dockContent.post {
                     val availableDockOrder = favoritePackages.filter { it !in hiddenPackages }
                     val targetTag = if (focusedPackage == CatalogReturnPolicy.ALL_APPS_DOCK_TAG) {
@@ -995,11 +1003,6 @@ class MainActivity : Activity() {
                     val target = targetTag?.let { dockContent.findViewWithTag<View>(it) }
                     if (target?.requestFocus() != true) focusFirstApp()
                 }
-            } else if (shouldFocusInitialDock) {
-                // The initial placeholder row contains only All Apps. Once favorites are
-                // populated, establish the intended first-favorite focus without stealing
-                // focus if the user moved to another Home control while loading.
-                dockContent.post { focusFirstApp() }
             }
         } else if (catalogWasVisible) {
             val availableCatalogOrder = installedApps.filter { it.packageName !in hiddenPackages }
