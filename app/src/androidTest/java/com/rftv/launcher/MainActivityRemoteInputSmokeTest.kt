@@ -222,7 +222,27 @@ class MainActivityRemoteInputSmokeTest {
                 "The first TV Manager destination must receive focus",
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
             )
-            for (tag in tvSectionTags.drop(1)) {
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("DPAD_DOWN must focus Manager Settings") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Manager Settings must finish its integrity and profile checks") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ЛОКАЛЬНЫЙ ADB" }
+            }
+            assertNotNull(
+                "Manager Settings must expose disabled-package inventory",
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Отключённые пакеты" }
+            )
+            assertNotNull(
+                "Manager Settings must expose operation journal",
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Журнал операций" }
+            )
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from Manager Settings must restore its exact Settings tile") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
+            }
+            for (tag in tvSectionTags.drop(2)) {
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
                 waitUntilTrue("DPAD_DOWN must focus TV Manager destination $tag") {
                     findViewOnMain(decor) { it.tag == tag }?.hasFocus() == true
