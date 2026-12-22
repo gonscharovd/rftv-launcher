@@ -1,0 +1,72 @@
+# RFTV Launcher — матрица совместимости устройств
+
+Дата среза: 2026-12-22. Stable: v0.9.28 / versionCode 40. Цель: Android TV / TV boxes, API 24+.
+
+> Матрица разделяет требования платформы, автоматические проверки и физическую приёмку. Реализация кода и успешная сборка не доказывают совместимость конкретной OEM-прошивки.
+
+## 1. Базовые параметры
+
+| Параметр | Значение | Доказательство |
+|---|---|---|
+| minSdk | 24 / Android 7.0 | Gradle + APK metadata CI |
+| targetSdk | 28 | Gradle + APK metadata CI |
+| compileSdk | 35 | Gradle + CI |
+| UI | Android Views | Исходники |
+| Native ABI payload | Нет .so | Debug/Release APK CI |
+| ARMv7 / ARM64 | Ожидается поддержка благодаря pure JVM payload | Архитектурно; физические тесты ABI отсутствуют |
+| Google services | Не обязательны для базового UI | Dependency review; Geocoder/Location зависят от OEM |
+| HOME / Leanback | Два intent entry points; Leanback и touchscreen optional | Manifest |
+
+## 2. Уровни Android API
+
+| API | Android | Код и ограничения | Автоматическая проверка | Физический статус |
+|---:|---|---|---|---|
+| 24–27 | 7.0–8.1 | minSdk baseline; legacy ADB loopback probe; DreamService доступен платформенно, но системный выбор зависит от OEM | Compile/minSdk checks, JVM tests | Не проверено |
+| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API 28 TV emulator remote-input smoke test добавлен в PR #138; физический Sber API28 не подтверждён | Не проверено |
+| 30–32 | 11–12L | Wireless debugging pairing path; требует NSD/multicast и ручного pairing | JVM tests pairing code/UID/commands; APK no-native checks | Не проверено |
+| 33–34 | 13–14 | Проверять OEM settings panels, package enumeration, installer handoff и permissions; targetSdk остаётся 28 | API guards, JVM tests, build/lint | Не проверено |
+| 35 | 15 | Современная runtime-среда при targetSdk 28; важны OEM activities и системные ограничения | compileSdk 35 build/lint/APK checks | Не проверено |
+
+## 3. OEM / platform families
+
+| Платформа | Что зависит от OEM | Статус |
+|---|---|---|
+| AOSP / Android TV reference | HOME role, Dream settings, NSD, PackageManager, installer | Не проверено физически |
+| Google TV | HOME/default launcher policy, system panels, screen saver settings | Не проверено физически |
+| Sber Salute TV / StarOS | HOME picker, location providers, DreamService settings, MediaTek services, local adbd endpoint | Целевое устройство API 28; физическая приёмка v0.9.28 не подтверждена |
+| Xiaomi / TCL / Hisense / Philips Android TV | Vendor settings, remote key mapping, background limits, screensaver policy | Не проверено физически |
+| Generic AOSP-based TV boxes | Firmware fragmentation, remote mappings, missing location/GMS, low memory | Не проверено физически |
+
+## 4. ABI
+
+| ABI | Ожидание | Проверка |
+|---|---|---|
+| armeabi-v7a | ABI-independent APK, без native libraries | Release APK metadata/no-native CI; физический запуск не проверен |
+| arm64-v8a | ABI-independent APK, без native libraries | Release APK metadata/no-native CI; физический запуск не проверен |
+| x86_64 | Используется Android emulator в CI | PR #138 instrumentation job; результат ожидать из Actions |
+| x86 | Не является целевым физическим ABI | Не проверено |
+
+## 5. Capability matrix
+
+| Возможность | Проверка | Безопасный fallback |
+|---|---|---|
+| Location providers | Permission, enabled providers, фактический callback | Ручной выбор города; Home не блокируется |
+| Geocoder | Обрабатывать пустой ответ/исключение | Нейтральная подпись «Моё местоположение» |
+| Android DreamService | Проверить наличие и выбор в системных настройках; Manifest недостаточен | Ручная ScreensaverActivity |
+| Wireless debugging | API 30+, NSD discovery, pairing endpoint, пользовательский код | Не сообщать об успешном подключении; package analysis read-only |
+| Legacy local ADB | Ограниченный probe 127.0.0.1:5555 и фактический UID | Сообщить о недоступности; не менять настройки OEM |
+| HOME settings | Resolve intent и реальный экран назначения | Объяснить ручной выбор в настройках ТВ |
+| TV Input API | Проверить service/input | Объяснить недоступность источников ТВ |
+| Unknown-source installer | canRequestPackageInstalls и штатный PackageInstaller | Не обходить системное подтверждение |
+| App inventory | PackageManager query и обработка исключений | Явно сообщать о неполном списке |
+
+## 6. Уровни подтверждения
+
+- **Implemented** — есть реализация.
+- **CI verified** — пройдены автоматические тесты/сборка.
+- **Emulator verified** — пройден тест на эмуляторе конкретного API.
+- **Physical verified** — сценарий проверен на реальном устройстве с записанной моделью и прошивкой.
+- **Unsupported** — capability отсутствует на устройстве, fallback проверен.
+- **Unknown** — нет достаточного доказательства.
+
+Нельзя повышать статус до Physical verified без фактической проверки. Минимальные целевые группы: Sber/StarOS API 28, Android TV API 30+ с Wireless debugging, Google TV/AOSP reference, ARM64 TV box. Это план тестирования, а не список уже подтверждённых устройств.
