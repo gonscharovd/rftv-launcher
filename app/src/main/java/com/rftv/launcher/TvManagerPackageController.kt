@@ -268,11 +268,7 @@ internal class TvManagerPackageController(
             )
         )
         val accessMode = serviceAccessModeProvider()
-        val expectedUid = when (accessMode) {
-            PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT -> 0
-            PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL -> 2000
-            else -> -1
-        }
+        val expectedUid = expectedUidForAccessMode(accessMode)
         val uid = serviceUidProvider()
         val accessVerified = expectedUid >= 0 && uid == expectedUid && serviceProvider() != null
         val access = PackageOperationPolicy.Access(
@@ -431,11 +427,7 @@ internal class TvManagerPackageController(
             return OperationResult(false, "Не удалось повторно проверить UID привилегированного сервиса.")
         }
         val accessMode = serviceAccessModeProvider()
-        val expectedUid = when (accessMode) {
-            PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT -> 0
-            PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL -> 2000
-            else -> -1
-        }
+        val expectedUid = expectedUidForAccessMode(accessMode)
         if (expectedUid < 0 || uid != expectedUid) {
             return OperationResult(false, "Источник привилегированного доступа не совпадает с проверенным Local ADB UID.")
         }
@@ -543,11 +535,7 @@ internal class TvManagerPackageController(
             return OperationResult(false, "Не удалось проверить UID привилегированного сервиса.", snapshot)
         }
         val accessMode = serviceAccessModeProvider()
-        val expectedUid = when (accessMode) {
-            PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT -> 0
-            PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL -> 2000
-            else -> -1
-        }
+        val expectedUid = expectedUidForAccessMode(accessMode)
         if (expectedUid < 0 || uid != expectedUid) {
             return OperationResult(false, "Источник привилегированного доступа не совпадает с проверенным Local ADB UID.", snapshot)
         }
@@ -662,5 +650,11 @@ internal class TvManagerPackageController(
 
     private companion object {
         val PACKAGE_NAME = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+
+        fun expectedUidForAccessMode(mode: PackageOperationPolicy.AccessMode): Int = when (mode) {
+            PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT -> 0
+            PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL -> 2000
+            else -> -1
+        }
     }
 }
