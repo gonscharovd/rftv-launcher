@@ -297,6 +297,7 @@ class MainActivity : Activity() {
     private var otaStatus = "Обновления ещё не проверялись"
     private var otaProgress = 0
     private var otaInProgress = false
+    private var otaInstallerPreparationInProgress = false
     private var otaCheckInProgress = false
     private val favoritePackages = mutableListOf<String>()
     private val hiddenPackages = mutableSetOf<String>()
@@ -476,19 +477,25 @@ class MainActivity : Activity() {
             handler.postDelayed(homeWeatherTask, 15 * 60_000L)
         }
         if (prefs.getBoolean("ota_install_pending_permission", false)) {
-            val apk = pendingOtaApk()
+            val identity = runCatching {
+                OtaArtifactIdentity(
+                    prefs.getString("ota_pending_tag", "").orEmpty(),
+                    prefs.getString("ota_pending_sha256", "").orEmpty(),
+                    prefs.getLong("ota_pending_size", 0L)
+                )
+            }.getOrNull()
+            clearPendingOtaPermission()
             if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
-                prefs.edit().remove("ota_install_pending_permission").apply()
-                handler.post {
-                    if (activityDestroyed || isFinishing || isDestroyed) return@post
-                    if (apk.isFile && apk.length() > 100_000L) {
-                        otaStatus = "Разрешение получено · продолжаем установку"
-                        installOta(apk)
-                    } else {
-                        otaStatus = "Проверенный APK не найден. Запусти загрузку обновления повторно."
-                    }
+                if (identity != null && pendingOtaApk().isFile) {
+                    otaStatus = "Разрешение получено · повторно проверяем APK"
+                    installOta(pendingOtaApk(), identity)
+                } else {
+                    otaStatus = "Проверенный APK не найден. Запусти загрузку обновления повторно."
                 }
+            } else {
+                otaStatus = "Разрешение на установку не предоставлено. Обновление отменено."
             }
+            otaStatusView?.text = otaStatus
         }
     }
 
@@ -3234,8 +3241,32 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun readOtaArtifact(release: org.json.JSONObject): Pair<String, OtaArtifactIdentity> {
+        if (release.optBoolean("draft", true) || release.optBoolean("prerelease", true)) {
+            throw IllegalStateException("GitHub не вернул стабильный релиз")
+        }
+        val assets = release.optJSONArray("assets")
+            ?: throw IllegalStateException("В релизе отсутствует список файлов")
+        for (index in 0 until assets.length()) {
+            val asset = assets.getJSONObject(index)
+            if (asset.optString("name") != "app-release.apk") continue
+            val url = asset.optString("browser_download_url")
+                .takeIf { it.startsWith("https://") }
+                ?: throw IllegalStateException("Некорректный адрес APK")
+            val digest = asset.optString("digest")
+                .takeIf { it.startsWith("sha256:") }
+                ?.removePrefix("sha256:")
+                ?.lowercase(Locale.ROOT)
+                ?: throw IllegalStateException("GitHub не предоставил SHA-256 APK")
+            return url to OtaArtifactIdentity(
+                release.optString("tag_name"), digest, asset.optLong("size", 0L)
+            )
+        }
+        throw IllegalStateException("В стабильном релизе нет app-release.apk")
+    }
+
     private fun checkForUpdates(statusView: TextView, updateButton: TextView) {
-        if (otaCheckInProgress || otaInProgress) {
+        if (otaCheckInProgress || otaInProgress || otaInstallerPreparationInProgress) {
             statusView.text = otaStatus
             updateButton.isEnabled = false
             updateButton.alpha = 0.55f
@@ -3264,33 +3295,12 @@ class MainActivity : Activity() {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
                 val release = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                if (release.optBoolean("draft", true) || release.optBoolean("prerelease", false)) {
-                    throw IllegalStateException("GitHub не вернул стабильный релиз")
-                }
-                val tag = release.optString("tag_name", "").takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("У релиза отсутствует версия")
+                val (verifiedUrl, identity) = readOtaArtifact(release)
+                val tag = identity.tag
+                val verifiedDigest = identity.sha256
                 val releaseUrl = release.optString("html_url",
                     "https://github.com/gonscharovd/rftv-launcher/releases")
                 val notes = release.optString("body", "").take(3000)
-                val assets = release.optJSONArray("assets")
-                    ?: throw IllegalStateException("В релизе отсутствует список файлов")
-                var apkUrl: String? = null
-                var digest: String? = null
-                for (index in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(index)
-                    if (asset.optString("name").equals("app-release.apk", true)) {
-                        apkUrl = asset.optString("browser_download_url")
-                            .takeIf { it.startsWith("https://") }
-                        digest = asset.optString("digest").removePrefix("sha256:")
-                            .lowercase(Locale.ROOT)
-                            .takeIf { it.matches(Regex("[0-9a-f]{64}")) }
-                        break
-                    }
-                }
-                val verifiedUrl = apkUrl?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("В стабильном релизе нет app-release.apk")
-                val verifiedDigest = digest?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("GitHub не предоставил SHA-256 APK")
                 val comparison = ReleaseVersionPolicy.compare(tag, installedVersion)
                 prefs.edit()
                     .putString("ota_url", verifiedUrl)
@@ -3336,7 +3346,7 @@ class MainActivity : Activity() {
         statusView: TextView,
         progressView: android.widget.ProgressBar
     ) {
-        if (otaInProgress) {
+        if (otaInProgress || otaInstallerPreparationInProgress) {
             statusView.text = "Обновление уже выполняется."
             return
         }
@@ -3363,39 +3373,16 @@ class MainActivity : Activity() {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
                 val release = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                if (release.optBoolean("draft", true) || release.optBoolean("prerelease", false)) {
-                    throw IllegalStateException("GitHub не вернул стабильный релиз")
-                }
-                val tag = release.optString("tag_name", "неизвестно")
+                val (verifiedApkUrl, identity) = readOtaArtifact(release)
+                val tag = identity.tag
+                val verifiedDigest = identity.sha256
                 val releaseUrl = release.optString("html_url",
                     "https://github.com/gonscharovd/rftv-launcher/releases")
                 val notes = release.optString("body", "").take(3000)
-                val assets = release.optJSONArray("assets")
-                    ?: throw IllegalStateException("В релизе отсутствует список APK")
-                var apkUrl: String? = null
-                var digest: String? = null
-                var assetName: String? = null
-                for (index in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(index)
-                    val name = asset.optString("name")
-                    if (name.equals("app-release.apk", true)) {
-                        apkUrl = asset.optString("browser_download_url")
-                            .takeIf { it.startsWith("https://") }
-                        digest = asset.optString("digest").removePrefix("sha256:")
-                            .lowercase(Locale.ROOT)
-                            .takeIf { it.matches(Regex("[0-9a-f]{64}")) }
-                        assetName = name
-                        break
-                    }
-                }
-                val verifiedApkUrl = apkUrl?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("В стабильном релизе нет app-release.apk")
-                val verifiedDigest = digest?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("GitHub не предоставил SHA-256 APK")
                 prefs.edit()
                     .putString("ota_url", verifiedApkUrl)
                     .putString("ota_sha256", verifiedDigest)
-                    .putString("ota_asset_name", assetName)
+                    .putString("ota_asset_name", "app-release.apk")
                     .putString("ota_release_url", releaseUrl)
                     .putString("ota_tag", tag)
                     .putString("ota_changelog", notes)
@@ -3405,7 +3392,7 @@ class MainActivity : Activity() {
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
                         (otaStatusView ?: statusView).text = otaStatus
                     }
-                    downloadOta(verifiedApkUrl, verifiedDigest) { value, message ->
+                    downloadOta(verifiedApkUrl, identity) { value, message ->
                         otaProgress = value
                         otaStatus = message
                         if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
@@ -3442,7 +3429,13 @@ class MainActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun verifyDownloadedApk(apk: File) {
+    private fun verifyDownloadedApk(apk: File, identity: OtaArtifactIdentity) {
+        if (!apk.isFile || apk.length() != identity.size) {
+            throw IllegalStateException("Размер APK не совпадает с GitHub Release")
+        }
+        if (!identity.matchesFile(apk.length(), sha256(apk))) {
+            throw IllegalStateException("SHA-256 не совпадает с GitHub Release. Обновление отменено.")
+        }
         // Android 9 can return signingInfo=null for APK archives even when the
         // archive is correctly signed. Request both modern and legacy metadata.
         val flags = if (Build.VERSION.SDK_INT >= 28) {
@@ -3454,6 +3447,14 @@ class MainActivity : Activity() {
             ?: throw IllegalStateException("APK повреждён или не содержит корректный Android manifest")
         if (candidate.packageName != packageName) {
             throw IllegalStateException("Неверный package name: ${candidate.packageName}")
+        }
+        if (!identity.matchesVersion(candidate.versionName)) {
+            throw IllegalStateException("Версия APK не совпадает с тегом GitHub Release")
+        }
+        val minSdk = candidate.applicationInfo?.minSdkVersion
+            ?: throw IllegalStateException("Не удалось прочитать минимальную версию Android")
+        if (minSdk > Build.VERSION.SDK_INT) {
+            throw IllegalStateException("APK требует Android API $minSdk")
         }
         val installed = packageManager.getPackageInfo(packageName, flags)
         val candidateCode = if (Build.VERSION.SDK_INT >= 28) candidate.longVersionCode else candidate.versionCode.toLong()
@@ -3480,27 +3481,22 @@ class MainActivity : Activity() {
             throw IllegalStateException("Сертификат APK не совпадает с установленным приложением. Обновление отменено.")
         }
 
-        val zip = java.util.zip.ZipFile(apk)
-        try {
+        java.util.zip.ZipFile(apk).use { zip ->
             val entries = zip.entries()
-            var hasNativeLibraries = false
-            var hasArmV7 = false
+            val nativeAbis = mutableSetOf<String>()
             while (entries.hasMoreElements()) {
                 val name = entries.nextElement().name
                 if (name.startsWith("lib/") && name.endsWith(".so")) {
-                    hasNativeLibraries = true
-                    if (name.startsWith("lib/armeabi-v7a/")) hasArmV7 = true
+                    nativeAbis.add(name.removePrefix("lib/").substringBefore('/'))
                 }
             }
-            if (hasNativeLibraries && !hasArmV7) {
-                throw IllegalStateException("APK содержит native-библиотеки, но не содержит ARMv7 (armeabi-v7a)")
+            if (!OtaArtifactIdentity.supportsDeviceAbi(nativeAbis, Build.SUPPORTED_ABIS.toSet())) {
+                throw IllegalStateException("APK не содержит native-библиотеки для ABI этого устройства")
             }
-        } finally {
-            zip.close()
         }
     }
 
-    private fun downloadOta(address: String, expectedSha256: String, update: (Int, String) -> Unit) {
+    private fun downloadOta(address: String, identity: OtaArtifactIdentity, update: (Int, String) -> Unit) {
         if (otaDownloadFuture?.isDone == false) {
             update(otaProgress, otaStatus)
             return
@@ -3526,7 +3522,7 @@ class MainActivity : Activity() {
                 otaConnection.set(connection)
                 connection.connect()
                 if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
-                val total = connection.contentLength
+                val total = identity.size
                 BufferedInputStream(connection.inputStream).use { input ->
                     FileOutputStream(temporary).use { output ->
                         val buffer = ByteArray(32 * 1024)
@@ -3537,7 +3533,7 @@ class MainActivity : Activity() {
                             if (count < 0) break
                             if (count == 0) continue
                             received += count
-                            if (received > 250L * 1024L * 1024L) throw IllegalStateException("APK превышает допустимый размер 250 МБ")
+                            if (received > identity.size) throw IllegalStateException("Загрузка превышает размер APK в GitHub Release")
                             output.write(buffer, 0, count)
                             val percent = if (total > 0) (received * 100 / total).toInt().coerceIn(0, 99) else 0
                             val now = System.currentTimeMillis()
@@ -3555,18 +3551,13 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                if (temporary.length() < 100_000L) throw IllegalStateException("Загруженный файл слишком мал")
-                val actualSha256 = sha256(temporary)
-                if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
-                    throw IllegalStateException("SHA-256 не совпадает с GitHub Release. Файл удалён.")
-                }
-                verifyDownloadedApk(temporary)
+                verifyDownloadedApk(temporary, identity)
                 if (!temporary.renameTo(apk)) throw IllegalStateException("Не удалось сохранить проверенный APK")
                 postOtaCallback {
                     otaProgress = 100
                     otaStatus = "Проверки пройдены · запускаем системный установщик"
                     update(100, otaStatus)
-                    installOta(apk)
+                    installOta(apk, identity)
                 }
             } catch (error: Exception) {
                 temporary.delete()
@@ -3583,26 +3574,48 @@ class MainActivity : Activity() {
         }
     }
     private fun pendingOtaApk(): File =
-        File(getExternalFilesDir(null) ?: filesDir, "rftv-update.apk")
+        File(filesDir, "rftv-update.apk")
 
-    private fun installOta(apk: File) {
+    private fun clearPendingOtaPermission() {
+        prefs.edit().remove("ota_install_pending_permission")
+            .remove("ota_pending_tag").remove("ota_pending_sha256").remove("ota_pending_size").apply()
+    }
+
+    private fun installOta(apk: File, identity: OtaArtifactIdentity) {
+        if (otaInstallerPreparationInProgress) return
         // Permission checks and the system permission screen must remain on the UI thread.
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            prefs.edit().putBoolean("ota_install_pending_permission", true).apply()
+            prefs.edit().putBoolean("ota_install_pending_permission", true)
+                .putString("ota_pending_tag", identity.tag)
+                .putString("ota_pending_sha256", identity.sha256)
+                .putLong("ota_pending_size", identity.size).apply()
             otaStatus = "Разреши установку неизвестных приложений для RFTV. После возврата установка продолжится автоматически."
             otaStatusView?.text = otaStatus
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                clearPendingOtaPermission()
+                otaStatus = "На этой прошивке не удалось открыть разрешение на установку."
+                otaStatusView?.text = otaStatus
+            }
             return
         }
-        prefs.edit().remove("ota_install_pending_permission").apply()
+        clearPendingOtaPermission()
+        otaInstallerPreparationInProgress = true
         otaStatus = "Подготавливаем установку обновления…"
         otaStatusView?.text = otaStatus
         networkExecutor.submit {
+            var uncommittedSessionId: Int? = null
             try {
+                // Recheck the exact downloaded artifact immediately before staging,
+                // including the path resumed after granting installation permission.
+                verifyDownloadedApk(apk, identity)
                 val installer = packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(packageName)
+                params.setSize(identity.size)
                 val sessionId = installer.createSession(params)
+                uncommittedSessionId = sessionId
                 installer.openSession(sessionId).use { session ->
                     apk.inputStream().use { input ->
                         session.openWrite("rftv-update", 0, apk.length()).use { output ->
@@ -3616,17 +3629,23 @@ class MainActivity : Activity() {
                     val pending = PendingIntent.getBroadcast(applicationContext, sessionId, callback, pendingFlags)
                     session.commit(pending.intentSender)
                 }
+                uncommittedSessionId = null
                 postOtaCallback {
                     otaStatus = "Пакет передан установщику Android"
                     otaStatusView?.text = otaStatus
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
                 }
             } catch (error: Exception) {
+                uncommittedSessionId?.let { id ->
+                    runCatching { packageManager.packageInstaller.abandonSession(id) }
+                }
                 postOtaCallback {
                     otaStatus = "Не удалось запустить установку: ${error.message ?: "ошибка"}"
                     otaStatusView?.text = otaStatus
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
                 }
+            } finally {
+                postOtaCallback { otaInstallerPreparationInProgress = false }
             }
         }
     }
