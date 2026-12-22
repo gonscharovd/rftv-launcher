@@ -164,3 +164,16 @@
 3. Независимые дефекты: retry/backoff wallpaper, автоматическая смена темы, visual consistency, безопасные fallback и capability matrix. Не расширять продуктовый scope.
 4. После стабилизации подготовить согласованное обновление с увеличенным versionCode; проверить реальные signed APK bytes и опубликованный asset. Не объявлять 1.0 до аппаратной приёмки. Не менять signing key.
 5. После OTA — физический checklist DEVICE_TESTING.md, сначала TV Manager read-only; никаких package mutations без подтверждённых возможностей, зависимостей и безопасных кандидатов.
+
+
+## Product Audit 360 — 2026-12-23 handoff
+
+Scope freeze: stabilize existing functionality; no new user-facing features. Recheck live main and PRs before acting; this is a findings list, not proof of completion.
+
+- P0: review and integrate PR #142 (independent signed APK verification) and #144 (OTA install boundary). Observed CI success runs 51150385050 and 51145932750 respectively; recheck current heads and integration CI. Preserve permanent signer.
+- P1: MainActivity wallpaperFailedKeys can suppress retry after transient failure; implement bounded retry/backoff. Keep temporary fallback separate from persisted user selection. refreshHomeThemeSurfaces passes focused=false; preserve actual focus. Regression-test theme/backdrop consistency and DPAD/OK/Enter/Back across all surfaces.
+- P1: RftvDreamService loads dashboard data before wallpaper preparation; decouple local wallpaper from network latency. Test session rejection lifecycle and stale results in both screensavers.
+- P0 safety: TV Manager remains read-only on unverified Sber firmware; no automatic system package disabling. Verify snapshot/journal integrity, exact-state rollback and ADB availability; donor catalogue is reference only.
+- P2: inspect multicast/fine location permissions and transitive dependencies before removal; assess reproducible wallpaper assets with licensing and hashes. R8 is optional after stability, not a release prerequisite. Replace navigation keyed by localized panel title with stable identity when safe. Measure focus traversal before optimization.
+- Reconcile existing product docs with owner requirements (centered clock, outline-only focus, unified news, wallpaper selection, Dock reorder only in Dock). Do not silently adopt contradictory mockups. Historical branches are not runtime bloat; no deletion without review and authorization.
+- Release gate: regression/integration CI, independently verified signed APK package/version/ABI/size/SHA-256/certificate, stable OTA, then owner physical acceptance. No physical acceptance claimed. Full resource/workflow inventory remains incomplete.
