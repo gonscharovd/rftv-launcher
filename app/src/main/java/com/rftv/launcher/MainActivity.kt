@@ -234,8 +234,17 @@ class MainActivity : Activity() {
     private var dockPress: DockPress? = null
     private val dockLongPressTask = Runnable { dockPress?.let(::openDockLongPress) }
     private var pendingDockDialogFocusTag: String? = null
-    internal var activeDockActionsDialog: AlertDialog? = null
-        private set
+    private data class DockActionsModal(
+        val overlay: FrameLayout,
+        val actions: List<View>,
+        val returnFocusTag: String,
+        val underlyingAccessibility: Map<View, Int>,
+        var confirmDownTime: Long? = null,
+        var confirmTarget: View? = null
+    )
+    private var dockActionsModal: DockActionsModal? = null
+    internal val activeDockActionsOverlay: View?
+        get() = dockActionsModal?.overlay
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
     private var controlCenterDockPreviousVisibility: Int? = null
@@ -503,6 +512,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         cancelDockPress()
+        dismissDockActionsOverlay(restoreFocus = true)
         handler.removeCallbacks(clockTask)
         handler.removeCallbacks(carouselTask)
         handler.removeCallbacks(idleScreensaverTask)
@@ -512,8 +522,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         activityDestroyed = true
         cancelDockPress()
-        activeDockActionsDialog?.dismiss()
-        activeDockActionsDialog = null
+        dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         tvManagerInventoryGeneration++
         settingsDetailRefresh = null
@@ -640,6 +649,9 @@ class MainActivity : Activity() {
         if (isDockConfirmKey && dockConfirmGesture.consume(event.keyCode, event.downTime, event.action == KeyEvent.ACTION_UP)) {
             return true
         }
+        // A Dock action modal lives inside this Activity window. Its focus and
+        // key sequence must not escape to the underlying Home controls.
+        dockActionsModal?.let { return handleDockActionsModalKey(it, event) }
         if (isDockConfirmKey && handleDockConfirm(event)) return true
         if (!isDockConfirmKey && event.action == KeyEvent.ACTION_DOWN) cancelDockPress()
         if (event.action == KeyEvent.ACTION_DOWN) {
@@ -739,7 +751,7 @@ class MainActivity : Activity() {
 
     private fun dockPressTargetIsCurrent(press: DockPress): Boolean =
         !activityDestroyed && page == "home" && dockReorderPackage == null &&
-            activeDockActionsDialog == null && hasWindowFocus() &&
+            dockActionsModal == null && hasWindowFocus() &&
             press.target.isAttachedToWindow && press.target === currentFocus &&
             ::dockContent.isInitialized && isDescendantOf(press.target, dockContent)
 
@@ -769,7 +781,7 @@ class MainActivity : Activity() {
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
         cancelDockPress()
         val target = currentFocus ?: return false
-        if (page != "home" || dockReorderPackage != null || activeDockActionsDialog != null ||
+        if (page != "home" || dockReorderPackage != null || dockActionsModal != null ||
             !::dockContent.isInitialized || !isDescendantOf(target, dockContent) ||
             !target.isLongClickable || !target.isEnabled) return false
         // Own both edges of the key: never start Android's competing View long-click timer.
@@ -1479,6 +1491,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         panelBackStack.clear()
         cancelThumbnailTasks()
@@ -1898,110 +1911,141 @@ class MainActivity : Activity() {
     }
 
     private fun showDockAppActions(app: TvApp) {
-        if (activeDockActionsDialog?.isShowing == true) return
-        val returnFocusTag = app.packageName
-        var returnToDock = true
-        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-            .setTitle(app.label)
-            .create()
-        val dialogContent = LinearLayout(this).apply {
+        if (dockActionsModal != null || !::root.isInitialized || page != "home") return
+        // A real AlertDialog was visible with the correct local View focus but
+        // repeatedly failed to acquire WindowManager input focus on Android 9.
+        // Keep this modal in the existing Home window, with the same glass
+        // materials and actions. No input handoff between two windows is needed.
+        val modalOverlay = FrameLayout(this).apply {
+            tag = "rftv-dock-actions-modal"
+            setBackgroundColor(0x66000000)
+            elevation = dp(100).toFloat()
+            isClickable = true
+            setOnClickListener { dismissDockActionsOverlay(restoreFocus = true) }
+        }
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-            addView(glassButton("Переместить") {
-                returnToDock = false
-                dialog.dismiss()
+            background = getDrawable(if (isDarkTheme()) R.drawable.rftv_dialog_glass else R.drawable.rftv_dialog_glass_light)
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            isClickable = true
+        }
+        panel.addView(TextView(this).apply {
+            text = app.label
+            textSize = sp(RftvDesignSystem.Size.SECTION_TITLE_SP)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(8), 0, dp(8), dp(8))
+        }, LinearLayout.LayoutParams(-1, -2))
+        val actions: List<View> = listOf(
+            glassButton("Переместить") {
+                dismissDockActionsOverlay(restoreFocus = false)
                 startDockReorder(app)
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-            addView(glassButton("Убрать из избранного") {
-                returnToDock = false
-                dialog.dismiss()
+            },
+            glassButton("Убрать из избранного") {
+                dismissDockActionsOverlay(restoreFocus = false)
                 favoritePackages.remove(app.packageName)
                 persistAppLists()
                 buildDockContent()
                 dockContent.post { focusFirstApp() }
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-            addView(glassButton("Настройки приложения") {
-                returnToDock = false
-                dialog.dismiss()
+            },
+            glassButton("Настройки приложения") {
+                dismissDockActionsOverlay(restoreFocus = false)
                 openAppDetails(app)
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-            addView(glassButton("Отмена") {
-                dialog.dismiss()
-            }, LinearLayout.LayoutParams(-1, dp(48)))
-        }
-        // The OEM dialog window may not provide a usable default focus search for
-        // custom TextViews. Give every action a stable directional neighbour.
-        val actionViews = (0 until dialogContent.childCount).map { dialogContent.getChildAt(it) }
-        actionViews.forEach { action ->
+            },
+            glassButton("Отмена") { dismissDockActionsOverlay(restoreFocus = true) }
+        )
+        actions.forEach { action ->
             action.id = View.generateViewId()
             action.isFocusable = true
             action.isFocusableInTouchMode = true
             action.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
-        actionViews.forEachIndexed { index, action ->
-            action.nextFocusUpId = actionViews[(index - 1).coerceAtLeast(0)].id
-            action.nextFocusDownId = actionViews[(index + 1).coerceAtMost(actionViews.lastIndex)].id
+        actions.forEachIndexed { index, action ->
+            action.nextFocusUpId = actions[(index - 1).coerceAtLeast(0)].id
+            action.nextFocusDownId = actions[(index + 1).coerceAtMost(actions.lastIndex)].id
             action.nextFocusLeftId = action.id
             action.nextFocusRightId = action.id
+            panel.addView(action, LinearLayout.LayoutParams(-1, dp(48)).apply {
+                if (index < actions.lastIndex) bottomMargin = dp(8)
+            })
         }
-        var confirmDownTime: Long? = null
-        var confirmTarget: View? = null
-        dialog.setView(dialogContent)
-        dialog.setOnKeyListener { _, keyCode, event ->
-            when {
-                (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) &&
-                    dockConfirmGesture.consume(keyCode, event.downTime, event.action == KeyEvent.ACTION_UP) -> true
-                keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER -> {
-                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                        confirmDownTime = event.downTime
-                        confirmTarget = dialog.currentFocus?.takeIf { it in actionViews }
-                    } else if (event.action == KeyEvent.ACTION_UP) {
-                        val target = confirmTarget
-                        val activate = confirmDownTime == event.downTime && !event.isCanceled &&
-                            target != null && target === dialog.currentFocus
-                        confirmDownTime = null
-                        confirmTarget = null
-                        if (activate) target?.performClick()
-                    }
-                    true
+        // Keep accessibility and touch input inside the modal while it is open.
+        val underlyingAccessibility = (0 until root.childCount).map { root.getChildAt(it) }
+            .associateWith { it.importantForAccessibility }
+        underlyingAccessibility.keys.forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        val width = root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val panelWidth = (width * .58f).toInt().coerceAtLeast(1)
+        modalOverlay.addView(panel, FrameLayout.LayoutParams(panelWidth, -2, Gravity.CENTER))
+        val modal = DockActionsModal(modalOverlay, actions, app.packageName, underlyingAccessibility)
+        dockActionsModal = modal
+        root.addView(modalOverlay, FrameLayout.LayoutParams(-1, -1))
+        actions.first().requestFocus()
+        modalOverlay.post {
+            if (dockActionsModal === modal && currentFocus !in actions) actions.first().requestFocus()
+        }
+    }
+
+    private fun dismissDockActionsOverlay(restoreFocus: Boolean) {
+        val modal = dockActionsModal ?: return
+        dockActionsModal = null
+        (modal.overlay.parent as? ViewGroup)?.removeView(modal.overlay)
+        modal.underlyingAccessibility.forEach { (view, previous) ->
+            view.importantForAccessibility = previous
+        }
+        if (restoreFocus && !activityDestroyed && page == "home") {
+            pendingDockDialogFocusTag = modal.returnFocusTag
+            if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
+        } else {
+            pendingDockDialogFocusTag = null
+        }
+    }
+
+    private fun handleDockActionsModalKey(modal: DockActionsModal, event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) onUserInteraction()
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    modal.confirmDownTime = event.downTime
+                    modal.confirmTarget = currentFocus?.takeIf { it in modal.actions }
+                } else if (event.action == KeyEvent.ACTION_UP) {
+                    val target = modal.confirmTarget
+                    val activate = modal.confirmDownTime == event.downTime && !event.isCanceled &&
+                        target != null && target === currentFocus
+                    modal.confirmDownTime = null
+                    modal.confirmTarget = null
+                    if (activate) target?.performClick()
                 }
-                keyCode == KeyEvent.KEYCODE_BACK -> {
-                    if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) dialog.dismiss()
-                    true
-                }
-                keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (event.action == KeyEvent.ACTION_DOWN) {
-                        val index = actionViews.indexOf(dialog.currentFocus)
-                        val next = if (index < 0) 0 else
-                            (index + if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
-                                .coerceIn(0, actionViews.lastIndex)
-                        actionViews[next].requestFocus()
-                    }
-                    true
-                }
-                keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> true
-                else -> false
+                true
             }
-        }
-        dialog.setOnShowListener {
-            actionViews.first().requestFocus()
-            dialogContent.post {
-                if (dialog.isShowing && dialog.currentFocus !in actionViews) {
-                    actionViews.first().requestFocus()
+            KeyEvent.KEYCODE_BACK -> {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    dismissDockActionsOverlay(restoreFocus = true)
                 }
+                true
             }
-        }
-        dialog.setOnDismissListener {
-            if (activeDockActionsDialog === dialog) activeDockActionsDialog = null
-            if (!activityDestroyed && page == "home" && returnToDock) {
-                pendingDockDialogFocusTag = returnFocusTag
-                if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
-            } else {
-                pendingDockDialogFocusTag = null
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    val index = modal.actions.indexOf(currentFocus)
+                    val next = if (index < 0) 0 else
+                        (index + if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
+                            .coerceIn(0, modal.actions.lastIndex)
+                    modal.actions[next].requestFocus()
+                }
+                true
             }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
+            KeyEvent.KEYCODE_HOME -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    dismissDockActionsOverlay(restoreFocus = false)
+                    showHome()
+                }
+                true
+            }
+            else -> super.dispatchKeyEvent(event)
         }
-        activeDockActionsDialog = dialog
-        dialog.show()
     }
 
     private fun startDockReorder(app: TvApp) {
