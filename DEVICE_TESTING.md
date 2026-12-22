@@ -1,29 +1,29 @@
 # RFTV — физическая приёмка и измерения на Sber TV
 
-Дата актуализации: 2026-12-22. Текущая stable-база — v0.9.27 / versionCode 39. Release опубликован и автоматически проверен; физическая приёмка владельцем не подтверждена. Чек-лист предназначен для тестового устройства **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
+Дата актуализации: 2026-12-22. Текущая stable-база — v0.9.28 / versionCode 40. Release опубликован и автоматически проверен; физическая приёмка владельцем не подтверждена. Чек-лист предназначен для тестового устройства **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
 
 ## Зафиксированная сборка
 
-- Stable Release: [RFTV Launcher 0.9.27](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27)
+- Stable Release: [RFTV Launcher 0.9.28](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28)
 - Package: com.rftv.launcher
-- versionName / versionCode: 0.9.27 / 39
-- APK: app-release.apk, 12,310,554 bytes; ABI-independent (no native libraries)
-- SHA-256: 51cb5e43e23bf9e50367598e50f14520f021973efc9c6ccad3f14d7b1a1d613f
+- versionName / versionCode: 0.9.28 / 40
+- APK: app-release.apk, 12,292,610 bytes; ABI-independent (no native libraries)
+- SHA-256: 997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58
 - Signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917
-- Main CI [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) и Publisher [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) — SUCCESS.
-- Установка: только встроенный OTA либо официальный [стабильный APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.27/app-release.apk). **Debug APK не устанавливать.**
+- Main CI [51001848849](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001848849) и Publisher [51002412209](https://github.com/gonscharovd/rftv-launcher/actions/runs/51002412209) — SUCCESS.
+- Установка: только встроенный OTA либо официальный [стабильный APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.28/app-release.apk). **Debug APK не устанавливать.**
 - Не очищать данные RFTV, не удалять приложение, не сбрасывать ТВ, не отключать системные пакеты и не менять штатный HOME/launcher в ходе приёмки.
 
 Отмечайте только то, что реально проверено на экране ТВ. Если функция недоступна из-за прошивки, укажите «не поддерживается / недоступна», а не «пройдено».
 
-## 0. Перед началом и OTA — v0.9.27
+## 0. Перед началом и OTA — v0.9.28
 
 - [ ] На ТВ записать фактические StarOS, Android/API и модель; текущую установленную версию RFTV.
-- [ ] OTA обнаруживает stable v0.9.27, не draft и не prerelease.
+- [ ] OTA обнаруживает stable v0.9.28, не draft и не prerelease.
 - [ ] Отображаются версия и changelog; загрузка завершается без ошибки.
 - [ ] SHA-256, package, versionCode, ABI и сертификат проходят проверки.
 - [ ] Открывается штатный Android installer; имя приложения — RFTV Launcher.
-- [ ] Подтвердить установку штатным установщиком; после обновления версия — 0.9.27 / 39.
+- [ ] Подтвердить установку штатным установщиком; после обновления версия — 0.9.28 / 40.
 - [ ] Сохранены тема, выбранные дневные/ночные обои, режим карусели, интервал, глобальный масштаб, избранное, порядок Dock и скрытые приложения.
 - [ ] Не устанавливать Debug APK, не очищать данные и не выполнять сброс ТВ.
 
@@ -486,3 +486,32 @@ These checks apply only after PR #110 is merged and a corresponding signed stabl
 - [ ] Пакеты, отключённые пользователем/прошивкой до RFTV, не включаются массово. На первой приёмке ничего не отключать и не восстанавливать.
 - [ ] На Android 9 проверить OEM loopback ADB `127.0.0.1:5555`. Если endpoint недоступен, TV Manager остаётся read-only без фиктивного статуса подключения.
 
+
+
+## 8. Погода и геолокация
+
+- [ ] При первом запуске без сохранённого города UI показывает выбранный начальный город (fallback — Челябинск), не выдавая его за автоматически определённое местоположение.
+- [ ] В Settings → System выбрать город вручную; проверить сохранение имени, координат и часового пояса после перезапуска.
+- [ ] При отказе в разрешении геолокации лаунчер продолжает работать, выбранный город не сбрасывается.
+- [ ] При отсутствии GPS/NETWORK_PROVIDER доступен ручной выбор города; нет бесконечного ожидания.
+- [ ] При доступном provider проверить разовый запрос координат и обратное геокодирование; при ошибке Geocoder используется нейтральное имя.
+- [ ] После смены города погода и прогноз обновляются для новых координат; старый кэш другого города не показывается.
+- [ ] Отключить сеть: показывается последний кэш только для выбранного города; если его нет — понятное состояние недоступности.
+- [ ] Проверить даты прогноза и часовой пояс для города вне часового пояса устройства.
+
+## 9. Local ADB — безопасная read-only приёмка
+
+- [ ] На Android 9/API 28 проверить только доступность loopback 127.0.0.1:5555; не включать ADB TCP и не менять системные параметры.
+- [ ] Если endpoint недоступен, UI сообщает о недоступности транспорта; анализ пакетов остаётся доступен.
+- [ ] Если endpoint доступен штатно, проверить read-only UID: допустимы только shell (2000) или root (0).
+- [ ] На Android 11+ проверять pairing только при наличии штатного Wireless debugging и явном согласии пользователя.
+- [ ] Не выполнять disable/enable, pm clear, uninstall, package mutations и write-команды.
+- [ ] Зафиксировать модель, firmware, API, ABI, тип сети, наличие Wireless debugging, результат discovery, UID и текст ошибки.
+
+## 10. DreamService — OEM capability acceptance
+
+- [ ] Проверить наличие системного экрана выбора Screen saver / Dream service.
+- [ ] Если экран есть, выбрать RFTV и проверить фактический системный запуск DreamService.
+- [ ] Если экран отсутствует или OEM не предоставляет DreamService, отметить «OEM capability unavailable»; ручная ScreensaverActivity остаётся отдельным fallback.
+- [ ] Проверить отсутствие одновременного ручного и системного экранов ожидания.
+- [ ] Проверить остановку/повторный запуск, выход обычной кнопкой и освобождение ресурсов.
