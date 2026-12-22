@@ -5526,14 +5526,18 @@ class MainActivity : Activity() {
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
                     val canDisable = trafficLight != PackageTrafficLightPolicy.Status.RED &&
                         !protected && !suspended && owned == null && preview?.decision?.allowed == true
-                    val toggleEnabled = channelReady && if (disabled) owned != null else canDisable
+                    val toggleAction = ManualPackageTogglePolicy.action(disabled, owned != null)
+                    val toggleEnabled = ManualPackageTogglePolicy.isEnabled(
+                        channelReady, disabled, owned != null, canDisable
+                    )
                     val toggle = android.widget.Switch(this).apply {
                         isFocusable = true
                         isFocusableInTouchMode = true
                         isChecked = !disabled
                         isEnabled = toggleEnabled
                         contentDescription = when {
-                            owned != null && disabled -> "Восстановить исходное состояние ${app.packageName}"
+                            toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
+                                "Восстановить исходное состояние ${app.packageName}"
                             owned != null -> "Для ${app.packageName} сохранён snapshot; восстановление через Настройки менеджера"
                             disabled -> "Пакет уже отключён до RFTV: ${app.packageName}"
                             protected -> "Защищённый пакет: ${app.packageName}"
@@ -5553,7 +5557,7 @@ class MainActivity : Activity() {
                         if (restoringToggle) return@setOnCheckedChangeListener
                         tvManagerFocusPackage = app.packageName
                         button.isEnabled = false
-                        if (!checked && !disabled) {
+                        if (toggleAction == ManualPackageTogglePolicy.Action.DISABLE && !checked) {
                             val observedOn = preview?.referenceModels?.takeIf { it.isNotEmpty() }
                                 ?.joinToString() ?: "Неизвестный пакет: нет подтверждённых наблюдений CleanYourTV."
                             val warning = (preview?.decision?.reason ?: "Назначение пакета не подтверждено.") +
@@ -5577,7 +5581,7 @@ class MainActivity : Activity() {
                                     }
                                 }.setOnCancelListener { resetToggle(toggle) }
                                 .show()
-                        } else if (checked && disabled && owned != null) {
+                        } else if (toggleAction == ManualPackageTogglePolicy.Action.RESTORE && checked) {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Восстановить пакет?")
                                 .setMessage("$label\n${app.packageName}\n\nRFTV вернёт точное сохранённое состояние: ${owned.originalEnabledSetting}.")
