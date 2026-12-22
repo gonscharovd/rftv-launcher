@@ -148,7 +148,7 @@ class MainActivityRemoteInputSmokeTest {
             }
             val appearanceSection = waitUntil("Settings must expose the initial Appearance navigation item") {
                 findViewOnMain(decor) { view ->
-                    view.isFocusable && findView(view) {
+                    view is android.widget.LinearLayout && view.isFocusable && findView(view) {
                         it is android.widget.TextView && it.text == "Внешний вид"
                     } != null
                 }
@@ -159,7 +159,7 @@ class MainActivityRemoteInputSmokeTest {
             val nextSettingsFocus = focusedView(decor)
             val applicationsSection = waitUntil("Settings must expose the Applications navigation item") {
                 findViewOnMain(decor) { view ->
-                    view.isFocusable && findView(view) {
+                    view is android.widget.LinearLayout && view.isFocusable && findView(view) {
                         it is android.widget.TextView && it.text == "Приложения"
                     } != null
                 }
