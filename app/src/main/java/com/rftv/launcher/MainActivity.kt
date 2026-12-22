@@ -757,7 +757,8 @@ class MainActivity : Activity() {
             pendingDockDialogFocusTag = null
             return
         }
-        if (focusFirstApp()) pendingDockDialogFocusTag = null
+        focusFirstApp()
+        pendingDockDialogFocusTag = null
     }
 
     private fun moveFocusWithin(container: View, direction: Int) {
