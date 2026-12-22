@@ -129,7 +129,6 @@ class MainActivity : Activity() {
     private var tvManagerAnalysisComplete = false
     private var tvManagerSafePackageCount = 0
     private var tvManagerDisabledPackageCount = 0
-    @Volatile private var tvManagerAccessMode = PackageOperationPolicy.AccessMode.NONE
 
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var activityDestroyed = false
