@@ -206,7 +206,7 @@ class MainActivityRemoteInputSmokeTest {
                 "The Dock actions dialog must expose its Cancel button",
                 device.wait(Until.hasObject(By.text(Pattern.compile("(?i)отмена"))), WAIT_TIMEOUT_MS)
             )
-            val cancelButton = device.findObject(By.text("Отмена"))
+            val cancelButton = device.findObject(By.text(Pattern.compile("(?i)отмена")) )
             var attempts = 0
             while (!cancelButton.isFocused && attempts < 5) {
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
