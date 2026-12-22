@@ -35,6 +35,7 @@ android {
         versionCode = 40
         versionName = "0.9.28"
         manifestPlaceholders["appLabel"] = "RFTV Launcher"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -86,6 +87,8 @@ dependencies {
     }
     implementation("com.github.MuntashirAkon:spake2-java:7615ddd680")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }
 
 // The JitPack pure-JVM SPAKE2 module and Kadb's Android metadata can both expose

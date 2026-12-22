@@ -229,7 +229,13 @@ class MainActivity : Activity() {
     private val wallpaperFailedKeys = ConcurrentHashMap.newKeySet<String>()
     private val wallpaperFallbackAttempted = ConcurrentHashMap.newKeySet<String>()
     private val installedApps = mutableListOf<TvApp>()
+    // Do not focus the temporary All Apps-only Dock before the async package inventory arrives.
+    private var appCatalogLoaded = false
+    private var userInteractedBeforeAppCatalogLoad = false
+    private var dockLongPressKeyCode: Int? = null
+    private var pendingDockDialogFocusTag: String? = null
     private var controlCenterReturnFocus: View? = null
+    private var controlCenterReturnFocusTag: String? = null
     private var controlCenterDockPreviousVisibility: Int? = null
     private var controlCenterWallpaperRefreshPending = false
     private var controlCenterFocusRestoreTag: String? = null
@@ -572,6 +578,7 @@ class MainActivity : Activity() {
 
     override fun onUserInteraction() {
         super.onUserInteraction()
+        if (!appCatalogLoaded) userInteractedBeforeAppCatalogLoad = true
         resetIdleScreensaverTimer()
     }
 
@@ -615,6 +622,27 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val isDockConfirmKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            event.keyCode == KeyEvent.KEYCODE_ENTER
+        if (isDockConfirmKey && dockLongPressKeyCode == event.keyCode) {
+            if (event.action == KeyEvent.ACTION_UP) dockLongPressKeyCode = null
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && isDockConfirmKey &&
+            (event.isLongPress || event.repeatCount > 0) && page == "home" &&
+            dockReorderPackage == null && ::dockContent.isInitialized
+        ) {
+            val focused = currentFocus
+            if (focused != null && isDescendantOf(focused, dockContent) && focused.isLongClickable &&
+                focused.performLongClick()
+            ) {
+                // The long-press action replaces the normal click. Clear the pressed
+                // state and consume repeats/key-up so the focused app is never launched.
+                focused.isPressed = false
+                dockLongPressKeyCode = event.keyCode
+                return true
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode == KeyEvent.KEYCODE_HOME) {
                 if (dockReorderPackage != null) finishDockReorder(save = false)
@@ -702,6 +730,35 @@ class MainActivity : Activity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        // A dialog takes window focus while the long-press action is visible. Clear
+        // the consumed-key latch when focus returns, even if its key-up went to the dialog.
+        if (hasWindowFocus) {
+            dockLongPressKeyCode = null
+            if (pendingDockDialogFocusTag != null && ::root.isInitialized) {
+                root.post { restorePendingDockDialogFocus() }
+            }
+        }
+    }
+
+    private fun restorePendingDockDialogFocus() {
+        val tag = pendingDockDialogFocusTag ?: return
+        if (page != "home" || isFinishing || isDestroyed || !hasWindowFocus() ||
+            !::dockContent.isInitialized
+        ) {
+            if (page != "home" || isFinishing || isDestroyed) pendingDockDialogFocusTag = null
+            return
+        }
+        val target = dockContent.findViewWithTag<View>(tag)
+        if (target != null && target.isShown && target.isFocusable && target.requestFocus()) {
+            pendingDockDialogFocusTag = null
+            return
+        }
+        focusFirstApp()
+        pendingDockDialogFocusTag = null
     }
 
     private fun moveFocusWithin(container: View, direction: Int) {
@@ -917,6 +974,14 @@ class MainActivity : Activity() {
             appDetailsReturnFocusPackage ?: (focusedView?.tag as? String)
         } else focusedView?.tag as? String
         val wasHome = page == "home"
+        // Android may assign default focus to the placeholder All Apps tile before
+        // PackageManager finishes. Prefer the first favorite unless the user already
+        // interacted with Home while the initial inventory was loading.
+        val shouldFocusInitialDock = AppCatalogPolicy.shouldFocusInitialDock(
+            wasHome = wasHome,
+            previousInventoryEmpty = previousApps.isEmpty(),
+            userInteractedBeforeLoad = userInteractedBeforeAppCatalogLoad
+        )
         val focusWasInDock = wasHome && focusedView != null &&
             ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
         val catalogWasVisible = page == "panel" && activePanelTitle == "Каталог приложений"
@@ -926,6 +991,7 @@ class MainActivity : Activity() {
 
         installedApps.clear()
         installedApps.addAll(loadedApps)
+        appCatalogLoaded = true
         val available = installedApps.map { it.packageName }.toSet()
         favoritePackages.clear()
         favoritePackages.addAll(
@@ -943,7 +1009,15 @@ class MainActivity : Activity() {
 
         if (wasHome && ::dockContent.isInitialized) {
             buildDockContent()
-            if (focusWasInDock) {
+            if (shouldFocusInitialDock) {
+                // The temporary All Apps-only row may already hold programmatic default
+                // focus. That is not user navigation: once the first inventory arrives,
+                // move to the first favorite. onUserInteraction() disables this path as
+                // soon as the user actually operates the Home screen during loading.
+                dockContent.post { focusFirstApp() }
+            } else if (focusWasInDock) {
+                // Preserve an intentional Dock selection across asynchronous catalog
+                // refreshes, including a user-selected All Apps tile.
                 dockContent.post {
                     val availableDockOrder = favoritePackages.filter { it !in hiddenPackages }
                     val targetTag = if (focusedPackage == CatalogReturnPolicy.ALL_APPS_DOCK_TAG) {
@@ -979,6 +1053,17 @@ class MainActivity : Activity() {
         pendingAppCatalogCompletion = null
         if (!activityDestroyed) {
             android.util.Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
+            if (!appCatalogLoaded) {
+                appCatalogLoaded = true
+                if (AppCatalogPolicy.shouldFocusInitialDock(
+                        wasHome = page == "home",
+                        previousInventoryEmpty = true,
+                        userInteractedBeforeLoad = userInteractedBeforeAppCatalogLoad
+                    ) && ::dockContent.isInitialized
+                ) {
+                    dockContent.post { focusFirstApp() }
+                }
+            }
         }
     }
 
@@ -1736,30 +1821,54 @@ class MainActivity : Activity() {
     }
 
     private fun focusFirstApp() {
-        if (!::dockContent.isInitialized) return
+        if (!appCatalogLoaded || !::dockContent.isInitialized) return
         val rowScroll = dockContent.getChildAt(0) as? HorizontalScrollView ?: return
         val row = rowScroll.getChildAt(0) as? LinearLayout ?: return
         row.getChildAt(0)?.requestFocus()
     }
 
     private fun showDockAppActions(app: TvApp) {
-        val actions = arrayOf("Переместить", "Убрать из избранного", "Настройки приложения")
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        val returnFocusTag = currentFocus
+            ?.takeIf { ::dockContent.isInitialized && isDescendantOf(it, dockContent) }
+            ?.tag as? String
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle(app.label)
-            .setItems(actions) { _, which ->
-                when (which) {
-                    0 -> startDockReorder(app)
-                    1 -> {
-                        favoritePackages.remove(app.packageName)
-                        persistAppLists()
-                        buildDockContent()
-                        dockContent.post { focusFirstApp() }
-                    }
-                    2 -> openAppDetails(app)
-                }
+            .create()
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(glassButton("Переместить") {
+                dialog.dismiss()
+                startDockReorder(app)
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+            addView(glassButton("Убрать из избранного") {
+                dialog.dismiss()
+                favoritePackages.remove(app.packageName)
+                persistAppLists()
+                buildDockContent()
+                dockContent.post { focusFirstApp() }
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+            addView(glassButton("Настройки приложения") {
+                dialog.dismiss()
+                openAppDetails(app)
+            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+            addView(glassButton("Отмена") {
+                dialog.dismiss()
+            }, LinearLayout.LayoutParams(-1, dp(48)))
+        }
+        dialog.setView(dialogContent)
+        dialog.setOnShowListener {
+            dialogContent.getChildAt(0)?.requestFocus()
+        }
+        dialog.setOnDismissListener {
+            if (page == "home" && returnFocusTag != null) {
+                pendingDockDialogFocusTag = returnFocusTag
+                if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
+            } else {
+                pendingDockDialogFocusTag = null
             }
-            .setNegativeButton("Отмена", null)
-            .show()
+        }
+        dialog.show()
     }
 
     private fun startDockReorder(app: TvApp) {
@@ -2209,6 +2318,7 @@ class MainActivity : Activity() {
             controlCenterReturnFocus = currentFocus
                 ?.takeIf { it.tag != "rftv-control-center-trigger" }
                 ?: root.findViewWithTag("rftv-control-center-trigger")
+            controlCenterReturnFocusTag = controlCenterReturnFocus?.tag as? String
             controlCenterDockPreviousVisibility = dock.visibility
         }
         // Control Center is a dedicated full-screen mode: the Home Dock must not
@@ -2666,9 +2776,18 @@ class MainActivity : Activity() {
         }
         controlCenterDockPreviousVisibility = null
         val previous = controlCenterReturnFocus
+        val previousTag = controlCenterReturnFocusTag
         controlCenterReturnFocus = null
-        if (previous != null && previous.isShown && previous.isFocusable && previous.requestFocus()) return
-        root.findViewWithTag<View>("rftv-control-center-trigger")?.requestFocus()
+        controlCenterReturnFocusTag = null
+        root.post {
+            val taggedFallback = previousTag?.let { root.findViewWithTag<View>(it) }
+            val target = previous?.takeIf {
+                it.parent != null && it.isShown && it.isFocusable
+            } ?: taggedFallback ?: root.findViewWithTag("rftv-control-center-trigger")
+            if (target?.requestFocus() != true) {
+                root.findViewWithTag<View>("rftv-control-center-trigger")?.requestFocus()
+            }
+        }
     }
 
 
@@ -6379,6 +6498,7 @@ class MainActivity : Activity() {
 
     private fun homeGlassActionButton(label: String, action: () -> Unit): TextView {
         val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
+        var confirmLongPressConsumed = false
         return TextView(this).apply {
             text = label
             textSize = sp(21f)
@@ -6392,7 +6512,38 @@ class MainActivity : Activity() {
             isClickable = true
             setPadding(0, 0, 0, 0)
             setOnClickListener { action() }
+            setOnKeyListener { view, keyCode, event ->
+                if (keyCode != KeyEvent.KEYCODE_DPAD_CENTER && keyCode != KeyEvent.KEYCODE_ENTER) {
+                    return@setOnKeyListener false
+                }
+                when (event.action) {
+                    KeyEvent.ACTION_DOWN -> {
+                        if (event.isLongPress || event.repeatCount > 0) {
+                            confirmLongPressConsumed = true
+                        } else {
+                            view.isPressed = true
+                        }
+                        true
+                    }
+                    KeyEvent.ACTION_UP -> {
+                        val shouldClick = view.isPressed && !confirmLongPressConsumed
+                        view.isPressed = false
+                        confirmLongPressConsumed = false
+                        if (shouldClick) view.performClick()
+                        true
+                    }
+                    else -> {
+                        view.isPressed = false
+                        confirmLongPressConsumed = false
+                        true
+                    }
+                }
+            }
             setOnFocusChangeListener { view, focused ->
+                if (!focused) {
+                    view.isPressed = false
+                    confirmLongPressConsumed = false
+                }
                 val state = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
                 view.background = RftvDesignSystem.homeActionSurface(
                     this@MainActivity, focused, isDarkTheme()
