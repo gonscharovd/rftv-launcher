@@ -233,6 +233,9 @@ class MainActivity : Activity() {
     private var appCatalogLoaded = false
     private var userInteractedBeforeAppCatalogLoad = false
     private val dockConfirmGesture = DockConfirmGesture()
+    private data class DockPress(val keyCode: Int, val downTime: Long, val target: View)
+    private var dockPress: DockPress? = null
+    private val dockLongPressTask = Runnable { dockPress?.let(::openDockLongPress) }
     private var pendingDockDialogFocusTag: String? = null
     internal var activeDockActionsDialog: AlertDialog? = null
         private set
@@ -495,6 +498,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        cancelDockPress()
         handler.removeCallbacks(clockTask)
         handler.removeCallbacks(carouselTask)
         handler.removeCallbacks(idleScreensaverTask)
@@ -503,6 +507,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        cancelDockPress()
         activeDockActionsDialog?.dismiss()
         activeDockActionsDialog = null
         clearSettingsViewReferences()
@@ -631,20 +636,8 @@ class MainActivity : Activity() {
         if (isDockConfirmKey && dockConfirmGesture.consume(event.keyCode, event.downTime, event.action == KeyEvent.ACTION_UP)) {
             return true
         }
-        if (event.action == KeyEvent.ACTION_DOWN && isDockConfirmKey &&
-            (event.isLongPress || event.repeatCount > 0) && page == "home" &&
-            dockReorderPackage == null && ::dockContent.isInitialized
-        ) {
-            val focused = currentFocus
-            if (focused != null && isDescendantOf(focused, dockContent) && focused.isLongClickable) {
-                // The dialog can receive the remainder of this key gesture. Record it
-                // before changing windows and clear the original tile's pressed state.
-                dockConfirmGesture.begin(event.keyCode, event.downTime)
-                focused.isPressed = false
-                if (focused.performLongClick()) return true
-                dockConfirmGesture.clear()
-            }
-        }
+        if (isDockConfirmKey && handleDockConfirm(event)) return true
+        if (!isDockConfirmKey && event.action == KeyEvent.ACTION_DOWN) cancelDockPress()
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode == KeyEvent.KEYCODE_HOME) {
                 if (dockReorderPackage != null) finishDockReorder(save = false)
@@ -734,8 +727,59 @@ class MainActivity : Activity() {
         return super.dispatchKeyEvent(event)
     }
 
+    private fun cancelDockPress() {
+        handler.removeCallbacks(dockLongPressTask)
+        dockPress?.target?.isPressed = false
+        dockPress = null
+    }
+
+    private fun dockPressTargetIsCurrent(press: DockPress): Boolean =
+        !activityDestroyed && page == "home" && dockReorderPackage == null &&
+            activeDockActionsDialog == null && hasWindowFocus() &&
+            press.target.isAttachedToWindow && press.target === currentFocus &&
+            ::dockContent.isInitialized && isDescendantOf(press.target, dockContent)
+
+    private fun openDockLongPress(press: DockPress) {
+        if (dockPress !== press) return
+        val valid = dockPressTargetIsCurrent(press)
+        cancelDockPress()
+        // Consume the remainder even if the tile was removed or focus changed.
+        dockConfirmGesture.begin(press.keyCode, press.downTime)
+        if (valid) press.target.performLongClick()
+    }
+
+    private fun handleDockConfirm(event: KeyEvent): Boolean {
+        val existing = dockPress
+        if (existing != null && existing.keyCode == event.keyCode &&
+            existing.downTime == event.downTime) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> if (event.isLongPress || event.repeatCount > 0) openDockLongPress(existing)
+                KeyEvent.ACTION_UP -> {
+                    val click = !event.isCanceled && dockPressTargetIsCurrent(existing)
+                    cancelDockPress()
+                    if (click) existing.target.performClick()
+                }
+            }
+            return true
+        }
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
+        cancelDockPress()
+        val target = currentFocus ?: return false
+        if (page != "home" || dockReorderPackage != null || activeDockActionsDialog != null ||
+            !::dockContent.isInitialized || !isDescendantOf(target, dockContent) ||
+            !target.isLongClickable || !target.isEnabled) return false
+        // Own both edges of the key: never start Android's competing View long-click timer.
+        onUserInteraction()
+        val press = DockPress(event.keyCode, event.downTime, target)
+        dockPress = press
+        target.isPressed = true
+        handler.postDelayed(dockLongPressTask, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+        return true
+    }
+
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus) cancelDockPress()
         // A fresh gesture is identified by its downTime, not window focus. Never
         // clear the consumed gesture merely because the dialog gained/lost focus.
         if (hasWindowFocus) {
@@ -764,6 +808,22 @@ class MainActivity : Activity() {
 
     private fun moveFocusWithin(container: View, direction: Int) {
         val focused = currentFocus
+        // The catalog grid has explicit non-wrapping neighbours. In particular, a
+        // self neighbour is a boundary, not a request to scroll away from focus.
+        if (page == "panel" && activePanelTitle == "Каталог приложений" && focused?.parent is GridLayout) {
+            val nextId = when (direction) {
+                View.FOCUS_LEFT -> focused.nextFocusLeftId
+                View.FOCUS_RIGHT -> focused.nextFocusRightId
+                View.FOCUS_UP -> focused.nextFocusUpId
+                View.FOCUS_DOWN -> focused.nextFocusDownId
+                else -> View.NO_ID
+            }
+            val target = if (nextId == View.NO_ID) focused else container.findViewById<View>(nextId) ?: focused
+            if (target.parent === focused.parent && target.requestFocus()) {
+                target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
+            }
+            return
+        }
         if (focused == null || !isDescendantOf(focused, container)) {
             requestFirstFocusable(container)
             return
@@ -4041,7 +4101,7 @@ class MainActivity : Activity() {
                 target?.requestFocus()
                 if (target != null) {
                     val rect = Rect(0, 0, target.width, target.height)
-                    target.requestRectangleOnScreen(rect, false)
+                    target.requestRectangleOnScreen(rect, true)
                 }
             }
         }
@@ -6060,6 +6120,7 @@ class MainActivity : Activity() {
 
         val scroll = ScrollView(this).apply {
             isFillViewport = fullScreen
+            if (isCatalog) isSmoothScrollingEnabled = false
             clipToPadding = false
             clipChildren = false
             isVerticalScrollBarEnabled = !fullScreen
