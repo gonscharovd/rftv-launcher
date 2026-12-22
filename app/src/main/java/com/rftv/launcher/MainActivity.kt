@@ -628,7 +628,7 @@ class MainActivity : Activity() {
         }
         if (event.action == KeyEvent.ACTION_DOWN && isDockConfirmKey &&
             (event.isLongPress || event.repeatCount > 0) && page == "home" &&
-            ::dockContent.isInitialized
+            dockReorderPackage == null && ::dockContent.isInitialized
         ) {
             val focused = currentFocus
             if (focused != null && isDescendantOf(focused, dockContent) && focused.isLongClickable &&
