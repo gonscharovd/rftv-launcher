@@ -16,7 +16,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -25,6 +27,20 @@ class MainActivityRemoteInputSmokeTest {
 
     private val instrumentation
         get() = InstrumentationRegistry.getInstrumentation()
+
+    @Before
+    fun adoptShellInputPermission() {
+        // Input injection is a shell-level operation on API 28. Adopt the shell
+        // identity for the duration of instrumentation instead of weakening app permissions.
+        instrumentation.uiAutomation.adoptShellPermissionIdentity(
+            android.Manifest.permission.INJECT_EVENTS
+        )
+    }
+
+    @After
+    fun dropShellInputPermission() {
+        instrumentation.uiAutomation.dropShellPermissionIdentity()
+    }
 
     @Test
     fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
@@ -274,6 +290,7 @@ class MainActivityRemoteInputSmokeTest {
 
     private fun withMainActivity(block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
+        seedLaunchableFavorites(context)
         val intent = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
@@ -286,6 +303,28 @@ class MainActivityRemoteInputSmokeTest {
             instrumentation.runOnMainSync { activity.finish() }
             instrumentation.waitForIdleSync()
         }
+    }
+
+    private fun seedLaunchableFavorites(context: android.content.Context) {
+        val packageManager = context.packageManager
+        val favorites = packageManager.getInstalledApplications(0)
+            .asSequence()
+            .map { it.packageName }
+            .filter { it != context.packageName }
+            .filter { packageName ->
+                packageManager.getLeanbackLaunchIntentForPackage(packageName) != null ||
+                    packageManager.getLaunchIntentForPackage(packageName) != null
+            }
+            .take(7)
+            .toList()
+        check(favorites.isNotEmpty()) {
+            "The API 28 TV emulator must provide at least one launchable app for Dock tests"
+        }
+        context.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString("favorite_packages_order", favorites.joinToString("|"))
+            .putBoolean("favorites_initialized", false)
+            .apply()
     }
 
     private fun waitForView(root: View, tag: String): View =
