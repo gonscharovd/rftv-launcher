@@ -183,6 +183,7 @@ class MainActivity : Activity() {
     private var homeDockBackdropView: ImageView? = null
     private var dockGlassBackdropBitmap: Bitmap? = null
     private var dockBackdropGeneration = 0
+    private var dockBackdropRequestKey: DockBackdropKey? = null
     private val networkExecutor = Executors.newSingleThreadExecutor()
     private var otaCheckFuture: Future<*>? = null
     private var otaReleaseFuture: Future<*>? = null
@@ -1664,6 +1665,11 @@ class MainActivity : Activity() {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         }
         root.addView(dock, dockParams)
+        dock.addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (view === dock && (left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom)) {
+                refreshDockGlassBackdrop()
+            }
+        }
         dock.post { refreshDockGlassBackdrop() }
         dockTooltip = TextView(this).apply {
             textSize = sp(RftvDesignSystem.Size.TOOLTIP_TEXT_SP)
@@ -2895,6 +2901,7 @@ class MainActivity : Activity() {
             dock.visibility = controlCenterDockPreviousVisibility ?: View.VISIBLE
         }
         controlCenterDockPreviousVisibility = null
+        dock.post { refreshDockGlassBackdrop() }
         val previous = controlCenterReturnFocus
         val previousTag = controlCenterReturnFocusTag
         controlCenterReturnFocus = null
@@ -6296,6 +6303,7 @@ class MainActivity : Activity() {
     }
 
     private fun invalidateDockGlassBackdrop() {
+        dockBackdropRequestKey = null
         dockBlurTasks.cancel()
         dockBackdropGeneration++
         homeDockBackdropView?.setImageDrawable(null)
@@ -6305,14 +6313,15 @@ class MainActivity : Activity() {
 
     private fun refreshDockGlassBackdrop(source: Bitmap? = currentHomeBackdropBitmap()) {
         val target = homeDockBackdropView ?: return
-        if (source == null || source.isRecycled || !::dock.isInitialized) {
-            invalidateDockGlassBackdrop()
+        if (page != "home" || activityDestroyed || !::dock.isInitialized) return
+        val current = currentHomeBackdropBitmap()
+        if (source == null || source.isRecycled || current == null) {
+            if (dockBackdropRequestKey != null || dockGlassBackdropBitmap != null) invalidateDockGlassBackdrop()
             return
         }
-        if (dock.width <= 0 || dock.height <= 0 || root.width <= 0 || root.height <= 0) {
-            dock.post { refreshDockGlassBackdrop(source) }
-            return
-        }
+        // A delayed layout callback must never crop an obsolete wallpaper.
+        if (source !== current || dock.visibility != View.VISIBLE) return
+        if (dock.width <= 0 || dock.height <= 0 || root.width <= 0 || root.height <= 0) return
         val dockLocation = IntArray(2)
         val rootLocation = IntArray(2)
         dock.getLocationOnScreen(dockLocation)
@@ -6330,6 +6339,9 @@ class MainActivity : Activity() {
         val right = ((dockLeft + dock.width - offsetX) / scale).toInt().coerceIn(left + 1, source.width)
         val bottom = ((dockTop + dock.height - offsetY) / scale).toInt().coerceIn(top + 1, source.height)
         val size = OverlaySnapshotSizing.fit(dock.width, dock.height)
+        val selection = wallpaperBitmapSelectionKey ?: return
+        val requestKey = DockBackdropKey(selection, source.generationId, left, top, right, bottom, size)
+        if (dockBackdropRequestKey == requestKey) return
         val crop = try {
             Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888).also { bitmap ->
                 Canvas(bitmap).drawBitmap(
@@ -6342,6 +6354,7 @@ class MainActivity : Activity() {
         } catch (_: Throwable) {
             return
         }
+        dockBackdropRequestKey = requestKey
         val generation = ++dockBackdropGeneration
         dockBlurTasks.submit(
             onDiscardBeforeStart = { if (!crop.isRecycled) crop.recycle() }
@@ -6362,6 +6375,8 @@ class MainActivity : Activity() {
                     dockGlassBackdropBitmap?.takeIf { it !== blurred && !it.isRecycled }?.recycle()
                     dockGlassBackdropBitmap = blurred
                     target.setImageBitmap(blurred)
+                } else {
+                    dockBackdropRequestKey = null
                 }
             }
         }
@@ -6398,12 +6413,14 @@ class MainActivity : Activity() {
         val selectionKey = activeGlassBackdropKey ?: lastAppliedWallpaperKey ?: return
         val overlayBackdrop = activeGlassBackdropView
         if (overlayBackdrop == null) return
+        // The visible drawable may deliberately still be the old photo during a load.
+        if (!OverlaySnapshotSizing.matchesSelection(selectionKey, wallpaperBitmapSelectionKey)) return
         if (glassBackdropCacheKey == selectionKey && glassBackdropBitmap?.isRecycled == false) {
             overlayBackdrop?.setImageBitmap(glassBackdropBitmap)
             return
         }
         if (glassBackdropLoadingKey == selectionKey) return
-        val source = (wallpaperView.drawable as? BitmapDrawable)?.bitmap ?: return
+        val source = currentHomeBackdropBitmap() ?: return
         if (source.isRecycled) return
         // Dock crop is rendered synchronously into its own small bitmap before its
         // blur task is queued. Never let a worker retain the wallpaper bitmap:
