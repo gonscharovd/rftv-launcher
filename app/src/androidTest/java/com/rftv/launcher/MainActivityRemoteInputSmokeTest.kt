@@ -9,6 +9,9 @@ import android.view.ViewGroup
 import java.util.concurrent.atomic.AtomicReference
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -117,10 +120,25 @@ class MainActivityRemoteInputSmokeTest {
             val firstSettingsFocus = waitUntil("Settings must establish an initial focus") {
                 focusedView(decor)?.takeIf { isDescendantOf(it, decor) && it !== settingsTile }
             }
+            val appearanceSection = waitUntil("Settings must expose the initial Appearance navigation item") {
+                findViewOnMain(decor) { view ->
+                    view.isFocusable && findView(view) {
+                        it is android.widget.TextView && it.text == "Внешний вид"
+                    } != null
+                }
+            }
+            assertSame("Settings must initially focus the Appearance section", appearanceSection, firstSettingsFocus)
+
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             val nextSettingsFocus = focusedView(decor)
-            assertNotNull("Settings must retain focus after DPAD_DOWN", nextSettingsFocus)
-            assertNotSame("DPAD_DOWN must move between Settings navigation items", firstSettingsFocus, nextSettingsFocus)
+            val applicationsSection = waitUntil("Settings must expose the Applications navigation item") {
+                findViewOnMain(decor) { view ->
+                    view.isFocusable && findView(view) {
+                        it is android.widget.TextView && it.text == "Приложения"
+                    } != null
+                }
+            }
+            assertSame("DPAD_DOWN must move focus from Appearance to Applications", applicationsSection, nextSettingsFocus)
             assertTrue("Settings focus must remain inside the Activity window", isDescendantOf(nextSettingsFocus!!, decor))
 
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -157,6 +175,30 @@ class MainActivityRemoteInputSmokeTest {
                 !activity.hasWindowFocus()
             }
 
+            val device = UiDevice.getInstance(instrumentation)
+            assertTrue(
+                "The Dock actions dialog must expose its Cancel button",
+                device.wait(Until.hasObject(By.text("Отмена")), WAIT_TIMEOUT_MS)
+            )
+            val cancelButton = device.findObject(By.text("Отмена"))
+            var attempts = 0
+            while (!cancelButton.isFocused && attempts < 5) {
+                device.pressDPadDown()
+                attempts++
+            }
+            assertTrue("DPAD navigation must reach the dialog Cancel button", cancelButton.isFocused)
+            device.pressDPadCenter()
+            waitUntilTrue("OK must dismiss the dialog and restore the original Dock focus") {
+                activity.hasWindowFocus() && focusedView(decor) === dockTile
+            }
+
+            instrumentation.runOnMainSync {
+                assertTrue("The Dock actions dialog must reopen for Back coverage", dockTile.performLongClick())
+            }
+            assertTrue(
+                "The Dock actions dialog must reopen",
+                device.wait(Until.hasObject(By.text("Отмена")), WAIT_TIMEOUT_MS)
+            )
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back must dismiss the dialog and restore the original Dock focus") {
                 activity.hasWindowFocus() && focusedView(decor) === dockTile
