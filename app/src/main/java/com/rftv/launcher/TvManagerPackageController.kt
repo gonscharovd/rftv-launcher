@@ -201,13 +201,27 @@ internal class TvManagerPackageController(
     fun preview(
         packageName: String,
         mode: PackageOperationPolicy.Mode,
-        hasActiveSnapshot: Boolean? = null,
-        storeIntegrityVerified: Boolean? = null
+        hasActiveSnapshot: Boolean? = null
+    ): Preview? = previewInternal(
+        packageName, mode, hasActiveSnapshot, store.integrityVerified()
+    )
+
+    /** Only callers that already verified the store in this same scan/operation may use this path. */
+    internal fun previewWithVerifiedStore(
+        packageName: String,
+        mode: PackageOperationPolicy.Mode,
+        hasActiveSnapshot: Boolean? = null
+    ): Preview? = previewInternal(packageName, mode, hasActiveSnapshot, storeIntegrityVerified = true)
+
+    private fun previewInternal(
+        packageName: String,
+        mode: PackageOperationPolicy.Mode,
+        hasActiveSnapshot: Boolean?,
+        storeIntegrityVerified: Boolean
     ): Preview? {
         // The shell bridge intentionally targets only Android's primary user.
         if (android.os.Process.myUid() / 100000 != 0) return null
-        val integrityOk = storeIntegrityVerified ?: store.integrityVerified()
-        if (!integrityOk) return null
+        if (!storeIntegrityVerified) return null
         if (!PACKAGE_NAME.matches(packageName) || packageName == appContext.packageName) return null
         val app = try {
             packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
@@ -350,11 +364,7 @@ internal class TvManagerPackageController(
         return profileEntries.values
             .filter { it.verifiedOptional && it.confidenceHigh && it.dependenciesVerified }
             .mapNotNull {
-                preview(
-                    it.packageId,
-                    PackageOperationPolicy.Mode.AUTOMATIC,
-                    storeIntegrityVerified = true
-                )
+                previewWithVerifiedStore(it.packageId, PackageOperationPolicy.Mode.AUTOMATIC)
             }
             .filter { it.trafficLight == PackageTrafficLightPolicy.Status.GREEN && it.decision.allowed }
     }
@@ -411,7 +421,7 @@ internal class TvManagerPackageController(
             )
         }
         if (mode == PackageOperationPolicy.Mode.MANUAL) refreshProtectionSnapshot()
-        val preview = preview(packageName, mode, storeIntegrityVerified = true)
+        val preview = previewWithVerifiedStore(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
         if (!preview.decision.allowed) return OperationResult(false, preview.decision.reason)
         if (preview.decision.requiresExplicitWarning && !warningConfirmed) {
