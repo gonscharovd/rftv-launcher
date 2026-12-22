@@ -330,7 +330,28 @@ class MainActivityRemoteInputSmokeTest {
                     }
                     return result.get()
                 }
-                waitUntilTrue("The dialog must initially focus Move") { dialogAction() == "Переместить" }
+                try {
+                    waitUntilTrue("The dialog must initially focus Move") { dialogAction() == "Переместить" }
+                } catch (failure: AssertionError) {
+                    val state = AtomicReference<String>()
+                    instrumentation.runOnMainSync {
+                        val dialog = launcher.activeDockActionsDialog
+                        state.set(
+                            "activityWindowFocus=${activity.hasWindowFocus()}, " +
+                                "activityFocus=${describeView(decor.findFocus())}, " +
+                                "dialogShowing=${dialog?.isShowing}, " +
+                                "dialogWindowFocus=${dialog?.window?.decorView?.hasWindowFocus()}, " +
+                                "dialogFocus=${describeView(dialog?.currentFocus)}, " +
+                                "dialogLabel=${(dialog?.currentFocus as? android.widget.TextView)?.text}, " +
+                                "launches=${launchMonitor.hits}"
+                        )
+                    }
+                    throw AssertionError(
+                        "Initial Dock dialog focus failed: ${state.get()}\n" +
+                            dumpWindowHierarchy(UiDevice.getInstance(instrumentation)),
+                        failure
+                    )
+                }
                 press(KeyEvent.KEYCODE_DPAD_UP)
                 assertEquals("Up boundary must keep Move focused", "Переместить", dialogAction())
                 for (label in listOf("Убрать из избранного", "Настройки приложения", "Отмена")) {
