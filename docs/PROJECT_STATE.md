@@ -1,10 +1,10 @@
 # RFTV Launcher — актуальное состояние и карта готовности
 
-**Срез:** 2026-12-22  
+**Срез:** 2026-12-23 (рабочий проход Road to 1.0)  
 **Репозиторий:** https://github.com/gonscharovd/rftv-launcher  
 **Основная ветка:** `main`  
-**Main HEAD на момент актуализации:** `4cdd5788f9877668149f8073d9c3a1fdf2c348e3`  
-**Последнее изменение main:** PR #138 — DPAD и instrumentation; повторный main CI обнаружил regression, исправление в #141. TV Profiles #135 уже интегрирован.  
+**Main HEAD на момент актуализации:** `e2add2f542a32dc290a2af9eb560b308aa40869e`  
+**Последнее изменение main:** #143 — wallpaper blur и Dock crop; #140/#141 объединены ранее. Новая версия пока не опубликована.  
 **Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — одна из тестовых сред, не универсальная основа.
 
 > Этот документ — текущая сводка. Статусы CI, PR и Releases сверяются с GitHub; наличие кода или JVM-теста не означает физическую приёмку на устройстве.
@@ -38,10 +38,13 @@
 - [PR #136](https://github.com/gonscharovd/rftv-launcher/pull/136) — merged в main (`0034e88`); исправлено повторное использование JPEG после изменения URL wallpaper source, обновлена карта готовности/архитектура/release history.
 - [PR #135](https://github.com/gonscharovd/rftv-launcher/pull/135) — merged в main (b2c7edb9); обновлён CleanYourTV catalogue: 552 профиля, 1 966 package identifiers. Main CI и Release Publisher завершились SUCCESS.
 - [PR #138](https://github.com/gonscharovd/rftv-launcher/pull/138) — merged (`4cdd5788`); повторная проверка main выявила нестабильность Dock dialog.
-- [PR #141](https://github.com/gonscharovd/rftv-launcher/pull/141) — отдельное исправление DPAD gesture ownership, dialog focus и grid boundary, последний зафиксированный head `c033c102`; полный CI обязателен.
-- [PR #140](https://github.com/gonscharovd/rftv-launcher/pull/140) — четыре раздела TV Manager, безопасные переключатели, exact confirmed batch и свежая проверка защит. Синхронизирован с #141; source checks предыдущих head успешны, API 28 не полностью пройдены.
-- [PR #142](https://github.com/gonscharovd/rftv-launcher/pull/142) — независимая проверка постоянного сертификата и метаданных по APK; CI не завершён.
-- [PR #143](https://github.com/gonscharovd/rftv-launcher/pull/143) — согласованность wallpaper blur и кэширование Dock crop; CI не завершён.
+- [PR #141](https://github.com/gonscharovd/rftv-launcher/pull/141) — merged через ancestry #140 (head c033c102).
+- [PR #140](https://github.com/gonscharovd/rftv-launcher/pull/140) — merged в 8f12022d28814bae2fb0c20e5bcfe73384555278. Четыре раздела TV Manager, безопасные переключатели, exact confirmed batch и свежая проверка защит; включает #141. PR CI 51140792059 и main CI 51144766720 успешны.
+- [PR #142](https://github.com/gonscharovd/rftv-launcher/pull/142) — открыт, head 5b703ce0d3d3afaaab021a7acc3a13e6da7daec1. Source checks прошли; CI 51144951407 упал на ENTER long-press instrumentation. Не сливать до зелёной проверки актуального head.
+- [PR #143](https://github.com/gonscharovd/rftv-launcher/pull/143) — merged в e2add2f542a32dc290a2af9eb560b308aa40869e; PR CI 51145012827 успешен, main CI 51145998216 FAILED: source и signed Release verification SUCCESS, API28 ENTER long-press dialog timeout.
+- [PR #144](https://github.com/gonscharovd/rftv-launcher/pull/144) — открыт, head 829b7ff1b6e2201cca8925a3e4d8ac066876626a, CI 51145932750 SUCCESS (source + API28, signed job skipped for PR). Требуется синхронизация с текущим main. OTA: exact size, SHA-256, tag/versionName, package, signer, minSdk, versionCode, ABI устройства; private APK storage, повторная верификация перед установкой и после возврата разрешения; отказ при отсутствии immutable pending identity, abandon failed session. Legacy pending update без identity требует новой загрузки. JVM regression tests добавлены, физическая установка не проверена.
+- [PR #145](https://github.com/gonscharovd/rftv-launcher/pull/145) — открыт, head a5dd587a9b36d32aff7ab2431f01fd71a8408987. Android 9 shell longpress создаёт synthetic sequence; DPAD_CENTER сохраняет эту проверку, ENTER проверяется через global input с удержанием до появления диалога, repeat/release, Back и точным числом коротких запусков. Это улучшение теста, не доказательство устранения production race.
+
 
 ## 2. Архитектура и объём
 
@@ -62,7 +65,7 @@
 | Control Center, Settings, overlays, dialogs | Реализовано в Views; есть отдельные navigation/focus policies | Settings navigation/focus и backdrop policy tests | Полный обход пультом и возврат фокуса не подтверждены |
 | Screensaver | Ручной Activity и optional DreamService; общий dashboard, cache, dismiss/session policy | Repository/session/dismiss/display tests | Ручной запуск, таймеры, OEM DreamService и выход пультом не подтверждены |
 | TV Manager: сведения, анализ, профили, операции | Реализованы диагностика, traffic-light policy, preview, snapshots/journal, read-back/rollback и store integrity | Policy, package identity, integrity, MAC и rollback tests | Реальные package operations не проводились |
-| Local ADB | Pure JVM/Kotlin/Java host; API 11+ wireless pairing в коде; API 24–30 legacy loopback probe зависит от OEM | LocalAdbShellBridge JVM tests | Pairing/reconnect/UID/endpoint на ТВ не подтверждены |
+| Local ADB | Pure JVM/Kotlin/Java host; Android 11/API 30+ wireless pairing в коде; API 24–30 legacy loopback probe зависит от OEM | LocalAdbShellBridge JVM tests | Pairing/reconnect/UID/endpoint на ТВ не подтверждены |
 | OTA | Stable Releases, checksum, package/version/ABI/signature checks, штатный Android installer | ReleaseVersionPolicy tests; signed artifact и publisher CI успешны | Реальная установка и сохранение настроек не подтверждены |
 
 **Физическая приёмка:** ни один текущий экран/сценарий не отмечается как пройденный на телевизоре на основании только CI. Последняя подтверждённая аппаратная матрица отсутствует.
@@ -91,7 +94,7 @@
 
 | Приоритет | Риск | Почему важно | Действие |
 |---|---|---|---|
-| P1 | DPAD instrumentation не стабилизирована | PR #138 merged, повторный main CI упал на Dock dialog | Завершить #141 и combined #140, повторить main CI; физический OEM remote behavior отдельно |
+| P1 | DPAD instrumentation нестабильна | #140/#141 и #143 прошли PR CI; #142 вновь упал на ENTER long-press | Проверить #145 (51146777065); при падении выяснить production vs test race; не отключать assertions |
 | P1 | Универсальность не проверена на разных API/OEM | Optional APIs, DreamService, NSD, system panels и package operations имеют разные OEM-поведения | Capability matrix + безопасные fallbacks; подтверждать на реальных устройствах |
 | P1 | MainActivity — 6,473 строки | Высокая связанность и стоимость регрессии | Извлекать только изолированные блоки по мере исправления конкретных дефектов |
 | P1 | Weather initial location — Chelyabinsk fallback | На другом устройстве/регионе пользователь может видеть неподходящий город при отсутствии location | Проверить UX выбора/сохранения города и fallback; не считать GPS обязательным |
@@ -108,24 +111,24 @@
 
 ### A. Завершено и подтверждено
 
-- Main HEAD: 4cdd5788f9877668149f8073d9c3a1fdf2c348e3; PR #135, #136 и #138 merged. Main DPAD acceptance не пройдена.
+- Main source HEAD: e2add2f542a32dc290a2af9eb560b308aa40869e; #140/#141, #143 merged. CI #140 и main после #140 прошли; актуальный main run 51145998216 FAILED на ENTER long-press; signed Release/source checks SUCCESS.
 - Stable Release v0.9.28, versionCode 40, package com.rftv.launcher; signed Release CI и Publisher run 51049536805 успешны. Signing key не менялся.
 - TV Profiles в main: 552 профиля и 1 966 package identifiers; importer и main CI успешны.
 - TV Manager не выполнял package mutations на реальном устройстве; destructive operations не запускались.
 
 ### B. Реализовано, но не подтверждено
 
-- DPAD: #138 прошёл 5/5 на PR, но main run 51134920649 провалился. #141 `c033c102` устраняет конкуренцию View long-click и повторов, управляет dialog confirm, сохраняет логический focus и границы grid. Повторный полный CI обязателен.
-- TV Manager #140: четыре раздела и safety policies реализованы; source tests/lint/build прошли на предыдущем head. Combined run 51139199830 прошёл Dock dialog, но потерял focus в нижней части каталога. Новое исправление #141 синхронизировано; проверка обязательна.
-- #142: independent APK certificate/metadata verification; локальные mock shell checks прошли, нужен реальный signed CI/publisher.
-- #143: wallpaper source match и Dock crop cache key; локальные pure Kotlin policy checks прошли, нужен полный CI и аппаратная визуальная проверка.
+- DPAD: остаётся intermittent ENTER dialog failure (run 51144951407). #145 проверяет timed held input; CI ещё не подтверждён.
+- #142: independent APK certificate/metadata verification, source checks успешны, instrumentation failed; синхронизировать с актуальным main после решения #145.
+- #144: integrity/permission-resume OTA fix и regression tests; CI 51145932750 SUCCESS. Проверить совместимость с merged #143/#145, синхронизировать и повторно проверить перед merge.
+- #143: исправление merged; main CI failed на ENTER long-press, визуал физически не проверен.
 - Автоматические тесты и CI не заменяют DPAD/ADB/OTA проверку на физическом Sber TV.
 
 ### C. Обнаружено и требует исправления
 
 - Home clock находится в верхней части экрана, тогда как согласованная концепция требует крупные часы по центру пейзажного фона.
 - Автоматическая смена day/night theme должна обновлять все поверхности и иконки без перезапуска Home.
-- Dock glass backdrop: исправление лишних пересчётов и stale source подготовлено в #143, но ещё не интегрировано.
+- Dock glass backdrop: #143 интегрирован, визуальная проверка day/night и смены фотографий на ТВ ещё обязательна.
 - Ошибка загрузки wallpaper блокирует повторную попытку на весь процесс; нужна ограниченная retry/backoff policy, не бесконечные запросы.
 - MainActivity остаётся крупным maintenance-риском; декомпозиция — только изолированными блоками после стабилизации.
 - Текущие C-пункты не блокируют независимую работу по TV Manager и визуальной/производительной регрессии.
@@ -153,3 +156,11 @@
 - Любая package mutation требует preview, явного подтверждения, сохранённого original state, read-back и rollback.
 - Release публиковать только после успешного CI, проверки signed APK, package/version/ABI/size/SHA-256/certificate и соответствия опубликованного asset собранному артефакту.
 - Физическую проверку на ТВ отмечать отдельно от CI и JVM tests.
+
+## 12. Следующая точка продолжения Road to 1.0
+
+1. Main run 51145998216 failed на ENTER; #144 run 51145932750 success. Проверить #145 run 51146777065 по текущему head. Не считать pending успешным. Если #145 падает — исследовать путь реального key dispatch и window focus; не ослаблять проверку.
+2. Синхронизировать #142 и #144 с актуальным main, сохранив изменения #143/#145; провести diff review и обязательный CI. Объединять только проверенные PR; после merge проверять main CI.
+3. Независимые дефекты: retry/backoff wallpaper, автоматическая смена темы, visual consistency, безопасные fallback и capability matrix. Не расширять продуктовый scope.
+4. После стабилизации подготовить согласованное обновление с увеличенным versionCode; проверить реальные signed APK bytes и опубликованный asset. Не объявлять 1.0 до аппаратной приёмки. Не менять signing key.
+5. После OTA — физический checklist DEVICE_TESTING.md, сначала TV Manager read-only; никаких package mutations без подтверждённых возможностей, зависимостей и безопасных кандидатов.
