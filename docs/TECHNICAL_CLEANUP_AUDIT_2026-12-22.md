@@ -17,7 +17,8 @@ The runtime path was unreachable from the app's own UI/code:
 2. The listener called `bindTvManagerShizukuService()` only after a permission-result callback with the matching request code.
 3. Repository-wide source inspection found no call site for `TvManagerShizukuBridge.requestPermission()` / `Shizuku.requestPermission()`.
 4. The bind method was therefore reachable only through a callback the application never initiated. There was no other caller of the bind method.
-5. The Shizuku Provider declaration and API/provider Gradle dependencies existed, but did not make this app path reachable.
+5. All 48 runtime Java/Kotlin source files and all 39 JVM test source files were scanned on the maintenance branch: no Shizuku API, bridge, service or policy references remain after removal. The remaining `ITvManagerShellService` references belong to the Local ADB Binder implementation/controller and its AIDL contract.
+6. The Shizuku Provider declaration and API/provider Gradle dependencies existed, but did not make this app path reachable.
 
 Removed:
 - `dev.rikka.shizuku:api` and `dev.rikka.shizuku:provider` dependencies;
