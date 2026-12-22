@@ -343,8 +343,10 @@ class MainActivityRemoteInputSmokeTest {
                 waitUntilTrue("OK must dismiss the dialog and restore the same attached Dock package", ::restoredDock)
 
                 assertEquals("Long DPAD_CENTER and Cancel must never launch the favorite", 0, launchMonitor.hits)
-                pressLong(KeyEvent.KEYCODE_ENTER)
-                waitUntilTrue("ENTER long-press must reopen the focused dialog") { dialogAction() == "Переместить" }
+                pressHeld(KeyEvent.KEYCODE_ENTER) {
+                    waitUntilTrue("ENTER must open the focused dialog while held") { dialogAction() == "Переместить" }
+                }
+                waitUntilTrue("ENTER repeat and release must leave the reopened dialog focused") { dialogAction() == "Переместить" }
                 press(KeyEvent.KEYCODE_BACK)
                 waitUntilTrue("Back must dismiss the dialog and restore the same attached Dock package", ::restoredDock)
                 assertEquals("Long ENTER and Back must never launch the favorite", 0, launchMonitor.hits)
@@ -589,9 +591,32 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     private fun pressLong(keyCode: Int) {
-        // Use Android's input tool to generate a real long key press from shell UID,
-        // rather than invoking View.performLongClick() and bypassing DPAD dispatch.
+        // Preserve coverage of the shell's synthetic long-press repeat sequence.
+        // Android 9 input --longpress delivers down/repeat/up without a timed hold.
         UiDevice.getInstance(instrumentation).executeShellCommand("input keyevent --longpress $keyCode")
+        instrumentation.waitForIdleSync()
+    }
+
+    // Deliver a genuine held key through the global input dispatcher. Wait for
+    // the observable dialog state, then exercise repeats and release across windows.
+    private fun pressHeld(keyCode: Int, whileHeld: () -> Unit) {
+        val automation = instrumentation.uiAutomation
+        val downTime = SystemClock.uptimeMillis()
+        fun inject(action: Int, repeat: Int = 0, flags: Int = 0): Boolean {
+            return automation.injectInputEvent(
+                KeyEvent(downTime, SystemClock.uptimeMillis(), action, keyCode, repeat,
+                    0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags,
+                    android.view.InputDevice.SOURCE_KEYBOARD), true
+            )
+        }
+        assertTrue("Held key down must reach the input dispatcher", inject(KeyEvent.ACTION_DOWN))
+        try {
+            whileHeld()
+            assertTrue("Held repeat must reach the input dispatcher",
+                inject(KeyEvent.ACTION_DOWN, 1, KeyEvent.FLAG_LONG_PRESS))
+        } finally {
+            assertTrue("Held key up must reach the input dispatcher", inject(KeyEvent.ACTION_UP))
+        }
         instrumentation.waitForIdleSync()
     }
 
