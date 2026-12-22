@@ -5515,13 +5515,13 @@ class MainActivity : Activity() {
                     textColumn.addView(detailView)
                     detailView.setTextColor(trafficColor)
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
+                    val canDisable = trafficLight != PackageTrafficLightPolicy.Status.RED &&
+                        !protected && !suspended && owned == null && preview?.decision?.allowed == true
+                    val toggleEnabled = channelReady && if (disabled) owned != null else canDisable
                     val toggle = android.widget.Switch(this).apply {
                         isFocusable = true
                         isFocusableInTouchMode = true
                         isChecked = !disabled
-                        val canDisable = trafficLight != PackageTrafficLightPolicy.Status.RED &&
-                            !protected && !suspended && owned == null && preview?.decision?.allowed == true
-                        val toggleEnabled = channelReady && if (disabled) owned != null else canDisable
                         isEnabled = toggleEnabled
                         contentDescription = when {
                             owned != null && disabled -> "Восстановить исходное состояние ${app.packageName}"
