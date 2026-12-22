@@ -184,6 +184,9 @@ class MainActivityRemoteInputSmokeTest {
                 val screensaver = instrumentation.waitForMonitorWithTimeout(monitor, WAIT_TIMEOUT_MS)
                     as? ScreensaverActivity
                 assertNotNull("Selecting Screensaver must launch ScreensaverActivity", screensaver)
+                waitUntilTrue("ScreensaverActivity must receive window focus before remote input") {
+                    screensaver!!.hasWindowFocus()
+                }
 
                 press(KeyEvent.KEYCODE_DPAD_LEFT)
                 waitUntilTrue("An ordinary remote key must dismiss the ScreensaverActivity") {
