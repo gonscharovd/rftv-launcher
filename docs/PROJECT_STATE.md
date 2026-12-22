@@ -26,13 +26,17 @@
 
 | Проверка | Run | Результат |
 |---|---:|---|
-| Main Android CI | [51001848849](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001848849) | SUCCESS — unit tests, lint, Debug и подписанный Release, wallpaper/APK checks |
-| Stable Release Publisher | [51002412209](https://github.com/gonscharovd/rftv-launcher/actions/runs/51002412209) | SUCCESS — артефакт проверен и v0.9.28 опубликован |
-| TV Profiles PR CI | [51001909572](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001909572) | ACTION_REQUIRED — jobs не стартовали; это не результат проваленной сборки |
+| Проверка | Run | Результат |
+|---|---:|---|
+| Main Android CI after PR #136 | [51004481223](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481223) | SUCCESS — unit tests, lint, Debug, signed Release build, wallpaper/APK checks |
+| Stable Release Publisher after PR #136 | [51005044888](https://github.com/gonscharovd/rftv-launcher/actions/runs/51005044888) | SUCCESS — повторная публикация пропущена: versionCode 40 уже покрыт v0.9.28 |
+| TV Profiles updater | [51004481227](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481227) | SUCCESS — importer tests и PR update step |
+| TV Profiles PR CI | [51004536894](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004536894) | ACTION_REQUIRED — jobs не стартовали; это не результат проваленной сборки |
 
 ### PR
 
-- [PR #134](https://github.com/gonscharovd/rftv-launcher/pull/134) — merged в main; Keystore HMAC для store TV Manager, ограниченная миграция legacy snapshots, проверки package identity и restore.\n- [PR #136](https://github.com/gonscharovd/rftv-launcher/pull/136) — merged в main (`0034e88`); исправлено повторное использование JPEG после изменения URL wallpaper source, обновлена карта готовности/архитектура/release history.
+- [PR #134](https://github.com/gonscharovd/rftv-launcher/pull/134) — merged в main; Keystore HMAC для store TV Manager, ограниченная миграция legacy snapshots, проверки package identity и restore.
+- [PR #136](https://github.com/gonscharovd/rftv-launcher/pull/136) — merged в main (`0034e88`); исправлено повторное использование JPEG после изменения URL wallpaper source, обновлена карта готовности/архитектура/release history.
 - [PR #135](https://github.com/gonscharovd/rftv-launcher/pull/135) — открыт; обновляет только upstream revision/import date справочного CleanYourTV каталога. Его CI run получил `action_required`, поэтому автоматические проверки PR не подтверждены. Не считать его частью main и не сливать до успешной проверки.
 - На момент среза других открытых PR API GitHub не вернул.
 
