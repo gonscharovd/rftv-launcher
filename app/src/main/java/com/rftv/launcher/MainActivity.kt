@@ -5022,7 +5022,7 @@ class MainActivity : Activity() {
                 profileRisk = matchedProfileEntry?.risk,
                 isProtected = tvManagerController.preview(
                     app.packageName, PackageOperationPolicy.Mode.MANUAL, hasActiveSnapshot = false
-                )?.isProtected == true
+                )?.isProtected != false
             )
         )
         val analysisSeverity = when (analysis.severity) {
