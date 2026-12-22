@@ -116,7 +116,7 @@ TV Manager — необязательный дополнительный сер�
 - Не отключать HOME, System UI, Settings, installer, сеть, audio/video, remote/input и OEM/SoC services.
 - Первая проверка Sber TV Manager только read-only.
 
-ADB, Shizuku, root и Device Owner имеют разные ограничения. Не обещать неподдерживаемые возможности.
+Local ADB, root и Device Owner имеют разные ограничения. Не обещать неподдерживаемые возможности.
 
 ## 10. OTA и Release
 
