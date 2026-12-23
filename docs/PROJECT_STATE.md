@@ -3,15 +3,15 @@
 **Срез:** 2026-12-23 • Road to 1.0
 **Репозиторий:** https://github.com/gonscharovd/rftv-launcher
 **Основная ветка:** `main`
-**Main HEAD перед подготовкой релиза:** `96859a15a6e8d02ffda4ac6b0276f396398aadfd` (#154).
+**Source commit опубликованного v0.9.29:** `952dbc85e8ead15085f182af6cc7b2c8e91442e9` (#147).
 **Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — физическая тестовая площадка, не архитектурная основа.
 
 > Проверять current GitHub CI/Releases перед каждой итерацией. Source, unit и emulator CI не являются доказательством приёмки на физическом ТВ.
 
 ## 1. Текущий Release и CI
 
-- Последний опубликованный stable на момент подготовки: [v0.9.28](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28), versionCode 40, package com.rftv.launcher, 12,292,610 bytes, SHA-256 `997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58`.
-- Подготовка следующей сборки: v0.9.29 / 41. Публикация через существующий Publisher только после успешного main CI и проверки подписанного APK/публикуемых bytes. Не заявлять результат до фактического подтверждения.
+- Текущий опубликованный stable: [v0.9.29](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.29), versionCode 41, package com.rftv.launcher, 12,297,334 bytes, SHA-256 `a2166cdd8b30540180ed1955b6beaf013dab5d7240b061961a3dfe1b18f2f0a1`, minSdk 24 / targetSdk 28 / compileSdk 35, без native libraries.
+- Release опубликован 23.12.2026 в 10:36 (UTC+05). [Main Android CI 51256957985](https://github.com/gonscharovd/rftv-launcher/actions/runs/51256957985) SUCCESS (source, Debug, signed Release, API28 instrumentation), [Publisher 51257623685](https://github.com/gonscharovd/rftv-launcher/actions/runs/51257623685) SUCCESS. Независимо скачаны 4 публичных assets; размер и SHA-256 APK совпали с checksum/digest, ZIP integrity OK, сертификат SHA-256 извлечён из APK Signing Block и совпал с постоянным signer; tag указывает на exact source commit. Автоматический Publisher подтвердил подпись apksigner и метаданные aapt.
 - Не менять signing key, package, существующие SharedPreferences/OTA, SDK24/28/35, ABI. Постоянный сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Физическая приёмка владельцем не выполнена.
 
@@ -25,7 +25,8 @@
 | #148 — автоматическая day/night тема | CI [51173836958](https://github.com/gonscharovd/rftv-launcher/actions/runs/51173836958) SUCCESS с новым API28 тестом; merge 56f64a8; main [51177590368](https://github.com/gonscharovd/rftv-launcher/actions/runs/51177590368) SUCCESS. Цвета/обводки и стеклянные поверхности обновляются с сохранением actual focus. |
 | #152 — TV Manager и сокращение кода | CI [51181338672](https://github.com/gonscharovd/rftv-launcher/actions/runs/51181338672) SUCCESS; merge 0c7bb6b, main [51246563815](https://github.com/gonscharovd/rftv-launcher/actions/runs/51246563815) SUCCESS. Удалено 92 неиспользуемых токена и 4 мёртвых helper, отключение в обеих очистках заблокировано без verified exact profile. |
 | #151 — wallpaper retry | CI [51247773171](https://github.com/gonscharovd/rftv-launcher/actions/runs/51247773171) SUCCESS после синхронизации, merge d313532, main [51249894493](https://github.com/gonscharovd/rftv-launcher/actions/runs/51249894493) SUCCESS. 30с/2мин/5мин, временный fallback не изменяет выбранное фото. |
-| #154 — offline screensaver wallpaper | CI [51249872262](https://github.com/gonscharovd/rftv-launcher/actions/runs/51249872262) SUCCESS; merge 96859a1. Общий local-only loader для Activity/DreamService, cache optional и fallback на встроенную выбранную фотографию; независимый API28 тест day/night при отсутствующем cache. Интеграционный CI [51252206928](https://github.com/gonscharovd/rftv-launcher/actions/runs/51252206928) необходимо проверить до интеграции версии. |
+| #154 — offline screensaver wallpaper | CI [51249872262](https://github.com/gonscharovd/rftv-launcher/actions/runs/51249872262) SUCCESS; merge 96859a1. Общий local-only loader для Activity/DreamService, cache optional и fallback на встроенную выбранную фотографию; независимый API28 тест day/night при отсутствующем cache. Интеграционный CI [51252206928](https://github.com/gonscharovd/rftv-launcher/actions/runs/51252206928) SUCCESS до интеграции версии. |
+| #147 — релиз | PR CI [51252862694](https://github.com/gonscharovd/rftv-launcher/actions/runs/51252862694) SUCCESS; merged `952dbc8`, main [51256957985](https://github.com/gonscharovd/rftv-launcher/actions/runs/51256957985) SUCCESS, Publisher [51257623685](https://github.com/gonscharovd/rftv-launcher/actions/runs/51257623685) SUCCESS. Published stable v0.9.29/41, exact bytes and signer independently verified. |
 | #153 — бот обновления справочника | Только изменение importedAt, unchanged sourceRevision и данные; bot PR CI action_required, не является блокировкой релиза текущего проверенного источника. Не назначать imported reference флагам право отключения. |
 
 ## 2. Архитектура и объём
@@ -97,5 +98,6 @@
 
 - Часы крупные сверху слева. TV Manager ровно четыре раздела: «Данные о ТВ», «Настройки менеджера», «Автоматическая очистка», «Ручная очистка». Outline-only focus: светлая тема чёрный текст/тёмно-серая обводка, тёмная белый текст/светло-серая обводка. Новые подтверждённые решения имеют приоритет.
 - Не расширять product scope, не переписывать MainActivity, не удалять историю, ветки, релизы или пользовательские данные и не менять постоянный signing key.
-- Сверить интеграционный Android CI #154, подготовить v0.9.29/41, проверить PR CI и main CI. Publisher должен сравнить фактические APK bytes/size/SHA-256/signer с артефактом, проверить package/SDK/ABI/version; подтвердить опубликованные assets и OTA.
-- После публикации актуализировать точные метаданные Release и физический чек-лист. 1.0 не утверждать до приёмки владельца на реальном ТВ. Последующий этап — только реальные UX/совместимость/ресурсные регрессии, затем финальное решение владельца.
+- Интеграционный CI #154 и release CI #147 завершены, v0.9.29/41 опубликован и верифицирован. Устройство не модифицировалось; владелец получил ссылку и чек-лист.
+- Следующая точка: физическая приёмка по DEVICE_TESTING.md на Sber/StarOS, включая OTA и сохранность настроек, пульт, визуальный язык, day/night, офлайн-заставку и четыре раздела TV Manager только read-only. 1.0 не утверждать до приёмки владельца.
+- После приёмки — исправлять только реальные UX/совместимость/ресурсные регрессии, затем финальное решение владельца.

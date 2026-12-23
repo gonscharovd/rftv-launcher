@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.9.29] — 2026-12-23 — release candidate
+## [0.9.29] — 2026-12-23 — stable Release
 
 - Dock: long-press OK/ENTER opens a modal inside the Home window; preserves DPAD focus and restores the original tile on dismissal.
 - Theme: automatic day/night updates the actual focused views, Control Center and Dock outlines without replacing focus or restarting Home.
@@ -9,7 +9,7 @@
 - TV Manager: exactly four destinations; package disable in either mode requires a verified exact firmware profile. Imported CleanYourTV observations are reference-only. Removed unused design tokens and helpers.
 - OTA: independent verification of actual APK identity and digest, recheck before installation and after unknown-source permission resume; permanent signing certificate unchanged.
 - Package: `com.rftv.launcher`, versionName `0.9.29`, versionCode `41`, minSdk 24, targetSdk 28; verification and publication via existing CI/Publisher.
-- This change prepares a release; published APK metadata and physical acceptance will be recorded only after verification.
+- Stable [Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.29) is published from `952dbc85e8ead15085f182af6cc7b2c8e91442e9` · 12,297,334 bytes · SHA-256 `a2166cdd8b30540180ed1955b6beaf013dab5d7240b061961a3dfe1b18f2f0a1` · permanent signer unchanged. [Main CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/51256957985) and [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/51257623685) succeeded; published bytes, ZIP integrity, ABI independence and embedded certificate checked independently. Physical acceptance remains pending.
 
 ## [0.9.28] — 2026-12-22 — stable Release
 
