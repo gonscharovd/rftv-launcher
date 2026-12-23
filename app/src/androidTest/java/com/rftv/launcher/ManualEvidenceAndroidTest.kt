@@ -14,11 +14,17 @@ class ManualEvidenceAndroidTest {
     @Test fun realAssetsSeparateVerifiedObservationsFromNamesAndConflicts() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val index = TvManagerReferenceIndex.profilesByPackage(profiles)
-        val device = ManualPackageEvidence.Device("Sber", "Sber", "Different", "other")
+        val device = ManualPackageEvidence.Device("unknown OEM", "SaluteTV", "SaluteTV", "m7332_eu")
         fun assess(id: String) = ManualPackageEvidence.assess(id, index[id].orEmpty(), device)
         val result = assess("ru.sberdevices.survey")
         assertTrue(result.examples, result.eligible)
         assertTrue(result.observations.size >= 2)
+        assertTrue(assess("ru.sberdevices.bugreporter").eligible)
+        assertTrue(assess("ru.sberdevices.starcleaner").eligible)
+        assertTrue(assess("ru.sberdevices.openbeta").eligible)
+        assertTrue(assess("ru.sberdevices.smarthome.promo").eligible)
+        assertTrue(profiles.first { it.id == "sber-salute-tv-pb766" }.rebootCheckedPackages
+            .none { it in setOf("ru.sberdevices.openbeta", "ru.sberdevices.smarthome.promo") })
         assertTrue(assess("ru.sberdevices.starlauncher").conflict)
         assertFalse(assess("ru.sberdevices.survey.extra").eligible)
         assertFalse(assess("ru.sberdevices.music").eligible)

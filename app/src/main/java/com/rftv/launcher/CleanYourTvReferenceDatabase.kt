@@ -83,11 +83,21 @@ internal object CleanYourTvReferenceDatabase {
                             val entries = mutableListOf<PackageReference>()
                             appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
                             // Additional lists are not the primary configuration the author tested.
-                            val checked = if (schemaVersion == 2 && ManualPackageEvidence.acceptsReport(
-                                    profile.optString("id"), profile.optString("source"),
-                                    profile.optString("evidenceType"), profile.optionalString("firmware"),
-                                    profile.optString("notes")
-                                )) entries.mapTo(mutableSetOf()) { it.packageName } else emptySet()
+                            val checked = if (schemaVersion == 2) {
+                                val id = profile.optString("id")
+                                val source = profile.optString("source")
+                                val kind = profile.optString("evidenceType")
+                                val firmware = profile.optionalString("firmware")
+                                val notes = profile.optString("notes")
+                                val primary = entries.mapTo(mutableSetOf()) { it.packageName }
+                                when {
+                                    ManualPackageEvidence.acceptsReport(id, source, kind, firmware, notes) -> primary
+                                    source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
+                                        kind == "upstream_owner_debloat_record" ->
+                                        primary.intersect(ManualPackageEvidence.reviewedReportPackages(id, firmware, notes))
+                                    else -> emptySet()
+                                }
+                            } else emptySet()
                             if (schemaVersion >= 2) {
                                 val variants = profile.optJSONArray("additionalLists")
                                 for (variantIndex in 0 until (variants?.length() ?: 0)) {

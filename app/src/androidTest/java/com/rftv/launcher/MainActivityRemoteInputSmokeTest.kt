@@ -382,27 +382,18 @@ class MainActivityRemoteInputSmokeTest {
             })
             press(KeyEvent.KEYCODE_BACK)
             waitForText("Данные по ТВ")
-            openManagerTile("Установленные пакеты")
-            waitForText("ПАКЕТЫ")
-            val inventoryInfo = waitUntil("Read-only inventory must expose package information") {
-                findViewOnMain(decor) { it.contentDescription?.startsWith("Информация о пакете") == true }
-            }
-            instrumentation.runOnMainSync {
-                val row = inventoryInfo.parent as ViewGroup
-                val state = row.getChildAt(row.indexOfChild(inventoryInfo) - 1) as android.widget.Switch
-                assertTrue(!state.isEnabled && !state.isFocusable && !state.isClickable)
-            }
-            focus(inventoryInfo)
-            press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitUntil("Inventory info must open details") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("АНАЛИЗ RFTV ·") }
-            }
-            press(KeyEvent.KEYCODE_BACK)
-            waitUntilTrue("Back must restore the same info control") {
-                focusedView(decor)?.contentDescription == inventoryInfo.contentDescription
-            }
-            press(KeyEvent.KEYCODE_BACK)
-            waitForText("Данные по ТВ")
+            assertNull(findViewOnMain(decor) { it is android.widget.EditText ||
+                (it is android.widget.TextView && it.text == "Установленные пакеты") })
+            val installedCount = waitUntil("Installed package count") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Установленных пакетов:") }
+            } as android.widget.TextView
+            val disabledCount = waitUntil("Disabled package count") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Отключённых пакетов:") }
+            } as android.widget.TextView
+            val checkedApps = activity.packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
+            assertEquals("Установленных пакетов: ${checkedApps.size}", installedCount.text)
+            assertEquals("Отключённых пакетов: ${checkedApps.count { !it.enabled }}", disabledCount.text)
+            recordBounds("Счётчики ТВ", listOf(installedCount, disabledCount))
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from device info must restore its entry tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
@@ -412,19 +403,15 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitUntil("Manager Settings must finish its integrity and profile checks") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ЛОКАЛЬНЫЙ ADB" }
-            }
-            assertNotNull(
-                "Manager Settings must expose disabled-package inventory",
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Отключённые пакеты" }
-            )
-            assertNotNull(
-                "Manager Settings must expose operation journal",
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Журнал операций" }
-            )
-            openManagerTile("ADB и разрешения")
-            waitForText("СИСТЕМНЫЙ СТАТУС ADB")
+            waitForText("Получить доступ для очистки ТВ")
+            val enable = waitForView(decor, "tv-enable-all")
+            recordBounds("Настройки менеджера", listOf(waitForView(decor, "tv-panel-heading"),
+                waitForView(decor, "tv-adb-status"), waitForView(decor, "tv-adb-connect"), enable))
+            focus(enable)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue(UiDevice.getInstance(instrumentation).wait(
+                Until.hasObject(By.text(Pattern.compile("(?s)Можно включить: 0.*Заблокировано:.*"))), 5000))
+            press(KeyEvent.KEYCODE_BACK)
             if (android.os.Build.VERSION.SDK_INT < 30) {
                 val attempts = java.util.concurrent.atomic.AtomicInteger()
                 val finish = java.util.concurrent.CountDownLatch(1)
@@ -436,7 +423,7 @@ class MainActivityRemoteInputSmokeTest {
                     }
                 }
                 val connect = waitForView(decor, "tv-adb-connect")
-                assertEquals("Получить доступ", (connect as android.widget.TextView).text.toString())
+                assertEquals("Получить доступ для очистки ТВ", (connect as android.widget.TextView).text.toString())
                 focus(connect)
                 try {
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -453,20 +440,10 @@ class MainActivityRemoteInputSmokeTest {
                         it.text.contains("прошивка запретила") }
                 }
                 assertEquals(1, attempts.get())
-                assertEquals("Настройки ТВ", connect.text.toString())
+                assertEquals("Получить доступ для очистки ТВ", connect.text.toString())
                 recordBounds("ADB error", listOf(waitForView(decor, "tv-adb-status"), connect))
                 assertSame(connect, focusedView(decor))
             }
-            press(KeyEvent.KEYCODE_BACK)
-            waitForText("ЛОКАЛЬНЫЙ ADB")
-            openManagerTile("Отключённые пакеты")
-            waitForText("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ")
-            press(KeyEvent.KEYCODE_BACK)
-            waitForText("ЛОКАЛЬНЫЙ ADB")
-            openManagerTile("Журнал операций")
-            waitForText("ИСТОРИЯ")
-            press(KeyEvent.KEYCODE_BACK)
-            waitForText("ЛОКАЛЬНЫЙ ADB")
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manager Settings must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
@@ -550,7 +527,7 @@ class MainActivityRemoteInputSmokeTest {
                 }
             }
             val redFilter = waitUntil("Red filter must remain accessible") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Недоступные" }
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Красные" }
             }
             focus(redFilter)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -840,6 +817,7 @@ class MainActivityRemoteInputSmokeTest {
                 assertEquals(preview.decision.reason, expected, launcher.inventoryStatus(app, preview))
                 assertEquals(preview.decision.reason, allowed, preview.decision.allowed)
                 val controls = AtomicReference<Triple<View, android.widget.Switch, View>?>()
+                val windowFixture = AtomicReference<android.app.Dialog>()
                 instrumentation.runOnMainSync {
                     val toggle = launcher.manualSwitch(app, "Опросы", preview, connected, false, false)
                     assertTrue(toggle.isChecked)
@@ -849,31 +827,53 @@ class MainActivityRemoteInputSmokeTest {
                     if (allowed && !automatic) {
                         val row = android.widget.LinearLayout(launcher)
                         val infoButton = launcher.manualPackageControls(row, toggle, "Опросы") {}
-                        launcher.addContentView(row, ViewGroup.LayoutParams(-2, -2))
-                        assertTrue(toggle.requestFocus())
+                        val fixture = android.app.Dialog(launcher)
+                        fixture.setContentView(row)
+                        fixture.show()
+                        windowFixture.set(fixture)
                         controls.set(Triple(row, toggle, infoButton))
                     }
                 }
                 controls.get()?.let { (row, toggle, infoButton) ->
-                    val neutral = row.background
-                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
-                    assertSame(infoButton, focusedView(launcher.window.decorView))
-                    press(KeyEvent.KEYCODE_DPAD_LEFT)
-                    assertSame(toggle, focusedView(launcher.window.decorView))
-                    assertSame(neutral, row.background)
-                    instrumentation.runOnMainSync {
-                        var requests = 0
-                        toggle.bindPackageRequest(true, true) { requests++ }
-                        toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
-                        toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
-                        assertEquals(1, requests)
-                        assertTrue(toggle.isChecked && !toggle.isEnabled)
-                        (row.parent as ViewGroup).removeView(row)
+                    val fixture = windowFixture.get()
+                    val fixtureDecor = fixture.window!!.decorView
+                    try {
+                        waitUntilTrue("Synthetic row window is ready for remote input") {
+                            fixtureDecor.hasWindowFocus() && infoButton.width > 0
+                        }
+                        focus(toggle)
+                        val neutral = row.background
+                        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        assertSame(infoButton, focusedView(fixtureDecor))
+                        press(KeyEvent.KEYCODE_DPAD_LEFT)
+                        assertSame(toggle, focusedView(fixtureDecor))
+                        assertSame(neutral, row.background)
+                        instrumentation.runOnMainSync {
+                            var requests = 0
+                            toggle.bindPackageRequest(true, true) { requests++ }
+                            toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+                            toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+                            assertEquals(1, requests)
+                            assertTrue(toggle.isChecked && !toggle.isEnabled)
+                        }
+                    } finally {
+                        instrumentation.runOnMainSync { fixture.dismiss() }
+                        waitUntilTrue("Launcher focus returns after the fixture closes") { launcher.hasWindowFocus() }
                     }
                 }
             }
             val yellow = PackageTrafficLightPolicy.Status.YELLOW
             val red = PackageTrafficLightPolicy.Status.RED
+            app.enabled = false
+            val previouslyDisabled = requireNotNull(controller.previewFromMetadata(app, info, 3,
+                PackageOperationPolicy.Mode.MANUAL, false, device, null, false) { info to owners })
+            assertTrue(previouslyDisabled.canEnablePreExisting)
+            instrumentation.runOnMainSync {
+                val toggle = launcher.manualSwitch(app, "Опросы", previouslyDisabled, true, true, false)
+                assertTrue(toggle.isEnabled)
+                assertTrue(!toggle.isChecked)
+            }
+            app.enabled = true
             checkPreview(yellow, true)
             checkPreview(yellow, false, automatic = true)
             checkPreview(PackageTrafficLightPolicy.Status.GREEN, true, automatic = true, verified = true)
@@ -908,7 +908,7 @@ class MainActivityRemoteInputSmokeTest {
                 PackageOperationPolicy.Mode.MANUAL, true, device, null, false) { info to owners })
             assertTrue(!unknown.isProtected)
             instrumentation.runOnMainSync {
-                assertTrue(launcher.manualSwitch(app, "Снимок", unknown, true, true, true).isEnabled)
+                assertTrue(!launcher.manualSwitch(app, "Снимок", unknown, true, true, true).isEnabled)
             }
             app.packageName = "com.android.captiveportallogin"
             info.packageName = app.packageName

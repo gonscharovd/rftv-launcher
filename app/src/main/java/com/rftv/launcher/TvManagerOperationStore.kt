@@ -31,7 +31,8 @@ internal class TvManagerOperationStore(context: Context) {
         val deviceFingerprint: String,
         val createdAt: Long,
         val firstInstallTime: Long = 0L,
-        val signingCertificateSha256: String = ""
+        val signingCertificateSha256: String = "",
+        val enableRollback: Boolean = false
     ) {
         fun hasPackageIdentity(): Boolean =
             firstInstallTime > 0L && SIGNATURE_DIGEST.matches(signingCertificateSha256)
@@ -63,6 +64,7 @@ internal class TvManagerOperationStore(context: Context) {
             snapshot.operationId.isBlank() ||
             snapshot.userId != 0 ||
             snapshot.originalEnabledSetting !in 0..4 ||
+            (snapshot.enableRollback && !PackageOperationPolicy.canEnableState(snapshot.originalEnabledSetting)) ||
             snapshot.provider.isBlank() ||
             snapshot.deviceFingerprint.isBlank() ||
             !snapshot.hasPackageIdentity()
@@ -74,7 +76,7 @@ internal class TvManagerOperationStore(context: Context) {
         val journal = appendJournal(
             readJournal(),
             JournalEntry(
-                snapshot.operationId, snapshot.packageName, "SNAPSHOT_SAVED",
+                snapshot.operationId, snapshot.packageName, if (snapshot.enableRollback) "ENABLE_BEFORE" else "SNAPSHOT_SAVED",
                 snapshot.originalEnabledSetting, snapshot.originalEnabledSetting,
                 snapshot.provider, snapshot.createdAt, "Исходное состояние сохранено"
             )
@@ -193,6 +195,21 @@ internal class TvManagerOperationStore(context: Context) {
                 "Некорректный snapshot пакета: " + packageName
             }
         }
+    }
+
+    @Synchronized
+    fun finishEnable(snapshot: Snapshot, enabled: Boolean): Boolean {
+        if (integrityStatus() != IntegrityStatus.VERIFIED || !snapshot.enableRollback) return false
+        val active = readSnapshots()
+        if (active.optJSONObject(snapshot.packageName)?.toSnapshot() != snapshot) return false
+        active.remove(snapshot.packageName)
+        val journal = appendJournal(readJournal(), JournalEntry(
+            snapshot.operationId, snapshot.packageName, if (enabled) "ENABLED" else "ENABLE_ROLLED_BACK",
+            snapshot.originalEnabledSetting, if (enabled) 1 else snapshot.originalEnabledSetting,
+            snapshot.provider, System.currentTimeMillis(),
+            if (enabled) "Включение подтверждено" else "Исходное отключённое состояние подтверждено"
+        ))
+        return writeAuthenticated(active, journal)
     }
 
     @Synchronized
@@ -389,6 +406,7 @@ internal class TvManagerOperationStore(context: Context) {
         put("createdAt", createdAt)
         put("firstInstallTime", firstInstallTime)
         put("signingCertificateSha256", signingCertificateSha256)
+        if (enableRollback) put("enableRollback", true)
     }
 
     private fun Snapshot.isValid(): Boolean =
@@ -396,6 +414,7 @@ internal class TvManagerOperationStore(context: Context) {
             operationId.isNotBlank() &&
             userId == 0 &&
             originalEnabledSetting in 0..4 &&
+            (!enableRollback || (PackageOperationPolicy.canEnableState(originalEnabledSetting) && !applicationEnabled && hasPackageIdentity())) &&
             provider.isNotBlank() &&
             deviceFingerprint.isNotBlank() &&
             createdAt > 0L &&
@@ -413,7 +432,8 @@ internal class TvManagerOperationStore(context: Context) {
         deviceFingerprint = optString("deviceFingerprint"),
         createdAt = optLong("createdAt", 0L),
         firstInstallTime = optLong("firstInstallTime", 0L),
-        signingCertificateSha256 = optString("signingCertificateSha256")
+        signingCertificateSha256 = optString("signingCertificateSha256"),
+        enableRollback = optBoolean("enableRollback", false)
     )
 
     private fun JournalEntry.toJson() = JSONObject().apply {

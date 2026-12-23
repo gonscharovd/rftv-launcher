@@ -2,7 +2,7 @@
 
 ## Priority and current implementation status
 
-**Stable v0.9.31/43. Candidate v0.9.32/44.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM local endpoint check. Without access all operations remain locked. Only automatic cleanup always requires the exact verified firmware profile. Initial target-device acceptance is read-only.
+**Stable v0.9.32/44. Candidate v0.9.33/45.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM local endpoint check. Without access all operations remain locked. Only automatic cleanup always requires the exact verified firmware profile. Initial target-device acceptance is read-only.
 
 - Device and package inventory through Android PackageManager.
 - Package details: requested permissions, granted/denied state, declared services/receivers/activities, category, risk, confidence and analysis limitations.
@@ -14,16 +14,16 @@
 - No package was disabled during development. Physical device testing has not yet been performed; the first target-device validation must remain read-only.
 
 - «Получить доступ» в настройках менеджера запускает локальную проверку. Отладку и сопряжение разрешает владелец штатными средствами Android. Возврат из настроек запускает повторную проверку. Без подтверждённого shell/root UID и тестовой команды доступен только просмотр. Root не требуется.
-- Ручной список показывает все доступные PackageManager пакеты, включая RFTV, в порядке зелёные → жёлтые → недоступные. Есть цветовые фильтры, поиск остаётся в «Данных о ТВ». Справа от названия видны состояние и отдельная кнопка i. Пульт пропускает заблокированный переключатель.
+- Ручной список показывает все доступные PackageManager пакеты, включая RFTV, в порядке зелёные → жёлтые → красные. Есть цветовые фильтры. Справа от названия видны состояние и отдельная кнопка i. Пульт пропускает заблокированный переключатель.
 - Предустановка и обновление системного приложения сами по себе не определяют цвет. Критические UID, общие UID, постоянные службы, защищённые роли и выявленные конфликты блокируют отключение. Если проверка недоступна, переключатель неактивен. Для жёлтого предложения нужен подтверждённый опыт других ТВ, для зелёного — точный проверенный профиль. Оба режима проверяют локальные зависимости.
-- Без подтверждений пакет остаётся в группе «Недоступные» с нейтральной меткой «Недостаточно данных». Известные защищённые компоненты отмечены красным и подписью «Защита системы». Восстановление пакета по снимку RFTV зависит от идентичности, текущего состояния и защиты, независимо от группы.
+- Без подтверждений пакет остаётся в красной группе с отдельной меткой «Недостаточно данных». Известные защищённые компоненты отмечены подписью «Защита системы». Восстановление пакета по снимку RFTV зависит от идентичности, текущего состояния и защиты, независимо от группы.
 
 ## Ручная очистка без точного профиля
 
 **Решение владельца от 23.12.2026, 13:09 (UTC+05).** Полная блокировка ручного режима без точного профиля из #152 отменена (superseded). Автоочистка по-прежнему требует точного профиля модели и сборки, явной необязательности пакета, высокой уверенности и проверенных зависимостей. Без точного профиля разрешено предложить жёлтый пакет только вручную, если подтверждён опыт отключения на сопоставимых устройствах. Нужны понятное назначение, проверка местных ограничений, доступ, исправный журнал и отдельное подтверждение с предупреждением. Неизвестные и красные остаются видимыми и заблокированными.
 
 1. Индекс сопоставляет полные package ID из PackageManager со всеми записями CleanYourTV. Дополнительные варианты списков видны в справке. Для предложения учитывается только основной debloat.txt, запись владельца с конкретными моделью и сборкой, отметкой reboot-checked и без признаков неудачи. Наличие в списке само по себе ничего не разрешает.
-2. Консервативный критерий реализации — тот же производитель или бренд и совпадающая модель либо код устройства. Для других моделей этой марки требуются две разные конфигурации. Нужен проверенный текст назначения из записи низкого риска или проверенное описание роли. Автоматические подсказки импортёра по части имени не считаются доказательством.
+2. Одна запись подходит для совпадающего производителя и модели либо кода устройства. Иначе нужны две разные конфигурации, в том числе от разных производителей. Для Sber PB766 проверены опросы, отчёты о сбоях и очистка памяти отдельно от приложений, которые прошивка включила повторно. Нужен проверенный текст назначения из записи низкого риска или проверенное описание роли. Автоматические подсказки импортёра по части имени не считаются доказательством.
 3. Для сверки использованы [описание списков](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/README.md), [at30a6](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sber-salute-tv-at30a6/debloat.txt), [t5d](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sber-salute-tv-t5d/debloat.txt), [TCL](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/tcl-43s434/debloat.txt) и [Sony](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sony-kd-43x8000g/debloat.txt). Примеры назначения — опросы, отчёты о сбоях и отзывы. Удаление подтверждений из каталога снимает предложение.
 4. Запреты платформы, критические роли и противопоказания приоритетны. Проверяются общий UID, администраторы устройства, специальные службы, провайдеры и объявленные разрешения. Ошибка проверки блокирует действие. Android не позволяет доказать отсутствие всех скрытых зависимостей. Поэтому кнопка i и подтверждение показывают примеры других прошивок и предупреждают о неопределённости.
 5. Автоматическая очистка не использует эти наблюдения. При наличии точного профиля ручной выбор не обходит его ограничения. Перед изменением проверки повторяются. Переключатель показывает последнее прочитанное состояние до подтверждения результата.
@@ -32,16 +32,16 @@
 
 Four destinations in the agreed order (#140):
 
-1. **Данные о ТВ** — model, firmware, CPU, memory, display and installed-package inventory. The read-only inventory retains its own search.
-2. **Настройки менеджера** — Local ADB connection and actual permissions, exact-profile status, operation-store integrity, restore-all, disabled-package inventory and operation journal.
+1. **Данные о ТВ** — model, firmware, CPU and ABI, memory, storage, display and read-only counts of installed and disabled packages.
+2. **Настройки менеджера** — two actions. Get cleanup access and enable all eligible disabled packages. The confirmation shows excluded counts. The journal is available from the preview.
 3. **Автоматическая очистка** — read-only preview; only exact-profile, high-confidence, dependency-verified GREEN candidates can be offered.
-4. **Ручная очистка** — the full installed-package list, sorted GREEN → YELLOW → unavailable, with filters but no name-search field. Package-specific details remain available.
+4. **Ручная очистка** — the full installed-package list, sorted GREEN → YELLOW → RED, with filters but no name-search field. Package-specific details remain available.
 
 The device page shows firmware, CPU, memory and display. «Подробности устройства» shows build identity and ABI locally.
 
 ADB diagnostics and restoration controls are moved out of the device-information page into Manager Settings. The disabled-package and journal views are reachable from that section. The previously unreachable standalone three-tile TV Manager screen and its obsolete entry methods are removed rather than maintained as duplicate navigation paths.
 
-The manual Switch policy has explicit states: an enabled package with no RFTV snapshot may be disabled only when the current decision allows it; a package disabled by RFTV may restore only its recorded snapshot; a package already disabled before RFTV remains locked; an enabled package with a still-active snapshot is restored through the explicit restore action, not by changing the Switch. Cancelling a confirmation restores both the previous checked state and the policy-derived enabled/disabled state of the Switch.
+The manual Switch policy has explicit states: an enabled package with no RFTV snapshot may be disabled only when the current decision allows it; a package disabled by RFTV may restore only its recorded snapshot; a previously disabled GREEN or YELLOW package can be enabled after local verification; an enabled package with a still-active snapshot is restored through the explicit restore action, not by changing the Switch. Cancelling a confirmation restores both the previous checked state and the policy-derived enabled/disabled state of the Switch.
 
 Package inventory scans now verify snapshot/journal integrity once per scan and reuse already-read PackageManager metadata for hard-protection checks. If a preview is unavailable, the UI reports an unverified state rather than treating missing evidence as proof that a package is critical or safe. These changes do not broaden package-operation permissions or add package deletion.
 
@@ -112,7 +112,7 @@ The local ADB implementation is provided by Kadb (Apache-2.0), a pure Kotlin/JVM
 - After the command, PackageManager state is read back. A zero exit code alone is not considered success.
 - If the result cannot be verified, RFTV attempts immediate exact-state rollback. If rollback also fails, the snapshot remains available for recovery.
 - Restore applies the captured original state (DEFAULT, ENABLED, DISABLED, DISABLED_USER or DISABLED_UNTIL_USED), never a generic ENABLED state.
-- Restore-all processes only RFTV-owned snapshots in reverse operation order. Packages disabled by the owner or another app are not changed.
+- The enable-all action previews verified RFTV-owned restorations and explicit enables of eligible previously disabled packages. Previously disabled states use a separate rollback record, and blocked packages are counted by reason.
 - The journal is app-private, bounded to the latest 500 events and records before/after state, provider, timestamp and result.
 - Stable v0.9.23 validates the snapshot store and journal before any package mutation. Malformed JSON or structurally invalid entries are integrity failures, never an empty history; disable/restore operations fail closed until the store can be read and validated.
 - If PackageManager cannot reliably enumerate HOME/Settings/IME/TV Input protection, the candidate is treated as protected. Inventory/journal failures are reported as unavailable in the UI rather than presented as an empty list.
@@ -150,9 +150,9 @@ Current main includes hard-protection checks for shared UID android.uid.system, 
 Current safety contract:
 - Platform protection is absolute and cannot be overridden by imported donor data.
 - GREEN requires an exact model/firmware profile, explicit optional-package evidence, high confidence and verified dependencies.
-- Yellow requires corroborated evidence and successful local checks. Unconfirmed packages have a neutral mark in the same unavailable group as protected packages. Only protected components get the red protection mark.
+- Yellow requires corroborated evidence and successful local checks. Unconfirmed packages have a neutral mark in the red group alongside protected packages. Only protected components get the red protection mark.
 - Snapshot and journal integrity must be verified before manual/automatic disable, single restore or restore-all. Failure blocks the operation and must be shown as an explicit error state.
-- Restore returns only to a verified RFTV-owned original snapshot; it never enables every package or adopts packages disabled before RFTV.
+- Restore uses verified RFTV-owned snapshots. Explicit enable only accepts verified GREEN or YELLOW packages in DISABLED or DISABLED_USER and never adopts them as RFTV-owned.
 - The current Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / MT9632 has no validated exact profile. Automatic GREEN candidates must remain unavailable, and first physical validation must be read-only.
 - No signed online profile database is implemented. Bundled CleanYourTV records are local reference-only observations and never grant GREEN status.
 - The bridge, pairing and package operations are source/CI tested but have not been physically validated on the target Sber TV.

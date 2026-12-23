@@ -89,6 +89,15 @@ internal object PackageOperationPolicy {
         }
     }
 
+    fun canEnableState(state: Int): Boolean =
+        state == EnabledSetting.DISABLED.value || state == EnabledSetting.DISABLED_USER.value
+
+    fun canEnablePreExisting(traffic: PackageTrafficLightPolicy.Status, state: Int, effectivelyEnabled: Boolean,
+                             suspended: Boolean, dependenciesVerified: Boolean, accessVerified: Boolean,
+                             hasPendingOperation: Boolean): Boolean =
+        traffic != PackageTrafficLightPolicy.Status.RED && canEnableState(state) && !effectivelyEnabled &&
+            !suspended && dependenciesVerified && accessVerified && !hasPendingOperation
+
     fun canRestore(
         packageName: String,
         isOwnPackage: Boolean,
@@ -146,5 +155,24 @@ internal object ManualPackageTogglePolicy {
             Action.DISABLE -> canDisable
             Action.NONE -> false
         }
+    }
+}
+
+
+/** Borrowed package state is committed only after read-back and the journal commit. */
+internal object PreExistingEnableTransaction {
+    enum class Result { ENABLED, ROLLED_BACK, RECOVERY_REQUIRED }
+
+    fun execute(original: Int, enable: () -> Boolean, read: () -> Int,
+                rollback: () -> Boolean, finish: (Boolean) -> Boolean,
+                effectivelyEnabled: () -> Boolean = { true }): Result {
+        val sent = runCatching(enable).getOrDefault(false)
+        val state = read()
+        if (sent && state == 1 && runCatching(effectivelyEnabled).getOrDefault(false) && runCatching { finish(true) }.getOrDefault(false)) return Result.ENABLED
+        // Do not overwrite a third, unexpected state chosen by the user or system.
+        val originalVerified = state == original ||
+            (state == 1 && runCatching(rollback).getOrDefault(false) && read() == original)
+        return if (originalVerified && runCatching { finish(false) }.getOrDefault(false)) Result.ROLLED_BACK
+        else Result.RECOVERY_REQUIRED
     }
 }
