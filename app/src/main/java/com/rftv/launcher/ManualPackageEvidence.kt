@@ -2,14 +2,14 @@ package com.rftv.launcher
 
 /** A report from another build is never an exact device profile or an automatic grant. */
 internal object ManualPackageEvidence {
-    data class Device(val manufacturer: String, val brand: String, val model: String, val device: String)
+    data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>)
     data class Observation(val model: String, val firmware: String)
     data class Assessment(
         val purpose: String? = null,
         val observations: List<Observation> = emptyList(),
         val conflict: Boolean = false
     ) {
-        val eligible get() = !conflict && purpose != null && observations.isNotEmpty()
+        val eligible get() = !conflict && observations.isNotEmpty()
         val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware}" }
     }
 
@@ -39,27 +39,19 @@ internal object ManualPackageEvidence {
         val reports = profiles.mapNotNull { profile ->
             profile.packages.firstOrNull { it.packageName == packageId }?.let { profile to it }
         }
-        if (reports.any { it.second.observedRisk in setOf("Критический", "Высокий") }) {
-            return Assessment(conflict = true)
-        }
-        val purpose = reports.firstOrNull {
+        // HIGH/critical ratings come from curated records. Generated labels and
+        // category guesses do not establish either a conflict or a safe purpose.
+        val conflict = reports.any { it.second.observedRisk in setOf("Критический", "Высокий") } ||
+            profiles.any { packageId in it.keepPackages }
+        val purpose = reviewedPurposes[packageId] ?: reports.firstOrNull {
             it.second.observedRisk == "Низкий" && it.second.description.isNotBlank()
-        }?.second?.description ?: reviewedPurposes[packageId] ?: return Assessment()
+        }?.second?.description
         val matching = reports.map { it.first }.filter { profile ->
-            val maker = profile.manufacturer?.trim().orEmpty()
-            maker.isNotEmpty() &&
-                !profile.model.isNullOrBlank() && !profile.firmware.isNullOrBlank() &&
-                packageId in profile.rebootCheckedPackages
-        }.distinctBy { it.id }.distinctBy { Triple(it.manufacturer?.lowercase(), it.model?.lowercase(), it.firmware) }
-        // A shared hardware identity on the same maker is relevant across builds.
-        // Otherwise require independent configurations, including across manufacturers.
-        if (matching.size < 2 && matching.none { profile ->
-                listOf(device.manufacturer, device.brand).any {
-                    !it.isBlank() && profile.manufacturer.equals(it.trim(), true)
-                } && (profile.model.equals(device.model, true) ||
-                    (!profile.device.isNullOrBlank() && profile.device.equals(device.device, true)))
-            }) return Assessment(purpose)
-        return Assessment(purpose, matching.map { Observation(it.title, it.firmware.orEmpty()) })
+            !profile.manufacturer.isNullOrBlank() && !profile.model.isNullOrBlank() &&
+                !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages &&
+                !profile.matchesDevice(device.manufacturer, device.model, device.board, device.firmware)
+        }.distinctBy { listOf(it.manufacturer, it.model, it.firmware).map { value -> value?.trim()?.lowercase() } }
+        return Assessment(purpose, matching.map { Observation(it.title, it.firmware.orEmpty()) }, conflict)
     }
 
     // Reviewed against both README and top-level debloat.txt in the pinned catalogue

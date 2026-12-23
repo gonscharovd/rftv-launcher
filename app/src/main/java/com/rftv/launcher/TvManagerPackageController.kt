@@ -71,6 +71,7 @@ internal class TvManagerPackageController(
         val decision: PackageOperationPolicy.Decision,
         val canEnablePreExisting: Boolean,
         val colorReason: String,
+        val rawPrimaryMatch: Boolean,
         val canRestoreOwned: Boolean,
         val localTrafficLight: PackageTrafficLightPolicy.Status
     )
@@ -93,7 +94,8 @@ internal class TvManagerPackageController(
         TvManagerReferenceIndex.profilesByPackage(referenceProfiles)
     }
     private val device by lazy {
-        ManualPackageEvidence.Device(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.DEVICE)
+        ManualPackageEvidence.Device(Build.MANUFACTURER, Build.MODEL, Build.BOARD,
+            listOf(Build.DISPLAY, Build.FINGERPRINT, Build.VERSION.INCREMENTAL))
     }
     private val profileEntries by lazy {
         matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
@@ -241,7 +243,7 @@ internal class TvManagerPackageController(
         val rolesKnown = roles.dynamicRolesKnown && roles.tvInputServicePackages != null
         val protectedByPlatform = isHardProtected(packageName, app, packageInfo, roles) ||
             LocalAdbShellBridge.isHardProtectedPackage(packageName)
-        val observed = !hasExactProfile && evidence.eligible && !protectedByPlatform
+        val observed = profileEntry == null && evidence.eligible && !protectedByPlatform
         val needsCheck = observed || profileEntry?.verifiedOptional == true
         var checkedMetadata: PackageInfo? = null
         val dependencyCheck = if (needsCheck && !protectedByPlatform)
@@ -379,6 +381,7 @@ internal class TvManagerPackageController(
             dependenciesVerified = checked,
             decision = decision,
             canEnablePreExisting = canEnable,
+            rawPrimaryMatch = referenceProfilesForPackage.any { packageName in it.primaryPackages },
             canRestoreOwned = canRestoreOwned,
             localTrafficLight = localTrafficLight,
             colorReason = when {

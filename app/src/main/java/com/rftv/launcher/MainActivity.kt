@@ -5317,7 +5317,9 @@ class MainActivity : Activity() {
         runOnUiThread {
             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
             showPanel("Пакет · $appLabel") { body ->
-            body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", packagePreview?.evidence?.purpose ?: analysis.purpose, ""))
+            val purpose = packagePreview?.evidence?.purpose ?: if (packagePreview?.evidence?.eligible == true)
+                "$appLabel · назначение не подтверждено" else analysis.purpose
+            body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", purpose, ""))
             val status = inventoryStatus(app, packagePreview)
             val statusLabel = PackageTrafficLightPolicy.label(status)
             body.addView(infoCard("СВЕТОФОР · $statusLabel",
@@ -5328,11 +5330,12 @@ class MainActivity : Activity() {
                 "Уверенность: $analysisConfidence · ${analysis.category}\n" + analysis.limitation
             ))
             if (packagePreview != null && packagePreview.referenceModels.isNotEmpty()) {
-                val description = packagePreview.profileNote?.takeUnless { it.isBlank() || it.startsWith("Назначение указано") }
                 body.addView(infoCard("СПРАВОЧНИК CLEANYOURTV",
                     if (packagePreview.profileMatched) "Пакет встречается и на других устройствах"
-                    else description ?: "Точная роль пакета не подтверждена",
-                    if (packagePreview.evidence.eligible) {
+                    else packagePreview.evidence.purpose ?: "Назначение не подтверждено",
+                    if (packagePreview.evidence.conflict) {
+                        "В справочнике есть предупреждение или указание оставить пакет включённым."
+                    } else if (packagePreview.evidence.eligible) {
                         "Отключали и проверяли после перезапуска:\n${packagePreview.evidence.examples}\nНа этой прошивке результат неизвестен. Связанные функции могут перестать работать."
                     } else "Упоминаний в профилях: ${packagePreview.referenceModels.size}. Одного совпадения названия недостаточно."))
             }
@@ -5692,10 +5695,11 @@ class MainActivity : Activity() {
                     PackageTrafficLightPolicy.matchesFilter(status, selectedTrafficFilter)
                 }
                 val yellowFound = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW }
+                val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
                 val yellowAvailable = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled && it.snapshot == null && it.preview?.decision?.allowed == true && channelReady && !storeBlocked }
                 val description = if (selectedTrafficFilter == "Жёлтые")
-                    "\nПодтверждения CleanYourTV: $donorMatched · жёлтые: $yellowFound · можно отключить: $yellowAvailable"
+                    "\nСовпадения в основных списках: $rawMatches · подтверждены: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
                 else ""
                 list.addView(tvNote("Пакеты · ${filtered.size} из ${rows.size}$description").apply { tag = "manual-package-count" })
                 // This action is intentionally only on the Manual/YELLOW filter.

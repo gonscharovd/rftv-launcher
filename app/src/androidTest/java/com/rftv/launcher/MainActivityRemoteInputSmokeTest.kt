@@ -884,7 +884,7 @@ class MainActivityRemoteInputSmokeTest {
                 if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = installed.signingInfo
                 else signatures = installed.signatures
             }
-            val device = ManualPackageEvidence.Device("Sber", "Sber", "Different", "other")
+            val device = ManualPackageEvidence.Device("Sber", "Different", "other", emptyList())
             var owners: Array<String>? = arrayOf(app.packageName)
             val exact = TvManagerProfiles.PackageEntry(app.packageName, "Survey", "optional", "Test",
                 verifiedOptional = true, confidenceHigh = true, dependenciesVerified = true)
@@ -1024,7 +1024,7 @@ class MainActivityRemoteInputSmokeTest {
             val launcher = activity as MainActivity
             val controller = TvManagerPackageController(activity, { null }, { -1 },
                 { PackageOperationPolicy.AccessMode.NONE })
-            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "SaluteTV", "m7332_eu")
+            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "m7332_eu", emptyList())
             val fingerprint = "MediaTek/m7332_eu/m7332_eu:9/PPR2.180905.006.A1/" +
                 "tuz_starosfw_jenkins06181502:user/release-keys"
             // Hardware and ABI were not measured in the report. No exact fingerprint exists,
@@ -1094,7 +1094,7 @@ class MainActivityRemoteInputSmokeTest {
             var access = true
             val controller = TvManagerPackageController(activity, { if (access) service else null },
                 { if (access) 2000 else -1 }, { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
-            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "SaluteTV", "m7332_eu")
+            val device = ManualPackageEvidence.Device("Fixture OEM", "Other model", "other-board", listOf("other-build"))
             val roles = TvManagerPackageController.ProtectionSnapshot(emptySet(), true, emptySet())
             val signer = activity.packageManager.getPackageInfo(activity.packageName,
                 android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
@@ -1141,6 +1141,21 @@ class MainActivityRemoteInputSmokeTest {
                     permissionInventory = { listOfNotNull(info, external) }
                 ) { info to arrayOf(info.packageName) })
             }
+            val subscriptions = manifest("subscriptions", 10065, "fixture")
+            val singleDonor = preview(subscriptions, enabled = true)
+            assertEquals(1, singleDonor.evidence.observations.size)
+            assertNull(singleDonor.evidence.purpose)
+            assertTrue(singleDonor.rawPrimaryMatch)
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW, singleDonor.trafficLight)
+            assertTrue(singleDonor.decision.allowed)
+            assertFalse(preview(subscriptions, enabled = true, mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
+            instrumentation.runOnMainSync {
+                assertTrue(launcher.manualSwitch(subscriptions.applicationInfo!!,
+                    "Подписки", singleDonor, true, false, false).isEnabled)
+            }
+            subscriptions.services = arrayOf(component(subscriptions, "com.example.ExternalService", null))
+            assertEquals(PackageTrafficLightPolicy.Status.RED, preview(subscriptions, enabled = true).trafficLight)
+
             val beta = manifest("openbeta", 10047, "1.2.2")
             val promo = manifest("smarthome.promo", 10035, "1.6.0",
                 ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)

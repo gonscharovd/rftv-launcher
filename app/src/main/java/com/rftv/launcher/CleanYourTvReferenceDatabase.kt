@@ -25,7 +25,9 @@ internal object CleanYourTvReferenceDatabase {
         val source: String,
         val packages: List<PackageReference>,
         val device: String? = null,
-        val rebootCheckedPackages: Set<String> = emptySet()
+        val rebootCheckedPackages: Set<String> = emptySet(),
+        val primaryPackages: Set<String> = emptySet(),
+        val keepPackages: Set<String> = emptySet()
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -82,6 +84,9 @@ internal object CleanYourTvReferenceDatabase {
                             val profile = profiles.optJSONObject(index) ?: continue
                             val entries = mutableListOf<PackageReference>()
                             appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
+                            val primary = entries.mapTo(mutableSetOf()) { it.packageName }
+                            val excluded = profile.packageIds("nonPositivePrimaryPackages")
+                            val keep = profile.packageIds("keepPackages")
                             // Additional lists are not the primary configuration the author tested.
                             val checked = if (schemaVersion == 2) {
                                 val id = profile.optString("id")
@@ -89,7 +94,6 @@ internal object CleanYourTvReferenceDatabase {
                                 val kind = profile.optString("evidenceType")
                                 val firmware = profile.optionalString("firmware")
                                 val notes = profile.optString("notes")
-                                val primary = entries.mapTo(mutableSetOf()) { it.packageName }
                                 when {
                                     ManualPackageEvidence.acceptsReport(id, source, kind, firmware, notes) -> primary
                                     source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
@@ -117,7 +121,9 @@ internal object CleanYourTvReferenceDatabase {
                                 source = profile.optString("source"),
                                 packages = entries.distinctBy { it.packageName },
                                 device = profile.optionalString("device"),
-                                rebootCheckedPackages = checked
+                                rebootCheckedPackages = checked - excluded - keep,
+                                primaryPackages = primary,
+                                keepPackages = keep
                             ))
                         }
                     }
@@ -186,6 +192,11 @@ internal object CleanYourTvReferenceDatabase {
                 }
             }
         }
+    }
+
+    private fun JSONObject.packageIds(key: String): Set<String> {
+        val values = optJSONArray(key) ?: return emptySet()
+        return (0 until values.length()).map { values.optString(it) }.filter(PACKAGE_NAME::matches).toSet()
     }
 
     private fun JSONObject.optionalString(key: String): String? =

@@ -56,7 +56,7 @@ internal object PackageTrafficLightPolicy {
 
         return when {
             exactProfilePackageVerified -> Status.GREEN
-            !facts.exactModelFirmwareProfileMatched && facts.corroboratedManualObservation -> Status.YELLOW
+            !facts.packageInExactProfile && facts.corroboratedManualObservation -> Status.YELLOW
             else -> Status.RED
         }
     }
