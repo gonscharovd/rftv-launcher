@@ -6,6 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RftvWeatherRepositoryTest {
+    @Test
+    fun compactWeatherPlaceDoesNotRepeatRegion() {
+        assertEquals("Челябинск", RftvWeatherRepository.shortPlace("Челябинск, Челябинская"))
+        assertEquals("Нижний Новгород", RftvWeatherRepository.shortPlace("Нижний Новгород"))
+    }
+
 
     @Test
     fun locationKeysAreStableAndCacheDoesNotLeakAcrossCities() {
