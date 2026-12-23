@@ -5427,13 +5427,16 @@ class MainActivity : Activity() {
     }
 
     private fun adbButton(managerSettings: Boolean = false) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
+        // Manager errors can grow to several lines after the focused button is pressed.
+        // Measure that message at the full panel width, independently of the action.
+        orientation = if (managerSettings) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        gravity = if (managerSettings) Gravity.START else Gravity.CENTER_VERTICAL
         addView(tvNote(adbStatus()).apply {
             tag = "tv-adb-status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(0, dp(4), dp(10), dp(6))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }, if (managerSettings) LinearLayout.LayoutParams(-1, -2)
+            else LinearLayout.LayoutParams(0, -2, 1f))
         addView(tvButton(adbLabel(managerSettings)) {
             if (!tvManagerAdbInFlight) {
                 if (adbFeedback.isNotEmpty() && tvManagerShellService == null && !settingsUnavailable) openAdbSettings()
