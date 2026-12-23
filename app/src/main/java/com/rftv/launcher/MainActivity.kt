@@ -5193,8 +5193,9 @@ class MainActivity : Activity() {
                 background = roundedGlass(RftvDesignSystem.searchFieldFill(isDarkTheme()), RftvDesignSystem.Radius.CONTROL)
             }
             body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
+            // showPanel already owns the scroll viewport. Attaching this list to
+            // an extra ScrollView and then to body crashes on the second addView.
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val scroll = ScrollView(this).apply { addView(list) }
             var rows: List<PackageRow> = emptyList()
             var loaded = false
             var scanError: String? = null
