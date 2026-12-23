@@ -19,7 +19,15 @@ internal object ManualPackageEvidence {
     private val reviewedPurposes = mapOf(
         "com.google.android.feedback" to "Отправка отзывов и отчётов о сбоях в Google.",
         "com.google.android.tv.bugreportsender" to "Отправка отчётов об ошибках Android TV.",
-        "ru.sberdevices.starcleaner" to "Экран очистки памяти Sber TV."
+        "ru.sberdevices.starcleaner" to "Экран очистки памяти Sber TV.",
+        // Reviewed against the primary at30a6/pb766 lists and their README, not
+        // importer name heuristics which mislabel music as an updater.
+        "ru.sberdevices.music" to "Музыка Звук. Отключение убирает музыкальное приложение.",
+        "ru.sberdevices.videos" to "Каталог видео Sber. Отключение убирает этот каталог.",
+        "ru.sberdevices.sberplay" to "Игровой сервис SberPlay. Игры сервиса станут недоступны.",
+        "ru.sberdevices.starbrowser" to "Браузер Salute. Веб-страницы через него перестанут открываться.",
+        "ru.sberdevices.starlivetv" to "Онлайн-каналы Sber. Отключение убирает сервис онлайн-ТВ.",
+        "com.salute.star" to "Приложение умного дома Sber. Управление устройствами через него будет недоступно."
     )
 
     fun assess(
@@ -59,7 +67,14 @@ internal object ManualPackageEvidence {
     fun reviewedReportPackages(id: String, firmware: String?, notes: String): Set<String> =
         if (id == "sber-salute-tv-pb766" && firmware == "RP1A.200720.011 (2026-06-11)" &&
             checked.containsMatchIn(notes)) {
-            setOf("ru.sberdevices.survey", "ru.sberdevices.bugreporter", "ru.sberdevices.starcleaner")
+            // The upstream README names five packages re-enabled on reboot,
+            // and four installed during the run. None is added here. Only
+            // reviewed primary entries affected by neither observation count.
+            setOf(
+                "ru.sberdevices.survey", "ru.sberdevices.bugreporter", "ru.sberdevices.starcleaner",
+                "ru.sberdevices.music", "ru.sberdevices.videos", "ru.sberdevices.starlivetv",
+                "ru.sberdevices.sberplay", "ru.sberdevices.starbrowser", "com.salute.star"
+            )
         } else emptySet()
 
     private val checked = Regex("(^|[;,.]\\s*)reboot-checked([;,.]|$)", RegexOption.IGNORE_CASE)

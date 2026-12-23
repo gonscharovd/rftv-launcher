@@ -18,6 +18,21 @@ internal object ScreensaverDisplayPolicy {
     fun windowBrightness(percent: Int): Float =
         if (percent == BRIGHTNESS_FOLLOW_TV) -1f else percent.coerceIn(0, 100) / 100f
 
+    // Sber's Android 9/10 TV firmware may ignore Window.screenBrightness.
+    // A pixel-only fallback keeps the selected low levels visually meaningful
+    // without writing the global brightness setting or pretending to verify backlight.
+    fun dimFallbackAlpha(percent: Int, manufacturer: String, brand: String, sdk: Int): Int {
+        val affectedTv = sdk <= 29 && listOf(manufacturer, brand).any {
+            it.contains("sber", ignoreCase = true) || it.contains("salute", ignoreCase = true)
+        }
+        if (!affectedTv) return 0
+        return when (percent) {
+            10 -> 153
+            50 -> 64
+            else -> 0
+        }
+    }
+
     fun brightnessLabel(percent: Int): String =
         if (percent == BRIGHTNESS_FOLLOW_TV) "Как у ТВ" else "${percent.coerceIn(0, 100)}%"
 }

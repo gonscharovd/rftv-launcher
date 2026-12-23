@@ -375,13 +375,12 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Процессор:") }
             }
             recordBounds("Данные по ТВ", listOf(deviceHeading, firmware, cpu))
-            openManagerTile("Подробности устройства")
-            waitForText("Подробности устройства")
             assertNotNull(findViewOnMain(decor) {
                 it is android.widget.TextView && it.text == "Fingerprint: ${android.os.Build.FINGERPRINT}"
             })
-            press(KeyEvent.KEYCODE_BACK)
-            waitForText("Данные по ТВ")
+            assertNull(findViewOnMain(decor) {
+                it is android.widget.TextView && it.text == "Подробности устройства"
+            })
             assertNull(findViewOnMain(decor) { it is android.widget.EditText ||
                 (it is android.widget.TextView && it.text == "Установленные пакеты") })
             val installedCount = waitUntil("Installed package count") {

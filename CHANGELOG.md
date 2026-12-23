@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.36] — candidate, versionCode 48 (not released)
+
+- Review optional Sber content apps against two primary reboot-checked CleanYourTV configurations. The pin to the reviewed upstream revision is mandatory for the package-level exception; re-enabled/session-installed and commented entries do not qualify. Local hard protection, dynamic roles and dependency checks remain authoritative.
+- Manual Yellow filter offers an explicitly selected, initially unchecked batch. Preview again, warn separately, revalidate color before each command, save snapshots, read back and reverse prior changes on failure. Automatic cleanup remains exact GREEN only.
+- Compact one-screen TV overview, all RED statuses visibly red, separate focusable switch and info control, manager journal entry and clear bundled database update explanation.
+- Try native HOME/default-app settings, otherwise explain firmware limitation and expose the existing HOME app's system settings without changing defaults.
+- Request RFTV screensaver window brightness after entry and restore the original value at exit. Sber Android 9–10 adds a visible pixel-dimming fallback at 10% and 50%; this is not measured hardware backlight control and no global setting is written.
+- Candidate only: targeted JVM policy tests passed locally (50); full Android/CI and physical acceptance remain required.
+
 ## [0.9.33] — candidate, versionCode 45
 
 - Fix the Android 9 legacy ADB public-key terminator and distinguish pending consent from shell checks.
