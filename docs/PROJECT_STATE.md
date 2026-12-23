@@ -1,57 +1,39 @@
 # RFTV Launcher — актуальное состояние и карта готовности
 
-**Срез:** 2026-12-23 (рабочий проход Road to 1.0)  
-**Репозиторий:** https://github.com/gonscharovd/rftv-launcher  
-**Основная ветка:** `main`  
-**Main HEAD на момент актуализации:** `e2add2f542a32dc290a2af9eb560b308aa40869e`  
-**Последнее изменение main:** #143 — wallpaper blur и Dock crop; #140/#141 объединены ранее. Новая версия пока не опубликована.  
-**Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — одна из тестовых сред, не универсальная основа.
+**Срез:** 2026-12-23 • Road to 1.0
+**Репозиторий:** https://github.com/gonscharovd/rftv-launcher
+**Основная ветка:** `main`
+**Main HEAD перед подготовкой релиза:** `96859a15a6e8d02ffda4ac6b0276f396398aadfd` (#154).
+**Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — физическая тестовая площадка, не архитектурная основа.
 
-> Этот документ — текущая сводка. Статусы CI, PR и Releases сверяются с GitHub; наличие кода или JVM-теста не означает физическую приёмку на устройстве.
+> Проверять current GitHub CI/Releases перед каждой итерацией. Source, unit и emulator CI не являются доказательством приёмки на физическом ТВ.
 
 ## 1. Текущий Release и CI
 
-### Stable Release
+- Последний опубликованный stable на момент подготовки: [v0.9.28](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28), versionCode 40, package com.rftv.launcher, 12,292,610 bytes, SHA-256 `997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58`.
+- Подготовка следующей сборки: v0.9.29 / 41. Публикация через существующий Publisher только после успешного main CI и проверки подписанного APK/публикуемых bytes. Не заявлять результат до фактического подтверждения.
+- Не менять signing key, package, существующие SharedPreferences/OTA, SDK24/28/35, ABI. Постоянный сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- Физическая приёмка владельцем не выполнена.
 
-- [RFTV Launcher v0.9.28](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28) — опубликован 2026-12-22; `draft=false`, `prerelease=false`.
-- Package: `com.rftv.launcher`.
-- versionName / versionCode: `0.9.28 / 40`.
-- minSdk / targetSdk / compileSdk: `24 / 28 / 35`.
-- APK: `app-release.apk`, 12,292,610 bytes.
-- SHA-256: `997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58`.
-- В Release опубликованы APK, SHA-256 checksum, APK metadata и signature report.
-- Signed Release verification прошла в CI; workflow проверяет package, SDK, ABI/native payload, подпись и checksum. Постоянный Release signing key не менялся.
+### Подтверждённые изменения
 
-### Подтверждённые workflow
-
-| Проверка | Run | Результат |
-|---|---:|---|
-| Main Android CI after PR #135 | [51049100707](https://github.com/gonscharovd/rftv-launcher/actions/runs/51049100707) | SUCCESS — unit tests, lint, Debug, signed Release verification, wallpaper/APK checks |
-| Stable Release Publisher after PR #135 | [51049536805](https://github.com/gonscharovd/rftv-launcher/actions/runs/51049536805) | SUCCESS — stable v0.9.28 / versionCode 40 проверен; постоянная подпись сохранена |
-| TV Profiles updater/importer | [51049094102](https://github.com/gonscharovd/rftv-launcher/actions/runs/51049094102) | SUCCESS — импорт 552 профилей и 1 966 package identifiers |
-| PR #138 DPAD instrumentation | [51133973441](https://github.com/gonscharovd/rftv-launcher/actions/runs/51133973441) | SUCCESS — 5/5 API 28, source checks |
-| Main CI after #138 | [51134920649](https://github.com/gonscharovd/rftv-launcher/actions/runs/51134920649) | FAILURE — Dock dialog Back; source и signed APK verification прошли |
-
-### PR
-
-- [PR #134](https://github.com/gonscharovd/rftv-launcher/pull/134) — merged в main; Keystore HMAC для store TV Manager, ограниченная миграция legacy snapshots, проверки package identity и restore.
-- [PR #136](https://github.com/gonscharovd/rftv-launcher/pull/136) — merged в main (`0034e88`); исправлено повторное использование JPEG после изменения URL wallpaper source, обновлена карта готовности/архитектура/release history.
-- [PR #135](https://github.com/gonscharovd/rftv-launcher/pull/135) — merged в main (b2c7edb9); обновлён CleanYourTV catalogue: 552 профиля, 1 966 package identifiers. Main CI и Release Publisher завершились SUCCESS.
-- [PR #138](https://github.com/gonscharovd/rftv-launcher/pull/138) — merged (`4cdd5788`); повторная проверка main выявила нестабильность Dock dialog.
-- [PR #141](https://github.com/gonscharovd/rftv-launcher/pull/141) — merged через ancestry #140 (head c033c102).
-- [PR #140](https://github.com/gonscharovd/rftv-launcher/pull/140) — merged в 8f12022d28814bae2fb0c20e5bcfe73384555278. Четыре раздела TV Manager, безопасные переключатели, exact confirmed batch и свежая проверка защит; включает #141. PR CI 51140792059 и main CI 51144766720 успешны.
-- [PR #142](https://github.com/gonscharovd/rftv-launcher/pull/142) — открыт, head 5b703ce0d3d3afaaab021a7acc3a13e6da7daec1. Source checks прошли; CI 51144951407 упал на ENTER long-press instrumentation. Не сливать до зелёной проверки актуального head.
-- [PR #143](https://github.com/gonscharovd/rftv-launcher/pull/143) — merged в e2add2f542a32dc290a2af9eb560b308aa40869e; PR CI 51145012827 успешен, main CI 51145998216 FAILED: source и signed Release verification SUCCESS, API28 ENTER long-press dialog timeout.
-- [PR #144](https://github.com/gonscharovd/rftv-launcher/pull/144) — открыт, head 829b7ff1b6e2201cca8925a3e4d8ac066876626a, CI 51145932750 SUCCESS (source + API28, signed job skipped for PR). Требуется синхронизация с текущим main. OTA: exact size, SHA-256, tag/versionName, package, signer, minSdk, versionCode, ABI устройства; private APK storage, повторная верификация перед установкой и после возврата разрешения; отказ при отсутствии immutable pending identity, abandon failed session. Legacy pending update без identity требует новой загрузки. JVM regression tests добавлены, физическая установка не проверена.
-- [PR #145](https://github.com/gonscharovd/rftv-launcher/pull/145) — открыт, head a5dd587a9b36d32aff7ab2431f01fd71a8408987. Android 9 shell longpress создаёт synthetic sequence; DPAD_CENTER сохраняет эту проверку, ENTER проверяется через global input с удержанием до появления диалога, repeat/release, Back и точным числом коротких запусков. Это улучшение теста, не доказательство устранения production race.
-
+| Область | Проверки |
+|---|---|
+| #134–#146 | История v0.9.28: HMAC snapshot/journal, safety policy и APK integrity. #140 — 4 раздела TV Manager; #142/#144 — проверка metadata и неизменной identity перед install/permission resume; #143 — blur/crop; #145/#146 — input regression tests. Все объединены. |
+| #149 — Dock | PR CI [51168972427](https://github.com/gonscharovd/rftv-launcher/actions/runs/51168972427) SUCCESS, merge 722b84e; main CI [51171174308](https://github.com/gonscharovd/rftv-launcher/actions/runs/51171174308) SUCCESS. Модальное меню в окне Home вместо гонки window focus, явный DPAD и восстановление фокуса. |
+| #150 — заставка | CI [51165629628](https://github.com/gonscharovd/rftv-launcher/actions/runs/51165629628) SUCCESS, merge c02a588; main [51172558568](https://github.com/gonscharovd/rftv-launcher/actions/runs/51172558568) SUCCESS. Local wallpaper независимо от online dashboard; generation guards и защита rejected manual session. |
+| #148 — автоматическая day/night тема | CI [51173836958](https://github.com/gonscharovd/rftv-launcher/actions/runs/51173836958) SUCCESS с новым API28 тестом; merge 56f64a8; main [51177590368](https://github.com/gonscharovd/rftv-launcher/actions/runs/51177590368) SUCCESS. Цвета/обводки и стеклянные поверхности обновляются с сохранением actual focus. |
+| #152 — TV Manager и сокращение кода | CI [51181338672](https://github.com/gonscharovd/rftv-launcher/actions/runs/51181338672) SUCCESS; merge 0c7bb6b, main [51246563815](https://github.com/gonscharovd/rftv-launcher/actions/runs/51246563815) SUCCESS. Удалено 92 неиспользуемых токена и 4 мёртвых helper, отключение в обеих очистках заблокировано без verified exact profile. |
+| #151 — wallpaper retry | CI [51247773171](https://github.com/gonscharovd/rftv-launcher/actions/runs/51247773171) SUCCESS после синхронизации, merge d313532, main [51249894493](https://github.com/gonscharovd/rftv-launcher/actions/runs/51249894493) SUCCESS. 30с/2мин/5мин, временный fallback не изменяет выбранное фото. |
+| #154 — offline screensaver wallpaper | CI [51249872262](https://github.com/gonscharovd/rftv-launcher/actions/runs/51249872262) SUCCESS; merge 96859a1. Общий local-only loader для Activity/DreamService, cache optional и fallback на встроенную выбранную фотографию; независимый API28 тест day/night при отсутствующем cache. Интеграционный CI [51252206928](https://github.com/gonscharovd/rftv-launcher/actions/runs/51252206928) необходимо проверить до интеграции версии. |
+| #153 — бот обновления справочника | Только изменение importedAt, unchanged sourceRevision и данные; bot PR CI action_required, не является блокировкой релиза текущего проверенного источника. Не назначать imported reference флагам право отключения. |
 
 ## 2. Архитектура и объём
 
 - Один Android application module `:app`, Kotlin + Android Views; Compose не используется.
 - Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, JDK 17; package/namespace `com.rftv.launcher`.
-- 51 production-файл в `app/src/main/java`, 41 JVM test-файл в `app/src/test`.
-- `MainActivity.kt` — 6,473 строки / около 339 KB; объединяет HOME, Dock, каталог, overlays, Control Center, Settings и часть lifecycle/OTA wiring. Это заметный maintenance-риск, но не основание для переписывания без конкретной причины.
+- 53 production-файла в `app/src/main/java`, 43 JVM test-файла в `app/src/test`.
+- `MainActivity.kt` — 6,810 строк / около 370 KB; объединяет HOME, Dock, каталог, overlays, Control Center, Settings и часть lifecycle/OTA wiring. Это заметный maintenance-риск, но не основание для переписывания без конкретной причины.
 - Политики и сервисы вынесены в отдельные классы: каталог, фокус Settings, wallpaper carousel, backdrop task ownership/cancellation, weather, screensaver, OTA versioning, TV Manager analysis/operation/store.
 - Основные входы приложения — HOME и LEANBACK_LAUNCHER; touchscreen и Leanback feature объявлены optional.
 
@@ -60,13 +42,13 @@
 | Область | Реализация | Автоматическая проверка | Физическая проверка |
 |---|---|---|---|
 | HOME: часы, дата, погода, фотофон | Реализовано; weather repository с кэшем и fallback | Weather repository/policy tests; сборка и проверка 20 изображений | Не подтверждена |
-| День/ночь, ручной выбор и карусель обоев | 20 фотографий, 10 day + 10 night; локальные assets и runtime cache | Carousel/URL tests; CI проверяет 20 JPEG в APK | Не подтверждена |
-| Dock, каталог, избранное, скрытые приложения, запуск | Реализовано | Loader/policy/return tests | DPAD, запуск и возврат не подтверждены |
-| Control Center, Settings, overlays, dialogs | Реализовано в Views; есть отдельные navigation/focus policies | Settings navigation/focus и backdrop policy tests | Полный обход пультом и возврат фокуса не подтверждены |
-| Screensaver | Ручной Activity и optional DreamService; общий dashboard, cache, dismiss/session policy | Repository/session/dismiss/display tests | Ручной запуск, таймеры, OEM DreamService и выход пультом не подтверждены |
-| TV Manager: сведения, анализ, профили, операции | Реализованы диагностика, traffic-light policy, preview, snapshots/journal, read-back/rollback и store integrity | Policy, package identity, integrity, MAC и rollback tests | Реальные package operations не проводились |
+| День/ночь, ручной выбор и карусель обоев | 20 фотографий, 10 day + 10 night; локальные assets и runtime cache | Carousel/URL/retry tests; CI проверяет 20 JPEG в APK; bounded retry и выбор без перезаписи | Не подтверждена |
+| Dock, каталог, избранное, скрытые приложения, запуск | Реализовано | Loader/policy/return tests; API28 DPAD/OK/Enter smoke | DPAD, запуск и возврат не подтверждены |
+| Control Center, Settings, overlays, dialogs | Реализовано в Views; есть отдельные navigation/focus policies | Settings navigation/focus и backdrop policy tests; автоматическая смена темы с сохранением фокуса | Полный обход пультом и возврат фокуса не подтверждены |
+| Screensaver | Ручной Activity и optional DreamService; общий dashboard, local-only bundled wallpaper fallback, dismiss/session policy | Repository/session/dismiss/display tests; API28 offline assets / rejected session | Ручной запуск, таймеры, OEM DreamService и выход пультом не подтверждены |
+| TV Manager: сведения, анализ, профили, операции | Реализованы диагностика, traffic-light policy, preview, snapshots/journal, read-back/rollback и store integrity | Policy, package identity, integrity, MAC и rollback tests; exact firmware required for both cleanup modes | Реальные package operations не проводились |
 | Local ADB | Pure JVM/Kotlin/Java host; Android 11/API 30+ wireless pairing в коде; API 24–30 legacy loopback probe зависит от OEM | LocalAdbShellBridge JVM tests | Pairing/reconnect/UID/endpoint на ТВ не подтверждены |
-| OTA | Stable Releases, checksum, package/version/ABI/signature checks, штатный Android installer | ReleaseVersionPolicy tests; signed artifact и publisher CI успешны | Реальная установка и сохранение настроек не подтверждены |
+| OTA | Stable Releases, checksum, package/version/ABI/signature checks, штатный Android installer | ReleaseVersionPolicy/OtaArtifactIdentity tests; signed artifact и publisher CI проверяют фактические bytes, package, signer и version | Реальная установка и сохранение настроек не подтверждены |
 
 **Физическая приёмка:** ни один текущий экран/сценарий не отмечается как пройденный на телевизоре на основании только CI. Последняя подтверждённая аппаратная матрица отсутствует.
 
@@ -90,54 +72,16 @@
 - Wallpaper: изображения упаковываются в APK на этапе сборки; runtime не обязан обращаться к Unsplash для первого отображения.
 - Риск: сборка обоев зависит от внешней сети/Unsplash; CI может быть заблокирован сетевой недоступностью источника. URL и контент не закреплены криптографическими digest в каталоге.
 
-## 6. Найденные риски и приоритеты
 
-| Приоритет | Риск | Почему важно | Действие |
-|---|---|---|---|
-| P1 | DPAD instrumentation нестабильна | #140/#141 и #143 прошли PR CI; #142 вновь упал на ENTER long-press | Проверить #145 (51146777065); при падении выяснить production vs test race; не отключать assertions |
-| P1 | Универсальность не проверена на разных API/OEM | Optional APIs, DreamService, NSD, system panels и package operations имеют разные OEM-поведения | Capability matrix + безопасные fallbacks; подтверждать на реальных устройствах |
-| P1 | MainActivity — 6,473 строки | Высокая связанность и стоимость регрессии | Извлекать только изолированные блоки по мере исправления конкретных дефектов |
-| P1 | Weather initial location — Chelyabinsk fallback | На другом устройстве/регионе пользователь может видеть неподходящий город при отсутствии location | Проверить UX выбора/сохранения города и fallback; не считать GPS обязательным |
-| P2 | Local ADB transport зависит от firmware | API 24+ не гарантирует локальный adbd или wireless debugging | Сначала read-only проверка UID/inventory; не выполнять package mutations без device-specific подтверждения |
-| P2 | DreamService и system controls OEM-dependent | Код/manifest не гарантируют доступность настроек/системных экранов | Capability checks и понятные unsupported states |
-| P2 | Wallpaper build source mutable/network-dependent | Внешний источник может поменять/удалить изображение или быть недоступен | Проверять URL/source state и целостность; позже закрепить content digests |
-| P2 | QUERY_ALL_PACKAGES и REQUEST_INSTALL_PACKAGES | Возможны ограничения отдельных OEM/дистрибуционных каналов | Сохранять обоснование и тестировать фактические permissions/install flow |
 
-## 7. Завершённое исправление build pipeline
+## 6. Остаточные риски и аппаратная приёмка
 
-В ходе инвентаризации найден воспроизводимый дефект build pipeline: при изменении URL фотографии Gradle запускал `packageWallpapers`, но задача пропускала скачивание, если в build directory уже лежал JPEG больше 10 KB. APK мог получить старое изображение под новым URL. Исправление добавляет source URL marker вне Android assets и повторно скачивает изображение при изменении источника. Изменение merged в PR #136; PR CI [51003925247](https://github.com/gonscharovd/rftv-launcher/actions/runs/51003925247) и main CI [51004481223](https://github.com/gonscharovd/rftv-launcher/actions/runs/51004481223) завершились SUCCESS.
-
-## 9. Рабочая карта A/B/C/D
-
-### A. Завершено и подтверждено
-
-- Main source HEAD: e2add2f542a32dc290a2af9eb560b308aa40869e; #140/#141, #143 merged. CI #140 и main после #140 прошли; актуальный main run 51145998216 FAILED на ENTER long-press; signed Release/source checks SUCCESS.
-- Stable Release v0.9.28, versionCode 40, package com.rftv.launcher; signed Release CI и Publisher run 51049536805 успешны. Signing key не менялся.
-- TV Profiles в main: 552 профиля и 1 966 package identifiers; importer и main CI успешны.
-- TV Manager не выполнял package mutations на реальном устройстве; destructive operations не запускались.
-
-### B. Реализовано, но не подтверждено
-
-- DPAD: остаётся intermittent ENTER dialog failure (run 51144951407). #145 проверяет timed held input; CI ещё не подтверждён.
-- #142: independent APK certificate/metadata verification, source checks успешны, instrumentation failed; синхронизировать с актуальным main после решения #145.
-- #144: integrity/permission-resume OTA fix и regression tests; CI 51145932750 SUCCESS. Проверить совместимость с merged #143/#145, синхронизировать и повторно проверить перед merge.
-- #143: исправление merged; main CI failed на ENTER long-press, визуал физически не проверен.
-- Автоматические тесты и CI не заменяют DPAD/ADB/OTA проверку на физическом Sber TV.
-
-### C. Обнаружено и требует исправления
-
-- Home clock находится в верхней части экрана, тогда как согласованная концепция требует крупные часы по центру пейзажного фона.
-- Автоматическая смена day/night theme должна обновлять все поверхности и иконки без перезапуска Home.
-- Dock glass backdrop: #143 интегрирован, визуальная проверка day/night и смены фотографий на ТВ ещё обязательна.
-- Ошибка загрузки wallpaper блокирует повторную попытку на весь процесс; нужна ограниченная retry/backoff policy, не бесконечные запросы.
-- MainActivity остаётся крупным maintenance-риском; декомпозиция — только изолированными блоками после стабилизации.
-- Текущие C-пункты не блокируют независимую работу по TV Manager и визуальной/производительной регрессии.
-
-### D. Внешние блокировки
-
-- Физическая приёмка на Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / ARMv7 / MT9632: окно/фокус, реальный пульт, OEM ADB endpoint, пакетный inventory, screensaver, OTA и сохранность настроек.
-- На целевом ТВ нет подтверждённого точного firmware/profile match. Автоматическое отключение пакетов остаётся заблокированным; первое аппаратное тестирование только read-only.
-- Локальная среда ассистента не содержит Android SDK/Gradle; сборка и реальные API 28 проверки выполняются через GitHub Actions. KVM preflight в проверенных прогонах прошёл; строки `echo ::error` в распечатанном скрипте не являются доказательством отказа KVM.
+- Физическая DPAD/OK/Enter/Back навигация, читаемость экранов, текущий фокус, переключение day/night, 20 фото, offline и повторные заставки, таймер 0/5/15/30/60, weather/cache, OTA и сохранение настроек — только по `DEVICE_TESTING.md`.
+- Universal OEM: API 24+, Android TV/Google TV; отсутствие точного профиля Sber/StarOS 1.103.91 и рабочего ADB → read-only диагностика. На реальном устройстве никаких package mutations до отдельного согласованного теста. Проверить Local ADB capability/UID без попыток отключения.
+- MainActivity остаётся крупным maintenance-риском, дальнейшая декомпозиция только конкретных изолированных блоков после стабилизации, без полной переписи.
+- Действующие manifest permissions проверены по call-sites: Wi-Fi/multicast нужны для Local ADB discovery, coarse/fine — явной геолокации weather, QUERY_ALL_PACKAGES — launcher inventory, REQUEST_INSTALL_PACKAGES — OTA. Не удалять без доказательства.
+- Обои валидируются/пакуются на сборке; runtime first display и screensaver не требуют сети. Mutable build source и воспроизводимость по digest — отдельная задача после стабильной приёмки; источник/лицензия сохранены.
+- CleanYourTV справочник — 552 профиля и 1 966 package identifiers, только reference. Никакой GREEN без точного верифицированного RFTV profile и независимой проверки.
 
 ## 10. История остановок и фактические причины
 
@@ -145,22 +89,13 @@
 - **PR #138 / Dock focus:** run 51052835531 показал, что тест ожидал неправильный элемент (последний favourite вместо первого). Исправлено ожидание по реально построенному Dock; асинхронный initial focus ограничен отсутствием пользовательского взаимодействия.
 - **PR #138 / Dialog:** run 51053970565 выявил недоступность Cancel кнопки через DPAD; run 51055140391 — потерю фокуса после Back. Стандартный список AlertDialog заменяется вертикальным набором явно focusable действий; возврат фокуса привязан к исходному Dock tile и восстановлению window focus.
 - **PR #138 / Control Center:** run 51055140391 выявил возврат фокуса в root вместо исходного trigger. Исправлено отложенное восстановление после удаления overlay. Повторные «overlay missing» в runs 51056362683, 51058076714 и 51060695094 были race в instrumentation: тест программно ставил фокус до окончания async app catalog load, после чего законный initial-focus callback перемещал его в Dock. Тесты теперь ждут реального заполнения Dock перед программным фокусом; ожидание не ослабляет production focus policy.
-- **Повторные остановки после отчётов:** технические действия оставались доступными, но сессии завершались на промежуточном статусе/ожидании CI. Текущая процедура требует параллельно выполнять независимую работу, возвращаться к CI по завершении и не считать отчёт, PR или компиляцию конечным результатом.
+- **Повторные остановки после отчётов:** технические действия оставались доступными, но сессии завершались на промежуточном статусе/ожидании CI. Исправлено #149: доказанная гонка фокуса двух окон устранена переносом модального меню в окно Home; последующие интеграционные CI подтверждены. PR или компиляция не считаются конечным результатом.
 
-## 11. Ограничения и правила следующих итераций
 
-- Не добавлять новые пользовательские функции до закрытия P1 по стабильности и совместимости.
-- Не менять дизайн/SharedPreferences keys/minSdk/targetSdk без конкретного дефекта и проверки миграций.
-- Не переписывать MainActivity целиком.
-- TV Manager не удаляет пакеты и не отключает автоматически неизвестные/критические/низкоуверенные компоненты; профиль донора — только reference data.
-- Любая package mutation требует preview, явного подтверждения, сохранённого original state, read-back и rollback.
-- Release публиковать только после успешного CI, проверки signed APK, package/version/ABI/size/SHA-256/certificate и соответствия опубликованного asset собранному артефакту.
-- Физическую проверку на ТВ отмечать отдельно от CI и JVM tests.
 
-## 12. Следующая точка продолжения Road to 1.0
+## 11. Решения владельца и release gate
 
-1. Main run 51145998216 failed на ENTER; #144 run 51145932750 success. Проверить #145 run 51146777065 по текущему head. Не считать pending успешным. Если #145 падает — исследовать путь реального key dispatch и window focus; не ослаблять проверку.
-2. Синхронизировать #142 и #144 с актуальным main, сохранив изменения #143/#145; провести diff review и обязательный CI. Объединять только проверенные PR; после merge проверять main CI.
-3. Независимые дефекты: retry/backoff wallpaper, автоматическая смена темы, visual consistency, безопасные fallback и capability matrix. Не расширять продуктовый scope.
-4. После стабилизации подготовить согласованное обновление с увеличенным versionCode; проверить реальные signed APK bytes и опубликованный asset. Не объявлять 1.0 до аппаратной приёмки. Не менять signing key.
-5. После OTA — физический checklist DEVICE_TESTING.md, сначала TV Manager read-only; никаких package mutations без подтверждённых возможностей, зависимостей и безопасных кандидатов.
+- Часы крупные сверху слева. TV Manager ровно четыре раздела: «Данные о ТВ», «Настройки менеджера», «Автоматическая очистка», «Ручная очистка». Outline-only focus: светлая тема чёрный текст/тёмно-серая обводка, тёмная белый текст/светло-серая обводка. Новые подтверждённые решения имеют приоритет.
+- Не расширять product scope, не переписывать MainActivity, не удалять историю, ветки, релизы или пользовательские данные и не менять постоянный signing key.
+- Сверить интеграционный Android CI #154, подготовить v0.9.29/41, проверить PR CI и main CI. Publisher должен сравнить фактические APK bytes/size/SHA-256/signer с артефактом, проверить package/SDK/ABI/version; подтвердить опубликованные assets и OTA.
+- После публикации актуализировать точные метаданные Release и физический чек-лист. 1.0 не утверждать до приёмки владельца на реальном ТВ. Последующий этап — только реальные UX/совместимость/ресурсные регрессии, затем финальное решение владельца.
