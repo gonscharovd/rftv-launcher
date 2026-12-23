@@ -2,11 +2,7 @@
 
 ## Priority and current implementation status
 
-**Current stable implementation: v0.9.28 (versionCode 40).** The three-state traffic-light policy, bundled CleanYourTV reference asset, three-mode TV Manager entry screen and separated view of RFTV-owned versus previously disabled packages are merged into main and included in the stable Release. Package operations remain fail-closed and use the built-in local ADB bridge; Android 11+ uses Wireless debugging pairing, Android 7–10 probes loopback TCP 5555. If the OEM firmware does not expose a usable ADB endpoint, analysis and the traffic light remain available in read-only mode.
-
-
-
-The initial PackageManager inventory and Shizuku-based operation foundation shipped in **RFTV Launcher v0.9.0** (versionCode 12). The embedded Local ADB bridge, traffic-light policy and current three-section UI were integrated later (v0.9.24–v0.9.28). The local ADB bridge and package-operation flow have not yet been validated on the target Sber TV; initial acceptance is read-only.
+**Current source prepares v0.9.29 (versionCode 41); stable v0.9.28 remains the previous published baseline until the Publisher verifies the new release.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM loopback probe. If the endpoint or exact verified firmware profile is unavailable, both cleanup modes remain analysis-only. Initial target-device acceptance is read-only.
 
 - Device and package inventory through Android PackageManager.
 - Package details: requested permissions, granted/denied state, declared services/receivers/activities, category, risk, confidence and analysis limitations.
@@ -17,25 +13,9 @@ The initial PackageManager inventory and Shizuku-based operation foundation ship
 - Automatic batch orchestration with fail-fast behavior and reverse-order rollback. It remains unavailable until an exact tested profile explicitly marks optional packages, high confidence and verified dependencies.
 - No package was disabled during development. Physical device testing has not yet been performed; the first target-device validation must remain read-only.
 
-## Stable v0.9.28 interface structure and acceptance rules
+## Current interface structure and acceptance rules
 
-The v0.9.27 TV Manager entry surface contains exactly three user-facing sections:
-
-1. **Automatic cleanup** — performs a read-only candidate scan and displays only GREEN candidates that pass exact model/firmware matching, high-confidence analysis, dependency verification and protected-package checks. Entering the screen never disables packages.
-2. **Manual cleanup** — searchable package inventory with app icon, package name, traffic-light indicator and enabled/disabled status. Rows are sorted GREEN, then YELLOW, then RED. GREEN means verified for the exact device/firmware; YELLOW means reference observations exist on other configurations or no exact confirmation exists; RED means system/protected and cannot be disabled.
-3. **TV data** — model/Android/firmware/hardware information, local ADB connection status and connection action, package inventory/diagnostics, and a bulk restoration action.
-
-Bulk restoration is intentionally limited to packages with intact, verified RFTV-owned before-change snapshots and requires a working shell provider. It restores the recorded original state, not an unconditional enabled state. Packages disabled by the owner or firmware before RFTV are excluded. If the journal is damaged or shell access is unavailable, restoration is blocked and the UI reports why.
-
-On the confirmed Sber SDX-50U4123B / StarOS 1.103.91 target, no exact imported profile match exists. Therefore, an empty GREEN automatic-cleanup result is expected and correct until the exact firmware and inventory are independently reviewed. YELLOW is not a claim that a package is safe on this target.
-
-Secondary panels rely on the physical Back key; redundant visible Back/Close buttons have been removed. First physical acceptance must remain read-only.
-
-In v0.9.27, Manual cleanup is presented as a full-screen panel without a duplicate top header. The package inventory is part of the panel's single vertical ScrollView (no nested fixed-height package scroller), and both the package row and Switch expose a visible focus treatment. TV data also uses the full-screen panel geometry to avoid crowding long device-information content. These changes passed CI; physical Sber layout/DPAD acceptance remains pending.
-
-## Pending TV Manager work on the current feature branch
-
-The branch `feature/tv-manager-ux-safety-2026-12-22` is based on the DPAD stabilization branch and is not yet merged or released. It restructures the Settings → TV Manager area into four destinations, in this order:
+Four destinations in the agreed order (#140):
 
 1. **Данные о ТВ** — model, firmware, CPU, memory, display and installed-package inventory. The read-only inventory retains its own search.
 2. **Настройки менеджера** — Local ADB connection and actual permissions, exact-profile status, operation-store integrity, restore-all, disabled-package inventory and operation journal.
@@ -48,7 +28,7 @@ The manual Switch policy has explicit states: an enabled package with no RFTV sn
 
 Package inventory scans now verify snapshot/journal integrity once per scan and reuse already-read PackageManager metadata for hard-protection checks. If a preview is unavailable, the UI reports an unverified state rather than treating missing evidence as proof that a package is critical or safe. These changes do not broaden package-operation permissions or add package deletion.
 
-Acceptance remains pending CI and physical testing. No package is disabled during development. The target Sber TV's first acceptance remains read-only.
+The #140 and #152 changes passed PR/integration CI. Physical testing remains pending. No package is disabled during development; the target Sber TV first acceptance must remain read-only.
 
 ## Package analysis: evidence and limits
 
@@ -56,7 +36,7 @@ The report reads declared permissions and component metadata from PackageManager
 
 This screen does not read AppOps history, packet captures, runtime sensor use or remote endpoints. Where sensitive permissions and network access coexist, the report requests review with low confidence; it does not assert surveillance. Declared services and receivers do not prove that a component is currently running.
 
-Package dependencies are not fully resolvable through PackageManager on all supported TV builds. Unknown dependencies remain unknown and trigger a manual warning; they are never treated as safe.
+Package dependencies are not fully resolvable through PackageManager on all supported TV builds. Unknown dependencies remain unknown and do not authorize package disabling. A warning cannot replace a verified exact firmware profile.
 
 ## Reference catalogue and attribution
 

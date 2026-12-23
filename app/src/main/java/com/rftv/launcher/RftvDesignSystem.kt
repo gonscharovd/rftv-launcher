@@ -19,18 +19,12 @@ internal object RftvDesignSystem {
         // Light-theme palette: cool porcelain glass with ink typography.
         const val LIGHT_TEXT_PRIMARY = 0xFF182330.toInt()
         const val LIGHT_TEXT_SECONDARY = 0xFF526171.toInt()
-        const val LIGHT_TEXT_MUTED = 0xFF687787.toInt()
         const val LIGHT_LABEL_ON_GLASS = 0xFF526171.toInt()
-        const val LIGHT_PANEL_SCRIM = 0x22FFFFFF
         const val LIGHT_PANEL_GRADIENT_START = 0xE8EEF2F6.toInt()
-        const val LIGHT_PANEL_GRADIENT_END = 0xDCE2E7ED.toInt()
         const val LIGHT_PANEL_SURFACE = 0xD8E5E9EE.toInt()
-        const val LIGHT_CONTROL_CENTER_SURFACE = 0xD8E5E9EE.toInt()
         const val LIGHT_GLASS_STROKE = 0x8094A5B6.toInt()
         const val LIGHT_DOCK_SURFACE = 0xA8E5E9EE.toInt()
         const val LIGHT_DOCK_STROKE = 0x8094A5B6.toInt()
-        const val LIGHT_DOCK_TILE_FOCUSED = 0xFFE3E7EB.toInt()
-        const val LIGHT_DOCK_TILE_FOCUSED_STROKE = 0xFF9AABBC.toInt()
         const val APP_ICON_LIGHT_FOCUS_STROKE = 0xFF303B48.toInt()
         const val FOCUS_OUTLINE_DARK = 0xFFE5EAF0.toInt()
         const val FOCUS_OUTLINE_LIGHT = 0xFF303B48.toInt()
@@ -67,53 +61,34 @@ internal object RftvDesignSystem {
         const val LIGHT_CARD_SURFACE_STROKE = 0x668294A6
         const val LIGHT_INTERACTIVE_RESTING_TOP = 0xA8E5E9EE.toInt()
         const val LIGHT_INTERACTIVE_RESTING_BOTTOM = 0x9CD9E0E7.toInt()
-        const val LIGHT_INTERACTIVE_FOCUSED_TOP = 0xFFFDFEFF.toInt()
-        const val LIGHT_INTERACTIVE_FOCUSED_BOTTOM = 0xFFE8EEF4.toInt()
         const val LIGHT_CONTROL_CENTER_TILE_START = 0xA8E5E9EE.toInt()
         const val LIGHT_CONTROL_CENTER_TILE_END = 0x9CD9E0E7.toInt()
         const val LIGHT_CONTROL_CENTER_TILE_FOCUSED = 0xFFFDFEFF.toInt()
         const val LIGHT_CONTROL_CENTER_STROKE = 0x668294A6
-        const val LIGHT_CONTROL_CENTER_SUBTITLE = 0xFF596A7A.toInt()
         const val LIGHT_CONTROL_CENTER_ICON = 0xFF263747.toInt()
-        const val LIGHT_CONTROL_CENTER_FOCUSED_TEXT = 0xFF172330.toInt()
-        const val LIGHT_FOCUSED_TEXT = 0xFF172330.toInt()
         const val TEXT_SECONDARY = -2037517
-        const val TEXT_MUTED = -4473925
         const val HOME_BACKDROP = -16777216
         const val WALLPAPER_FALLBACK = 0xFF0D1118.toInt()
-        const val PANEL_SCRIM = 0x78000000.toInt()
-        const val PANEL_GRADIENT_START = 0xAA1C2028.toInt()
-        const val PANEL_GRADIENT_END = 0x960D1118.toInt()
         const val PANEL_SURFACE = 0xA61A1D25.toInt()
-        const val CONTROL_CENTER_SURFACE = 0xA81B1F28.toInt()
         const val GLASS_HIGHLIGHT_TOP = 0x48FFFFFF
         const val GLASS_HIGHLIGHT_MIDDLE = 0x20FFFFFF
         const val GLASS_HIGHLIGHT_BOTTOM = 0x00FFFFFF
         const val INTERACTIVE_FOCUSED_TOP = 0xF5FFFFFF.toInt()
-        const val INTERACTIVE_FOCUSED_BOTTOM = 0xE8FFFFFF.toInt()
         const val INTERACTIVE_RESTING_TOP = 0xAA2B3038.toInt()
         const val INTERACTIVE_RESTING_BOTTOM = 0xA0242A32.toInt()
         const val DOCK_SURFACE = 0xAA2B3038.toInt()
         const val DOCK_SURFACE_STROKE = 0x86FFFFFF.toInt()
         const val DOCK_TILE_FOCUSED = 0xDDF8FAFF.toInt()
-        const val DOCK_TILE_FOCUSED_STROKE = 0xF2FFFFFF.toInt()
-        const val SETTINGS_NAV_FOCUSED_FILL = 0xF7FFFFFF.toInt()
         const val SETTINGS_SHELL_START = 0xB5222634.toInt()
         const val SETTINGS_SHELL_END = 0xA5161924.toInt()
         const val SETTINGS_SIDEBAR_START = 0x8012141E.toInt()
         const val SETTINGS_SIDEBAR_END = 0x6C0E1018.toInt()
-        const val SETTINGS_ICON_FOCUSED = 0x14000000
         const val SETTINGS_ICON_RESTING = 0x1AFFFFFF
         const val CARD_SURFACE_START = 0x9C2B3038.toInt()
         const val CARD_SURFACE_END = 0x92242A32.toInt()
         const val CARD_SURFACE_STROKE = 0x66FFFFFF
         const val RISK_CRITICAL = -41130
         const val RISK_REVIEW = -16826
-        const val GLASS_STROKE = 0x30FFFFFF
-        const val GLASS_FILL = 0x20FFFFFF
-        const val GLASS_FOCUS = 0xE6FFFFFF
-        const val OVERLAY_TOP = 0x16000000
-        const val OVERLAY_BOTTOM = 0x82000000.toInt()
         const val LABEL_ON_GLASS = 0xB8FFFFFF.toInt()
         const val CONTROL_CENTER_SCRIM = 0x82000000.toInt()
         const val CONTROL_CENTER_GRADIENT_START = 0xAD1C2028.toInt()
@@ -122,24 +97,12 @@ internal object RftvDesignSystem {
         const val CONTROL_CENTER_STROKE = 0x5CFFFFFF
         const val CONTROL_CENTER_TILE_START = 0xAA2B3038.toInt()
         const val CONTROL_CENTER_TILE_END = 0xA0242A32.toInt()
-        const val CONTROL_CENTER_TILE_FOCUSED_START = 0xF7FFFFFF.toInt()
-        const val CONTROL_CENTER_TILE_FOCUSED_END = 0xF7FFFFFF.toInt()
         const val CONTROL_CENTER_ICON = 0xFFFFFFFF.toInt()
-        const val CONTROL_CENTER_SUBTITLE = 0xB8FFFFFF.toInt()
-        const val CONTROL_CENTER_FOCUSED_TEXT = 0xFFFFFFFF.toInt()
         const val SCREENSAVER_GRADIENT_START = 0xFF151A22.toInt()
         const val SCREENSAVER_GRADIENT_MID = 0xFF0F141C.toInt()
         const val SCREENSAVER_GRADIENT_END = 0xFF080B10.toInt()
-        const val SCREENSAVER_TEXT_SECONDARY = -587202561
-        const val SCREENSAVER_TEXT_MUTED = -1342177281
-        const val SCREENSAVER_GLASS = 0x26FFFFFF
-        const val SETTINGS_SHELL_TOP = 0xEE20232A.toInt()
-        const val SETTINGS_SHELL_BOTTOM = 0xEE111318.toInt()
-        const val SETTINGS_SIDEBAR_TOP = 0x553C414B
-        const val SETTINGS_SIDEBAR_BOTTOM = 0x33272B34
         const val SETTINGS_NAV_SELECTED_TOP = 0x50FFFFFF
         const val SETTINGS_NAV_SELECTED_BOTTOM = 0x36FFFFFF
-        const val SETTINGS_NAV_FOCUSED_TEXT = 0xFF111114.toInt()
         const val SETTINGS_NAV_SELECTED_TEXT = 0xFFFFFFFF.toInt()
         const val SETTINGS_NAV_ICON_RESTING_TEXT = 0xD9FFFFFF.toInt()
         const val SETTINGS_NAV_LABEL_RESTING_TEXT = 0xC2FFFFFF.toInt()
@@ -157,8 +120,6 @@ internal object RftvDesignSystem {
         const val OVERLAY_BACKDROP_FALLBACK = 0xFF10141C.toInt()
         const val CONTROL_CENTER_METRIC_PROGRESS = 0xFF63B7FF.toInt()
         const val CONTROL_CENTER_METRIC_TRACK = 0x447C8CA2
-        const val SETTINGS_NAV_FOCUSED_STROKE = 0xF2FFFFFF.toInt()
-        const val INTERACTIVE_FOCUSED_TEXT = 0xFF17191F.toInt()
     }
 
     data class DockTooltipColors(val fill: Int, val stroke: Int, val text: Int)
@@ -221,9 +182,6 @@ internal object RftvDesignSystem {
 
     object Spacing {
         const val XXS = 4
-        const val XS = 8
-        const val SM = 12
-        const val MD = 16
         const val LG = 22
         const val XL = 32
         const val XXL = 54
@@ -232,26 +190,15 @@ internal object RftvDesignSystem {
         const val HOME_CLOCK_DATE_GAP = 18
         const val HOME_DOCK_HORIZONTAL_INSET = 54
         const val HOME_ACTION_GAP = 12
-        const val HOME_WALLPAPER_RIGHT_INSET = 56
-        const val HOME_WALLPAPER_DOCK_GAP = 38
-        const val DOCK_CONTENT_PADDING = 10
         const val DOCK_TILE_GAP = 0
         const val DOCK_EDGE_INSET = 13
-        const val DOCK_CONTENT_HORIZONTAL_PADDING = 13
         const val DOCK_BOTTOM_INSET = 14
         const val DOCK_TILE_HORIZONTAL_MARGIN = 0
-        const val CONTROL_PANEL_TOP = 16
-        const val CONTROL_PANEL_BOTTOM = 18
         const val CARD_PADDING_HORIZONTAL = 18
         const val CARD_PADDING_VERTICAL = 14
         const val PANEL_BODY_TOP = 12
         const val PANEL_BODY_BOTTOM = 18
         const val CONTROL_CENTER_PADDING = 18
-        const val CONTROL_CENTER_HEADER_BOTTOM = 12
-        const val CONTROL_CENTER_TILE_HORIZONTAL = 18
-        const val CONTROL_CENTER_TILE_VERTICAL = 10
-        const val CONTROL_CENTER_ICON_WIDTH = 56
-        const val CONTROL_CENTER_ROW_GAP = 10
         const val CONTROL_CENTER_COLUMN_GAP = 11
         const val CONTROL_CENTER_HEADER_HORIZONTAL_PADDING = 14
         const val CONTROL_CENTER_HEADER_BOTTOM_PADDING = 8
@@ -259,15 +206,6 @@ internal object RftvDesignSystem {
         const val CONTROL_CENTER_TILE_PADDING_END = 12
         const val CONTROL_CENTER_ICON_LABEL_GAP = 10
         const val CONTROL_CENTER_RIGHT_INSET = 22
-        const val CONTROL_CENTER_TOP_INSET = 18
-        const val SETTINGS_SIDEBAR_PADDING = 14
-        const val SETTINGS_CONTENT_LEFT_PADDING = 18
-        const val SCREENSAVER_HORIZONTAL_PADDING = 72
-        const val SCREENSAVER_TOP_PADDING = 36
-        const val SCREENSAVER_BOTTOM_PADDING = 44
-        const val SCREENSAVER_DETAILS_TOP_PADDING = 34
-        const val SCREENSAVER_DETAILS_BOTTOM_PADDING = 28
-        const val SCREENSAVER_LINE_SPACING = 8
     }
 
     object GlassAlpha {
@@ -275,29 +213,16 @@ internal object RftvDesignSystem {
         // halved token alpha; quartering it makes resting glass visibly clearer.
         const val OPACITY_DIVISOR = 4
         const val BUTTON = 45
-        const val BUTTON_FOCUSED = 120
-        const val CONTROL_TILE = 38
-        const val CONTROL_TILE_FOCUSED = 112
-        const val CONTROL_PANEL = 232
-        const val PALETTE_SELECTED = 115
-        const val PALETTE_RESTING = 32
-        const val PALETTE_FOCUSED = 145
-        const val HOME_TEXT_SHADOW = 100
         const val HOME_DATE_TEXT = 235
         const val HOME_DATE_SHADOW = 160
         const val DOCK_TILE_RESTING = 12
         const val DOCK_TILE_FOCUSED = 118
-        const val DOCK_TILE_STROKE_RESTING = 24
-        const val DOCK_TILE_STROKE_FOCUSED = 190
         const val DOCK_SURFACE = 34
         const val CARD_SURFACE = 42
         const val SURFACE_STROKE = 86
         const val PANEL_STROKE = 72
         const val SELECTED_RESTING_FLOOR = 82
         const val CONTROL_CENTER_SCRIM = 45
-        const val THEME_FOCUSED = 120
-        const val THEME_SELECTED = 105
-        const val SEARCH_FIELD = 45
         const val RISK_CARD = 36
         const val CONTROL_CENTER_TILE_RESTING = 72
         const val CONTROL_CENTER_TILE_FOCUSED = 125
@@ -309,12 +234,10 @@ internal object RftvDesignSystem {
         const val BUTTON = 28
         const val DOCK = 30
         const val DOCK_SURFACE = 23
-        const val DOCK_PILL = 76
         const val DOCK_TILE = 13
         const val APP_ICON = 13
         const val CONTROL_CENTER_PANEL = 26
         const val CONTROL_CENTER_TILE = 28
-        const val SCREENSAVER_DETAILS = 24
         const val SETTINGS_SHELL = 26
         const val SETTINGS_SIDEBAR = 18
         const val SETTINGS_NAV = 12
@@ -322,7 +245,6 @@ internal object RftvDesignSystem {
     }
 
     object Elevation {
-        const val DOCK_DP = 16
         const val PANEL_DP = 24
         const val FOCUSED_TILE_DP = 12
         const val CONTROL_CENTER_DP = 28
@@ -341,8 +263,6 @@ internal object RftvDesignSystem {
         const val DOCK_TILE_WIDTH = 68
         const val DOCK_TILE_HEIGHT = 66
         const val DOCK_FOCUS_SCALE = 1.16f
-        const val DATE_SHADOW_RADIUS = 10f
-        const val DATE_SHADOW_DY = 2f
         const val DOCK_TILE_PADDING_HORIZONTAL = 2
         const val DOCK_TILE_PADDING_TOP = 5
         const val DOCK_TILE_PADDING_BOTTOM = 4
@@ -371,7 +291,6 @@ internal object RftvDesignSystem {
         const val HOME_TOP_WIDGET_HEIGHT = 66
         const val HOME_WEATHER_TEXT_SP = 19f
         const val PAGE_TITLE_SP = 29f
-        const val CONTROL_CENTER_TITLE_SP = 21f
         const val CARD_TITLE_SP = 19f
         const val CARD_LABEL_SP = 13f
         const val CARD_BODY_SP = 15f
@@ -380,11 +299,8 @@ internal object RftvDesignSystem {
         const val CONTROL_SUBTITLE_SP = 15f
         const val BUTTON_TEXT_SP = 17f
         const val FOCUS_SCALE = 1.06f
-        const val TOP_ACTION_HEIGHT = HOME_TOP_WIDGET_HEIGHT
-        const val TOP_SETTINGS_WIDTH = HOME_TOP_WIDGET_HEIGHT
         const val HOME_WALLPAPER_BUTTON_HEIGHT = 42
         const val PANEL_HEADER_HEIGHT = 56
-        const val PANEL_CLOSE_HEIGHT = 48
         const val PANEL_WIDTH_FRACTION = 0.88f
         const val SETTINGS_NAV_ITEM_HEIGHT = 62
         const val SETTINGS_SIDEBAR_MIN_WIDTH = 300
@@ -396,10 +312,6 @@ internal object RftvDesignSystem {
         const val CONTROL_CENTER_PANEL_WIDTH = 293
         const val CONTROL_CENTER_MAX_WIDTH = 400
         const val CONTROL_CENTER_HEIGHT_FRACTION = 0.91f
-        const val CONTROL_CENTER_HEADER_TEXT_SP = 23f
-        const val CONTROL_CENTER_ICON_TEXT_SP = 29f
-        const val CONTROL_CENTER_TITLE_TEXT_SP = 18f
-        const val CONTROL_CENTER_SUBTITLE_TEXT_SP = 14f
         const val CONTROL_CENTER_TILE_HEIGHT = 66
         const val CONTROL_CENTER_COMPACT_TILE_HEIGHT = HOME_TOP_WIDGET_HEIGHT
         const val CONTROL_CENTER_HEADER_HEIGHT = 42
@@ -413,20 +325,16 @@ internal object RftvDesignSystem {
         const val SETTINGS_CAPTION_TEXT_SP = 12f
         const val SETTINGS_HEADER_TEXT_SP = 24f
         const val SCREENSAVER_CLOCK_TEXT_SP = 64f
-        const val SCREENSAVER_DATE_TEXT_SP = 23f
-        const val SCREENSAVER_DETAILS_TEXT_SP = 19f
         const val SCREENSAVER_HINT_TEXT_SP = 14f
     }
 
     object Motion {
         const val FOCUS_DURATION_MS = 140L
         const val HOME_FADE_DURATION_MS = 220L
-        const val SURFACE_FADE_DURATION_MS = 180L
         const val DOCK_REVEAL_DURATION_MS = 180L
         const val DOCK_FOCUS_DURATION_MS = 190L
         const val SECONDARY_REVEAL_DURATION_MS = 220L
         const val CONTROL_CENTER_REVEAL_DURATION_MS = 220L
-        const val SCREENSAVER_REVEAL_DURATION_MS = 280L
     }
 
     /** Pixels per design unit on the donor's 960x540 reference grid. */
@@ -489,7 +397,6 @@ internal object RftvDesignSystem {
 
     fun primaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_PRIMARY else ColorTokens.LIGHT_TEXT_PRIMARY
     fun secondaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_SECONDARY else ColorTokens.LIGHT_TEXT_SECONDARY
-    fun mutedText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_MUTED else ColorTokens.LIGHT_TEXT_MUTED
     fun labelOnGlass(dark: Boolean): Int = if (dark) ColorTokens.LABEL_ON_GLASS else ColorTokens.LIGHT_LABEL_ON_GLASS
     fun focusedText(dark: Boolean): Int = primaryText(dark)
     fun controlCenterFocusedText(dark: Boolean): Int = primaryText(dark)
@@ -594,17 +501,6 @@ internal object RftvDesignSystem {
         if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_DOCK_STROKE
     )
 
-    fun dockTileSurface(context: Context, focused: Boolean, dark: Boolean = true): GradientDrawable =
-        GradientDrawable().apply {
-            // Focus is represented only by the theme outline; never invert the tile fill.
-            setColor(Color.TRANSPARENT)
-            cornerRadius = dp(context, Radius.DOCK_TILE).toFloat()
-            if (focused) setStroke(dp(context, Size.FOCUS_OUTLINE_STROKE), focusOutlineColor(dark))
-        }
-
-    fun controlCenterSurface(context: Context, dark: Boolean = true): LayerDrawable =
-        glassSurface(context, if (dark) intArrayOf(ColorTokens.CONTROL_CENTER_SURFACE, ColorTokens.CONTROL_CENTER_SURFACE) else intArrayOf(ColorTokens.LIGHT_CONTROL_CENTER_SURFACE, ColorTokens.LIGHT_CONTROL_CENTER_SURFACE), Radius.BUTTON, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE)
-
     fun settingsShellSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
         if (dark) intArrayOf(ColorTokens.SETTINGS_SHELL_START, ColorTokens.SETTINGS_SHELL_END) else intArrayOf(ColorTokens.LIGHT_SETTINGS_SHELL_START, ColorTokens.LIGHT_SETTINGS_SHELL_END),
@@ -647,22 +543,6 @@ internal object RftvDesignSystem {
 
     fun cardSurface(context: Context, dark: Boolean = true): LayerDrawable =
         glassSurface(context, if (dark) intArrayOf(ColorTokens.CARD_SURFACE_START, ColorTokens.CARD_SURFACE_END) else intArrayOf(ColorTokens.LIGHT_CARD_SURFACE_START, ColorTokens.LIGHT_CARD_SURFACE_END), Radius.CARD, if (dark) ColorTokens.CARD_SURFACE_STROKE else ColorTokens.LIGHT_CARD_SURFACE_STROKE)
-
-    fun focusSurface(
-        context: Context,
-        focused: Boolean,
-        radiusDp: Int,
-        restingAlpha: Int = 38,
-        focusedAlpha: Int = 120,
-        selected: Boolean = false
-    ): GradientDrawable = surface(
-        context,
-        Color.argb(
-            if (focused) focusedAlpha else if (selected) maxOf(restingAlpha, GlassAlpha.SELECTED_RESTING_FLOOR) else restingAlpha,
-            255, 255, 255
-        ),
-        radiusDp
-    )
 
     fun applyFocusScale(view: View, focused: Boolean, scale: Float = Size.FOCUS_SCALE) {
         view.animate().scaleX(if (focused) scale else 1f)

@@ -119,6 +119,14 @@ class MainActivity : Activity() {
     private lateinit var homeWeatherText: TextView
     private lateinit var wallpaperView: ImageView
     private var lastAppliedWallpaperKey: String? = null
+    // Selected preference and displayed pixels may temporarily differ while recovering.
+    private var requestedWallpaperKey: String? = null
+    private var lastHomeDarkTheme: Boolean? = null
+    // Isolate the hour source so Android instrumentation can exercise both
+    // automatic theme boundaries without changing the device clock.
+    internal var homeThemeHourProvider: () -> Int = {
+        java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    }
     @Volatile private var tvManagerShellService: ITvManagerShellService? = null
     private val localAdbShellBridge by lazy { LocalAdbShellBridge(this) }
     @Volatile private var tvManagerShellUid: Int = -1
@@ -221,9 +229,9 @@ class MainActivity : Activity() {
             handler.postDelayed(packageRefreshTask, 350L)
         }
     }
-    // One failed URL is not retried on every clock tick; retry is user-initiated.
+    // Failure state is bounded and scoped per image key; clock ticks respect cooldown.
     private val wallpaperLoadingKeys = ConcurrentHashMap.newKeySet<String>()
-    private val wallpaperFailedKeys = ConcurrentHashMap.newKeySet<String>()
+    private val wallpaperRetryPolicy = WallpaperRetryPolicy()
     private val wallpaperFallbackAttempted = ConcurrentHashMap.newKeySet<String>()
     private val installedApps = mutableListOf<TvApp>()
     // Do not focus the temporary All Apps-only Dock before the async package inventory arrives.
@@ -234,8 +242,17 @@ class MainActivity : Activity() {
     private var dockPress: DockPress? = null
     private val dockLongPressTask = Runnable { dockPress?.let(::openDockLongPress) }
     private var pendingDockDialogFocusTag: String? = null
-    internal var activeDockActionsDialog: AlertDialog? = null
-        private set
+    private data class DockActionsModal(
+        val overlay: FrameLayout,
+        val actions: List<View>,
+        val returnFocusTag: String,
+        val underlyingAccessibility: Map<View, Int>,
+        var confirmDownTime: Long? = null,
+        var confirmTarget: View? = null
+    )
+    private var dockActionsModal: DockActionsModal? = null
+    internal val activeDockActionsOverlay: View?
+        get() = dockActionsModal?.overlay
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
     private var controlCenterDockPreviousVisibility: Int? = null
@@ -298,6 +315,7 @@ class MainActivity : Activity() {
     private var otaStatus = "Обновления ещё не проверялись"
     private var otaProgress = 0
     private var otaInProgress = false
+    private var otaInstallerPreparationInProgress = false
     private var otaCheckInProgress = false
     private val favoritePackages = mutableListOf<String>()
     private val hiddenPackages = mutableSetOf<String>()
@@ -366,9 +384,7 @@ class MainActivity : Activity() {
                 clockText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
                 dateText.text = SimpleDateFormat("EEEE\nd MMMM", Locale.getDefault())
                     .format(now).replaceFirstChar { it.uppercase() }
-                // Automatic day/night mode is checked here, but unchanged wallpaper
-                // selections do not recreate drawables or touch the image pipeline.
-                applyWallpaper()
+                refreshHomeThemeForClock()
             }
             handler.postDelayed(this, 30_000)
         }
@@ -477,25 +493,32 @@ class MainActivity : Activity() {
             handler.postDelayed(homeWeatherTask, 15 * 60_000L)
         }
         if (prefs.getBoolean("ota_install_pending_permission", false)) {
-            val apk = pendingOtaApk()
+            val identity = runCatching {
+                OtaArtifactIdentity(
+                    prefs.getString("ota_pending_tag", "").orEmpty(),
+                    prefs.getString("ota_pending_sha256", "").orEmpty(),
+                    prefs.getLong("ota_pending_size", 0L)
+                )
+            }.getOrNull()
+            clearPendingOtaPermission()
             if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
-                prefs.edit().remove("ota_install_pending_permission").apply()
-                handler.post {
-                    if (activityDestroyed || isFinishing || isDestroyed) return@post
-                    if (apk.isFile && apk.length() > 100_000L) {
-                        otaStatus = "Разрешение получено · продолжаем установку"
-                        installOta(apk)
-                    } else {
-                        otaStatus = "Проверенный APK не найден. Запусти загрузку обновления повторно."
-                    }
+                if (identity != null && pendingOtaApk().isFile) {
+                    otaStatus = "Разрешение получено · повторно проверяем APK"
+                    installOta(pendingOtaApk(), identity)
+                } else {
+                    otaStatus = "Проверенный APK не найден. Запусти загрузку обновления повторно."
                 }
+            } else {
+                otaStatus = "Разрешение на установку не предоставлено. Обновление отменено."
             }
+            otaStatusView?.text = otaStatus
         }
     }
 
     override fun onPause() {
         super.onPause()
         cancelDockPress()
+        dismissDockActionsOverlay(restoreFocus = true)
         handler.removeCallbacks(clockTask)
         handler.removeCallbacks(carouselTask)
         handler.removeCallbacks(idleScreensaverTask)
@@ -505,8 +528,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         activityDestroyed = true
         cancelDockPress()
-        activeDockActionsDialog?.dismiss()
-        activeDockActionsDialog = null
+        dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         tvManagerInventoryGeneration++
         settingsDetailRefresh = null
@@ -633,6 +655,9 @@ class MainActivity : Activity() {
         if (isDockConfirmKey && dockConfirmGesture.consume(event.keyCode, event.downTime, event.action == KeyEvent.ACTION_UP)) {
             return true
         }
+        // A Dock action modal lives inside this Activity window. Its focus and
+        // key sequence must not escape to the underlying Home controls.
+        dockActionsModal?.let { return handleDockActionsModalKey(it, event) }
         if (isDockConfirmKey && handleDockConfirm(event)) return true
         if (!isDockConfirmKey && event.action == KeyEvent.ACTION_DOWN) cancelDockPress()
         if (event.action == KeyEvent.ACTION_DOWN) {
@@ -732,7 +757,7 @@ class MainActivity : Activity() {
 
     private fun dockPressTargetIsCurrent(press: DockPress): Boolean =
         !activityDestroyed && page == "home" && dockReorderPackage == null &&
-            activeDockActionsDialog == null && hasWindowFocus() &&
+            dockActionsModal == null && hasWindowFocus() &&
             press.target.isAttachedToWindow && press.target === currentFocus &&
             ::dockContent.isInitialized && isDescendantOf(press.target, dockContent)
 
@@ -762,7 +787,7 @@ class MainActivity : Activity() {
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
         cancelDockPress()
         val target = currentFocus ?: return false
-        if (page != "home" || dockReorderPackage != null || activeDockActionsDialog != null ||
+        if (page != "home" || dockReorderPackage != null || dockActionsModal != null ||
             !::dockContent.isInitialized || !isDescendantOf(target, dockContent) ||
             !target.isLongClickable || !target.isEnabled) return false
         // Own both edges of the key: never start Android's competing View long-click timer.
@@ -1128,30 +1153,87 @@ class MainActivity : Activity() {
     private fun isDarkTheme(): Boolean {
         if (themeMode == 1) return true
         if (themeMode == 0) return false
-        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val hour = homeThemeHourProvider()
         return hour >= 19 || hour < 7
+    }
+
+    internal fun refreshHomeThemeForClock() {
+        if (page != "home" || !::root.isInitialized || !::wallpaperView.isInitialized) return
+        val dark = isDarkTheme()
+        if (lastHomeDarkTheme == dark) {
+            applyWallpaper()
+            return
+        }
+        val center = root.findViewWithTag<View>("rftv-control-center")
+        if (center != null) {
+            controlCenterFocusRestoreTag = (currentFocus?.tag as? String)
+                ?: controlCenterFocusRestoreTag
+            // Follow the same stale-backdrop rule as the explicit theme control.
+            controlCenterWallpaperRefreshPending = true
+            wallpaperView.setImageDrawable(null)
+            wallpaperBitmapSelectionKey = null
+            invalidateDockGlassBackdrop()
+        }
+        applyWallpaper()
+        refreshHomeThemeSurfaces()
+        if (center != null) showControlCenter()
     }
 
     private fun refreshHomeThemeSurfaces() {
         val dark = isDarkTheme()
+        lastHomeDarkTheme = dark
         if (::dock.isInitialized) {
             val dockMaterial = RftvDesignSystem.dockSurface(this, dark)
             dock.background = RftvDesignSystem.dockOutlineSurface(this)
             if (dock.childCount > 1) dock.getChildAt(1).background = dockMaterial
         }
+        // Retheme the real focused tile in place. Rebuilding the Dock would
+        // detach its View, lose focus or invalidate an in-progress OK gesture.
+        if (::dockContent.isInitialized) {
+            val scroll = dockContent.getChildAt(0) as? HorizontalScrollView
+            val row = scroll?.getChildAt(0) as? ViewGroup
+            if (row != null) for (index in 0 until row.childCount) {
+                val tile = row.getChildAt(index)
+                val frame = tile.findViewWithTag<View>("rftv-app-icon-frame")
+                if (frame != null) setAppIconFocused(frame, tile.isFocused)
+                val iconGroup = (tile as? ViewGroup)?.getChildAt(0) as? ViewGroup
+                (iconGroup?.getChildAt(0) as? RftvControlIconView)?.setTint(
+                    if (tile.isFocused) RftvDesignSystem.focusedText(dark)
+                    else RftvDesignSystem.primaryText(dark)
+                )
+            }
+        }
         val colors = RftvDesignSystem.homeWeatherPillColors(dark)
-        root.findViewWithTag<View>("rftv-home-weather-pill")?.background =
-            RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
-        if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(colors.restingText)
-        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(colors.restingText)
+        val weatherPill = root.findViewWithTag<View>("rftv-home-weather-pill")
+        val weatherFocused = weatherPill?.isFocused == true
+        weatherPill?.background =
+            RftvDesignSystem.homeActionSurface(this, focused = weatherFocused, dark = dark)
+        val weatherTextColor = if (weatherFocused) colors.focusedText else colors.restingText
+        if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(weatherTextColor)
+        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(weatherTextColor)
         root.findViewWithTag<TextView>("rftv-control-center-trigger")?.let { button ->
-            button.background = RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
-            button.setTextColor(colors.restingText)
+            button.background = RftvDesignSystem.homeActionSurface(this, focused = button.isFocused, dark = dark)
+            button.setTextColor(if (button.isFocused) colors.focusedText else colors.restingText)
         }
         dockTooltip?.let { tooltip ->
             val tooltipColors = RftvDesignSystem.dockTooltipColors(dark)
-            tooltip.background = DockTooltipDrawable(this, 0f, tooltipColors)
+            tooltip.background = DockTooltipDrawable(this, tooltip.paint.measureText(tooltip.text?.toString().orEmpty()), tooltipColors)
             tooltip.setTextColor(tooltipColors.text)
+        }
+        dockReorderHint?.let { hint ->
+            hint.setTextColor(RftvDesignSystem.primaryText(dark))
+            hint.background = RftvDesignSystem.cardSurface(this, dark)
+        }
+        dockActionsModal?.let { modal ->
+            val panel = modal.overlay.getChildAt(0) as? ViewGroup
+            panel?.background = getDrawable(if (dark) R.drawable.rftv_dialog_glass else R.drawable.rftv_dialog_glass_light)
+            (panel?.getChildAt(0) as? TextView)?.setTextColor(RftvDesignSystem.primaryText(dark))
+            modal.actions.forEach { action ->
+                action.background = RftvDesignSystem.interactiveSurface(this, action.isFocused, RftvDesignSystem.Radius.BUTTON, dark)
+                (action as? TextView)?.setTextColor(
+                    if (action.isFocused) RftvDesignSystem.focusedText(dark) else RftvDesignSystem.primaryText(dark)
+                )
+            }
         }
     }
 
@@ -1162,6 +1244,11 @@ class MainActivity : Activity() {
         val index = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, palette.lastIndex)
         val selectionKey = WallpaperImageUrls.selectionKey(dark, index)
         if (wallpaperBitmapSelectionKey == selectionKey && wallpaperView.drawable != null) {
+            if (requestedWallpaperKey != selectionKey) {
+                requestedWallpaperKey = selectionKey
+                homeWallpaperTasks.cancel()
+                wallpaperView.tag = WallpaperImageUrls.cacheKey(dark, index, false)
+            }
             lastAppliedWallpaperKey = selectionKey
             setActiveGlassBackdropKey(selectionKey)
             wallpaperView.visibility = View.VISIBLE
@@ -1169,17 +1256,23 @@ class MainActivity : Activity() {
             refreshGlassBackdrop()
             return
         }
-        invalidateDockGlassBackdrop()
-        wallpaperBitmapSelectionKey = null
-        lastAppliedWallpaperKey = selectionKey
-        setActiveGlassBackdropKey(selectionKey)
+        if (requestedWallpaperKey != selectionKey) {
+            requestedWallpaperKey = selectionKey
+            homeWallpaperTasks.cancel()
+            invalidateDockGlassBackdrop()
+            wallpaperBitmapSelectionKey = null
+            lastAppliedWallpaperKey = selectionKey
+            setActiveGlassBackdropKey(selectionKey)
+            // Invalidate any result for the old selection, even if the new key is cooling down.
+            wallpaperView.tag = WallpaperImageUrls.cacheKey(dark, index, false)
+            wallpaperFallbackAttempted.remove(selectionKey)
+            wallpaperView.background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (dark) intArrayOf(0xFF080B11.toInt(), 0xFF141923.toInt(), 0xFF090C12.toInt())
+                else intArrayOf(0xFF20252D.toInt(), 0xFF303943.toInt(), 0xFF171C23.toInt())
+            )
+        }
         wallpaperView.visibility = View.VISIBLE
-        wallpaperFallbackAttempted.remove(selectionKey)
-        wallpaperView.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (dark) intArrayOf(0xFF080B11.toInt(), 0xFF141923.toInt(), 0xFF090C12.toInt())
-            else intArrayOf(0xFF20252D.toInt(), 0xFF303943.toInt(), 0xFF171C23.toInt())
-        )
         loadPhoto(index, dark, wallpaperView)
         refreshGlassBackdrop()
     }
@@ -1193,12 +1286,12 @@ class MainActivity : Activity() {
         if (target.tag == tag && target.drawable != null &&
             (target !== wallpaperView || wallpaperBitmapSelectionKey == WallpaperImageUrls.selectionKey(dark, safeIndex))
         ) return
+        // A cooldown must not retag the ImageView and reject an in-flight temporary
+        // fallback. The Home selection itself invalidates stale requests in applyWallpaper.
+        if (!wallpaperRetryPolicy.canAttempt(tag, SystemClock.elapsedRealtime())) return
         // Keep the currently visible wallpaper until the next cached/downloaded
         // image is ready. This avoids a blank frame when the user changes photos.
         target.tag = tag
-
-        // Failed requests are not restarted by the 30-second clock refresh.
-        if (tag in wallpaperFailedKeys) return
         val requestKey = "$tag@${System.identityHashCode(target)}"
         if (!wallpaperLoadingKeys.add(requestKey)) return
         val activeConnection = AtomicReference<HttpURLConnection?>()
@@ -1288,18 +1381,16 @@ class MainActivity : Activity() {
                     return@postWallpaperBitmaps
                 }
                 if (bitmap != null) {
-                    wallpaperFailedKeys.remove(tag)
-                    prefs.edit().remove("wallpaper_last_error").apply()
-                    if (target === wallpaperView && page == "home") {
-                        val selectedIndex = if (dark) wallpaperDark else wallpaperLight
-                        val selectedKey = WallpaperImageUrls.selectionKey(dark, selectedIndex)
-                        if (safeIndex != selectedIndex && wallpaperFallbackAttempted.contains(selectedKey)) {
-                            if (dark) wallpaperDark = safeIndex else wallpaperLight = safeIndex
-                            prefs.edit().putInt(if (dark) "wallpaper_dark" else "wallpaper_light", safeIndex).apply()
-                            lastAppliedWallpaperKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
-                            setActiveGlassBackdropKey(lastAppliedWallpaperKey)
-                            wallpaperFallbackAttempted.remove(selectedKey)
-                            android.util.Log.i("RFTVWallpaper", "Fallback wallpaper selected and persisted: ${lastAppliedWallpaperKey}")
+                    wallpaperRetryPolicy.recordSuccess(tag)
+                    if (target === wallpaperView) {
+                        val displayedKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
+                        // Blur keys follow the actually visible image. A fallback is not the
+                        // user's wallpaper selection and must never mutate preferences.
+                        lastAppliedWallpaperKey = displayedKey
+                        setActiveGlassBackdropKey(displayedKey)
+                        if (displayedKey == requestedWallpaperKey) {
+                            wallpaperFallbackAttempted.remove(displayedKey)
+                            prefs.edit().remove("wallpaper_last_error").apply()
                         }
                     }
                     if (!thumbnail && target === wallpaperView && target.drawable == null) {
@@ -1332,17 +1423,18 @@ class MainActivity : Activity() {
                         }
                     }
                 } else if (failure) {
-                    wallpaperFailedKeys.add(tag)
+                    wallpaperRetryPolicy.recordFailure(tag, SystemClock.elapsedRealtime())
                     target.contentDescription = "Не удалось загрузить обои: ${photo.title}"
                     if (target === wallpaperView && page == "home") {
-                        val selectedIndex = if (dark) wallpaperDark else wallpaperLight
+                        val selectedIndex = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, photos.lastIndex)
                         val selectedKey = WallpaperImageUrls.selectionKey(dark, selectedIndex)
-                        if (wallpaperFallbackAttempted.add(selectedKey)) {
-                            android.util.Log.w("RFTVWallpaper", "Primary wallpaper failed; trying next photo. selected=$selectedKey")
+                        if (safeIndex == selectedIndex && requestedWallpaperKey == selectedKey &&
+                            target.drawable == null && wallpaperFallbackAttempted.add(selectedKey)) {
+                            android.util.Log.w("RFTVWallpaper", "Primary wallpaper failed; showing temporary fallback. selected=$selectedKey")
                             loadPhoto((safeIndex + 1) % photos.size, dark, target)
-                        } else {
-                            android.util.Log.e("RFTVWallpaper", "Primary and fallback wallpapers failed. selected=$selectedKey")
-                            Toast.makeText(this, "Не удалось загрузить фотографии обоев. Ошибка сохранена в журнале.", Toast.LENGTH_LONG).show()
+                        } else if (safeIndex == selectedIndex && wallpaperRetryPolicy.isExhausted(tag)) {
+                            android.util.Log.e("RFTVWallpaper", "Wallpaper retries exhausted; keeping preference. selected=$selectedKey")
+                            Toast.makeText(this, "Не удалось загрузить выбранные обои. Попробуйте выбрать их повторно.", Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -1472,6 +1564,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         panelBackStack.clear()
         cancelThumbnailTasks()
@@ -1507,6 +1600,7 @@ class MainActivity : Activity() {
             contentDescription = "Фотографические обои RFTV"
         }
         lastAppliedWallpaperKey = null
+        requestedWallpaperKey = null
         root.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
         // A restrained edge gradient keeps white tvOS-style typography readable without
         // tinting the photograph into a flat blue background.
@@ -1692,6 +1786,7 @@ class MainActivity : Activity() {
         })
 
         setContentView(root)
+        lastHomeDarkTheme = isDarkTheme()
         startClock()
         refreshHomeWeather()
         handler.removeCallbacks(homeWeatherTask)
@@ -1891,110 +1986,141 @@ class MainActivity : Activity() {
     }
 
     private fun showDockAppActions(app: TvApp) {
-        if (activeDockActionsDialog?.isShowing == true) return
-        val returnFocusTag = app.packageName
-        var returnToDock = true
-        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-            .setTitle(app.label)
-            .create()
-        val dialogContent = LinearLayout(this).apply {
+        if (dockActionsModal != null || !::root.isInitialized || page != "home") return
+        // A real AlertDialog was visible with the correct local View focus but
+        // repeatedly failed to acquire WindowManager input focus on Android 9.
+        // Keep this modal in the existing Home window, with the same glass
+        // materials and actions. No input handoff between two windows is needed.
+        val modalOverlay = FrameLayout(this).apply {
+            tag = "rftv-dock-actions-modal"
+            setBackgroundColor(0x66000000)
+            elevation = dp(100).toFloat()
+            isClickable = true
+            setOnClickListener { dismissDockActionsOverlay(restoreFocus = true) }
+        }
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-            addView(glassButton("Переместить") {
-                returnToDock = false
-                dialog.dismiss()
+            background = getDrawable(if (isDarkTheme()) R.drawable.rftv_dialog_glass else R.drawable.rftv_dialog_glass_light)
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            isClickable = true
+        }
+        panel.addView(TextView(this).apply {
+            text = app.label
+            textSize = sp(RftvDesignSystem.Size.SECTION_TITLE_SP)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(8), 0, dp(8), dp(8))
+        }, LinearLayout.LayoutParams(-1, -2))
+        val actions: List<View> = listOf(
+            glassButton("Переместить") {
+                dismissDockActionsOverlay(restoreFocus = false)
                 startDockReorder(app)
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-            addView(glassButton("Убрать из избранного") {
-                returnToDock = false
-                dialog.dismiss()
+            },
+            glassButton("Убрать из избранного") {
+                dismissDockActionsOverlay(restoreFocus = false)
                 favoritePackages.remove(app.packageName)
                 persistAppLists()
                 buildDockContent()
                 dockContent.post { focusFirstApp() }
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-            addView(glassButton("Настройки приложения") {
-                returnToDock = false
-                dialog.dismiss()
+            },
+            glassButton("Настройки приложения") {
+                dismissDockActionsOverlay(restoreFocus = false)
                 openAppDetails(app)
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-            addView(glassButton("Отмена") {
-                dialog.dismiss()
-            }, LinearLayout.LayoutParams(-1, dp(48)))
-        }
-        // The OEM dialog window may not provide a usable default focus search for
-        // custom TextViews. Give every action a stable directional neighbour.
-        val actionViews = (0 until dialogContent.childCount).map { dialogContent.getChildAt(it) }
-        actionViews.forEach { action ->
+            },
+            glassButton("Отмена") { dismissDockActionsOverlay(restoreFocus = true) }
+        )
+        actions.forEach { action ->
             action.id = View.generateViewId()
             action.isFocusable = true
             action.isFocusableInTouchMode = true
             action.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
-        actionViews.forEachIndexed { index, action ->
-            action.nextFocusUpId = actionViews[(index - 1).coerceAtLeast(0)].id
-            action.nextFocusDownId = actionViews[(index + 1).coerceAtMost(actionViews.lastIndex)].id
+        actions.forEachIndexed { index, action ->
+            action.nextFocusUpId = actions[(index - 1).coerceAtLeast(0)].id
+            action.nextFocusDownId = actions[(index + 1).coerceAtMost(actions.lastIndex)].id
             action.nextFocusLeftId = action.id
             action.nextFocusRightId = action.id
+            panel.addView(action, LinearLayout.LayoutParams(-1, dp(48)).apply {
+                if (index < actions.lastIndex) bottomMargin = dp(8)
+            })
         }
-        var confirmDownTime: Long? = null
-        var confirmTarget: View? = null
-        dialog.setView(dialogContent)
-        dialog.setOnKeyListener { _, keyCode, event ->
-            when {
-                (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) &&
-                    dockConfirmGesture.consume(keyCode, event.downTime, event.action == KeyEvent.ACTION_UP) -> true
-                keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER -> {
-                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                        confirmDownTime = event.downTime
-                        confirmTarget = dialog.currentFocus?.takeIf { it in actionViews }
-                    } else if (event.action == KeyEvent.ACTION_UP) {
-                        val target = confirmTarget
-                        val activate = confirmDownTime == event.downTime && !event.isCanceled &&
-                            target != null && target === dialog.currentFocus
-                        confirmDownTime = null
-                        confirmTarget = null
-                        if (activate) target?.performClick()
-                    }
-                    true
+        // Keep accessibility and touch input inside the modal while it is open.
+        val underlyingAccessibility = (0 until root.childCount).map { root.getChildAt(it) }
+            .associateWith { it.importantForAccessibility }
+        underlyingAccessibility.keys.forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        val width = root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val panelWidth = (width * .58f).toInt().coerceAtLeast(1)
+        modalOverlay.addView(panel, FrameLayout.LayoutParams(panelWidth, -2, Gravity.CENTER))
+        val modal = DockActionsModal(modalOverlay, actions, app.packageName, underlyingAccessibility)
+        dockActionsModal = modal
+        root.addView(modalOverlay, FrameLayout.LayoutParams(-1, -1))
+        actions.first().requestFocus()
+        modalOverlay.post {
+            if (dockActionsModal === modal && currentFocus !in actions) actions.first().requestFocus()
+        }
+    }
+
+    private fun dismissDockActionsOverlay(restoreFocus: Boolean) {
+        val modal = dockActionsModal ?: return
+        dockActionsModal = null
+        (modal.overlay.parent as? ViewGroup)?.removeView(modal.overlay)
+        modal.underlyingAccessibility.forEach { (view, previous) ->
+            view.importantForAccessibility = previous
+        }
+        if (restoreFocus && !activityDestroyed && page == "home") {
+            pendingDockDialogFocusTag = modal.returnFocusTag
+            if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
+        } else {
+            pendingDockDialogFocusTag = null
+        }
+    }
+
+    private fun handleDockActionsModalKey(modal: DockActionsModal, event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) onUserInteraction()
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    modal.confirmDownTime = event.downTime
+                    modal.confirmTarget = currentFocus?.takeIf { it in modal.actions }
+                } else if (event.action == KeyEvent.ACTION_UP) {
+                    val target = modal.confirmTarget
+                    val activate = modal.confirmDownTime == event.downTime && !event.isCanceled &&
+                        target != null && target === currentFocus
+                    modal.confirmDownTime = null
+                    modal.confirmTarget = null
+                    if (activate) target?.performClick()
                 }
-                keyCode == KeyEvent.KEYCODE_BACK -> {
-                    if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) dialog.dismiss()
-                    true
-                }
-                keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (event.action == KeyEvent.ACTION_DOWN) {
-                        val index = actionViews.indexOf(dialog.currentFocus)
-                        val next = if (index < 0) 0 else
-                            (index + if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
-                                .coerceIn(0, actionViews.lastIndex)
-                        actionViews[next].requestFocus()
-                    }
-                    true
-                }
-                keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> true
-                else -> false
+                true
             }
-        }
-        dialog.setOnShowListener {
-            actionViews.first().requestFocus()
-            dialogContent.post {
-                if (dialog.isShowing && dialog.currentFocus !in actionViews) {
-                    actionViews.first().requestFocus()
+            KeyEvent.KEYCODE_BACK -> {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    dismissDockActionsOverlay(restoreFocus = true)
                 }
+                true
             }
-        }
-        dialog.setOnDismissListener {
-            if (activeDockActionsDialog === dialog) activeDockActionsDialog = null
-            if (!activityDestroyed && page == "home" && returnToDock) {
-                pendingDockDialogFocusTag = returnFocusTag
-                if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
-            } else {
-                pendingDockDialogFocusTag = null
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    val index = modal.actions.indexOf(currentFocus)
+                    val next = if (index < 0) 0 else
+                        (index + if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
+                            .coerceIn(0, modal.actions.lastIndex)
+                    modal.actions[next].requestFocus()
+                }
+                true
             }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
+            KeyEvent.KEYCODE_HOME -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    dismissDockActionsOverlay(restoreFocus = false)
+                    showHome()
+                }
+                true
+            }
+            else -> super.dispatchKeyEvent(event)
         }
-        activeDockActionsDialog = dialog
-        dialog.show()
     }
 
     private fun startDockReorder(app: TvApp) {
@@ -2531,6 +2657,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 contentDescription = if (subtitle.isBlank()) title.replace("\n", " ") else "$title. $subtitle"
+                tag = "control-center-$icon"
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.glassSurface(
                         this@MainActivity,
@@ -3241,8 +3368,32 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun readOtaArtifact(release: org.json.JSONObject): Pair<String, OtaArtifactIdentity> {
+        if (release.optBoolean("draft", true) || release.optBoolean("prerelease", true)) {
+            throw IllegalStateException("GitHub не вернул стабильный релиз")
+        }
+        val assets = release.optJSONArray("assets")
+            ?: throw IllegalStateException("В релизе отсутствует список файлов")
+        for (index in 0 until assets.length()) {
+            val asset = assets.getJSONObject(index)
+            if (asset.optString("name") != "app-release.apk") continue
+            val url = asset.optString("browser_download_url")
+                .takeIf { it.startsWith("https://") }
+                ?: throw IllegalStateException("Некорректный адрес APK")
+            val digest = asset.optString("digest")
+                .takeIf { it.startsWith("sha256:") }
+                ?.removePrefix("sha256:")
+                ?.lowercase(Locale.ROOT)
+                ?: throw IllegalStateException("GitHub не предоставил SHA-256 APK")
+            return url to OtaArtifactIdentity(
+                release.optString("tag_name"), digest, asset.optLong("size", 0L)
+            )
+        }
+        throw IllegalStateException("В стабильном релизе нет app-release.apk")
+    }
+
     private fun checkForUpdates(statusView: TextView, updateButton: TextView) {
-        if (otaCheckInProgress || otaInProgress) {
+        if (otaCheckInProgress || otaInProgress || otaInstallerPreparationInProgress) {
             statusView.text = otaStatus
             updateButton.isEnabled = false
             updateButton.alpha = 0.55f
@@ -3271,33 +3422,12 @@ class MainActivity : Activity() {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
                 val release = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                if (release.optBoolean("draft", true) || release.optBoolean("prerelease", false)) {
-                    throw IllegalStateException("GitHub не вернул стабильный релиз")
-                }
-                val tag = release.optString("tag_name", "").takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("У релиза отсутствует версия")
+                val (verifiedUrl, identity) = readOtaArtifact(release)
+                val tag = identity.tag
+                val verifiedDigest = identity.sha256
                 val releaseUrl = release.optString("html_url",
                     "https://github.com/gonscharovd/rftv-launcher/releases")
                 val notes = release.optString("body", "").take(3000)
-                val assets = release.optJSONArray("assets")
-                    ?: throw IllegalStateException("В релизе отсутствует список файлов")
-                var apkUrl: String? = null
-                var digest: String? = null
-                for (index in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(index)
-                    if (asset.optString("name").equals("app-release.apk", true)) {
-                        apkUrl = asset.optString("browser_download_url")
-                            .takeIf { it.startsWith("https://") }
-                        digest = asset.optString("digest").removePrefix("sha256:")
-                            .lowercase(Locale.ROOT)
-                            .takeIf { it.matches(Regex("[0-9a-f]{64}")) }
-                        break
-                    }
-                }
-                val verifiedUrl = apkUrl?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("В стабильном релизе нет app-release.apk")
-                val verifiedDigest = digest?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("GitHub не предоставил SHA-256 APK")
                 val comparison = ReleaseVersionPolicy.compare(tag, installedVersion)
                 prefs.edit()
                     .putString("ota_url", verifiedUrl)
@@ -3343,7 +3473,7 @@ class MainActivity : Activity() {
         statusView: TextView,
         progressView: android.widget.ProgressBar
     ) {
-        if (otaInProgress) {
+        if (otaInProgress || otaInstallerPreparationInProgress) {
             statusView.text = "Обновление уже выполняется."
             return
         }
@@ -3370,39 +3500,16 @@ class MainActivity : Activity() {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
                 val release = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                if (release.optBoolean("draft", true) || release.optBoolean("prerelease", false)) {
-                    throw IllegalStateException("GitHub не вернул стабильный релиз")
-                }
-                val tag = release.optString("tag_name", "неизвестно")
+                val (verifiedApkUrl, identity) = readOtaArtifact(release)
+                val tag = identity.tag
+                val verifiedDigest = identity.sha256
                 val releaseUrl = release.optString("html_url",
                     "https://github.com/gonscharovd/rftv-launcher/releases")
                 val notes = release.optString("body", "").take(3000)
-                val assets = release.optJSONArray("assets")
-                    ?: throw IllegalStateException("В релизе отсутствует список APK")
-                var apkUrl: String? = null
-                var digest: String? = null
-                var assetName: String? = null
-                for (index in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(index)
-                    val name = asset.optString("name")
-                    if (name.equals("app-release.apk", true)) {
-                        apkUrl = asset.optString("browser_download_url")
-                            .takeIf { it.startsWith("https://") }
-                        digest = asset.optString("digest").removePrefix("sha256:")
-                            .lowercase(Locale.ROOT)
-                            .takeIf { it.matches(Regex("[0-9a-f]{64}")) }
-                        assetName = name
-                        break
-                    }
-                }
-                val verifiedApkUrl = apkUrl?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("В стабильном релизе нет app-release.apk")
-                val verifiedDigest = digest?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("GitHub не предоставил SHA-256 APK")
                 prefs.edit()
                     .putString("ota_url", verifiedApkUrl)
                     .putString("ota_sha256", verifiedDigest)
-                    .putString("ota_asset_name", assetName)
+                    .putString("ota_asset_name", "app-release.apk")
                     .putString("ota_release_url", releaseUrl)
                     .putString("ota_tag", tag)
                     .putString("ota_changelog", notes)
@@ -3412,7 +3519,7 @@ class MainActivity : Activity() {
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
                         (otaStatusView ?: statusView).text = otaStatus
                     }
-                    downloadOta(verifiedApkUrl, verifiedDigest) { value, message ->
+                    downloadOta(verifiedApkUrl, identity) { value, message ->
                         otaProgress = value
                         otaStatus = message
                         if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
@@ -3449,7 +3556,13 @@ class MainActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun verifyDownloadedApk(apk: File) {
+    private fun verifyDownloadedApk(apk: File, identity: OtaArtifactIdentity) {
+        if (!apk.isFile || apk.length() != identity.size) {
+            throw IllegalStateException("Размер APK не совпадает с GitHub Release")
+        }
+        if (!identity.matchesFile(apk.length(), sha256(apk))) {
+            throw IllegalStateException("SHA-256 не совпадает с GitHub Release. Обновление отменено.")
+        }
         // Android 9 can return signingInfo=null for APK archives even when the
         // archive is correctly signed. Request both modern and legacy metadata.
         val flags = if (Build.VERSION.SDK_INT >= 28) {
@@ -3461,6 +3574,14 @@ class MainActivity : Activity() {
             ?: throw IllegalStateException("APK повреждён или не содержит корректный Android manifest")
         if (candidate.packageName != packageName) {
             throw IllegalStateException("Неверный package name: ${candidate.packageName}")
+        }
+        if (!identity.matchesVersion(candidate.versionName)) {
+            throw IllegalStateException("Версия APK не совпадает с тегом GitHub Release")
+        }
+        val minSdk = candidate.applicationInfo?.minSdkVersion
+            ?: throw IllegalStateException("Не удалось прочитать минимальную версию Android")
+        if (minSdk > Build.VERSION.SDK_INT) {
+            throw IllegalStateException("APK требует Android API $minSdk")
         }
         val installed = packageManager.getPackageInfo(packageName, flags)
         val candidateCode = if (Build.VERSION.SDK_INT >= 28) candidate.longVersionCode else candidate.versionCode.toLong()
@@ -3487,27 +3608,22 @@ class MainActivity : Activity() {
             throw IllegalStateException("Сертификат APK не совпадает с установленным приложением. Обновление отменено.")
         }
 
-        val zip = java.util.zip.ZipFile(apk)
-        try {
+        java.util.zip.ZipFile(apk).use { zip ->
             val entries = zip.entries()
-            var hasNativeLibraries = false
-            var hasArmV7 = false
+            val nativeAbis = mutableSetOf<String>()
             while (entries.hasMoreElements()) {
                 val name = entries.nextElement().name
                 if (name.startsWith("lib/") && name.endsWith(".so")) {
-                    hasNativeLibraries = true
-                    if (name.startsWith("lib/armeabi-v7a/")) hasArmV7 = true
+                    nativeAbis.add(name.removePrefix("lib/").substringBefore('/'))
                 }
             }
-            if (hasNativeLibraries && !hasArmV7) {
-                throw IllegalStateException("APK содержит native-библиотеки, но не содержит ARMv7 (armeabi-v7a)")
+            if (!OtaArtifactIdentity.supportsDeviceAbi(nativeAbis, Build.SUPPORTED_ABIS.toSet())) {
+                throw IllegalStateException("APK не содержит native-библиотеки для ABI этого устройства")
             }
-        } finally {
-            zip.close()
         }
     }
 
-    private fun downloadOta(address: String, expectedSha256: String, update: (Int, String) -> Unit) {
+    private fun downloadOta(address: String, identity: OtaArtifactIdentity, update: (Int, String) -> Unit) {
         if (otaDownloadFuture?.isDone == false) {
             update(otaProgress, otaStatus)
             return
@@ -3520,7 +3636,6 @@ class MainActivity : Activity() {
             val directory = apk.parentFile ?: filesDir
             val temporary = File(directory, "rftv-update.apk.part")
             var lastPercent = -1
-            var lastProgressAt = 0L
             try {
                 apk.delete()
                 temporary.delete()
@@ -3533,7 +3648,7 @@ class MainActivity : Activity() {
                 otaConnection.set(connection)
                 connection.connect()
                 if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
-                val total = connection.contentLength
+                val total = identity.size
                 BufferedInputStream(connection.inputStream).use { input ->
                     FileOutputStream(temporary).use { output ->
                         val buffer = ByteArray(32 * 1024)
@@ -3544,36 +3659,24 @@ class MainActivity : Activity() {
                             if (count < 0) break
                             if (count == 0) continue
                             received += count
-                            if (received > 250L * 1024L * 1024L) throw IllegalStateException("APK превышает допустимый размер 250 МБ")
+                            if (received > identity.size) throw IllegalStateException("Загрузка превышает размер APK в GitHub Release")
                             output.write(buffer, 0, count)
-                            val percent = if (total > 0) (received * 100 / total).toInt().coerceIn(0, 99) else 0
-                            val now = System.currentTimeMillis()
-                            val shouldPost = if (total > 0) {
-                                percent != lastPercent
-                            } else {
-                                now - lastProgressAt >= 150L
-                            }
-                            if (shouldPost) {
+                            val percent = (received * 100 / total).toInt().coerceIn(0, 99)
+                            if (percent != lastPercent) {
                                 lastPercent = percent
-                                lastProgressAt = now
                                 val message = "Загрузка OTA: ${if (percent > 0) "$percent%" else "получено ${received / 1024} КБ"}"
                                 postOtaCallback { update(percent, message) }
                             }
                         }
                     }
                 }
-                if (temporary.length() < 100_000L) throw IllegalStateException("Загруженный файл слишком мал")
-                val actualSha256 = sha256(temporary)
-                if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
-                    throw IllegalStateException("SHA-256 не совпадает с GitHub Release. Файл удалён.")
-                }
-                verifyDownloadedApk(temporary)
+                verifyDownloadedApk(temporary, identity)
                 if (!temporary.renameTo(apk)) throw IllegalStateException("Не удалось сохранить проверенный APK")
                 postOtaCallback {
                     otaProgress = 100
                     otaStatus = "Проверки пройдены · запускаем системный установщик"
                     update(100, otaStatus)
-                    installOta(apk)
+                    installOta(apk, identity)
                 }
             } catch (error: Exception) {
                 temporary.delete()
@@ -3590,26 +3693,48 @@ class MainActivity : Activity() {
         }
     }
     private fun pendingOtaApk(): File =
-        File(getExternalFilesDir(null) ?: filesDir, "rftv-update.apk")
+        File(filesDir, "rftv-update.apk")
 
-    private fun installOta(apk: File) {
+    private fun clearPendingOtaPermission() {
+        prefs.edit().remove("ota_install_pending_permission")
+            .remove("ota_pending_tag").remove("ota_pending_sha256").remove("ota_pending_size").apply()
+    }
+
+    private fun installOta(apk: File, identity: OtaArtifactIdentity) {
+        if (otaInstallerPreparationInProgress) return
         // Permission checks and the system permission screen must remain on the UI thread.
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            prefs.edit().putBoolean("ota_install_pending_permission", true).apply()
+            prefs.edit().putBoolean("ota_install_pending_permission", true)
+                .putString("ota_pending_tag", identity.tag)
+                .putString("ota_pending_sha256", identity.sha256)
+                .putLong("ota_pending_size", identity.size).apply()
             otaStatus = "Разреши установку неизвестных приложений для RFTV. После возврата установка продолжится автоматически."
             otaStatusView?.text = otaStatus
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                clearPendingOtaPermission()
+                otaStatus = "На этой прошивке не удалось открыть разрешение на установку."
+                otaStatusView?.text = otaStatus
+            }
             return
         }
-        prefs.edit().remove("ota_install_pending_permission").apply()
+        clearPendingOtaPermission()
+        otaInstallerPreparationInProgress = true
         otaStatus = "Подготавливаем установку обновления…"
         otaStatusView?.text = otaStatus
         networkExecutor.submit {
+            var uncommittedSessionId: Int? = null
             try {
+                // Recheck the exact downloaded artifact immediately before staging,
+                // including the path resumed after granting installation permission.
+                verifyDownloadedApk(apk, identity)
                 val installer = packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(packageName)
+                params.setSize(identity.size)
                 val sessionId = installer.createSession(params)
+                uncommittedSessionId = sessionId
                 installer.openSession(sessionId).use { session ->
                     apk.inputStream().use { input ->
                         session.openWrite("rftv-update", 0, apk.length()).use { output ->
@@ -3623,13 +3748,19 @@ class MainActivity : Activity() {
                     val pending = PendingIntent.getBroadcast(applicationContext, sessionId, callback, pendingFlags)
                     session.commit(pending.intentSender)
                 }
+                uncommittedSessionId = null
                 postOtaCallback {
+                    otaInstallerPreparationInProgress = false
                     otaStatus = "Пакет передан установщику Android"
                     otaStatusView?.text = otaStatus
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
                 }
             } catch (error: Exception) {
+                uncommittedSessionId?.let { id ->
+                    runCatching { packageManager.packageInstaller.abandonSession(id) }
+                }
                 postOtaCallback {
+                    otaInstallerPreparationInProgress = false
                     otaStatus = "Не удалось запустить установку: ${error.message ?: "ошибка"}"
                     otaStatusView?.text = otaStatus
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
@@ -4639,6 +4770,10 @@ class MainActivity : Activity() {
                         wallpaperLight = index
                         prefs.edit().putInt("wallpaper_light", index).apply()
                     }
+                    // An explicit choice begins a new bounded attempt sequence for that photo.
+                    wallpaperRetryPolicy.reset(WallpaperImageUrls.cacheKey(dark, index, false))
+                    wallpaperRetryPolicy.reset(WallpaperImageUrls.cacheKey(dark, index, true))
+                    requestedWallpaperKey = null
                     lastAppliedWallpaperKey = null
                     applyWallpaper()
                     settingsDetailScrollY = settingsContentColumnView

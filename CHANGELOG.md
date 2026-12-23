@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.29] — 2026-12-23 — release candidate
+
+- Dock: long-press OK/ENTER opens a modal inside the Home window; preserves DPAD focus and restores the original tile on dismissal.
+- Theme: automatic day/night updates the actual focused views, Control Center and Dock outlines without replacing focus or restarting Home.
+- Wallpapers: bounded retry after temporary failure (30 s / 2 min / 5 min); temporary fallback does not overwrite the selected preference.
+- Screensaver: common local-only wallpaper loader for manual Activity and DreamService, selected bundled asset when cache is absent; wallpaper loading no longer waits for online dashboard, lifecycle generation guards prevent stale results.
+- TV Manager: exactly four destinations; package disable in either mode requires a verified exact firmware profile. Imported CleanYourTV observations are reference-only. Removed unused design tokens and helpers.
+- OTA: independent verification of actual APK identity and digest, recheck before installation and after unknown-source permission resume; permanent signing certificate unchanged.
+- Package: `com.rftv.launcher`, versionName `0.9.29`, versionCode `41`, minSdk 24, targetSdk 28; verification and publication via existing CI/Publisher.
+- This change prepares a release; published APK metadata and physical acceptance will be recorded only after verification.
+
 ## [0.9.28] — 2026-12-22 — stable Release
 
 - TV Manager: snapshot и журнал операций защищены HMAC-SHA256 с неэкспортируемым ключом Android Keystore.

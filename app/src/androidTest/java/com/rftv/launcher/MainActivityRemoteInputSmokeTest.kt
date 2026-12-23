@@ -156,6 +156,53 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun automaticThemeChangeRetainsDockAndControlCenterFocus() {
+        withMainActivity(themeMode = 2) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val (_, favorite) = waitForDockFavorite(decor)
+            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG) as android.widget.TextView
+            val weather = waitForView(decor, "rftv-home-weather-pill")
+            val weatherText = findViewOnMain(weather) { it is android.widget.TextView } as android.widget.TextView
+            focus(favorite)
+
+            instrumentation.runOnMainSync {
+                launcher.homeThemeHourProvider = { 12 }
+                launcher.refreshHomeThemeForClock()
+                assertEquals(RftvDesignSystem.homeWeatherPillColors(false).restingText, weatherText.currentTextColor)
+                assertSame(favorite, decor.findFocus())
+                launcher.homeThemeHourProvider = { 21 }
+                launcher.refreshHomeThemeForClock()
+                assertEquals(RftvDesignSystem.homeWeatherPillColors(true).restingText, weatherText.currentTextColor)
+                assertSame(favorite, decor.findFocus())
+                val unchangedSurface = weather.background
+                launcher.refreshHomeThemeForClock()
+                assertSame("Unchanged clock tick must not recreate themed surface", unchangedSurface, weather.background)
+            }
+
+            focus(trigger)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val originalOverlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val bluetooth = waitForView(originalOverlay, "control-center-bluetooth")
+            focus(bluetooth)
+            instrumentation.runOnMainSync {
+                launcher.homeThemeHourProvider = { 12 }
+                launcher.refreshHomeThemeForClock()
+            }
+            waitUntilTrue("Auto theme must rebuild Control Center and restore focus to the same action") {
+                val currentOverlay = findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG }
+                val focused = focusedView(decor)
+                currentOverlay != null && currentOverlay !== originalOverlay && focused != null &&
+                    focused.tag == "control-center-bluetooth" && isDescendantOf(focused, currentOverlay)
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back must restore focus to the original gear after automatic theme change") {
+                trigger.hasFocus() && findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } == null
+            }
+        }
+    }
+
+    @Test
     fun settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
@@ -306,17 +353,19 @@ class MainActivityRemoteInputSmokeTest {
             try {
                 focus(dockTile)
                 pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+                val launcher = activity as MainActivity
                 waitUntilTrue("A real long-press on the focused Dock tile must open its actions dialog") {
-                    !activity.hasWindowFocus()
+                    findViewOnMain(decor) { it.tag == "rftv-dock-actions-modal" && it.isShown } != null
                 }
 
-                val launcher = activity as MainActivity
                 fun dialogAction(): String? {
                     val result = AtomicReference<String?>()
                     instrumentation.runOnMainSync {
-                        val dialog = launcher.activeDockActionsDialog
-                        if (dialog?.isShowing == true && dialog.window?.decorView?.hasWindowFocus() == true) {
-                            result.set((dialog.currentFocus as? android.widget.TextView)?.text?.toString())
+                        val modal = launcher.activeDockActionsOverlay
+                        val focused = decor.findFocus()
+                        if (modal?.isShown == true && activity.hasWindowFocus() && focused != null &&
+                            isDescendantOf(focused, modal)) {
+                            result.set((focused as? android.widget.TextView)?.text?.toString())
                         }
                     }
                     return result.get()
@@ -325,12 +374,33 @@ class MainActivityRemoteInputSmokeTest {
                     val result = AtomicReference(false)
                     instrumentation.runOnMainSync {
                         val current = decor.findFocus()
-                        result.set(launcher.activeDockActionsDialog == null && activity.hasWindowFocus() &&
+                        result.set(launcher.activeDockActionsOverlay == null && activity.hasWindowFocus() &&
                             current != null && current.tag == expectedPackage && current.isAttachedToWindow && current.isShown && current.isFocusable)
                     }
                     return result.get()
                 }
-                waitUntilTrue("The dialog must initially focus Move") { dialogAction() == "Переместить" }
+                try {
+                    waitUntilTrue("The dialog must initially focus Move") { dialogAction() == "Переместить" }
+                } catch (failure: AssertionError) {
+                    val state = AtomicReference<String>()
+                    instrumentation.runOnMainSync {
+                        val modal = launcher.activeDockActionsOverlay
+                        state.set(
+                            "activityWindowFocus=${activity.hasWindowFocus()}, " +
+                                "activityFocus=${describeView(decor.findFocus())}, " +
+                                "modalShowing=${modal?.isShown}, " +
+                                "modalAttached=${modal?.isAttachedToWindow}, " +
+                                "focusWithinModal=${modal != null && decor.findFocus()?.let { isDescendantOf(it, modal) } == true}, " +
+                                "dialogLabel=${(decor.findFocus() as? android.widget.TextView)?.text}, " +
+                                "launches=${launchMonitor.hits}"
+                        )
+                    }
+                    throw AssertionError(
+                        "Initial Dock dialog focus failed: ${state.get()}\n" +
+                            dumpWindowHierarchy(UiDevice.getInstance(instrumentation)),
+                        failure
+                    )
+                }
                 press(KeyEvent.KEYCODE_DPAD_UP)
                 assertEquals("Up boundary must keep Move focused", "Переместить", dialogAction())
                 for (label in listOf("Убрать из избранного", "Настройки приложения", "Отмена")) {
@@ -401,7 +471,7 @@ class MainActivityRemoteInputSmokeTest {
         }
     }
 
-    private fun withMainActivity(block: (Activity) -> Unit) {
+    private fun withMainActivity(themeMode: Int? = null, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -412,6 +482,7 @@ class MainActivityRemoteInputSmokeTest {
         var activity: Activity? = null
         try {
             seedLaunchableFavorites(context)
+            if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
             val intent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }

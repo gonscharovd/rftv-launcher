@@ -62,8 +62,9 @@ internal object PackageOperationPolicy {
         if (candidate.confidence == Confidence.LOW) {
             return deny("Нельзя отключить пакет с низкой уверенностью анализа: назначение или последствия недостаточно подтверждены.")
         }
+        // Both cleanup modes stay read-only without a confirmed exact firmware profile.
+        if (!candidate.exactDeviceProfileMatch) return deny("Нет точного подтверждённого профиля этой прошивки; доступен только анализ.")
         if (mode == Mode.AUTOMATIC) {
-            if (!candidate.exactDeviceProfileMatch) return deny("Нет точного профиля этой модели, платы и версии Android.")
             if (!candidate.explicitlyVerifiedOptional) return deny("Пакет не подтверждён как необязательный для этой прошивки.")
             if (candidate.confidence != Confidence.HIGH) return deny("Уверенность анализа ниже высокой.")
             if (!candidate.dependenciesChecked || candidate.hasUnresolvedDependencies) {
@@ -78,8 +79,7 @@ internal object PackageOperationPolicy {
         return if (mode == Mode.AUTOMATIC) {
             allow("Пакет прошёл строгую проверку профиля; требуется отдельное подтверждение владельца.")
         } else {
-            val requiresWarning = !candidate.exactDeviceProfileMatch ||
-                !candidate.explicitlyVerifiedOptional ||
+            val requiresWarning = !candidate.explicitlyVerifiedOptional ||
                 candidate.confidence != Confidence.HIGH ||
                 !candidate.dependenciesChecked ||
                 candidate.hasUnresolvedDependencies
