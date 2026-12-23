@@ -644,12 +644,15 @@ internal class TvManagerPackageController(
     fun integrityVerified(): Boolean = store.integrityVerified()
 
     /** Whether saved RFTV operations may be displayed for restore (including legacy restore-only records). */
-    fun restoreAvailable(): Boolean {
-        return when (store.integrityStatus()) {
+    fun restoreAvailable(): Boolean = try {
+        when (store.integrityStatus()) {
             TvManagerOperationStore.IntegrityStatus.VERIFIED -> true
             TvManagerOperationStore.IntegrityStatus.LEGACY_RESTORE_ONLY -> store.hasLegacyActiveSnapshots()
             TvManagerOperationStore.IntegrityStatus.INVALID -> false
         }
+    } catch (error: Exception) {
+        android.util.Log.e("RFTVManager", "Unable to verify restoration records", error)
+        false
     }
 
     fun activeSnapshots(): List<TvManagerOperationStore.Snapshot> =

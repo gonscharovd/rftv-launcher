@@ -16,6 +16,10 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
+import java.net.Inet4Address;
+import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.List;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.Socket;
@@ -48,6 +52,7 @@ public final class LocalAdbShellBridge {
     private volatile String status = "Локальный ADB ещё не проверялся";
     private volatile boolean connected;
     private volatile int connectedUid = -1;
+    private volatile int connectedPort = -1;
     private final ITvManagerShellService.Stub binder = new ITvManagerShellService.Stub() {
         @Override public void destroy() { disconnect(); }
         @Override public int getUid() { return isConnected() ? connectedUid : -1; }
@@ -64,6 +69,7 @@ public final class LocalAdbShellBridge {
     public boolean isConnected() { return connected && client != null; }
     public String getStatus() { return status; }
     public int getConnectedUid() { return isConnected() ? connectedUid : -1; }
+    public int getConnectedPort() { return isConnected() ? connectedPort : -1; }
 
     /** True only when both halves of a previously persisted ADB identity exist. */
     public boolean hasPersistentIdentity() {
@@ -83,20 +89,26 @@ public final class LocalAdbShellBridge {
             return false;
         }
         try {
-            // Probe first so a closed OEM port fails immediately without RSA key generation.
-            // A short connect timeout also bounds firmware builds that silently drop loopback SYNs.
-            if (!isLoopbackAdbPortOpen()) {
-                status = "Локальное отключение недоступно на этой прошивке. Анализ пакетов и светофор продолжают работать.";
+            // A vendor may bind adbd only to the TV's own LAN interface, not loopback.
+            // Never scan the LAN or accept a remote device; only addresses assigned to this TV.
+            String host = findLegacyLocalEndpoint();
+            if (host == null) {
+                status = "ADB TCP 5555 на самом ТВ не отвечает. Проверь «Для разработчиков → Отладка ADB / по сети». Без ADB работает просмотр.";
                 return false;
             }
+            status = "Найден локальный ADB TCP 5555. Подтверди разрешение отладки на экране ТВ, если появится запрос.";
             configurePersistentIdentity();
-            // Kadb retries a failed connection five times; keep each loopback attempt short.
-            connectTo("127.0.0.1", 5555, 250, 750);
-            status = "Локальный ADB подключён · UID shell";
+            // Kadb 1.2.1 reads the RSA authorization response using socketTimeout;
+            // 750ms gave the owner virtually no time to accept the Android prompt.
+            // Five library retries remain bounded; give the first prompt a usable window.
+            connectTo(host, 5555, 500, 10000);
+            status = "Локальный ADB подключён · UID " + connectedUid;
             return true;
         } catch (Throwable error) {
             disconnectClient();
-            status = "Локальное отключение недоступно на этой прошивке. Анализ пакетов и светофор продолжают работать.";
+            status = "ADB TCP 5555 отвечает, но подключение не подтверждено: " + legacyFailureReason(error) +
+                    ". Проверь разрешение отладки на ТВ; анализ пакетов доступен.";
+            android.util.Log.w("RFTVManager", "Legacy local ADB connection failed", error);
             return false;
         }
     }
@@ -104,6 +116,7 @@ public final class LocalAdbShellBridge {
     /** Reconnect after a previous successful pairing without asking for the code again. */
     public boolean connectPaired() {
         if (Build.VERSION.SDK_INT < 30) return connectLegacy();
+        disconnectClient();
         if (!hasPersistentIdentity()) {
             status = "Сопряжение ещё не выполнено. Один раз введи шестизначный код с экрана «Отладка по Wi‑Fi».";
             return false;
@@ -163,13 +176,49 @@ public final class LocalAdbShellBridge {
         status = "Локальный ADB отключён. Анализ пакетов и светофор доступны.";
     }
 
-    private boolean isLoopbackAdbPortOpen() {
-        try (Socket probe = new Socket()) {
-            probe.connect(new InetSocketAddress("127.0.0.1", 5555), 250);
-            return probe.isConnected();
+    private String findLegacyLocalEndpoint() {
+        List<InetAddress> candidates = new ArrayList<>();
+        try {
+            candidates.add(InetAddress.getByName("127.0.0.1"));
+            java.util.Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces != null && interfaces.hasMoreElements()) {
+                NetworkInterface network = interfaces.nextElement();
+                if (!network.isUp() || network.isLoopback()) continue;
+                java.util.Enumeration<InetAddress> addresses = network.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress address = addresses.nextElement();
+                    if (address instanceof Inet4Address && !address.isAnyLocalAddress() &&
+                            !address.isMulticastAddress() && !address.isLoopbackAddress()) {
+                        candidates.add(address);
+                    }
+                }
+            }
         } catch (Exception ignored) {
-            return false;
+            // Loopback can still be checked if the underlying firmware denies enumeration.
         }
+        for (InetAddress address : candidates) {
+            if (Thread.currentThread().isInterrupted()) return null;
+            if (!address.isLoopbackAddress() && !isLocalAddress(address)) continue;
+            try (Socket probe = new Socket()) {
+                probe.connect(new InetSocketAddress(address, 5555), 250);
+                if (probe.isConnected()) return address.getHostAddress();
+            } catch (Exception ignored) { }
+        }
+        return null;
+    }
+
+    static String legacyFailureReason(Throwable error) {
+        Throwable cause = error;
+        for (int depth = 0; cause != null && depth < 8; depth++) {
+            if (cause instanceof SocketTimeoutException) return "истекло время ожидания ответа или разрешения RSA";
+            if (cause instanceof SecurityException) return "прошивка запретила доступ";
+            if (cause instanceof ClassNotFoundException || cause instanceof NoSuchMethodException ||
+                    cause instanceof LinkageError) return "ошибка совместимости ADB-клиента";
+            if (cause instanceof java.security.GeneralSecurityException) return "не удалось проверить ключ ADB";
+            if (cause.getCause() == null || cause.getCause() == cause) break;
+            cause = cause.getCause();
+        }
+        return cause == null ? "неизвестная ошибка" : cause.getClass().getSimpleName();
     }
 
     private void connectTo(String host, int port) throws Exception {
@@ -177,6 +226,10 @@ public final class LocalAdbShellBridge {
     }
 
     private void connectTo(String host, int port, int connectTimeoutMs, int socketTimeoutMs) throws Exception {
+        InetAddress local = InetAddress.getByName(host);
+        if (!local.isLoopbackAddress() && !isLocalAddress(local)) {
+            throw new SecurityException("ADB endpoint is no longer local to this TV");
+        }
         Class<?> adbClass = Class.forName("com.flyfishxu.kadb.Kadb");
         Constructor<?> constructor = adbClass.getConstructor(
                 String.class, int.class, int.class, int.class);
@@ -203,6 +256,7 @@ public final class LocalAdbShellBridge {
                 client = candidate;
                 connected = true;
                 connectedUid = shellUid;
+                connectedPort = port;
             }
         } catch (Throwable error) {
             try { adbClass.getMethod("close").invoke(candidate); } catch (Throwable ignored) { }
@@ -443,6 +497,7 @@ public final class LocalAdbShellBridge {
             closeClientLocked();
             connected = false;
             connectedUid = -1;
+            connectedPort = -1;
         }
     }
 

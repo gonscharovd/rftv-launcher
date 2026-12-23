@@ -38,6 +38,14 @@ public class LocalAdbShellBridgeTest {
     }
 
     @Test
+    public void legacyFailureDistinguishesAuthorizationTimeoutFromPermissionAndCompatibility() {
+        assertTrue(LocalAdbShellBridge.legacyFailureReason(new java.lang.reflect.InvocationTargetException(
+                new java.net.SocketTimeoutException())).contains("RSA"));
+        assertTrue(LocalAdbShellBridge.legacyFailureReason(new SecurityException()).contains("запретила"));
+        assertTrue(LocalAdbShellBridge.legacyFailureReason(new NoSuchMethodException()).contains("совместимости"));
+    }
+
+    @Test
     public void hardProtectedPlatformPackagesCannotBeDisabled() {
         assertTrue(LocalAdbShellBridge.isHardProtectedPackage("com.rftv.launcher"));
         assertTrue(LocalAdbShellBridge.isHardProtectedPackage("com.android.systemui"));

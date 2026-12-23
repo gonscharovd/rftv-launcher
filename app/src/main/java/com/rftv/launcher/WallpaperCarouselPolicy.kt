@@ -24,6 +24,16 @@ internal object WallpaperCarouselPolicy {
         return updated.filter { it in 0 until itemCount }.toSet()
     }
 
+    /** Preserve explicit memberships from previous versions. A previously static
+     * wallpaper with no stored set migrates to a one-photo carousel, not all ten. */
+    fun initialEnabledIndices(raw: Set<String>?, previouslyRunning: Boolean, selected: Int, itemCount: Int): Set<Int> {
+        val explicit = raw?.mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0 until itemCount } }?.toSet()
+        if (!explicit.isNullOrEmpty()) return explicit
+        if (itemCount <= 0) return emptySet()
+        return if (previouslyRunning) (0 until itemCount).toSet()
+            else setOf(selected.coerceIn(0, itemCount - 1))
+    }
+
     fun parseEnabledIndices(raw: Set<String>?, itemCount: Int): Set<Int> {
         val parsed = raw?.mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0 until itemCount } }?.toSet()
         return parsed?.takeIf { it.isNotEmpty() } ?: (0 until itemCount).toSet()
