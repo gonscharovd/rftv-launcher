@@ -13,6 +13,18 @@ class PackageTrafficLightPolicyTest {
     )
 
     @Test
+    fun unknownRemainsVisibleBetweenVerifiedAndProtectedPackages() {
+        val policy = PackageTrafficLightPolicy
+        val rows = listOf(
+            policy.inventoryStatus(true, PackageTrafficLightPolicy.Status.GREEN),
+            policy.inventoryStatus(false, null),
+            policy.inventoryStatus(false, PackageTrafficLightPolicy.Status.GREEN),
+            policy.inventoryStatus(true, null)
+        ).sortedBy(policy::sortOrder)
+        assertEquals(listOf("Зелёный", "Жёлтый", "Красный", "Красный"), rows.map(policy::label))
+    }
+
+    @Test
     fun everyCriticalSignalIsRedEvenWhenExactProfileMarksPackageGreen() {
         val critical = listOf(
             independentlyVerifiedExactProfilePackage.copy(isRftv = true),

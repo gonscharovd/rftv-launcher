@@ -51,8 +51,7 @@ internal object PackageOperationPolicy {
 
     data class Decision(
         val allowed: Boolean,
-        val reason: String,
-        val requiresExplicitWarning: Boolean = false
+        val reason: String
     )
 
     fun canDisable(candidate: Candidate, access: Access, mode: Mode = Mode.AUTOMATIC): Decision {
@@ -64,12 +63,10 @@ internal object PackageOperationPolicy {
         }
         // Both cleanup modes stay read-only without a confirmed exact firmware profile.
         if (!candidate.exactDeviceProfileMatch) return deny("Нет точного подтверждённого профиля этой прошивки; доступен только анализ.")
-        if (mode == Mode.AUTOMATIC) {
-            if (!candidate.explicitlyVerifiedOptional) return deny("Пакет не подтверждён как необязательный для этой прошивки.")
-            if (candidate.confidence != Confidence.HIGH) return deny("Уверенность анализа ниже высокой.")
-            if (!candidate.dependenciesChecked || candidate.hasUnresolvedDependencies) {
-                return deny("Зависимости пакета не проверены или остались неизвестные зависимости.")
-            }
+        if (!candidate.explicitlyVerifiedOptional) return deny("Пакет не подтверждён как необязательный для этой прошивки.")
+        if (mode == Mode.AUTOMATIC && candidate.confidence != Confidence.HIGH) return deny("Уверенность анализа ниже высокой.")
+        if (!candidate.dependenciesChecked || candidate.hasUnresolvedDependencies) {
+            return deny("Зависимости пакета не проверены или остались неизвестные зависимости.")
         }
         if (!candidate.currentlyEnabled) return deny("Пакет уже отключён; RFTV не должен перезаписывать его состояние.")
         if (!candidate.hasOriginalState) return deny("Исходное состояние не сохранено.")
@@ -79,19 +76,9 @@ internal object PackageOperationPolicy {
         return if (mode == Mode.AUTOMATIC) {
             allow("Пакет прошёл строгую проверку профиля; требуется отдельное подтверждение владельца.")
         } else {
-            val requiresWarning = !candidate.explicitlyVerifiedOptional ||
-                candidate.confidence != Confidence.HIGH ||
-                !candidate.dependenciesChecked ||
-                candidate.hasUnresolvedDependencies
-            Decision(
-                true,
-                if (requiresWarning) {
-                    "Ручной выбор не подтверждён профилем или анализом. Назначение и возможные последствия неизвестны."
-                } else {
-                    "Пакет прошёл проверку профиля; ручное изменение всё равно требует подтверждения владельца."
-                },
-                requiresExplicitWarning = requiresWarning
-            )
+            if (candidate.confidence == Confidence.MEDIUM) {
+                allow("Уверенность средняя. Проверь описание и последствия перед подтверждением.")
+            } else allow("Пакет прошёл проверку профиля. Подтверди ручное изменение.")
         }
     }
 

@@ -162,7 +162,7 @@ internal object PackageAnalysisPolicy {
             if (signals.isPersistent) evidence += "Пакет помечен ApplicationInfo.FLAG_PERSISTENT."
             if (signals.providesTvInputService) evidence += "Пакет объявляет сервис с action android.media.tv.TvInputService."
             if (evidence.isEmpty()) evidence += if (signals.isProtected && !isCriticalIdentity(id)) {
-                "Пакет динамически защищён: он назначен системной ролью HOME, Settings, ввода или активной заставки."
+                "Пакет динамически защищён или входит в состав системы. Его отключение может нарушить работу ТВ."
             } else {
                 "Идентификатор пакета совпадает с защищённой системной категорией."
             }

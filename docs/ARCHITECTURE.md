@@ -1,6 +1,6 @@
 # RFTV Launcher — архитектура
 
-**Срез кода:** main 0034e88f04719878f51d3b63510f8fceabd0a817 (2026-12-22; после PR #136). **Stable Release:** v0.9.28 (versionCode 40).
+**Stable** v0.9.30/42 · main `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`. Кандидат 0.9.31/43 сохраняет Android Views и локальный ADB.
 **Package / namespace:** com.rftv.launcher
 **Build:** Kotlin 2.0.21, Android Views, Gradle 8.9, AGP 8.7.3, JDK 17, compileSdk 35, minSdk 24, targetSdk 28.
 

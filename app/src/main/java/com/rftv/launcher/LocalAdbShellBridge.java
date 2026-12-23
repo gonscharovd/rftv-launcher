@@ -106,7 +106,7 @@ public final class LocalAdbShellBridge {
             return true;
         } catch (Throwable error) {
             disconnectClient();
-            status = "ADB TCP 5555 отвечает, но подключение не подтверждено: " + legacyFailureReason(error) +
+            status = "Не удалось подключить ADB на ТВ (порт 5555): " + legacyFailureReason(error) +
                     ". Проверь разрешение отладки на ТВ; анализ пакетов доступен.";
             android.util.Log.w("RFTVManager", "Legacy local ADB connection failed", error);
             return false;
@@ -133,7 +133,7 @@ public final class LocalAdbShellBridge {
             return true;
         } catch (Throwable error) {
             disconnectClient();
-            status = "Локальный ADB пока недоступен. Анализ пакетов и светофор продолжают работать.";
+            status = "ADB: " + legacyFailureReason(error) + ". Проверь отладку по Wi‑Fi и повтори сопряжение.";
             return false;
         }
     }
@@ -164,9 +164,8 @@ public final class LocalAdbShellBridge {
             return true;
         } catch (Throwable error) {
             disconnectClient();
-            Throwable cause = error.getCause() == null ? error : error.getCause();
-            status = "Не удалось подключить ADB: " +
-                    (cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage());
+            status = "Не удалось подключить ADB: " + legacyFailureReason(error) +
+                    ". Проверь отладку по Wi‑Fi и запроси новый код.";
             return false;
         }
     }
@@ -178,6 +177,7 @@ public final class LocalAdbShellBridge {
 
     private String findLegacyLocalEndpoint() {
         List<InetAddress> candidates = new ArrayList<>();
+        SecurityException denied = null;
         try {
             candidates.add(InetAddress.getByName("127.0.0.1"));
             java.util.Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
@@ -193,6 +193,8 @@ public final class LocalAdbShellBridge {
                     }
                 }
             }
+        } catch (SecurityException error) {
+            denied = error;
         } catch (Exception ignored) {
             // Loopback can still be checked if the underlying firmware denies enumeration.
         }
@@ -202,8 +204,11 @@ public final class LocalAdbShellBridge {
             try (Socket probe = new Socket()) {
                 probe.connect(new InetSocketAddress(address, 5555), 250);
                 if (probe.isConnected()) return address.getHostAddress();
+            } catch (SecurityException error) {
+                denied = error;
             } catch (Exception ignored) { }
         }
+        if (denied != null) throw denied;
         return null;
     }
 

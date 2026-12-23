@@ -1,32 +1,40 @@
 # RFTV — физическая приёмка и измерения на Sber TV
 
-Дата актуализации: 2026-12-23. Текущая проверенная stable-база — v0.9.29 / versionCode 41. Release опубликован и автоматически проверен; фактические bytes проверены независимо. Физическая приёмка владельцем не подтверждена. Чек-лист предназначен для тестового устройства **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
+Дата актуализации: 2026-12-23. Текущая проверенная stable-база — v0.9.30 / versionCode 42. Release опубликован и автоматически проверен; фактические bytes проверены независимо. Физическая приёмка владельцем не подтверждена. Чек-лист предназначен для тестового устройства **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
 
 ## Зафиксированная сборка
 
-- Stable Release: [RFTV Launcher 0.9.29](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.29)
-- Source commit: `952dbc85e8ead15085f182af6cc7b2c8e91442e9`
+- Stable Release: [RFTV Launcher 0.9.30](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.30)
+- Source commit: `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`
 - Package: com.rftv.launcher
-- versionName / versionCode: 0.9.29 / 41
-- APK: app-release.apk, 12,297,334 bytes; ABI-independent (no native libraries), minSdk 24, targetSdk 28.
-- SHA-256: a2166cdd8b30540180ed1955b6beaf013dab5d7240b061961a3dfe1b18f2f0a1
+- versionName / versionCode: 0.9.30 / 42
+- APK: app-release.apk, 12,300,502 bytes; ABI-independent (no native libraries), minSdk 24, targetSdk 28.
+- SHA-256: 15bd8e712283a19cf00c181c7d14371c1f477ea3a5ca356052262ad6111e0729
 - Signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917
-- Main CI [51256957985](https://github.com/gonscharovd/rftv-launcher/actions/runs/51256957985) и Publisher [51257623685](https://github.com/gonscharovd/rftv-launcher/actions/runs/51257623685) — SUCCESS.
-- Установка: только встроенный OTA либо [официальный stable APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.29/app-release.apk). **Debug APK не устанавливать.**
+- Main CI [51271571008](https://github.com/gonscharovd/rftv-launcher/actions/runs/51271571008) и Publisher [51272344957](https://github.com/gonscharovd/rftv-launcher/actions/runs/51272344957) — SUCCESS.
+- Установка: только встроенный OTA либо [официальный stable APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.30/app-release.apk). **Debug APK не устанавливать.**
 - Не очищать данные RFTV, не удалять приложение, не сбрасывать ТВ, не отключать системные пакеты и не менять штатный HOME/launcher в ходе приёмки.
 
 Отмечайте только то, что реально проверено на экране ТВ. Если функция недоступна из-за прошивки, укажите «не поддерживается / недоступна», а не «пройдено».
 
-## 0. Перед началом и OTA — v0.9.29 / 41
+## 0. Перед началом и OTA — v0.9.30 / 42
 
 - [ ] На ТВ записать фактические StarOS, Android/API и модель; текущую установленную версию RFTV.
-- [ ] OTA обнаруживает stable v0.9.29, не draft и не prerelease.
+- [ ] OTA обнаруживает stable v0.9.30, не draft и не prerelease.
 - [ ] Отображаются версия и changelog; загрузка завершается без ошибки.
 - [ ] SHA-256, package, versionCode, ABI и сертификат проходят проверки.
 - [ ] Открывается штатный Android installer; имя приложения — RFTV Launcher.
-- [ ] Подтвердить установку штатным установщиком; после обновления версия — 0.9.29 / 41.
+- [ ] Подтвердить установку штатным установщиком; после обновления версия — 0.9.30 / 42.
 - [ ] Сохранены тема, выбранные дневные/ночные обои, режим карусели, интервал, глобальный масштаб, избранное, порядок Dock и скрытые приложения.
 - [ ] Не устанавливать Debug APK, не очищать данные и не выполнять сброс ТВ.
+
+## Приёмка 0.9.30 и следующего подписанного кандидата
+
+- [ ] После OTA проверить тему, Dock и избранное. Крупные часы сверху слева. Контекстное меню Dock полностью видно при перемещении фокуса.
+- [ ] Включить две дневные и одну ночную фотографию. Смена текущей фотографии не меняет галочки. Изменение ночной группы не меняет дневную.
+- [ ] Во всех четырёх разделах TV Manager проверить OK и Back. «Данные о ТВ → Установленные пакеты» открывается без выхода на Home. Поиск сохраняется после «Инфо».
+- [ ] В 0.9.31 «Настройки менеджера → Получить доступ» сразу показывает проверку. Повторный OK не дублирует запрос. Проверить отказ, отсутствие службы, возврат из настроек и подключение только с разрешения владельца.
+- [ ] В ручном списке сверить состав, порядок цветов, фильтры и состояние. Вправо на красной строке переходит к «Инфо», Back возвращает на тот же пакет. Не выполнять отключение или восстановление на тестовом ТВ.
 
 ## 0.1. Новые проверки v0.9.29
 - [ ] В Home крупные часы сверху слева. Long-press DPAD_CENTER и ENTER открывают действия Dock; фокус первоначально на Move, Back восстанавливает исходную плитку, короткий OK запускает приложение один раз.

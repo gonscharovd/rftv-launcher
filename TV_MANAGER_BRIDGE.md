@@ -2,9 +2,9 @@
 
 ## Status
 
-The baseline implementation described here is included in stable Release v0.9.27 and main commit da448b204a237cfd34d86fb939548fa52cda9afe (PR #131 changed documentation only). This maintenance branch removes the unreachable Shizuku transport without changing the shipped release. Physical operation on the target Sber TV remains unverified.
+The published baseline is v0.9.30/42. Candidate v0.9.31/43 keeps the same local-only transport.
 
-**Stable implementation: v0.9.27.** The current TV Manager uses the built-in `LocalAdbShellBridge` as its only built-in privileged package-operation provider. The unreachable Shizuku permission/bind path and its dependencies were removed in the 2026-12-22 maintenance branch. The first target-device check remains read-only.
+**Stable implementation: v0.9.30.** The current TV Manager uses the built-in `LocalAdbShellBridge` as its only built-in privileged package-operation provider. The unreachable Shizuku permission/bind path and its dependencies were removed in the 2026-12-22 maintenance branch. The first target-device check remains read-only.
 
 This document defines the implementation boundary for reversible package management. The original v0.9.0 implementation used a Shizuku UserService. The stable implementation replaces Shizuku as the normal user path with an embedded pure Kotlin/JVM ADB host client, while retaining durable snapshots/journal, a transactional per-package controller, manual cleanup UI and automatic batch safety gates. Automatic cleanup remains unavailable until a target-specific profile validates the full device fingerprint, optional packages and dependencies.
 
@@ -47,7 +47,7 @@ Manual cleanup displays the installed package inventory with a per-package enabl
 - Protected packages (RFTV, HOME/launcher, System UI, Settings, installer, permission controller, package manager, network, Bluetooth, audio/video, remote/input, update and essential OEM/SoC services) are always locked and cannot be toggled.
 - Packages already disabled before RFTV are shown as already disabled and are not adopted into RFTV's restore set.
 - A package with LOW confidence or unknown identity is not eligible for disable in either Automatic or Manual mode. A warning cannot replace missing evidence; the switch remains unavailable.
-- MEDIUM-confidence manual candidates may proceed only after a package-specific warning and separate confirmation. Unknown dependencies must be called out and never presented as safe; they remain a warning condition even when the package identity itself is sufficiently understood.
+- MEDIUM confidence requires an exact reviewed optional entry, checked dependencies, verified access and explicit manual confirmation. The current controller emits HIGH or LOW only.
 - The switch is actionable only when the built-in Local ADB Binder is connected and its explicitly recorded transport mode (Local ADB shell/root) matches the actual UID 2000/0 returned by the Binder. UID 0 is accepted only when the existing ADB daemon already runs as root; RFTV never requests or enables root. This confirms a privileged channel, not the success of a particular OEM package-manager command; every owner-confirmed operation is verified after execution. Otherwise show the reason and keep the switch unavailable.
 - Turning a package off first commits and verifies its exact original state snapshot. Only then may the provider execute the operation. Read the effective state back and verify it.
 - Turning it back on restores the captured original enabled setting, not a generic ENABLED state. This includes restoring DEFAULT, DISABLED_USER and DISABLED_UNTIL_USED exactly.

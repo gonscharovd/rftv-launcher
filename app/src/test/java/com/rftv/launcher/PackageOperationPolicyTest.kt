@@ -101,7 +101,6 @@ class PackageOperationPolicyTest {
             safeCandidate, adbAccess, PackageOperationPolicy.Mode.MANUAL
         )
         assertTrue(reviewed.allowed)
-        assertFalse(reviewed.requiresExplicitWarning)
         assertTrue(reviewed.reason.contains("прошёл проверку профиля"))
     }
 
@@ -118,7 +117,6 @@ class PackageOperationPolicyTest {
             unknown, adbAccess, PackageOperationPolicy.Mode.MANUAL
         )
         assertFalse(manual.allowed)
-        assertFalse(manual.requiresExplicitWarning)
         assertTrue(manual.reason.contains("низкой уверенностью"))
 
         val automatic = PackageOperationPolicy.canDisable(
@@ -133,19 +131,25 @@ class PackageOperationPolicyTest {
     }
 
     @Test
-    fun manualModeStillRequiresWarningForMediumConfidenceOnExactProfile() {
-        val reviewed = safeCandidate.copy(
-            confidence = PackageOperationPolicy.Confidence.MEDIUM,
-            exactDeviceProfileMatch = true,
-            explicitlyVerifiedOptional = false,
-            dependenciesChecked = false,
-            hasUnresolvedDependencies = true
-        )
-        val manual = PackageOperationPolicy.canDisable(
-            reviewed, adbAccess, PackageOperationPolicy.Mode.MANUAL
-        )
-        assertTrue(manual.allowed)
-        assertTrue(manual.requiresExplicitWarning)
+    fun mediumConfidenceStillRequiresAnExactVerifiedProfileAndCheckedDependencies() {
+        val candidate = safeCandidate.copy(confidence = PackageOperationPolicy.Confidence.MEDIUM)
+        assertFalse(PackageOperationPolicy.canDisable(candidate, adbAccess).allowed)
+        assertTrue(PackageOperationPolicy.canDisable(candidate, adbAccess, PackageOperationPolicy.Mode.MANUAL).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(candidate.copy(dependenciesChecked = false),
+            adbAccess, PackageOperationPolicy.Mode.MANUAL).allowed)
+    }
+
+    @Test
+    fun manualModeRejectsEachMissingProfileGuarantee() {
+        for (candidate in listOf(
+            safeCandidate.copy(explicitlyVerifiedOptional = false),
+            safeCandidate.copy(dependenciesChecked = false),
+            safeCandidate.copy(hasUnresolvedDependencies = true)
+        )) {
+            assertFalse(PackageOperationPolicy.canDisable(
+                candidate, adbAccess, PackageOperationPolicy.Mode.MANUAL
+            ).allowed)
+        }
     }
 
     @Test

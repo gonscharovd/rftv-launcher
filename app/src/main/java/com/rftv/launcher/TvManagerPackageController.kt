@@ -228,7 +228,8 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return null
         }
-        val protected = isHardProtected(packageName, app, packageInfo)
+        val systemApp = app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        val protected = systemApp || isHardProtected(packageName, app, packageInfo)
         val referenceProfilesForPackage = referenceProfilesByPackage[packageName].orEmpty()
         val referenceEntry = referenceProfilesForPackage.firstOrNull()
             ?.packages?.firstOrNull { it.packageName == packageName }
@@ -282,7 +283,7 @@ internal class TvManagerPackageController(
             PackageOperationPolicy.Candidate(
                 packageName = packageName,
                 isOwnPackage = packageName == appContext.packageName,
-                isProtected = protected,
+                isProtected = protected || trafficLight == PackageTrafficLightPolicy.Status.RED,
                 exactDeviceProfileMatch = exactProfile,
                 explicitlyVerifiedOptional = profileEntry?.verifiedOptional == true,
                 confidence = if (profileEntry?.confidenceHigh == true) {
@@ -315,7 +316,7 @@ internal class TvManagerPackageController(
             packageName = packageName,
             label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { packageName },
             enabledSetting = enabledSetting,
-            isSystemApp = app.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+            isSystemApp = systemApp,
             isSuspended = suspended,
             isProtected = protected,
             trafficLight = trafficLight,
@@ -408,7 +409,7 @@ internal class TvManagerPackageController(
         val preview = previewWithVerifiedStore(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
         if (!preview.decision.allowed) return OperationResult(false, preview.decision.reason)
-        if (preview.decision.requiresExplicitWarning && !warningConfirmed) {
+        if (mode == PackageOperationPolicy.Mode.MANUAL && !warningConfirmed) {
             return OperationResult(false, "Для ручного отключения требуется отдельное подтверждение предупреждения.")
         }
         val app = try {
