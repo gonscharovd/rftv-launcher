@@ -247,7 +247,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter() {
-        val mode = InstrumentationRegistry.getArguments().getString("tvTheme")?.toIntOrNull()
+        val mode = InstrumentationRegistry.getArguments().getString("tvTheme")?.toIntOrNull() ?: 0
         withMainActivity(themeMode = mode) { activity ->
             val decor = activity.window.decorView
             waitForDockFavorite(decor)
@@ -861,7 +861,7 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue("$label overlaps: $first and $next", !android.graphics.Rect.intersects(first, next))
             }
             val config = views.first().resources.configuration
-            println("RFTV_TV_BOUNDS $label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
+            android.util.Log.i("RFTV_TV_BOUNDS", "$label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
         }
     }
 
