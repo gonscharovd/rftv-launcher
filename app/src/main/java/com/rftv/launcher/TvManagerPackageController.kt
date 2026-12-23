@@ -617,6 +617,24 @@ internal class TvManagerPackageController(
 
     fun restore(packageName: String): OperationResult = restoreInternal(packageName, previewOnly = false)
 
+    /** Close an authenticated journal entry without issuing any package command. */
+    fun reconcileAlreadyRestored(expected: TvManagerOperationStore.Snapshot): OperationResult {
+        val packageName = expected.packageName
+        val closed = runCatching {
+            store.reconcileRestored(expected) {
+                val info = currentPackageInfo(packageName)
+                val digest = info?.let(::packageSigningDigest)
+                info != null && digest != null && expected.deviceFingerprint == Build.FINGERPRINT &&
+                    info.applicationInfo?.enabled == expected.applicationEnabled &&
+                    TvManagerPackageIdentityPolicy.matches(expected.firstInstallTime,
+                        expected.signingCertificateSha256, info.firstInstallTime, digest) &&
+                    currentState(packageName) == expected.originalEnabledSetting
+            }
+        }.getOrDefault(false)
+        return if (closed) OperationResult(true, "Исходное состояние подтверждено. Запись журнала закрыта.")
+        else OperationResult(false, "Состояние, подпись или запись изменились. Журнал оставлен без изменений.")
+    }
+
     private fun restoreInternal(packageName: String, previewOnly: Boolean): OperationResult {
         val integrityStatus = store.integrityStatus()
         if (integrityStatus == TvManagerOperationStore.IntegrityStatus.INVALID) {

@@ -223,6 +223,14 @@ internal class TvManagerOperationStore(context: Context) {
         appendEvent(snapshot, "DISABLE_FAILED", null, message)
 
     @Synchronized
+    fun reconcileRestored(snapshot: Snapshot, verifyCurrentState: () -> Boolean): Boolean {
+        if (integrityStatus() != IntegrityStatus.VERIFIED || snapshot.enableRollback ||
+            !snapshot.hasPackageIdentity() || activeSnapshot(snapshot.packageName) != snapshot ||
+            !verifyCurrentState()) return false
+        return recordRestored(snapshot, snapshot.originalEnabledSetting, verified = true)
+    }
+
+    @Synchronized
     fun recordRestored(snapshot: Snapshot, resultingEnabledSetting: Int, verified: Boolean): Boolean {
         if (!verified) {
             return appendEvent(

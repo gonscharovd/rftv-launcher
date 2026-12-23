@@ -5692,8 +5692,11 @@ class MainActivity : Activity() {
                     PackageTrafficLightPolicy.matchesFilter(status, selectedTrafficFilter)
                 }
                 val yellowFound = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW }
+                val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
                 val yellowAvailable = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled && it.snapshot == null && it.preview?.decision?.allowed == true && channelReady && !storeBlocked }
-                val description = if (selectedTrafficFilter == "Жёлтые") "\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable" else ""
+                val description = if (selectedTrafficFilter == "Жёлтые")
+                    "\nПодтверждения CleanYourTV: $donorMatched · жёлтые: $yellowFound · можно отключить: $yellowAvailable"
+                else ""
                 list.addView(tvNote("Пакеты · ${filtered.size} из ${rows.size}$description").apply { tag = "manual-package-count" })
                 // This action is intentionally only on the Manual/YELLOW filter.
                 // All entries start unchecked and the confirmed set is revalidated
@@ -5901,16 +5904,21 @@ class MainActivity : Activity() {
                             tvManagerFocusPackage = null
                         }
                     }
-                    if (owned != null && preview?.localTrafficLight != PackageTrafficLightPolicy.Status.RED &&
-                        preview?.dependenciesVerified == true && !protected && !toggleEnabled && channelReady) {
-                        list.addView(glassButton("Проверить прежнюю операцию") {
+                    val canReconcile = owned != null && !owned.enableRollback &&
+                        owned.originalEnabledSetting == preview?.enabledSetting && owned.applicationEnabled == app.enabled
+                    val canRecover = preview?.localTrafficLight != PackageTrafficLightPolicy.Status.RED &&
+                        preview?.dependenciesVerified == true && !protected && !toggleEnabled && channelReady
+                    if (owned != null && (canReconcile || canRecover)) {
+                        list.addView(glassButton(if (canReconcile) "Сверить журнал" else "Восстановить прежнюю операцию") {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-                                .setTitle("Проверить прежнюю операцию?")
-                                .setMessage("${app.packageName}\nRFTV проверит сохранённое исходное состояние. Если оно уже совпадает, запись закроется без изменения ТВ. Если состояние изменилось вне RFTV, проверка сохранит запись и остановится. Иначе будет выполнено проверенное восстановление.")
+                                .setTitle(if (canReconcile) "Сверить журнал?" else "Восстановить прежнюю операцию?")
+                                .setMessage(if (canReconcile) "$label\nЕсли исходное состояние подтвердится, запись журнала закроется. Приложение на ТВ останется в текущем состоянии."
+                                    else "$label\nRFTV проверит снимок и попытается вернуть исходное состояние.")
                                 .setNegativeButton("Отмена", null)
-                                .setPositiveButton("Восстановить") { _, _ ->
+                                .setPositiveButton(if (canReconcile) "Сверить" else "Восстановить") { _, _ ->
                                     tvManagerExecutor.execute {
-                                        val result = tvManagerController.restore(app.packageName)
+                                        val result = if (canReconcile) tvManagerController.reconcileAlreadyRestored(owned)
+                                        else tvManagerController.restore(app.packageName)
                                         runOnUiThread {
                                             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                                                 page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread

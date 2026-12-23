@@ -17,6 +17,7 @@ internal object ManualPackageEvidence {
     // Only use reviewed descriptions. These two roles were checked against the
     // primary lists for tcl-43s434 and sony-kd-43x8000g. Neither grants access.
     private val reviewedPurposes = mapOf(
+        "com.android.printspooler" to "Системная очередь печати и сохранение через диалог печати в PDF.",
         "com.google.android.feedback" to "Отправка отзывов и отчётов о сбоях в Google.",
         "com.google.android.tv.bugreportsender" to "Отправка отчётов об ошибках Android TV.",
         "ru.sberdevices.starcleaner" to "Экран очистки памяти Sber TV.",
