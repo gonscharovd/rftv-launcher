@@ -883,10 +883,10 @@ class MainActivityRemoteInputSmokeTest {
             checkPreview(yellow, false)
             connected = true
             info.firstInstallTime = 0
-            checkPreview(red, false)
+            checkPreview(yellow, false)
             info.firstInstallTime = installed.firstInstallTime
             owners = null
-            checkPreview(red, false)
+            checkPreview(yellow, false)
             owners = arrayOf(app.packageName, "org.example.other")
             checkPreview(red, false)
             checkPreview(red, false, automatic = true, verified = true)
@@ -914,6 +914,71 @@ class MainActivityRemoteInputSmokeTest {
             info.packageName = app.packageName
             owners = arrayOf(app.packageName)
             checkPreview(red, false)
+        }
+    }
+
+    @Test
+    fun physicalSberInventoryKeepsEvidenceVisibleWhenLocalChecksAreIncomplete() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val controller = TvManagerPackageController(activity, { null }, { -1 },
+                { PackageOperationPolicy.AccessMode.NONE })
+            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "SaluteTV", "m7332_eu")
+            val fingerprint = "MediaTek/m7332_eu/m7332_eu:9/PPR2.180905.006.A1/" +
+                "tuz_starosfw_jenkins06181502:user/release-keys"
+            // Hardware and ABI were not measured in the report. No exact fingerprint exists,
+            // so even a known ABI or hardware name cannot yield an exact profile.
+            assertTrue(TvManagerProfiles.all.none { fingerprint in it.buildFingerprintTokens })
+            data class Installed(val id: String, val uid: Int, val flags: Int, val version: String?)
+            val packages = listOf(
+                Installed("survey", 10044, 0, "1.5.2"),
+                Installed("openbeta", 10047, 0, "1.2.2"),
+                Installed("smarthome.promo", 10035, ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP, "1.6.0"),
+                Installed("bugreporter", 1000, ApplicationInfo.FLAG_SYSTEM, null),
+                Installed("starcleaner", 1000, ApplicationInfo.FLAG_SYSTEM, null)
+            )
+            val roles = TvManagerPackageController.ProtectionSnapshot(emptySet(), false, null)
+            val state = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
+            for (item in packages) {
+                val id = "ru.sberdevices.${item.id}"
+                val app = ApplicationInfo().apply {
+                    packageName = id
+                    uid = item.uid
+                    flags = item.flags
+                    enabled = false
+                }
+                val info = PackageInfo().apply {
+                    packageName = id
+                    applicationInfo = app
+                    versionName = item.version
+                    sharedUserId = if (item.uid == 1000) "android.uid.system" else null
+                }
+                val preview = requireNotNull(controller.previewFromMetadata(
+                    app, info, state, PackageOperationPolicy.Mode.MANUAL, false, device, null, false, roles
+                ) { info to arrayOf(id) })
+                assertTrue("$id must have evidence from the shipped catalogue", preview.evidence.eligible)
+                val color = launcher.inventoryStatus(app, preview)
+                val expected = if (item.uid == 1000) PackageTrafficLightPolicy.Status.RED
+                    else PackageTrafficLightPolicy.Status.YELLOW
+                assertEquals(id, expected, color)
+                assertEquals(id, item.uid == 1000, preview.isProtected)
+                assertEquals(id, item.uid != 1000, PackageTrafficLightPolicy.matchesFilter(color, "Жёлтые"))
+                assertEquals(state, preview.enabledSetting)
+                assertTrue(!preview.decision.allowed && !preview.canEnablePreExisting && !preview.dependenciesVerified)
+                assertTrue(preview.colorReason, preview.colorReason.contains(
+                    if (item.uid == 1000) "UID" else "проверены не полностью"))
+                instrumentation.runOnMainSync {
+                    assertTrue(!launcher.manualSwitch(app, item.id, preview, false, true, false).isEnabled)
+                }
+                android.util.Log.i("RFTV_TV_BOUNDS", "$id $color ${preview.colorReason}")
+            }
+            // Incomplete discovery still retains a role that was observed successfully.
+            val home = ApplicationInfo().apply { packageName = "ru.sberdevices.survey"; uid = 10044 }
+            val homeInfo = PackageInfo().apply { packageName = home.packageName; applicationInfo = home }
+            val knownHome = requireNotNull(controller.previewFromMetadata(home, homeInfo, state,
+                PackageOperationPolicy.Mode.MANUAL, false, device, null, false,
+                roles.copy(dynamicProtectedPackages = setOf(home.packageName))) { error("Hard protection precedes dependencies") })
+            assertTrue(knownHome.isProtected)
         }
     }
 

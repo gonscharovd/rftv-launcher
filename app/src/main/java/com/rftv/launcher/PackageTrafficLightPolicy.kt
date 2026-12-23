@@ -5,7 +5,7 @@ package com.rftv.launcher
  *
  * RED is the locked group, which includes protected and unconfirmed packages.
  * GREEN requires an exact model/firmware profile, package membership in that profile,
- * and independent safety/dependency verification. YELLOW requires corroborated donor evidence and local checks.
+ * and independent safety/dependency verification. YELLOW identifies corroborated donor evidence. Local checks separately gate changes.
  *
  * This policy only classifies packages; it does not authorize or execute package changes.
  */
@@ -56,8 +56,7 @@ internal object PackageTrafficLightPolicy {
 
         return when {
             exactProfilePackageVerified -> Status.GREEN
-            !facts.exactModelFirmwareProfileMatched && facts.corroboratedManualObservation &&
-                facts.dependenciesVerified -> Status.YELLOW
+            !facts.exactModelFirmwareProfileMatched && facts.corroboratedManualObservation -> Status.YELLOW
             else -> Status.RED
         }
     }
@@ -83,6 +82,13 @@ internal object PackageTrafficLightPolicy {
     // and the launcher itself remain authoritative even when the store fails.
     fun inventoryStatus(protected: Boolean, observed: Status?): Status =
         if (protected) Status.RED else observed ?: Status.RED
+
+    fun matchesFilter(status: Status, filter: String): Boolean = when (filter) {
+        "Зелёные" -> status == Status.GREEN
+        "Жёлтые" -> status == Status.YELLOW
+        "Красные" -> status == Status.RED
+        else -> true
+    }
 
     fun sortOrder(status: Status): Int = when (status) {
         Status.GREEN -> 0
