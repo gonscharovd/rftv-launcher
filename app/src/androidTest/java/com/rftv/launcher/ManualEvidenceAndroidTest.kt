@@ -27,7 +27,33 @@ class ManualEvidenceAndroidTest {
             .none { it in setOf("ru.sberdevices.openbeta", "ru.sberdevices.smarthome.promo") })
         assertTrue(assess("ru.sberdevices.starlauncher").conflict)
         assertFalse(assess("ru.sberdevices.survey.extra").eligible)
-        assertFalse(assess("ru.sberdevices.music").eligible)
+        // Two independent reboot-checked primary lists; the optional content
+        // role was checked explicitly against the upstream package notes.
+        listOf("music", "videos", "sberplay", "starbrowser", "starlivetv").forEach {
+            assertTrue(it, assess("ru.sberdevices.$it").eligible)
+        }
+        assertTrue(assess("com.salute.star").eligible)
+        assertTrue(assess("ru.sberdevices.parentcontrol").conflict)
+        assertFalse(assess("ru.sberdevices.subscriptions").eligible)
+        assertFalse(assess("ru.sberdevices.startube").eligible)
+        assertFalse(assess("ru.sberdevices.starkidsroom.prod").eligible)
+    }
+
+    @Test fun manualBatchRejectsUnconfirmedDuplicateUnknownAndProtectedSelections() {
+        val service = object : ITvManagerShellService.Stub() {
+            override fun getUid() = 2000
+            override fun destroy() = Unit
+            override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String =
+                error("Rejected batch must never send a command")
+        }
+        val controller = TvManagerPackageController(instrumentation.targetContext, { service }, { 2000 },
+            { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+        assertFalse(controller.disableManualBatch(false, listOf("android")).success)
+        assertFalse(controller.disableManualBatch(true, emptyList()).success)
+        assertFalse(controller.disableManualBatch(true, listOf("android", "android")).success)
+        assertFalse(controller.disableManualBatch(true, listOf("android")).success)
+        assertFalse(controller.disableManualBatch(true, listOf("com.rftv.invalid.nonexistent")).success)
+        assertFalse(controller.disableManualBatch(true, listOf(instrumentation.targetContext.packageName)).success)
     }
 
     @Test fun observedStateSurvivesCancellationFailureAndBlockedAttempts() {

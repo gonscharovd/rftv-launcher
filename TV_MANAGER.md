@@ -1,5 +1,12 @@
 # RFTV TV Manager
 
+## Candidate 0.9.36/48 — manual selected packages and evidence
+
+- New manual-only Yellow selection: nothing checked by default. Only enabled, locally allowed YELLOW entries appear; user selects a subset and confirms the full list and warning. Re-check the exact list, color, dependencies, access and store before mutations and before each command. A failed operation triggers reverse rollback attempts; a failed rollback remains in the journal. Automatic cleanup is still exact GREEN only.
+- The pinned pb766 donor report is adverse as a whole because some packages were re-enabled. Only individually reviewed primary entries which are not listed as re-enabled or installed during the run contribute: music, videos, sberplay, starbrowser, starlivetv, com.salute.star and the three already-reviewed entries. Other donor reports must independently corroborate the candidates; local protection/dependency checks can lock or turn them RED. No risk status is inferred from comments or from matching package names alone.
+- Device info is a compact read-only overview, and Manager Settings links directly to the operation journal. Database updates remain bundled with verified RFTV releases; no unsupported live refresh is advertised.
+- Candidate, not stable; no physical package mutation or acceptance asserted.
+
 ## Priority and current implementation status
 
 **Stable v0.9.32/44. Candidate v0.9.33/45.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM local endpoint check. Without access all operations remain locked. Only automatic cleanup always requires the exact verified firmware profile. Initial target-device acceptance is read-only.

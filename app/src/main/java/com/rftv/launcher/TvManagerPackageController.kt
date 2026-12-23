@@ -402,17 +402,44 @@ internal class TvManagerPackageController(
         if (!PackageOperationPolicy.matchesConfirmedBatch(confirmedPackageNames, candidates.map { it.packageName })) {
             return BatchResult(false, 0, "Список разрешённых пакетов изменился или пуст. Повтори анализ и подтверждение; ничего не отключено.")
         }
+        return applyDisableBatch(candidates, PackageOperationPolicy.Mode.AUTOMATIC,
+            PackageTrafficLightPolicy.Status.GREEN, warningConfirmed = false)
+    }
+
+    /** Explicitly selected YELLOW packages, never an automatic cleanup. */
+    fun disableManualBatch(confirmed: Boolean, confirmedPackageNames: List<String>): BatchResult {
+        if (!confirmed) return BatchResult(false, 0, "Предупреждение не подтверждено.")
+        if (!store.integrityVerified()) {
+            return BatchResult(false, 0, "Журнал недоступен. Изменения заблокированы.")
+        }
+        if (confirmedPackageNames.isEmpty() || confirmedPackageNames.distinct().size != confirmedPackageNames.size) {
+            return BatchResult(false, 0, "Нет однозначного списка выбранных пакетов.")
+        }
+        refreshProtectionSnapshot()
+        val candidates = confirmedPackageNames.mapNotNull { name ->
+            previewWithVerifiedStore(name, PackageOperationPolicy.Mode.MANUAL)
+                ?.takeIf { it.trafficLight == PackageTrafficLightPolicy.Status.YELLOW && it.decision.allowed }
+        }
+        if (!PackageOperationPolicy.matchesConfirmedBatch(confirmedPackageNames, candidates.map { it.packageName })) {
+            return BatchResult(false, 0, "Выбранный список изменился. Ничего не отключено; проверь пакеты повторно.")
+        }
+        return applyDisableBatch(candidates, PackageOperationPolicy.Mode.MANUAL,
+            PackageTrafficLightPolicy.Status.YELLOW, warningConfirmed = true)
+    }
+
+    private fun applyDisableBatch(
+        candidates: List<Preview>,
+        mode: PackageOperationPolicy.Mode,
+        expectedTraffic: PackageTrafficLightPolicy.Status,
+        warningConfirmed: Boolean
+    ): BatchResult {
         val applied = mutableListOf<String>()
         for (candidate in candidates) {
-            val result = disable(
-                candidate.packageName,
-                PackageOperationPolicy.Mode.AUTOMATIC,
-                warningConfirmed = false
-            )
+            val result = disable(candidate.packageName, mode, warningConfirmed, expectedTraffic)
             if (!result.success) {
                 val rollbackTargets = buildList {
                     result.snapshot?.packageName
-                        ?.takeIf { store.activeSnapshot(it) != null }
+                        ?.takeIf { runCatching { store.activeSnapshot(it) != null }.getOrDefault(true) }
                         ?.let(::add)
                     addAll(applied.asReversed())
                 }
@@ -429,13 +456,15 @@ internal class TvManagerPackageController(
             }
             applied += candidate.packageName
         }
-        return BatchResult(true, applied.size, "Автоматическая очистка завершена. Проверено отключённых пакетов: ${applied.size}.")
+        val title = if (mode == PackageOperationPolicy.Mode.AUTOMATIC) "Автоматическая очистка" else "Ручная операция"
+        return BatchResult(true, applied.size, "$title завершена. Проверено отключённых пакетов: ${applied.size}.")
     }
 
     fun disable(
         packageName: String,
         mode: PackageOperationPolicy.Mode,
-        warningConfirmed: Boolean
+        warningConfirmed: Boolean,
+        expectedTraffic: PackageTrafficLightPolicy.Status? = null
     ): OperationResult {
         if (!store.integrityVerified()) {
             return OperationResult(
@@ -448,6 +477,9 @@ internal class TvManagerPackageController(
         val preview = previewWithVerifiedStore(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
         if (!preview.decision.allowed) return OperationResult(false, preview.decision.reason)
+        if (expectedTraffic != null && preview.trafficLight != expectedTraffic) {
+            return OperationResult(false, "Светофор пакета изменился. Операция отменена.")
+        }
         if (mode == PackageOperationPolicy.Mode.MANUAL &&
             preview.trafficLight == PackageTrafficLightPolicy.Status.YELLOW && !warningConfirmed) {
             return OperationResult(false, "Для ручного отключения требуется отдельное подтверждение предупреждения.")

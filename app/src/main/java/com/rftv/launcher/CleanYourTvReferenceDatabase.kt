@@ -93,7 +93,8 @@ internal object CleanYourTvReferenceDatabase {
                                 when {
                                     ManualPackageEvidence.acceptsReport(id, source, kind, firmware, notes) -> primary
                                     source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
-                                        kind == "upstream_owner_debloat_record" ->
+                                        kind == "upstream_owner_debloat_record" &&
+                                        root.optString("sourceRevision") == "2e51b2920d3c1162cdc1cbbcb760ff745a34e29a" ->
                                         primary.intersect(ManualPackageEvidence.reviewedReportPackages(id, firmware, notes))
                                     else -> emptySet()
                                 }

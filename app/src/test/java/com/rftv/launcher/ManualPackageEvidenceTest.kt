@@ -30,6 +30,21 @@ class ManualPackageEvidenceTest {
         assertFalse(conflict.eligible)
     }
 
+    @Test fun reviewedPb766ReportExcludesReEnabledAndSessionInstalledPackages() {
+        val notes = "Second StarOS list; five apps re-enabled by platform; reboot-checked"
+        val checked = ManualPackageEvidence.reviewedReportPackages(
+            "sber-salute-tv-pb766", "RP1A.200720.011 (2026-06-11)", notes
+        )
+        assertTrue(checked.containsAll(listOf("ru.sberdevices.music", "ru.sberdevices.videos",
+            "ru.sberdevices.starbrowser")))
+        listOf("subscriptions", "smarthome.promo", "rcfupdater", "tv", "openbeta",
+            "startube", "parentcontrol", "starkidsroom.prod").forEach {
+            assertFalse(checked.contains("ru.sberdevices.$it"))
+        }
+        assertTrue(ManualPackageEvidence.reviewedReportPackages(
+            "sber-salute-tv-pb766", "other firmware", notes).isEmpty())
+    }
+
     @Test fun rejectsUnverifiedAndAdverseReports() {
         fun verified(notes: String, firmware: String = "A.123") = ManualPackageEvidence.acceptsReport(
             "model", "https://github.com/Gathin23/cleanyourtv/tree/main/examples/model",

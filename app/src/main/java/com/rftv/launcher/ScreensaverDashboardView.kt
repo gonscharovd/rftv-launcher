@@ -195,6 +195,18 @@ internal class ScreensaverDashboardView(private val context: Context) {
             topMargin = dp(18)
         })
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
+        val percent = context.getSharedPreferences("rftv_preferences", Context.MODE_PRIVATE)
+            .getInt("screensaver_brightness_percent", ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV)
+        val dim = ScreensaverDisplayPolicy.dimFallbackAlpha(
+            percent, android.os.Build.MANUFACTURER, android.os.Build.BRAND, android.os.Build.VERSION.SDK_INT
+        )
+        if (dim > 0) root.addView(View(context).apply {
+            tag = "screensaver-visual-dim"
+            setBackgroundColor(Color.argb(dim, 0, 0, 0))
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun glassCard(): LinearLayout = LinearLayout(context).apply {

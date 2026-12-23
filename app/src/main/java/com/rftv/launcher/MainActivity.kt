@@ -3333,22 +3333,50 @@ class MainActivity : Activity() {
     }
 
     private fun openHomeLauncherSettings() {
-        val candidates = listOf(
-            Intent("android.settings.HOME_SETTINGS"),
-            Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS"),
-            Intent(Settings.ACTION_SETTINGS)
-        )
-        for (intent in candidates) {
-            try {
-                if (packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null) {
-                    startActivity(intent)
-                    return
+        fun open(intent: Intent): Boolean = try {
+            // Some OEM firmware does not expose a matching query result even
+            // though the settings activity accepts the implicit intent.
+            startActivity(intent)
+            true
+        } catch (error: Exception) {
+            Log.w("RFTVSettings", "HOME settings intent unavailable", error)
+            false
+        }
+        for (intent in listOf(
+            Intent(Settings.ACTION_HOME_SETTINGS),
+            Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS")
+        )) {
+            if (open(intent)) return
+        }
+
+        // Do not simulate HOME, launch a one-time chooser as if it set defaults,
+        // clear another app's defaults, or disable the original launcher.
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val currentHome = runCatching {
+            val installed = packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .mapNotNull { it.activityInfo?.packageName }.toSet()
+            packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName?.takeIf { it in installed }
+        }.getOrNull()
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+            .setTitle("Выбор главного экрана")
+            .setMessage(
+                "Прошивка не предоставила системный экран выбора лаунчера.\n\n" +
+                    (currentHome?.let { "Текущий HOME: $it.\n\nВ карточке приложения попробуй «Открывать по умолчанию» → «Сбросить настройки по умолчанию», если такой пункт есть. Затем нажми HOME. " } ?: "") +
+                    "Другой вариант — настройки ТВ → Приложения → Приложения по умолчанию. RFTV не меняет назначение автоматически."
+            )
+            .setNegativeButton("Закрыть", null)
+            .setPositiveButton("Настройки ТВ") { _, _ ->
+                if (!open(Intent(Settings.ACTION_SETTINGS))) {
+                    Toast.makeText(this, "Настройки ТВ недоступны из приложения.", Toast.LENGTH_LONG).show()
                 }
-            } catch (error: Exception) {
-                Log.w("RFTVSettings", "HOME settings intent unavailable", error)
+            }
+        if (currentHome != null) dialog.setNeutralButton("Карточка HOME") { _, _ ->
+            if (!open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$currentHome")))) {
+                Toast.makeText(this, "Карточка недоступна. Открой настройки ТВ вручную.", Toast.LENGTH_LONG).show()
             }
         }
-        Toast.makeText(this, "Системный выбор лаунчера недоступен в прошивке. Открой настройки ТВ вручную.", Toast.LENGTH_LONG).show()
+        dialog.show()
     }
 
     override fun onRequestPermissionsResult(
@@ -4702,7 +4730,7 @@ class MainActivity : Activity() {
 
         body.addView(sectionLabel("ЯРКОСТЬ ЗАСТАВКИ"))
         body.addView(TextView(this).apply {
-            text = "Для заставки RFTV. Системная заставка использует настройки яркости телевизора."
+            text = "RFTV запрашивает яркость у Android. Если прошивка Sber Android 9–10 её игнорирует, на 10% и 50% дополнительно затемняется изображение, не сама подсветка. Системная заставка использует настройки ТВ."
             textSize = sp(12f)
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             setPadding(dp(2), 0, dp(2), dp(8))
@@ -4975,6 +5003,12 @@ class MainActivity : Activity() {
             body.addView(tvButton("Включить все отключённые пакеты") {
                 restoreAllTvManagerPackagesFromSettings()
             }.apply { tag = "tv-enable-all" })
+            body.addView(tvButton("Журнал операций и восстановление") {
+                navigateToNestedPanel({ showTvManagerSettings() }) { showTvOperationLog() }
+            })
+            body.addView(tvNote("Справочник CleanYourTV входит в текущую версию RFTV. " +
+                "Он содержит опыт других устройств, не разрешения на отключение. " +
+                "Обновление справочника выполняется с обновлением лаунчера."))
         }
     }
 
@@ -5020,34 +5054,37 @@ class MainActivity : Activity() {
         val uptimeText = String.format(Locale.getDefault(), "%d дн. %02d:%02d",
             uptime / 86400, (uptime % 86400) / 3600, (uptime % 3600) / 60)
         showPanel("Данные по ТВ", fullScreen = true, compactHeader = true) { body ->
-            body.addView(tvNote("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"))
-            body.addView(tvNote("Прошивка: ${Build.DISPLAY}").apply {
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            })
-            body.addView(tvNote("Процессор: ${Runtime.getRuntime().availableProcessors()} ядер · ${Build.SUPPORTED_ABIS.firstOrNull() ?: "ABI неизвестен"}"))
-            body.addView(tvNote("Экран ${metrics.widthPixels} × ${metrics.heightPixels} · ${metrics.densityDpi} dpi · В работе $uptimeText"))
-            body.addView(tvNote("Память: ${formatBytes(memory.availMem)} свободно из ${formatBytes(memory.totalMem)}"))
-            body.addView(tvNote("Хранилище: ${formatBytes(freeStorage)} свободно из ${formatBytes(totalStorage)}"))
-            body.addView(tvNote("Установленных пакетов: $installedCount"))
-            body.addView(tvNote("Отключённых пакетов: $disabledCount" +
-                if (unreadableCount > 0) " · состояние неизвестно: $unreadableCount" else ""))
-            body.addView(tvButton("Подробности устройства") {
-                navigateToNestedPanel({ renderTvDeviceInfo(installedCount, disabledCount, unreadableCount) }) {
-                    showPanel("Подробности устройства", fullScreen = true, compactHeader = true) { details ->
-                        listOf(
-                            "Прошивка: ${Build.DISPLAY} · ${Build.ID}",
-                            "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}",
-                            "Бренд: ${Build.BRAND} · Устройство: ${Build.DEVICE}",
-                            "Продукт: ${Build.PRODUCT} · Плата: ${Build.BOARD} · Платформа: ${Build.HARDWARE}",
-                            "ABI: ${Build.SUPPORTED_ABIS.joinToString()}",
-                            "Fingerprint: ${Build.FINGERPRINT}"
-                        ).forEach { details.addView(tvNote(it)) }
-                    }
+            val identity = tvNote("Модель: ${Build.MANUFACTURER} ${Build.MODEL}").apply {
+                textSize = sp(18f)
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            body.addView(identity)
+            fun compactField(value: String) = tvNote(value).apply {
+                textSize = sp(14f)
+                includeFontPadding = false
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+            }
+            fun pair(left: String, right: String) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.TOP
                 }
-            })
-
-
+                row.addView(compactField(left), LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(compactField(right), LinearLayout.LayoutParams(0, -2, 1f))
+                body.addView(row, LinearLayout.LayoutParams(-1, -2))
+            }
+            pair("Прошивка: ${Build.DISPLAY} · ${Build.ID}", "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
+            pair("Процессор: ${Runtime.getRuntime().availableProcessors()} ядер · ${Build.SUPPORTED_ABIS.joinToString()}",
+                "Плата: ${Build.BOARD} · ${Build.HARDWARE}")
+            pair("Экран: ${metrics.widthPixels} × ${metrics.heightPixels} · ${metrics.densityDpi} dpi",
+                "В работе: $uptimeText")
+            pair("Память: ${formatBytes(memory.availMem)} свободно из ${formatBytes(memory.totalMem)}",
+                "Хранилище: ${formatBytes(freeStorage)} свободно из ${formatBytes(totalStorage)}")
+            pair("Установленных пакетов: $installedCount",
+                "Отключённых пакетов: $disabledCount" +
+                    if (unreadableCount > 0) " · состояние неизвестно: $unreadableCount" else "")
+            pair("Бренд: ${Build.BRAND} · Устройство: ${Build.DEVICE}", "Продукт: ${Build.PRODUCT}")
+            body.addView(compactField("Fingerprint: ${Build.FINGERPRINT}"))
         }
     }
 
@@ -5591,11 +5628,16 @@ class MainActivity : Activity() {
             var inventoryLoaded = false
             var storeBlocked = false
             var scanError: String? = null
+            var batchInFlight = false
 
             var selectedTrafficFilter = initialFilter
 
             fun render() {
                 list.removeAllViews()
+                if (batchInFlight) {
+                    list.addView(tvNote("Проверяем и отключаем выбранные пакеты…"))
+                    return
+                }
                 if (!inventoryLoaded) {
                     list.addView(tvNote("Читаем список приложений…"))
                     return
@@ -5613,6 +5655,69 @@ class MainActivity : Activity() {
                     PackageTrafficLightPolicy.matchesFilter(status, selectedTrafficFilter)
                 }
                 list.addView(tvNote("Пакеты · ${filtered.size} из ${rows.size}").apply { tag = "manual-package-count" })
+                // This action is intentionally only on the Manual/YELLOW filter.
+                // All entries start unchecked and the confirmed set is revalidated
+                // by the controller before every reversible state change.
+                val yellowCandidates = filtered.filter {
+                    it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled &&
+                        it.snapshot == null && it.preview?.decision?.allowed == true
+                }
+                if (!storeBlocked && channelReady && selectedTrafficFilter == "Жёлтые" && yellowCandidates.isNotEmpty()) {
+                    list.addView(tvButton("Выбрать несколько жёлтых") {
+                        val checked = BooleanArray(yellowCandidates.size)
+                        val theme = ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme()))
+                        AlertDialog.Builder(theme)
+                            .setTitle("Выбери пакеты вручную")
+                            .setMultiChoiceItems(yellowCandidates.map { "${it.label} · ${it.app.packageName}" }.toTypedArray(), checked) {
+                                _, index, value -> checked[index] = value
+                            }
+                            .setNegativeButton("Отмена", null)
+                            .setPositiveButton("Проверить") { _, _ ->
+                                val selected = yellowCandidates.filterIndexed { index, _ -> checked[index] }
+                                if (selected.isEmpty()) {
+                                    Toast.makeText(this, "Не выбрано ни одного пакета.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val summary = selected.joinToString("\n") { "• ${it.label} — ${it.app.packageName}" }
+                                    AlertDialog.Builder(theme)
+                                        .setTitle("Отключить выбранные жёлтые?")
+                                        .setMessage(
+                                            "Отключение проверяли на других ТВ, но не на этой прошивке. " +
+                                                "Функции выбранных приложений могут перестать работать.\n\n$summary\n\n" +
+                                                "RFTV проверит каждый пакет, сохранит исходное состояние и при первой ошибке попытается восстановить изменённые пакеты."
+                                        )
+                                        .setNegativeButton("Отмена", null)
+                                        .setPositiveButton("Отключить выбранные") { _, _ ->
+                                            if (generation == tvManagerInventoryGeneration && !activityDestroyed &&
+                                                !isFinishing && !isDestroyed && page == "panel" &&
+                                                activePanelTitle == "Ручная очистка" && !batchInFlight) {
+                                                batchInFlight = true
+                                                render()
+                                                tvManagerExecutor.execute {
+                                                    val result = tvManagerController.disableManualBatch(
+                                                        true, selected.map { it.app.packageName }
+                                                    )
+                                                    runOnUiThread {
+                                                        if (generation != tvManagerInventoryGeneration || activityDestroyed ||
+                                                            isFinishing || isDestroyed || page != "panel" ||
+                                                            activePanelTitle != "Ручная очистка") return@runOnUiThread
+                                                        batchInFlight = false
+                                                        val details = result.rollbackMessages.joinToString("\n")
+                                                        AlertDialog.Builder(theme)
+                                                            .setTitle("Результат ручной операции")
+                                                            .setMessage(result.message + if (details.isBlank()) "" else "\n$details")
+                                                            .setPositiveButton("Закрыть") { _, _ -> showTvManualCleanup("Жёлтые") }
+                                                            .setOnCancelListener { showTvManualCleanup("Жёлтые") }
+                                                            .show()
+                                                    }
+                                                }
+                                            }
+                                        }.show()
+                                }
+                            }.show()
+                    }.apply { tag = "manual-yellow-batch" }, LinearLayout.LayoutParams(-1, dp(48)).apply {
+                        bottomMargin = dp(8)
+                    })
+                }
                 if (filtered.isEmpty()) {
                     list.addView(infoCard("Нет пакетов в этой группе", "Выбери другой цветовой фильтр", ""))
                 }
@@ -5624,10 +5729,9 @@ class MainActivity : Activity() {
                     val owned = item.snapshot
                     val protected = protectedInventoryEntry(app) || preview?.isProtected == true
                     val trafficLight = item.status
-                    val trafficLabel = if (trafficLight == PackageTrafficLightPolicy.Status.RED && !protected) "Недоступен"
-                        else PackageTrafficLightPolicy.label(trafficLight)
+                    val trafficLabel = PackageTrafficLightPolicy.label(trafficLight)
                     val trafficColor = when (trafficLight) {
-                        PackageTrafficLightPolicy.Status.RED -> if (protected) 0xFFE45C64.toInt() else 0xFF858A94.toInt()
+                        PackageTrafficLightPolicy.Status.RED -> 0xFFE45C64.toInt()
                         PackageTrafficLightPolicy.Status.YELLOW -> 0xFFE6B84D.toInt()
                         PackageTrafficLightPolicy.Status.GREEN -> 0xFF55B982.toInt()
                     }
@@ -5724,7 +5828,7 @@ class MainActivity : Activity() {
                                     toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
                                         tvManagerController.restore(app.packageName)
                                     else -> tvManagerController.disable(
-                                        app.packageName, PackageOperationPolicy.Mode.MANUAL, confirmedWarning)
+                                        app.packageName, PackageOperationPolicy.Mode.MANUAL, confirmedWarning, trafficLight)
                                 }
                                 runOnUiThread {
                                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing ||

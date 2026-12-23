@@ -27,6 +27,7 @@ class ScreensaverActivity : Activity() {
     private lateinit var dashboardView: ScreensaverDashboardView
     @Volatile private var alive = false
     private var sessionAcquired = false
+    private val brightness = ScreensaverWindowBrightness()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -58,7 +59,6 @@ class ScreensaverActivity : Activity() {
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
-        applyScreensaverBrightness()
         buildScreen()
         renderDashboard(readCachedDashboard())
     }
@@ -69,6 +69,7 @@ class ScreensaverActivity : Activity() {
         // Android may still deliver onResume; never start workers or touch that view.
         if (!sessionAcquired || isFinishing || !::dashboardView.isInitialized) return
         alive = true
+        applyScreensaverBrightness()
         tick.run()
         if (dashboardView.wallpaper.drawable == null && wallpaperFuture?.isDone != false && pendingWallpaperBitmaps.size() == 0) loadCurrentWallpaper()
         loadDashboard(force = true)
@@ -76,7 +77,13 @@ class ScreensaverActivity : Activity() {
         handler.postDelayed(refreshDashboard, 15 * 60_000L)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && sessionAcquired && alive && !isFinishing) applyScreensaverBrightness()
+    }
+
     override fun onPause() {
+        brightness.restore()
         alive = false
         dashboardRequestGeneration.invalidate()
         wallpaperRequestGeneration.invalidate()
@@ -91,6 +98,7 @@ class ScreensaverActivity : Activity() {
     }
 
     override fun onDestroy() {
+        brightness.restore()
         alive = false
         dashboardRequestGeneration.invalidate()
         wallpaperRequestGeneration.invalidate()
@@ -226,9 +234,7 @@ class ScreensaverActivity : Activity() {
     private fun applyScreensaverBrightness() {
         val percent = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
             .getInt("screensaver_brightness_percent", ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV)
-        val params = window.attributes
-        params.screenBrightness = ScreensaverDisplayPolicy.windowBrightness(percent)
-        window.attributes = params
+        brightness.apply(window, percent)
     }
 
     companion object {

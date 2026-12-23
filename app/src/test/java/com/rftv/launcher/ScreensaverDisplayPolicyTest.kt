@@ -32,6 +32,16 @@ class ScreensaverDisplayPolicyTest {
     }
 
     @Test
+    fun visualFallbackOnlyForAffectedFirmwareAndDimLevels() {
+        assertTrue(ScreensaverDisplayPolicy.dimFallbackAlpha(10, "SaluteTV", "SaluteTV", 28) >
+            ScreensaverDisplayPolicy.dimFallbackAlpha(50, "SaluteTV", "SaluteTV", 28))
+        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(100, "Sber", "", 28))
+        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(-1, "Sber", "", 28))
+        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(10, "Sber", "", 33))
+        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(10, "Other", "", 28))
+    }
+
+    @Test
     fun brightnessLabelsAreClear() {
         assertEquals("Как у ТВ", ScreensaverDisplayPolicy.brightnessLabel(-1))
         assertEquals("10%", ScreensaverDisplayPolicy.brightnessLabel(10))
