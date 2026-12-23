@@ -121,6 +121,12 @@ class MainActivity : Activity() {
     private var lastAppliedWallpaperKey: String? = null
     // Selected preference and displayed pixels may temporarily differ while recovering.
     private var requestedWallpaperKey: String? = null
+    private var lastHomeDarkTheme: Boolean? = null
+    // Isolate the hour source so Android instrumentation can exercise both
+    // automatic theme boundaries without changing the device clock.
+    internal var homeThemeHourProvider: () -> Int = {
+        java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    }
     @Volatile private var tvManagerShellService: ITvManagerShellService? = null
     private val localAdbShellBridge by lazy { LocalAdbShellBridge(this) }
     @Volatile private var tvManagerShellUid: Int = -1
@@ -378,9 +384,7 @@ class MainActivity : Activity() {
                 clockText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
                 dateText.text = SimpleDateFormat("EEEE\nd MMMM", Locale.getDefault())
                     .format(now).replaceFirstChar { it.uppercase() }
-                // Automatic day/night mode is checked here, but unchanged wallpaper
-                // selections do not recreate drawables or touch the image pipeline.
-                applyWallpaper()
+                refreshHomeThemeForClock()
             }
             handler.postDelayed(this, 30_000)
         }
@@ -1149,30 +1153,87 @@ class MainActivity : Activity() {
     private fun isDarkTheme(): Boolean {
         if (themeMode == 1) return true
         if (themeMode == 0) return false
-        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val hour = homeThemeHourProvider()
         return hour >= 19 || hour < 7
+    }
+
+    internal fun refreshHomeThemeForClock() {
+        if (page != "home" || !::root.isInitialized || !::wallpaperView.isInitialized) return
+        val dark = isDarkTheme()
+        if (lastHomeDarkTheme == dark) {
+            applyWallpaper()
+            return
+        }
+        val center = root.findViewWithTag<View>("rftv-control-center")
+        if (center != null) {
+            controlCenterFocusRestoreTag = (currentFocus?.tag as? String)
+                ?: controlCenterFocusRestoreTag
+            // Follow the same stale-backdrop rule as the explicit theme control.
+            controlCenterWallpaperRefreshPending = true
+            wallpaperView.setImageDrawable(null)
+            wallpaperBitmapSelectionKey = null
+            invalidateDockGlassBackdrop()
+        }
+        applyWallpaper()
+        refreshHomeThemeSurfaces()
+        if (center != null) showControlCenter()
     }
 
     private fun refreshHomeThemeSurfaces() {
         val dark = isDarkTheme()
+        lastHomeDarkTheme = dark
         if (::dock.isInitialized) {
             val dockMaterial = RftvDesignSystem.dockSurface(this, dark)
             dock.background = RftvDesignSystem.dockOutlineSurface(this)
             if (dock.childCount > 1) dock.getChildAt(1).background = dockMaterial
         }
+        // Retheme the real focused tile in place. Rebuilding the Dock would
+        // detach its View, lose focus or invalidate an in-progress OK gesture.
+        if (::dockContent.isInitialized) {
+            val scroll = dockContent.getChildAt(0) as? HorizontalScrollView
+            val row = scroll?.getChildAt(0) as? ViewGroup
+            if (row != null) for (index in 0 until row.childCount) {
+                val tile = row.getChildAt(index)
+                val frame = tile.findViewWithTag<View>("rftv-app-icon-frame")
+                if (frame != null) setAppIconFocused(frame, tile.isFocused)
+                val iconGroup = (tile as? ViewGroup)?.getChildAt(0) as? ViewGroup
+                (iconGroup?.getChildAt(0) as? RftvControlIconView)?.setTint(
+                    if (tile.isFocused) RftvDesignSystem.focusedText(dark)
+                    else RftvDesignSystem.primaryText(dark)
+                )
+            }
+        }
         val colors = RftvDesignSystem.homeWeatherPillColors(dark)
-        root.findViewWithTag<View>("rftv-home-weather-pill")?.background =
-            RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
-        if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(colors.restingText)
-        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(colors.restingText)
+        val weatherPill = root.findViewWithTag<View>("rftv-home-weather-pill")
+        val weatherFocused = weatherPill?.isFocused == true
+        weatherPill?.background =
+            RftvDesignSystem.homeActionSurface(this, focused = weatherFocused, dark = dark)
+        val weatherTextColor = if (weatherFocused) colors.focusedText else colors.restingText
+        if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(weatherTextColor)
+        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(weatherTextColor)
         root.findViewWithTag<TextView>("rftv-control-center-trigger")?.let { button ->
-            button.background = RftvDesignSystem.homeActionSurface(this, focused = false, dark = dark)
-            button.setTextColor(colors.restingText)
+            button.background = RftvDesignSystem.homeActionSurface(this, focused = button.isFocused, dark = dark)
+            button.setTextColor(if (button.isFocused) colors.focusedText else colors.restingText)
         }
         dockTooltip?.let { tooltip ->
             val tooltipColors = RftvDesignSystem.dockTooltipColors(dark)
-            tooltip.background = DockTooltipDrawable(this, 0f, tooltipColors)
+            tooltip.background = DockTooltipDrawable(this, tooltip.paint.measureText(tooltip.text?.toString().orEmpty()), tooltipColors)
             tooltip.setTextColor(tooltipColors.text)
+        }
+        dockReorderHint?.let { hint ->
+            hint.setTextColor(RftvDesignSystem.primaryText(dark))
+            hint.background = RftvDesignSystem.cardSurface(this, dark)
+        }
+        dockActionsModal?.let { modal ->
+            val panel = modal.overlay.getChildAt(0) as? ViewGroup
+            panel?.background = getDrawable(if (dark) R.drawable.rftv_dialog_glass else R.drawable.rftv_dialog_glass_light)
+            (panel?.getChildAt(0) as? TextView)?.setTextColor(RftvDesignSystem.primaryText(dark))
+            modal.actions.forEach { action ->
+                action.background = RftvDesignSystem.interactiveSurface(this, action.isFocused, RftvDesignSystem.Radius.BUTTON, dark)
+                (action as? TextView)?.setTextColor(
+                    if (action.isFocused) RftvDesignSystem.focusedText(dark) else RftvDesignSystem.primaryText(dark)
+                )
+            }
         }
     }
 
@@ -1725,6 +1786,7 @@ class MainActivity : Activity() {
         })
 
         setContentView(root)
+        lastHomeDarkTheme = isDarkTheme()
         startClock()
         refreshHomeWeather()
         handler.removeCallbacks(homeWeatherTask)
@@ -2595,6 +2657,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 contentDescription = if (subtitle.isBlank()) title.replace("\n", " ") else "$title. $subtitle"
+                tag = "control-center-$icon"
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.glassSurface(
                         this@MainActivity,

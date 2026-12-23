@@ -133,10 +133,10 @@ class PackageOperationPolicyTest {
     }
 
     @Test
-    fun manualModeStillRequiresWarningForMediumConfidenceWithUnverifiedDependencies() {
+    fun manualModeStillRequiresWarningForMediumConfidenceOnExactProfile() {
         val reviewed = safeCandidate.copy(
             confidence = PackageOperationPolicy.Confidence.MEDIUM,
-            exactDeviceProfileMatch = false,
+            exactDeviceProfileMatch = true,
             explicitlyVerifiedOptional = false,
             dependenciesChecked = false,
             hasUnresolvedDependencies = true
@@ -146,6 +146,16 @@ class PackageOperationPolicyTest {
         )
         assertTrue(manual.allowed)
         assertTrue(manual.requiresExplicitWarning)
+    }
+
+    @Test
+    fun absentExactFirmwareProfileKeepsBothCleanupModesReadOnlyEvenWithHighConfidence() {
+        val unmatched = safeCandidate.copy(exactDeviceProfileMatch = false)
+        for (mode in PackageOperationPolicy.Mode.entries) {
+            val decision = PackageOperationPolicy.canDisable(unmatched, adbAccess, mode)
+            assertFalse(decision.allowed)
+            assertTrue(decision.reason.contains("только анализ"))
+        }
     }
 
     @Test

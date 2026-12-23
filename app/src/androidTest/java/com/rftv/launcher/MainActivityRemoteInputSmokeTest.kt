@@ -156,6 +156,53 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun automaticThemeChangeRetainsDockAndControlCenterFocus() {
+        withMainActivity(themeMode = 2) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val (_, favorite) = waitForDockFavorite(decor)
+            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG) as android.widget.TextView
+            val weather = waitForView(decor, "rftv-home-weather-pill")
+            val weatherText = findViewOnMain(weather) { it is android.widget.TextView } as android.widget.TextView
+            focus(favorite)
+
+            instrumentation.runOnMainSync {
+                launcher.homeThemeHourProvider = { 12 }
+                launcher.refreshHomeThemeForClock()
+                assertEquals(RftvDesignSystem.homeWeatherPillColors(false).restingText, weatherText.currentTextColor)
+                assertSame(favorite, decor.findFocus())
+                launcher.homeThemeHourProvider = { 21 }
+                launcher.refreshHomeThemeForClock()
+                assertEquals(RftvDesignSystem.homeWeatherPillColors(true).restingText, weatherText.currentTextColor)
+                assertSame(favorite, decor.findFocus())
+                val unchangedSurface = weather.background
+                launcher.refreshHomeThemeForClock()
+                assertSame("Unchanged clock tick must not recreate themed surface", unchangedSurface, weather.background)
+            }
+
+            focus(trigger)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val originalOverlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val bluetooth = waitForView(originalOverlay, "control-center-bluetooth")
+            focus(bluetooth)
+            instrumentation.runOnMainSync {
+                launcher.homeThemeHourProvider = { 12 }
+                launcher.refreshHomeThemeForClock()
+            }
+            waitUntilTrue("Auto theme must rebuild Control Center and restore focus to the same action") {
+                val currentOverlay = findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG }
+                val focused = focusedView(decor)
+                currentOverlay != null && currentOverlay !== originalOverlay && focused != null &&
+                    focused.tag == "control-center-bluetooth" && isDescendantOf(focused, currentOverlay)
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back must restore focus to the original gear after automatic theme change") {
+                trigger.hasFocus() && findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } == null
+            }
+        }
+    }
+
+    @Test
     fun settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
@@ -424,7 +471,7 @@ class MainActivityRemoteInputSmokeTest {
         }
     }
 
-    private fun withMainActivity(block: (Activity) -> Unit) {
+    private fun withMainActivity(themeMode: Int? = null, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -435,6 +482,7 @@ class MainActivityRemoteInputSmokeTest {
         var activity: Activity? = null
         try {
             seedLaunchableFavorites(context)
+            if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
             val intent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
