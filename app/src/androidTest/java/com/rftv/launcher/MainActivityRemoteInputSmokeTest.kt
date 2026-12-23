@@ -203,6 +203,47 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun darkHomeAndSettingsKeepClockAndNavigationVisible() {
+        withMainActivity(themeMode = 1) { activity ->
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val clock = waitForView(decor, "rftv-home-clock") as android.widget.TextView
+            instrumentation.runOnMainSync {
+                val rect = android.graphics.Rect()
+                assertTrue(clock.getGlobalVisibleRect(rect))
+                assertTrue(rect.centerX() < decor.width / 2 && rect.centerY() < decor.height / 2)
+                assertEquals(1, clock.lineCount)
+                assertTrue(clock.layout.getLineWidth(0) <= clock.width + 1)
+            }
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            focus(waitUntil("Open launcher settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            })
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            for ((index, title) in listOf("Внешний вид", "Приложения", "TV Manager", "О лаунчере", "Система").withIndex()) {
+                if (index != 0) press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntil("Sidebar must focus $title") {
+                    findViewOnMain(decor) { view ->
+                        view.isFocused && findView(view) { it is android.widget.TextView && it.text == title } != null
+                    }
+                }
+                if (index == 3) waitUntil("About must show the installed version") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Версия ") }
+                }
+            }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            waitUntilTrue("City must be accessible without requesting location") {
+                focusedView(decor)?.tag == "system-weather-city"
+            }
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            press(KeyEvent.KEYCODE_BACK)
+            waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+        }
+    }
+
+    @Test
     fun settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
@@ -255,6 +296,19 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from the Settings subpage must restore its exact entry tile") {
                 findViewOnMain(decor) { it.tag == SETTINGS_APP_CATALOG_TAG }?.hasFocus() == true
+            }
+
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("Hidden apps tile") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_HIDDEN_APPS
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Hidden apps must open") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_HIDDEN_APPS } == null
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back must restore hidden apps") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_HIDDEN_APPS
             }
 
             // Move from Applications to TV Manager using the remote, then verify
@@ -463,6 +517,13 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             waitUntilTrue("Right must skip locked switches and reach Info") {
                 focusedView(decor)?.contentDescription?.startsWith("Информация о пакете") == true
+            }
+            instrumentation.runOnMainSync {
+                val info = decor.findFocus() as android.widget.TextView
+                val rect = android.graphics.Rect()
+                assertTrue(info.getGlobalVisibleRect(rect))
+                assertEquals(1, info.lineCount)
+                assertTrue(info.layout.getLineWidth(0) <= info.width - info.totalPaddingLeft - info.totalPaddingRight + 1)
             }
             press(KeyEvent.KEYCODE_DPAD_LEFT)
             waitUntilTrue("Left must return to the package title") {

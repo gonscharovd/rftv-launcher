@@ -37,7 +37,7 @@
 - tvmanager/TvManagerScreen.kt — пользовательский entry/navigation.
 - TvManagerPackageController.kt — preview, policy gates, package operations, verification and rollback.
 - PackageAnalysisPolicy.kt, PackageTrafficLightPolicy.kt, PackageOperationPolicy.kt, TvManagerDynamicProtectionPolicy.kt — анализ, RED/YELLOW/GREEN, операция и защита.
-- TvManagerProfiles.kt, TvManagerReferenceIndex.kt, CleanYourTvReferenceDatabase.kt — профили и reference-only donor catalogue.
+- TvManagerProfiles.kt, TvManagerReferenceIndex.kt, CleanYourTvReferenceDatabase.kt, ManualPackageEvidence.kt — точный профиль для автоочистки и отдельные наблюдения для ручной проверки.
 - TvManagerOperationStore.kt, TvManagerStoreIntegrityPolicy.kt — snapshots, journal и integrity checks.
 - LocalAdbShellBridge.java — embedded pure JVM ADB host bridge; AIDL contract в app/src/main/aidl.
 - AIDL contract ITvManagerShellService — ограниченный Binder API, который реализует LocalAdbShellBridge; контракт сохранён, поскольку Local ADB использует его напрямую.

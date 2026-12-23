@@ -39,7 +39,8 @@ internal object PackageOperationPolicy {
         val dependenciesChecked: Boolean,
         val hasUnresolvedDependencies: Boolean,
         val currentlyEnabled: Boolean,
-        val hasOriginalState: Boolean
+        val hasOriginalState: Boolean,
+        val corroboratedManualObservation: Boolean = false
     )
 
     data class Access(
@@ -61,9 +62,12 @@ internal object PackageOperationPolicy {
         if (candidate.confidence == Confidence.LOW) {
             return deny("Нельзя отключить пакет с низкой уверенностью анализа: назначение или последствия недостаточно подтверждены.")
         }
-        // Both cleanup modes stay read-only without a confirmed exact firmware profile.
-        if (!candidate.exactDeviceProfileMatch) return deny("Нет точного подтверждённого профиля этой прошивки; доступен только анализ.")
-        if (!candidate.explicitlyVerifiedOptional) return deny("Пакет не подтверждён как необязательный для этой прошивки.")
+        val manualObservation = mode == Mode.MANUAL && !candidate.exactDeviceProfileMatch &&
+            candidate.corroboratedManualObservation && candidate.confidence == Confidence.MEDIUM
+        if (!manualObservation) {
+            if (!candidate.exactDeviceProfileMatch) return deny("Нет подтверждения для этой прошивки. Доступен только анализ.")
+            if (!candidate.explicitlyVerifiedOptional) return deny("Пакет не подтверждён как необязательный для этой прошивки.")
+        }
         if (mode == Mode.AUTOMATIC && candidate.confidence != Confidence.HIGH) return deny("Уверенность анализа ниже высокой.")
         if (!candidate.dependenciesChecked || candidate.hasUnresolvedDependencies) {
             return deny("Зависимости пакета не проверены или остались неизвестные зависимости.")
@@ -73,6 +77,9 @@ internal object PackageOperationPolicy {
         if (!access.verified) return deny("Привилегированный канал не прошёл проверку.")
         if (access.mode == AccessMode.NONE) return deny("Не определён поддерживаемый источник привилегированного доступа.")
         if (!access.packageStateChange && !access.hidePackage) return deny("Нет подтверждённой возможности управлять пакетами.")
+        if (manualObservation) return allow(
+            "На других устройствах отключение проверяли после перезапуска. На этом ТВ результат неизвестен. Только ручное отключение с подтверждением."
+        )
         return if (mode == Mode.AUTOMATIC) {
             allow("Пакет прошёл строгую проверку профиля; требуется отдельное подтверждение владельца.")
         } else {

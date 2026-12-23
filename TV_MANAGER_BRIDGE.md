@@ -38,7 +38,7 @@ TV Manager presents three user-facing sections: Automatic cleanup, Manual cleanu
 
 Developer options and the global ADB debugging toggle are not themselves a grant of shell privileges to an ordinary application. RFTV must show the exact missing step/provider. On Android 9, local ADB over TCP is firmware-dependent; RFTV does not enable it or change system settings. If a local listener is absent, package changes remain locked and analysis continues normally.
 
-If no exact profile exists, the firmware is outside the tested range, or the privileged channel cannot perform the operation, automatic cleanup is unavailable. Manual cleanup remains available for read-only inventory and analysis; LOW-confidence/unknown candidates remain locked.
+If no exact profile exists, the firmware is outside the tested range, or the privileged channel cannot perform the operation, automatic cleanup is unavailable. Manual cleanup may propose corroborated YELLOW packages under [the decision of 2026-12-23](TV_MANAGER.md). LOW-confidence/unknown candidates remain locked.
 
 ### Manual cleanup
 
@@ -47,7 +47,7 @@ Manual cleanup displays the installed package inventory with a per-package enabl
 - Protected packages (RFTV, HOME/launcher, System UI, Settings, installer, permission controller, package manager, network, Bluetooth, audio/video, remote/input, update and essential OEM/SoC services) are always locked and cannot be toggled.
 - Packages already disabled before RFTV are shown as already disabled and are not adopted into RFTV's restore set.
 - A package with LOW confidence or unknown identity is not eligible for disable in either Automatic or Manual mode. A warning cannot replace missing evidence; the switch remains unavailable.
-- MEDIUM confidence requires an exact reviewed optional entry, checked dependencies, verified access and explicit manual confirmation. The current controller emits HIGH or LOW only.
+- MEDIUM candidates may be proposed only manually under the documented corroboration, dependency, access and confirmation checks.
 - The switch is actionable only when the built-in Local ADB Binder is connected and its explicitly recorded transport mode (Local ADB shell/root) matches the actual UID 2000/0 returned by the Binder. UID 0 is accepted only when the existing ADB daemon already runs as root; RFTV never requests or enables root. This confirms a privileged channel, not the success of a particular OEM package-manager command; every owner-confirmed operation is verified after execution. Otherwise show the reason and keep the switch unavailable.
 - Turning a package off first commits and verifies its exact original state snapshot. Only then may the provider execute the operation. Read the effective state back and verify it.
 - Turning it back on restores the captured original enabled setting, not a generic ENABLED state. This includes restoring DEFAULT, DISABLED_USER and DISABLED_UNTIL_USED exactly.

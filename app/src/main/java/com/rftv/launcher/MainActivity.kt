@@ -1701,6 +1701,7 @@ class MainActivity : Activity() {
             clipToPadding = false
         }
         clockText = TextView(this).apply {
+            tag = "rftv-home-clock"
             text = "09:41"
             textSize = sp(RftvDesignSystem.Size.HOME_CLOCK_TEXT_SP)
             letterSpacing = -0.035f
@@ -3398,8 +3399,13 @@ class MainActivity : Activity() {
             checkForUpdates(status, updateButton)
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         body.addView(glassButton("Открыть релизы GitHub") {
-            val url = prefs.getString("ota_release_url", "https://github.com/gonscharovd/rftv-launcher/releases")
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            val releases = "https://github.com/gonscharovd/rftv-launcher/releases"
+            val url = prefs.getString("ota_release_url", null)?.takeIf { it.startsWith("$releases/tag/") } ?: releases
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: RuntimeException) {
+                status.text = "ТВ не смог открыть браузер. Проверить обновления можно прямо здесь."
+            }
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         checkForUpdates(status, updateButton)
     }
@@ -4005,17 +4011,17 @@ class MainActivity : Activity() {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
                         "Настройки менеджера",
-                        "Локальный ADB, разрешения, журнал и восстановление"
+                        "Получить доступ, проверить журнал и восстановить приложения"
                     ) { showTvManagerSettings() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_CLEANUP,
                         "Автоматическая очистка",
-                        "Предпросмотр только подтверждённых безопасных кандидатов"
+                        "Проверенные приложения для этой прошивки"
                     ) { showTvAutomaticCleanup() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DISABLED,
                         "Ручная очистка",
-                        "Полный список · GREEN → YELLOW → RED · без поиска"
+                        "Все приложения, их назначение и доступные действия"
                     ) { showTvManualCleanup() }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
                 3 -> addAboutSystemSettings(detail)
@@ -5036,7 +5042,7 @@ class MainActivity : Activity() {
                 if (exactProfileMatched) {
                     "Профиль — только один из этапов проверки. Каждый пакет отдельно проверяется по критичности, уверенности и зависимостям."
                 } else {
-                    "Справочные наблюдения других моделей не дают разрешения на отключение. Автоматические изменения для этого ТВ остаются заблокированы."
+                    "Автоочистка недоступна. В ручном списке можно проверить приложения, которые отключали на похожих ТВ."
                 }
             ))
             body.addView(infoCard(
@@ -5463,8 +5469,8 @@ class MainActivity : Activity() {
             packagePreview == null -> "Проверка недоступна" to
                 "Целостность журнала или данные PackageManager не подтверждены. Любое изменение заблокировано."
             packagePreview.isProtected -> "Защищённый компонент" to packagePreview.decision.reason
-            !packagePreview.decision.allowed && packagePreview.trafficLight == PackageTrafficLightPolicy.Status.YELLOW ->
-                "Только просмотр" to "Для этой прошивки безопасность отключения не подтверждена. Подключение ADB этого не изменит."
+            !packagePreview.decision.allowed && packagePreview.confidence == PackageOperationPolicy.Confidence.LOW ->
+                "Только просмотр" to "Недостаточно подтверждений, что это приложение можно отключить. Подключение ADB этого не изменит."
             packagePreview.decision.allowed -> "Требуется ручное подтверждение" to packagePreview.decision.reason
             else -> "Изменение заблокировано" to packagePreview.decision.reason
         }
@@ -5474,7 +5480,7 @@ class MainActivity : Activity() {
             showPanel("Пакет · $appLabel") { body ->
             body.addView(infoCard(
                 "АНАЛИЗ RFTV · $analysisSeverity",
-                analysis.purpose,
+                packagePreview?.evidence?.purpose ?: analysis.purpose,
                 "Категория: ${analysis.category}\nУверенность: $analysisConfidence\n\nФакты:\n• " +
                     analysis.evidence.joinToString("\n• ") + "\n\nОграничение: ${analysis.limitation}"
             ))
@@ -5484,7 +5490,9 @@ class MainActivity : Activity() {
                 body.addView(infoCard("СПРАВОЧНИК CLEANYOURTV",
                     if (packagePreview.profileMatched) "Пакет встречается и на других устройствах"
                     else description ?: "Точная роль пакета не подтверждена",
-                    "Есть в справочнике для ${packagePreview.referenceModels.size} конфигураций. Это не подтверждает безопасность отключения на этом ТВ."))
+                    if (packagePreview.evidence.eligible) {
+                        "Отключали и проверяли после перезапуска:\n${packagePreview.evidence.examples}\nНа этой прошивке результат неизвестен. Связанные функции могут перестать работать."
+                    } else "Упоминаний в профилях: ${packagePreview.referenceModels.size}. Одного совпадения названия недостаточно."))
             }
             body.addView(infoCard("ИДЕНТИФИКАЦИЯ", appLabel, app.packageName))
             body.addView(infoCard(
@@ -5785,7 +5793,7 @@ class MainActivity : Activity() {
                         else -> "Подтверждено кандидатов: ${candidates.size}"
                     },
                     scanError ?: if (!profileSupported) {
-                        "Для этой прошивки пока нет проверенного списка. Можно изучить приложения в ручной очистке. Ничего не будет отключено."
+                        "Для этой прошивки нет проверенного списка. Открой ручную очистку, чтобы увидеть опыт владельцев других ТВ. Без подтверждения ничего не изменится."
                     } else "Отключаем только проверенные необязательные приложения. Сначала покажем список и попросим подтверждение."
                 ))
                 if (scanError == null && candidates.isNotEmpty()) {
@@ -5844,13 +5852,13 @@ class MainActivity : Activity() {
             val supported = TvManagerProfiles.matchingProfiles().isNotEmpty()
             body.addView(infoCard("РУЧНАЯ ОЧИСТКА",
                 when {
-                    !supported -> "Для этой прошивки доступен только просмотр"
+                    !supported -> "Автоочистка недоступна · проверяй приложения по одному"
                     !channelReady -> "Для изменений нужно подключение ADB"
                     else -> "Выбери приложение для проверки"
                 },
-                if (!supported) "Безопасность отключения пока не подтверждена. ADB не снимает защиту. Нажми «Инфо», чтобы узнать назначение приложения."
+                if (!supported) "Жёлтый — нет гарантии для этого ТВ. В «Инфо» указаны назначение и опыт других владельцев. Неизвестные и защищённые приложения заблокированы."
                 else "Перед отключением попросим подтверждение и сохраним исходное состояние. Данные приложения останутся на ТВ."))
-            if (supported && !channelReady) {
+            if (!channelReady) {
                 body.addView(adbButton(), LinearLayout.LayoutParams(-1, -2))
             }
             val list = LinearLayout(this).apply {
@@ -5911,15 +5919,17 @@ class MainActivity : Activity() {
                     }
                     val suspended = preview?.isSuspended == true
                     val trafficContext = when {
-                        trafficLight == PackageTrafficLightPolicy.Status.RED -> "Системный или защищённый компонент"
+                        trafficLight == PackageTrafficLightPolicy.Status.RED -> "Защита · только просмотр"
                         preview == null -> "Проверка недоступна"
+                        preview.decision.allowed && preview.evidence.eligible -> "Только вручную · есть опыт других ТВ"
                         preview.decision.allowed -> "Можно отключить после подтверждения"
+                        preview.evidence.eligible -> "Опыт других ТВ · условия в «Инфо»"
                         trafficLight == PackageTrafficLightPolicy.Status.GREEN ->
                             "Проверен для этой прошивки"
                         trafficLight == PackageTrafficLightPolicy.Status.YELLOW &&
                             preview.referenceModels.isNotEmpty() ->
                             "Есть в CleanYourTV, безопасность не подтверждена"
-                        else -> "Нет точного подтверждения для этой модели"
+                        else -> "Недостаточно данных · только просмотр"
                     }
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -5958,19 +5968,22 @@ class MainActivity : Activity() {
                     val titleView = TextView(this).apply {
                         text = label
                         textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_TITLE_SP)
+                        ellipsize = android.text.TextUtils.TruncateAt.END
                         setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                         maxLines = 1
                         isFocusable = true
                         isFocusableInTouchMode = true
                         isClickable = true
                         contentDescription = "Подробности пакета $label. OK — открыть"
-                        setOnFocusChangeListener { view, focused ->
+                        setOnFocusChangeListener { _, focused ->
                             row.background = RftvDesignSystem.interactiveSurface(
                                 this@MainActivity, focused, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
                             )
                             setTextColor(if (focused) RftvDesignSystem.focusedText(isDarkTheme())
                                 else RftvDesignSystem.primaryText(isDarkTheme()))
-                            RftvDesignSystem.applyFocusScale(row, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                            (textColumn.getChildAt(1) as? TextView)?.setTextColor(
+                                if (focused) RftvDesignSystem.focusedText(isDarkTheme()) else RftvDesignSystem.primaryText(isDarkTheme())
+                            )
                         }
                         setOnClickListener {
                             openDetails(false)
@@ -5979,12 +5992,12 @@ class MainActivity : Activity() {
                     val detailView = TextView(this).apply {
                         text = "${if (suspended) "Приостановлено" else if (disabled) "Отключено" else "Включено"} · $trafficLabel · $trafficContext\n${app.packageName}"
                         textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP)
-                        setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
-                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        maxLines = 3
                     }
                     textColumn.addView(titleView)
                     textColumn.addView(detailView)
-                    detailView.setTextColor(trafficColor)
+                    detailView.setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
                     val canDisable = trafficLight != PackageTrafficLightPolicy.Status.RED &&
                         !protected && !suspended && owned == null && preview?.decision?.allowed == true
@@ -6005,29 +6018,20 @@ class MainActivity : Activity() {
                             else -> "Отключить ${app.packageName}"
                         }
                     }
-                    var restoringToggle = false
-                    fun resetToggle(button: android.widget.CompoundButton) {
-                        restoringToggle = true
-                        button.isChecked = !disabled
-                        restoringToggle = false
-                        button.isEnabled = toggleEnabled && localAdbShellBridge.isConnected()
+                    fun resetToggle(button: android.widget.Switch) {
+                        button.isEnabled = toggleEnabled && localAdbShellBridge.isConnected
+                        if (button.isEnabled) button.requestFocus()
                     }
-                    toggle.setOnCheckedChangeListener { button, checked ->
-                        if (restoringToggle) return@setOnCheckedChangeListener
+                    toggle.bindPackageRequest(!disabled, toggleEnabled) { button ->
                         tvManagerFocusPackage = app.packageName
-                        // A proposed change is not the observed PackageManager state.
-                        restoringToggle = true
-                        button.isChecked = !disabled
-                        restoringToggle = false
-                        button.isEnabled = false
-                        if (toggleAction == ManualPackageTogglePolicy.Action.DISABLE && !checked) {
-                            val observedOn = preview?.referenceModels?.takeIf { it.isNotEmpty() }
-                                ?.joinToString() ?: "Неизвестный пакет: нет подтверждённых наблюдений CleanYourTV."
+                        if (toggleAction == ManualPackageTogglePolicy.Action.DISABLE) {
+                            val observedOn = preview?.evidence?.examples?.takeIf { it.isNotEmpty() }
+                                ?: "Проверенный профиль этого ТВ"
                             val warning = (preview?.decision?.reason ?: "Назначение пакета не подтверждено.") +
                                 "\nСветофор: $trafficLabel. Наблюдался на: $observedOn." +
                                 "\nОписание: ${preview?.profileNote ?: "В базе нет подтверждённого описания."}"
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-                                .setTitle("Отключить пакет вручную?")
+                                .setTitle(if (trafficLight == PackageTrafficLightPolicy.Status.YELLOW) "Риск для этой прошивки неизвестен" else "Отключить пакет вручную?")
                                 .setMessage("$label\n${app.packageName}\n\n$warning\n\nВозможные последствия: приложение или зависимые функции ТВ могут перестать работать. Данные не удаляются. RFTV сохранит исходное состояние и попытается откатить изменение при ошибке.")
                                 .setNegativeButton("Отмена") { _, _ -> resetToggle(button) }
                                 .setPositiveButton("Отключить") { _, _ ->
@@ -6044,7 +6048,7 @@ class MainActivity : Activity() {
                                     }
                                 }.setOnCancelListener { resetToggle(toggle) }
                                 .show()
-                        } else if (toggleAction == ManualPackageTogglePolicy.Action.RESTORE && checked && owned != null) {
+                        } else if (toggleAction == ManualPackageTogglePolicy.Action.RESTORE && owned != null) {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Восстановить пакет?")
                                 .setMessage("$label\n${app.packageName}\n\nRFTV вернёт точное сохранённое состояние: ${owned.originalEnabledSetting}.")
@@ -6069,7 +6073,10 @@ class MainActivity : Activity() {
                         row.background = RftvDesignSystem.interactiveSurface(
                             this@MainActivity, focused, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
                         )
-                        RftvDesignSystem.applyFocusScale(row, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                        val color = if (focused) RftvDesignSystem.focusedText(isDarkTheme())
+                            else RftvDesignSystem.primaryText(isDarkTheme())
+                        titleView.setTextColor(color)
+                        detailView.setTextColor(color)
                     }
                     row.addView(toggle)
                     val info = packageInfoButton(label) { openDetails(true) }

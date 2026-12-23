@@ -282,4 +282,6 @@ jobs:
           disable-linux-hw-accel: false
           disable-animations: true
           emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
-          script: bash scripts/run_remote_instrumentation.sh
+          script: |
+            bash scripts/run_remote_instrumentation.sh
+            bash scripts/measure_tv_emulator.sh

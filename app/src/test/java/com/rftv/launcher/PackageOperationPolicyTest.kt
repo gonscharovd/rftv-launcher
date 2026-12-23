@@ -153,7 +153,26 @@ class PackageOperationPolicyTest {
     }
 
     @Test
-    fun absentExactFirmwareProfileKeepsBothCleanupModesReadOnlyEvenWithHighConfidence() {
+    fun corroboratedYellowRequiresManualConfirmationAccessAndIntactGuards() {
+        val candidate = safeCandidate.copy(exactDeviceProfileMatch = false, explicitlyVerifiedOptional = false,
+            confidence = PackageOperationPolicy.Confidence.MEDIUM, corroboratedManualObservation = true)
+        fun manual(value: PackageOperationPolicy.Candidate) =
+            PackageOperationPolicy.canDisable(value, adbAccess, PackageOperationPolicy.Mode.MANUAL)
+        assertTrue(manual(candidate).allowed)
+        assertTrue(manual(candidate).reason.contains("подтверждением"))
+        assertFalse(PackageOperationPolicy.canDisable(candidate, adbAccess).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(candidate, adbAccess.copy(verified = false),
+            PackageOperationPolicy.Mode.MANUAL).allowed)
+        for (blocked in listOf(
+            candidate.copy(isProtected = true), candidate.copy(isOwnPackage = true),
+            candidate.copy(corroboratedManualObservation = false), candidate.copy(hasOriginalState = false),
+            candidate.copy(dependenciesChecked = false), candidate.copy(hasUnresolvedDependencies = true),
+            candidate.copy(currentlyEnabled = false), candidate.copy(confidence = PackageOperationPolicy.Confidence.LOW)
+        )) assertFalse(manual(blocked).allowed)
+    }
+
+    @Test
+    fun missingProfileAndMissingReportsBlockBothModesEvenWithHighConfidence() {
         val unmatched = safeCandidate.copy(exactDeviceProfileMatch = false)
         for (mode in PackageOperationPolicy.Mode.entries) {
             val decision = PackageOperationPolicy.canDisable(unmatched, adbAccess, mode)

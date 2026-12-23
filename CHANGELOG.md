@@ -4,7 +4,7 @@
 
 - TV Manager shows connection progress, firmware errors and an Android settings handoff on the focused access control.
 - Package rows retain locked applications and show their state and a separate Info button. Back restores manual filters and focus.
-- System and updated system packages are protected. Both cleanup modes require an exact profile, verified optionality and checked dependencies.
+- System and updated system packages are protected. Automatic cleanup requires an exact profile. Manual cleanup may propose corroborated YELLOW observations only after local checks and an explicit warning.
 - Wi-Fi and GPS hardware are optional for Android TV.
 
 ## [0.9.30] — published, physical acceptance pending
