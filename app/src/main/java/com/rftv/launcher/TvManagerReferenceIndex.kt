@@ -7,8 +7,9 @@ internal object TvManagerReferenceIndex {
     ): Map<String, List<CleanYourTvReferenceDatabase.ProfileReference>> {
         val index = LinkedHashMap<String, MutableList<CleanYourTvReferenceDatabase.ProfileReference>>()
         profiles.forEach { profile ->
-            profile.packages.forEach { packageReference ->
-                index.getOrPut(packageReference.packageName) { mutableListOf() }.add(profile)
+            val packageIds = profile.packages.mapTo(mutableSetOf()) { it.packageName } + profile.keepPackages
+            packageIds.forEach { id ->
+                index.getOrPut(id) { mutableListOf() }.add(profile)
             }
         }
         return index.mapValues { (_, matches) -> matches.toList() }

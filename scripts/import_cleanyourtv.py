@@ -88,6 +88,30 @@ def parse_debloat(path: Path) -> list[dict[str, Any]]:
     return [entries[key] for key in sorted(entries)]
 
 
+# Preserve explicit operational notes before per-package descriptions are aggregated.
+KEEP_NOTE = re.compile(r"^\s*(?:keep|do not disable)\b", re.IGNORECASE)
+NON_POSITIVE_NOTE = re.compile(
+    r"\bre[ -]?enabled\b|\b(?:re[ -]?)?installed (?:itself|during|after)\b|\buntested\b|\bnot tested\b",
+    re.IGNORECASE,
+)
+
+
+def primary_safety_notes(path: Path) -> dict[str, list[str]]:
+    if not path.is_file():
+        return {}
+    rows = parse_debloat(path)
+    keep = {row["packageName"] for row in rows if KEEP_NOTE.search(row["sourceComment"])}
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        match = re.match(r"^\s*#\s*(?:keep|do not disable):\s*(.*)$", line, flags=re.IGNORECASE)
+        if match:
+            keep.update(token for token in re.findall(r"[\w.]+", match[1]) if PACKAGE_RE.fullmatch(token))
+    non_positive = sorted(row["packageName"] for row in rows if NON_POSITIVE_NOTE.search(row["sourceComment"]))
+    return {key: ids for key, ids in (
+        ("nonPositivePrimaryPackages", non_positive),
+        ("keepPackages", sorted(keep)),
+    ) if ids}
+
+
 def first_match(patterns: tuple[str, ...], text: str) -> str:
     for pattern in patterns:
         match = re.search(pattern, text, flags=re.IGNORECASE | re.MULTILINE)
@@ -174,6 +198,7 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
                 aggregate["observedInModels"].add(folder.name)
         primary = next((entry for entry in lists if entry["id"] == "primary"), None)
         profile["packages"] = primary["packages"] if primary else []
+        profile.update(primary_safety_notes(folder / "debloat.txt"))
         profile["additionalLists"] = [entry for entry in lists if entry["id"] != "primary"]
         profile["packageListFiles"] = [entry["sourceFile"] for entry in lists]
         profile["evidenceType"] = "upstream_owner_debloat_record"

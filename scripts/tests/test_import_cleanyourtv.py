@@ -60,6 +60,16 @@ class ImportCleanYourTvTests(unittest.TestCase):
             package for variant in profile["additionalLists"] for package in variant["packages"]
         })
 
+    def test_primary_notes_preserve_explicit_keep_and_reinstallation(self):
+        primary = next(self.root.glob("examples/*/debloat.txt"))
+        with primary.open("a", encoding="utf-8") as source:
+            source.write("com.acme.restored # installed itself after a reboot\n"
+                         "com.acme.keepalive # remote keeps working\n"
+                         "# Keep: com.acme.protected (needed for playback)\n")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        self.assertEqual(["com.acme.restored"], profile["nonPositivePrimaryPackages"])
+        self.assertEqual(["com.acme.protected"], profile["keepPackages"])
+
     def test_rejects_empty_source_tree(self):
         empty = self.root / "empty"
         empty.mkdir()

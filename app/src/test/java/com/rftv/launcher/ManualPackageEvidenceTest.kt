@@ -5,29 +5,30 @@ import org.junit.Test
 
 class ManualPackageEvidenceTest {
     private val id = "org.example.survey"
-    private val device = ManualPackageEvidence.Device("Maker", "Brand", "A", "a")
+    private val device = ManualPackageEvidence.Device("Maker", "A", "a", listOf("Build A"))
     private fun report(model: String, risk: String = "Низкий") =
         CleanYourTvReferenceDatabase.ProfileReference(model, "TV $model", "Maker", model, null,
             "Build $model", "9", "example", listOf(
                 CleanYourTvReferenceDatabase.PackageReference(id, "Survey", "Feedback", "Опросы", risk)
             ), rebootCheckedPackages = setOf(id))
 
-    @Test fun onlyRelevantPrimaryObservationsWithReviewedPurposeCount() {
-        val first = report("B")
+    @Test fun oneRebootCheckedDonorFromAnotherModelIsEnoughWithoutReviewedPurpose() {
+        val donor = report("B", "Не оценён").copy(manufacturer = "Other")
         fun assess(vararg rows: CleanYourTvReferenceDatabase.ProfileReference) =
             ManualPackageEvidence.assess(id, rows.toList(), device)
-        assertTrue(assess(report("A")).eligible)
-        assertTrue(assess(first, report("C")).eligible)
-        assertFalse(assess(first, first).eligible)
-        assertTrue(assess(first, report("C").copy(manufacturer = "Other")).eligible)
-        assertFalse(assess(report("A").copy(manufacturer = "Other")).eligible)
-        assertFalse(assess(report("A").copy(rebootCheckedPackages = emptySet())).eligible)
-        assertFalse(assess(report("A").copy(firmware = null)).eligible)
-        assertFalse(assess(report("A", "Не оценён")).eligible)
-        assertFalse(ManualPackageEvidence.assess("$id.extra", listOf(report("A")), device).eligible)
-        val conflict = assess(first, report("C"), report("D", "Высокий"))
+        val observation = assess(donor, donor.copy(id = "duplicate"))
+        assertTrue(observation.eligible)
+        assertEquals(1, observation.observations.size)
+        assertNull(observation.purpose)
+        assertFalse(assess().eligible)
+        assertFalse(assess(report("A")).eligible)
+        assertFalse(assess(donor.copy(rebootCheckedPackages = emptySet())).eligible)
+        assertFalse(assess(donor.copy(firmware = null)).eligible)
+        assertFalse(ManualPackageEvidence.assess("$id.extra", listOf(donor), device).eligible)
+        val conflict = assess(donor, report("D", "Высокий"))
         assertTrue(conflict.conflict)
         assertFalse(conflict.eligible)
+        assertTrue(assess(donor, report("E").copy(packages = emptyList(), keepPackages = setOf(id))).conflict)
     }
 
     @Test fun reviewedPb766ReportExcludesReEnabledAndSessionInstalledPackages() {

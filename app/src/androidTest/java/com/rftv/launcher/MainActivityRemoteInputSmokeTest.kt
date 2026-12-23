@@ -403,7 +403,7 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitForText("Получить доступ для очистки ТВ")
+            waitForText("Получить доступ")
             val enable = waitForView(decor, "tv-enable-all")
             recordBounds("Настройки менеджера", listOf(waitForView(decor, "tv-panel-heading"),
                 waitForView(decor, "tv-adb-status"), waitForView(decor, "tv-adb-connect"), enable))
@@ -423,7 +423,7 @@ class MainActivityRemoteInputSmokeTest {
                     }
                 }
                 val connect = waitForView(decor, "tv-adb-connect")
-                assertEquals("Получить доступ для очистки ТВ", (connect as android.widget.TextView).text.toString())
+                assertEquals("Получить доступ", (connect as android.widget.TextView).text.toString())
                 focus(connect)
                 try {
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -442,8 +442,12 @@ class MainActivityRemoteInputSmokeTest {
                         !it.isLayoutRequested && !decor.isLayoutRequested }
                 }
                 assertEquals(1, attempts.get())
-                assertEquals("Получить доступ для очистки ТВ", connect.text.toString())
+                assertEquals("Настройки ТВ", connect.text.toString())
                 recordBounds("ADB error", listOf(waitForView(decor, "tv-adb-status"), connect))
+                val enableAll = waitForView(decor, "tv-enable-all")
+                instrumentation.runOnMainSync {
+                    assertEquals(enableAll.width, connect.width)
+                }
                 assertSame(connect, focusedView(decor))
             }
             press(KeyEvent.KEYCODE_BACK)
@@ -535,6 +539,17 @@ class MainActivityRemoteInputSmokeTest {
                     assertEquals(installed.getValue(row.tag.toString().substringAfterLast(':')).enabled, state.isChecked)
                 }
             }
+            val yellowFilter = waitForView(decor, "manual-filter:Жёлтые")
+            repeat(5) {
+                focus(yellowFilter)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                instrumentation.runOnMainSync { assertTrue(visibleRows().isEmpty()) }
+                focus(allFilter)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                instrumentation.runOnMainSync {
+                    assertEquals(installed.keys, visibleRows().map { it.tag.toString().substringAfterLast(':') }.toSet())
+                }
+            }
             val redFilter = waitUntil("Red filter must remain accessible") {
                 findViewOnMain(decor) { it is android.widget.TextView && it.tag == "manual-filter:Красные" }
             }
@@ -573,7 +588,7 @@ class MainActivityRemoteInputSmokeTest {
             val selectedInfo = focusedView(decor)?.contentDescription
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must show package details without leaving the launcher") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("АНАЛИЗ RFTV ·") }
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ" }
             }
             assertTrue("Package details must remain in the launcher", !activity.isFinishing && !activity.isDestroyed)
             press(KeyEvent.KEYCODE_BACK)
@@ -584,6 +599,20 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Leaving the new scan must keep the Settings tile focused") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val reopened = waitForView(decor, "manual-packages") as ViewGroup
+            waitForView(decor, "manual-package-count")
+            instrumentation.runOnMainSync {
+                assertFalse(inventory.isAttachedToWindow)
+                val ids = (0 until reopened.childCount).map { reopened.getChildAt(it).tag.toString() }
+                    .filter { it.startsWith("package-row:") }.map { it.substringAfterLast(':') }.toSet()
+                assertEquals(installed.keys, ids)
             }
         }
     }
@@ -884,7 +913,7 @@ class MainActivityRemoteInputSmokeTest {
                 if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = installed.signingInfo
                 else signatures = installed.signatures
             }
-            val device = ManualPackageEvidence.Device("Sber", "Sber", "Different", "other")
+            val device = ManualPackageEvidence.Device("Sber", "Different", "other", emptyList())
             var owners: Array<String>? = arrayOf(app.packageName)
             val exact = TvManagerProfiles.PackageEntry(app.packageName, "Survey", "optional", "Test",
                 verifiedOptional = true, confidenceHigh = true, dependenciesVerified = true)
@@ -1024,7 +1053,7 @@ class MainActivityRemoteInputSmokeTest {
             val launcher = activity as MainActivity
             val controller = TvManagerPackageController(activity, { null }, { -1 },
                 { PackageOperationPolicy.AccessMode.NONE })
-            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "SaluteTV", "m7332_eu")
+            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "m7332_eu", emptyList())
             val fingerprint = "MediaTek/m7332_eu/m7332_eu:9/PPR2.180905.006.A1/" +
                 "tuz_starosfw_jenkins06181502:user/release-keys"
             // Hardware and ABI were not measured in the report. No exact fingerprint exists,
@@ -1094,7 +1123,7 @@ class MainActivityRemoteInputSmokeTest {
             var access = true
             val controller = TvManagerPackageController(activity, { if (access) service else null },
                 { if (access) 2000 else -1 }, { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
-            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "SaluteTV", "m7332_eu")
+            val device = ManualPackageEvidence.Device("Fixture OEM", "Other model", "other-board", listOf("other-build"))
             val roles = TvManagerPackageController.ProtectionSnapshot(emptySet(), true, emptySet())
             val signer = activity.packageManager.getPackageInfo(activity.packageName,
                 android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
@@ -1141,6 +1170,21 @@ class MainActivityRemoteInputSmokeTest {
                     permissionInventory = { listOfNotNull(info, external) }
                 ) { info to arrayOf(info.packageName) })
             }
+            val subscriptions = manifest("subscriptions", 10065, "fixture")
+            val singleDonor = preview(subscriptions, enabled = true)
+            assertEquals(1, singleDonor.evidence.observations.size)
+            assertNull(singleDonor.evidence.purpose)
+            assertTrue(singleDonor.rawPrimaryMatch)
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW, singleDonor.trafficLight)
+            assertTrue(singleDonor.decision.allowed)
+            assertFalse(preview(subscriptions, enabled = true, mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
+            instrumentation.runOnMainSync {
+                assertTrue(launcher.manualSwitch(subscriptions.applicationInfo!!,
+                    "Подписки", singleDonor, true, false, false).isEnabled)
+            }
+            subscriptions.services = arrayOf(component(subscriptions, "com.example.ExternalService", null))
+            assertEquals(PackageTrafficLightPolicy.Status.RED, preview(subscriptions, enabled = true).trafficLight)
+
             val beta = manifest("openbeta", 10047, "1.2.2")
             val promo = manifest("smarthome.promo", 10035, "1.6.0",
                 ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)
