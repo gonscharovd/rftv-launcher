@@ -790,6 +790,68 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun printSpoolerRemainsBlockedWithoutConclusiveServiceEvidence() {
+        val info = PackageInfo().apply { packageName = "com.android.printspooler" }
+        val reason = LocalPackageComponents.blockedReason(info,
+            { error("Missing print proof must block before component exceptions") },
+            { error("Missing print proof must block before component exceptions") })
+        assertTrue(reason.orEmpty().contains("печать"))
+    }
+
+    @Test
+    fun reconcileAlreadyRestoredChecksAuthenticatedStateWithoutShell() {
+        val target = instrumentation.targetContext
+        val preferencesName = "rftv_reconcile_test_" + java.util.UUID.randomUUID()
+        val context = object : android.content.ContextWrapper(target) {
+            override fun getApplicationContext(): android.content.Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                target.getSharedPreferences(preferencesName, mode)
+        }
+        val prefs = context.getSharedPreferences(preferencesName, 0)
+        try {
+            val store = TvManagerOperationStore(context)
+            val controller = TvManagerPackageController(context, { error("No shell allowed") },
+                { error("No shell UID needed") }, { PackageOperationPolicy.AccessMode.NONE })
+            val pm = context.packageManager
+            val id = context.packageName
+            val info = pm.getPackageInfo(id, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+            val enabled = pm.getApplicationEnabledSetting(id)
+            val app = requireNotNull(info.applicationInfo)
+            fun sha256(bytes: ByteArray) = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            val signers = info.signingInfo!!.apkContentsSigners.map { sha256(it.toByteArray()) }.sorted()
+            val snapshot = TvManagerOperationStore.Snapshot(
+                "restored-test", id, 0, enabled, app.enabled, false, "Fixture",
+                android.os.Build.FINGERPRINT, System.currentTimeMillis(),
+                info.firstInstallTime, sha256(signers.joinToString(":").toByteArray())
+            )
+            fun assertBlocked(record: TvManagerOperationStore.Snapshot) {
+                assertTrue(store.saveSnapshotBeforeChange(record))
+                val before = prefs.all
+                assertFalse(controller.reconcileAlreadyRestored(record).success)
+                assertEquals(before, prefs.all)
+                assertTrue(store.recordRestored(record, record.originalEnabledSetting, true))
+            }
+            assertBlocked(snapshot.copy(operationId = "wrong-state", originalEnabledSetting = if (enabled == 0) 1 else 0))
+            assertBlocked(snapshot.copy(operationId = "wrong-signer", signingCertificateSha256 = "0".repeat(64)))
+            assertTrue(store.saveSnapshotBeforeChange(snapshot))
+            val authenticMac = prefs.getString("active_snapshots_hmac", null)
+            assertTrue(prefs.edit().putString("active_snapshots_hmac", "invalid").commit())
+            val corrupted = prefs.all
+            assertFalse(controller.reconcileAlreadyRestored(snapshot).success)
+            assertEquals(corrupted, prefs.all)
+            assertTrue(prefs.edit().putString("active_snapshots_hmac", authenticMac).commit())
+            assertTrue(controller.reconcileAlreadyRestored(snapshot).success)
+            assertEquals(null, store.activeSnapshot(id))
+            assertEquals(1, store.journal().count { it.operationId == snapshot.operationId &&
+                it.action == "RESTORED" })
+            assertEquals(enabled, pm.getApplicationEnabledSetting(id))
+        } finally {
+            target.deleteSharedPreferences(preferencesName)
+        }
+    }
+
+    @Test
     fun preinstalledSurveyPreviewReachesRealSwitchOnlyWithIndependentChecks() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity

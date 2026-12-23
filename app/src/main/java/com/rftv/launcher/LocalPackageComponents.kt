@@ -17,6 +17,9 @@ internal object LocalPackageComponents {
         isPlatformPermission: (String) -> Boolean
     ): String? {
         val id = info.packageName
+        // Android 9 service manager returns the same result for absent and hidden services.
+        if (id == "com.android.printspooler")
+            return "Не удалось подтвердить, что печать и печать в PDF недоступны на этом ТВ."
         val declarations = info.permissions.orEmpty()
         if (declarations.isNotEmpty()) {
             val marker = "$id$RECEIVER_SUFFIX"
