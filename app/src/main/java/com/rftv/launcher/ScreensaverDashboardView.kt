@@ -63,7 +63,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         weather.text = data.weather.ifBlank { "Погодные данные пока недоступны" }
         rates.text = data.rates.ifBlank { "Курсы ЦБ РФ пока недоступны" }
         ratesCaption.text = if (data.ratesStale && data.rates.isNotBlank()) {
-            "КУРСЫ ЦБ РФ · ПОСЛЕДНИЕ ДАННЫЕ"
+            "КУРСЫ ЦБ РФ · АРХИВ"
         } else {
             "КУРСЫ ЦБ РФ"
         }
@@ -162,7 +162,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         })
 
         val weatherCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
-        weatherCard.addView(cardCaption("ПОГОДА · " + RftvWeatherRepository.selectedLocation(context).name.uppercase(Locale("ru"))))
+        weatherCard.addView(cardCaption("ПОГОДА · " + RftvWeatherRepository.shortPlace(RftvWeatherRepository.selectedLocation(context).name).uppercase(Locale("ru"))))
         weather = TextView(context).apply {
             text = "Загрузка текущих условий…"
             textSize = sp(15f)

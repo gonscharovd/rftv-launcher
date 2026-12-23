@@ -6,6 +6,14 @@ import org.junit.Test
 
 class SettingsNavigationSpecTest {
     @Test
+    fun homePickerRejectsKnownNoOpButAllowsUnknownResolvers() {
+        assertEquals(true, SettingsNavigationSpec.isEmptySettingsStub("com.android.tv.settings.EmptyStubActivity"))
+        assertEquals(true, SettingsNavigationSpec.isEmptySettingsStub(".EmptyStubActivity"))
+        assertEquals(false, SettingsNavigationSpec.isEmptySettingsStub("com.android.settings.HomeSettings"))
+        assertEquals(false, SettingsNavigationSpec.isEmptySettingsStub(null))
+    }
+
+    @Test
     fun everySettingsSectionHasAnIcon() {
         assertEquals(5, SettingsNavigationSpec.SECTION_ICONS.size)
     }

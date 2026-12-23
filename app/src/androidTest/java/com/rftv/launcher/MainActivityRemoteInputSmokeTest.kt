@@ -16,6 +16,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -436,7 +437,9 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 waitUntil("The firmware denial and retry must remain visible") {
                     findViewOnMain(decor) { it.tag == "tv-adb-status" && it is android.widget.TextView &&
-                        it.text.contains("прошивка запретила") }
+                        it.text.contains("прошивка запретила") &&
+                        // setText updates immediately, while wrap-content height updates on the next traversal.
+                        !it.isLayoutRequested && !decor.isLayoutRequested }
                 }
                 assertEquals(1, attempts.get())
                 assertEquals("Получить доступ для очистки ТВ", connect.text.toString())
@@ -453,6 +456,9 @@ class MainActivityRemoteInputSmokeTest {
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitForText("Нет разрешённых кандидатов")
+            waitUntilTrue("Automatic cleanup must focus its first available action after scan") {
+                (focusedView(decor) as? android.widget.TextView)?.text == "Посмотреть приложения"
+            }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from automatic cleanup must restore its entry") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_CLEANUP }?.hasFocus() == true
@@ -470,7 +476,7 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(decor) { it is android.widget.EditText && it.isShown }
             )
             val allFilter = waitUntil("Manual cleanup must expose its traffic-light filters") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Все" }
+                findViewOnMain(decor) { it is android.widget.TextView && it.tag == "manual-filter:Все" }
             }
             val inventory = waitForView(decor, "manual-packages") as ViewGroup
             val installed = activity.packageManager.getInstalledApplications(
@@ -495,6 +501,10 @@ class MainActivityRemoteInputSmokeTest {
             instrumentation.runOnMainSync {
                 val scroll = inventory.parent.parent as android.widget.ScrollView
                 assertEquals("Measure before the package list has scrolled", 0, scroll.scrollY)
+                assertTrue(scroll.clipChildren && scroll.clipToPadding)
+                assertTrue((scroll.parent as ViewGroup).clipChildren)
+                assertTrue(allFilter.isSelected)
+                assertTrue((allFilter as android.widget.TextView).text.startsWith("✓"))
                 assertTrue(status.text.contains("прошивка запретила"))
                 val fullRows = visibleRows().takeWhile { row ->
                     val bounds = android.graphics.Rect()
@@ -526,13 +536,16 @@ class MainActivityRemoteInputSmokeTest {
                 }
             }
             val redFilter = waitUntil("Red filter must remain accessible") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Красные" }
+                findViewOnMain(decor) { it is android.widget.TextView && it.tag == "manual-filter:Красные" }
             }
             focus(redFilter)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             instrumentation.runOnMainSync {
                 assertTrue(visibleRows().isNotEmpty())
                 assertTrue(visibleRows().all { it.tag.toString().startsWith("package-row:RED:") })
+                assertTrue(redFilter.isSelected)
+                assertFalse(allFilter.isSelected)
+                assertTrue((redFilter as android.widget.TextView).text.startsWith("✓"))
             }
             focus(allFilter)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -540,6 +553,12 @@ class MainActivityRemoteInputSmokeTest {
             focus(redFilter)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             focus(allFilter)
+            instrumentation.runOnMainSync {
+                assertTrue(allFilter.hasFocus())
+                assertTrue("Moving focus must not change the active red filter", redFilter.isSelected)
+                assertFalse(allFilter.isSelected)
+                assertTrue(visibleRows().all { it.tag.toString().startsWith("package-row:RED:") })
+            }
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             waitUntilTrue("DOWN must skip locked switches and reach Info") {
                 focusedView(decor)?.contentDescription?.startsWith("Информация о пакете") == true

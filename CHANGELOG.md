@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.37 — локальная подготовка, не опубликовано
+
+- TV Manager: отсечение содержимого прокрутки границами панели, независимый маркер выбранного фильтра, начальный фокус после автоанализа, количество действительно доступных жёлтых пакетов и видимое объяснение ограничений. Защитные проверки не ослаблены.
+- Информация о ТВ: отдельная версия OEM StarOS при доступности свойства, сборка Android отдельно, без повторов модели.
+- HOME: известная пустая системная активность StarOS отсекается; честное объяснение и системные маршруты без автоматической смены HOME.
+- Интерфейс: компактный Пункт управления и надписи погоды/курсов, реальные переносы в списке HOME-приложений, улучшенные Info и предупреждения, возврат к журналу.
+- JVM-проверки локально 12/12; полноценная Android-сборка и API28 тестирование ожидают среду CI.
+
 ## [0.9.36] — candidate, versionCode 48 (not released)
 
 - Review optional Sber content apps against two primary reboot-checked CleanYourTV configurations. The pin to the reviewed upstream revision is mandatory for the package-level exception; re-enabled/session-installed and commented entries do not qualify. Local hard protection, dynamic roles and dependency checks remain authoritative.

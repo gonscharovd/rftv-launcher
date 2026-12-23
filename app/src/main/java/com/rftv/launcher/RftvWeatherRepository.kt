@@ -107,6 +107,8 @@ internal object RftvWeatherRepository {
         val maximum: Int
     )
 
+    internal fun shortPlace(name: String): String = name.substringBefore(",").trim().ifBlank { name }
+
     data class Snapshot(
         val place: String,
         val provider: String,
@@ -121,7 +123,7 @@ internal object RftvWeatherRepository {
         val locationKey: String = ""
     ) {
         val summary: String
-            get() = "$temperature° · ${weatherDescription(code)}\n$place"
+            get() = "$temperature° · ${weatherDescription(code)}\n${shortPlace(place)}"
     }
 
     fun cached(context: Context): Snapshot? {

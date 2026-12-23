@@ -11,5 +11,9 @@ internal object SettingsNavigationSpec {
     const val RETURN_TV_CLEANUP = "settings:return:tv-cleanup"
     const val RETURN_TV_DISABLED = "settings:return:tv-disabled"
 
+    // StarOS resolves standard default-apps actions to this no-op activity.
+    // Unknown/unresolved activities are still tried through Android's normal API.
+    fun isEmptySettingsStub(className: String?): Boolean = className?.substringAfterLast('.') == "EmptyStubActivity"
+
     fun iconFor(sectionIndex: Int): String = SECTION_ICONS.getOrElse(sectionIndex) { "info" }
 }
