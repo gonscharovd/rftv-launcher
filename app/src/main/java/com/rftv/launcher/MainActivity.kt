@@ -5600,7 +5600,7 @@ class MainActivity : Activity() {
                     }
                 }
                 if (candidates.isNotEmpty() && channelReady) {
-                    resultContainer.addView(glassButton("Отключить безопасные пакеты") {
+                    resultContainer.addView(tvButton("Отключить безопасные пакеты") {
                         val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
                         AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                             .setTitle("Запустить автоматическую очистку?")
@@ -5623,7 +5623,7 @@ class MainActivity : Activity() {
                     if (profileSupported && !channelReady) {
                         resultContainer.addView(adbButton(), LinearLayout.LayoutParams(-1, -2))
                     }
-                    resultContainer.addView(glassButton("Посмотреть приложения") {
+                    resultContainer.addView(tvButton("Посмотреть приложения") {
                         navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
                 }
