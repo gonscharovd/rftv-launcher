@@ -96,7 +96,7 @@ class PackageTrafficLightPolicyTest {
         val policy = PackageTrafficLightPolicy
         val donor = PackageTrafficLightPolicy.Facts(corroboratedManualObservation = true, dependenciesVerified = true)
         assertEquals(PackageTrafficLightPolicy.Status.YELLOW, policy.classify(donor))
-        assertEquals(PackageTrafficLightPolicy.Status.RED, policy.classify(donor.copy(dependenciesVerified = false)))
+        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, policy.classify(donor.copy(dependenciesVerified = false)))
         val conflicting = donor.copy(conflictingEvidence = true)
         assertEquals(PackageTrafficLightPolicy.Status.RED, policy.classify(conflicting))
         assertEquals(false, policy.isProtected(conflicting))

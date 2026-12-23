@@ -5248,7 +5248,7 @@ class MainActivity : Activity() {
                 !protectedInventoryEntry(app) && packagePreview?.isProtected != true) "НЕДОСТУПЕН"
                 else PackageTrafficLightPolicy.label(status)
             body.addView(infoCard("СВЕТОФОР · $statusLabel",
-                operationStatus.first, operationStatus.second))
+                operationStatus.first, listOfNotNull(packagePreview?.colorReason, operationStatus.second).joinToString("\n")))
             if (packagePreview != null && packagePreview.referenceModels.isNotEmpty()) {
                 val description = packagePreview.profileNote?.takeUnless { it.isBlank() || it.startsWith("Назначение указано") }
                 body.addView(infoCard("СПРАВОЧНИК CLEANYOURTV",
@@ -5607,12 +5607,7 @@ class MainActivity : Activity() {
                 }
                 val filtered = rows.filter { item ->
                     val status = item.status
-                    when (selectedTrafficFilter) {
-                        "Зелёные" -> status == PackageTrafficLightPolicy.Status.GREEN
-                        "Жёлтые" -> status == PackageTrafficLightPolicy.Status.YELLOW
-                        "Красные" -> status == PackageTrafficLightPolicy.Status.RED
-                        else -> true
-                    }
+                    PackageTrafficLightPolicy.matchesFilter(status, selectedTrafficFilter)
                 }
                 list.addView(tvNote("Пакеты · ${filtered.size} из ${rows.size}").apply { tag = "manual-package-count" })
                 if (filtered.isEmpty()) {
@@ -5637,6 +5632,7 @@ class MainActivity : Activity() {
                     val trafficContext = when {
                         protected -> "Защита системы"
                         trafficLight == PackageTrafficLightPolicy.Status.RED -> "Недостаточно данных"
+                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW && preview?.dependenciesVerified != true -> "Только просмотр"
                         trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> "Есть опыт других ТВ"
                         else -> "Проверен для этой прошивки"
                     }
