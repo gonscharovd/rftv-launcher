@@ -83,26 +83,9 @@ internal class TvManagerPackageController(
         TvManagerProfiles.matchingProfiles()
     }
     private val referenceProfiles by lazy { CleanYourTvReferenceDatabase.load(appContext) }
-    private val exactReferenceProfilesForDevice by lazy {
-        referenceProfiles.filter { profile ->
-            profile.matchesDevice(
-                deviceManufacturer = Build.MANUFACTURER,
-                deviceModel = Build.MODEL,
-                deviceBoard = Build.BOARD,
-                firmwareCandidates = listOf(
-                    Build.DISPLAY,
-                    Build.VERSION.INCREMENTAL,
-                    Build.FINGERPRINT
-                )
-            )
-        }
-    }
     // Build indexes once; manual inventory preview runs for every installed package.
     private val referenceProfilesByPackage by lazy {
         TvManagerReferenceIndex.profilesByPackage(referenceProfiles)
-    }
-    private val exactReferencePackageNames by lazy {
-        TvManagerReferenceIndex.packageNames(exactReferenceProfilesForDevice)
     }
     private val profileEntries by lazy {
         matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
@@ -246,11 +229,9 @@ internal class TvManagerPackageController(
             return null
         }
         val protected = isHardProtected(packageName, app, packageInfo)
-        val matchingReferenceProfiles = exactReferenceProfilesForDevice
         val referenceProfilesForPackage = referenceProfilesByPackage[packageName].orEmpty()
         val referenceEntry = referenceProfilesForPackage.firstOrNull()
             ?.packages?.firstOrNull { it.packageName == packageName }
-        val packageInExactReferenceProfile = packageName in exactReferencePackageNames
         val trafficLight = PackageTrafficLightPolicy.classify(
             PackageTrafficLightPolicy.Facts(
                 isRftv = packageName == appContext.packageName,
@@ -276,8 +257,10 @@ internal class TvManagerPackageController(
                 isActiveScreensaver = packageName in (dynamicProtectedPackages ?: emptySet()),
                 isCriticalOemOrSoc = protected,
                 hardProtectedByPlatformPolicy = protected,
-                exactModelFirmwareProfileMatched = matchingReferenceProfiles.isNotEmpty(),
-                packageInExactProfile = packageInExactReferenceProfile,
+                // Green comes only from the strict RFTV firmware profile; imported
+                // donor observations are descriptive, not a second authority.
+                exactModelFirmwareProfileMatched = matchingProfiles.isNotEmpty(),
+                packageInExactProfile = exactProfile,
                 verifiedOptional = profileEntry?.verifiedOptional == true,
                 confidenceHigh = profileEntry?.confidenceHigh == true,
                 dependenciesVerified = profileEntry?.dependenciesVerified == true
