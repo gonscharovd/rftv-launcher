@@ -423,7 +423,7 @@ class MainActivityRemoteInputSmokeTest {
                     }
                 }
                 val connect = waitForView(decor, "tv-adb-connect")
-                assertEquals("Получить доступ для очистки ТВ", (connect as android.widget.TextView).text.toString())
+                assertEquals("Получить доступ", (connect as android.widget.TextView).text.toString())
                 focus(connect)
                 try {
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -442,8 +442,12 @@ class MainActivityRemoteInputSmokeTest {
                         !it.isLayoutRequested && !decor.isLayoutRequested }
                 }
                 assertEquals(1, attempts.get())
-                assertEquals("Получить доступ для очистки ТВ", connect.text.toString())
+                assertEquals("Получить доступ", connect.text.toString())
                 recordBounds("ADB error", listOf(waitForView(decor, "tv-adb-status"), connect))
+                val enableAll = waitForView(decor, "tv-enable-all")
+                instrumentation.runOnMainSync {
+                    assertEquals(enableAll.width, connect.width)
+                }
                 assertSame(connect, focusedView(decor))
             }
             press(KeyEvent.KEYCODE_BACK)
@@ -535,6 +539,17 @@ class MainActivityRemoteInputSmokeTest {
                     assertEquals(installed.getValue(row.tag.toString().substringAfterLast(':')).enabled, state.isChecked)
                 }
             }
+            val yellowFilter = waitForView(decor, "manual-filter:Жёлтые")
+            repeat(5) {
+                focus(yellowFilter)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                instrumentation.runOnMainSync { assertTrue(visibleRows().isEmpty()) }
+                focus(allFilter)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                instrumentation.runOnMainSync {
+                    assertEquals(installed.keys, visibleRows().map { it.tag.toString().substringAfterLast(':') }.toSet())
+                }
+            }
             val redFilter = waitUntil("Red filter must remain accessible") {
                 findViewOnMain(decor) { it is android.widget.TextView && it.tag == "manual-filter:Красные" }
             }
@@ -573,7 +588,7 @@ class MainActivityRemoteInputSmokeTest {
             val selectedInfo = focusedView(decor)?.contentDescription
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must show package details without leaving the launcher") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("АНАЛИЗ RFTV ·") }
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ" }
             }
             assertTrue("Package details must remain in the launcher", !activity.isFinishing && !activity.isDestroyed)
             press(KeyEvent.KEYCODE_BACK)
@@ -584,6 +599,20 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Leaving the new scan must keep the Settings tile focused") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val reopened = waitForView(decor, "manual-packages") as ViewGroup
+            waitForView(decor, "manual-package-count")
+            instrumentation.runOnMainSync {
+                assertFalse(inventory.isAttachedToWindow)
+                val ids = (0 until reopened.childCount).map { reopened.getChildAt(it).tag.toString() }
+                    .filter { it.startsWith("package-row:") }.map { it.substringAfterLast(':') }.toSet()
+                assertEquals(installed.keys, ids)
             }
         }
     }

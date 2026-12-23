@@ -39,6 +39,12 @@ internal object TvManagerBinderFailureRollback {
     }
 }
 
+/** Scope to a single read-only scan, including a failed PackageManager query. */
+internal fun displayPermissionInventory(read: () -> List<PackageInfo>): () -> List<PackageInfo> {
+    val inventory by lazy(LazyThreadSafetyMode.NONE) { runCatching(read) }
+    return { inventory.getOrThrow() }
+}
+
 /**
  * Executes one package-state transition at a time.
  *
@@ -179,11 +185,23 @@ internal class TvManagerPackageController(
         hasActiveSnapshot: Boolean? = null
     ): Preview? = previewInternal(packageName, mode, hasActiveSnapshot, storeIntegrityVerified = true)
 
+    internal fun newDisplayPreview(): (String, Boolean) -> Preview? {
+        val permissions = displayPermissionInventory(::readPermissionInventory)
+        return { name, hasSnapshot ->
+            previewInternal(name, PackageOperationPolicy.Mode.MANUAL, hasSnapshot,
+                storeIntegrityVerified = true, permissionInventory = permissions)
+        }
+    }
+
+    private fun readPermissionInventory(): List<PackageInfo> =
+        packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
+
     private fun previewInternal(
         packageName: String,
         mode: PackageOperationPolicy.Mode,
         hasActiveSnapshot: Boolean?,
-        storeIntegrityVerified: Boolean
+        storeIntegrityVerified: Boolean,
+        permissionInventory: () -> List<PackageInfo> = ::readPermissionInventory
     ): Preview? {
         // The shell bridge intentionally targets only Android's primary user.
         if (android.os.Process.myUid() / 100000 != 0) return null
@@ -205,7 +223,8 @@ internal class TvManagerPackageController(
             return null
         }
         return previewFromMetadata(app, packageInfo, enabledSetting, mode, hasActiveSnapshot,
-            device, profileEntries[packageName], matchingProfiles.isNotEmpty()) {
+            device, profileEntries[packageName], matchingProfiles.isNotEmpty(),
+            permissionInventory = permissionInventory) {
             val components = packageManager.getPackageInfo(packageName,
                 PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or
                     PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
@@ -224,9 +243,7 @@ internal class TvManagerPackageController(
         profileEntry: TvManagerProfiles.PackageEntry?,
         hasExactProfile: Boolean,
         roles: ProtectionSnapshot = protectionSnapshot(),
-        permissionInventory: () -> List<PackageInfo> = {
-            packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
-        },
+        permissionInventory: () -> List<PackageInfo> = ::readPermissionInventory,
         dependencies: () -> Pair<PackageInfo, Array<String>?>
     ): Preview? {
         val packageName = app.packageName

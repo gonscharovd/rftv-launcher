@@ -11,6 +11,26 @@ import org.junit.runner.RunWith
 class ManualEvidenceAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
+    @Test fun permissionInventoryReadsOncePerDisplayScanAndDoesNotReuseFailedData() {
+        var count = 0
+        fun read(): List<android.content.pm.PackageInfo> {
+            count++
+            return emptyList()
+        }
+        val first = displayPermissionInventory(::read)
+        assertEquals(0, count)
+        first()
+        first()
+        assertEquals(1, count)
+        val second = displayPermissionInventory(::read)
+        second()
+        second()
+        assertEquals(2, count)
+        val failing = displayPermissionInventory { count++; error("Unavailable") }
+        repeat(2) { assertTrue(runCatching { failing() }.isFailure) }
+        assertEquals(3, count)
+    }
+
     @Test fun realAssetsSeparateVerifiedObservationsFromNamesAndConflicts() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val index = TvManagerReferenceIndex.profilesByPackage(profiles)
