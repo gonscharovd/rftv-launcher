@@ -55,6 +55,19 @@ public class LocalAdbShellBridgeTest {
     }
 
     @Test
+    public void onlyTcpFailuresAllowAnotherOwnEndpoint() {
+        assertTrue(LocalAdbShellBridge.canRetryEndpoint(new java.lang.reflect.InvocationTargetException(
+                new java.net.ConnectException())));
+        assertFalse(LocalAdbShellBridge.canRetryEndpoint(new java.lang.reflect.InvocationTargetException(
+                new java.net.SocketTimeoutException())));
+        assertFalse(LocalAdbShellBridge.canRetryEndpoint(new SecurityException()));
+        assertFalse(LocalAdbShellBridge.canRetryEndpoint(LocalAdbShellBridge.stageFailure(
+                "UID", new java.net.ConnectException())));
+        assertTrue(LocalAdbShellBridge.isHardProtectedPackage("com.android.captiveportallogin"));
+        assertTrue(LocalAdbShellBridge.isHardProtectedPackage("com.google.android.captiveportallogin"));
+    }
+
+    @Test
     public void hardProtectedPlatformPackagesCannotBeDisabled() {
         assertTrue(LocalAdbShellBridge.isHardProtectedPackage("com.rftv.launcher"));
         assertTrue(LocalAdbShellBridge.isHardProtectedPackage("com.android.systemui"));

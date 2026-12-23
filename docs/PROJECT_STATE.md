@@ -3,17 +3,20 @@
 **Срез:** 2026-12-23 • Road to 1.0
 **Репозиторий:** https://github.com/gonscharovd/rftv-launcher
 **Основная ветка:** `main`
-**Source commit опубликованного v0.9.30:** `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`.
+**Source commit опубликованного v0.9.31** `600413f39d14f3e50d73955ab05edf3347051909`.
 **Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — физическая тестовая площадка, не архитектурная основа.
 
 > Проверять current GitHub CI/Releases перед каждой итерацией. Source, unit и emulator CI не являются доказательством приёмки на физическом ТВ.
 
 ## 1. Текущий Release и CI
 
+- Физическая проверка 0.9.31 от 23.12.2026 выявила тайм-аут ADB, перекрытия, крупные блоки и фокус на всей строке. Кандидат 0.9.32/44 сокращает верх четырёх разделов и переносит фокус на переключатель или кнопку i. ADB разделяет ошибки подключения, проверки UID и тестовой команды. Подключение на Sber требует повторной физической проверки.
+- Для авторизации требуется системное разрешение владельца. Первая приёмка проходит только в режиме просмотра. Проверить Dock, обе карусели, четыре экрана, возврат к кнопке i, память и отзывчивость пульта.
+
 - Ревью [#157](https://github.com/gonscharovd/rftv-launcher/pull/157) после [CI 51285094676](https://github.com/gonscharovd/rftv-launcher/actions/runs/51285094676) на 05fb6af выявило лишнюю блокировку предустановленных приложений. Добавлена проверка от ApplicationInfo до переключателя с фиктивным UID shell и реальным справочником. Сверить новый head и его CI перед интеграцией. Сравнение на одном AVD доступно в журнале API 28 по RFTV_SAMPLE. Данные эмулятора не подтверждают плавность на ТВ.
 
-- Текущий опубликованный stable: [v0.9.30](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.30), versionCode 42, package com.rftv.launcher, 12,300,502 bytes, SHA-256 `15bd8e712283a19cf00c181c7d14371c1f477ea3a5ca356052262ad6111e0729`, minSdk 24 / targetSdk 28 / compileSdk 35, без native libraries.
-- [Android CI 51271571008](https://github.com/gonscharovd/rftv-launcher/actions/runs/51271571008) и [Publisher 51272344957](https://github.com/gonscharovd/rftv-launcher/actions/runs/51272344957) завершены успешно.
+- Текущий опубликованный stable — [v0.9.31](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.31), versionCode 43, package com.rftv.launcher, 12,312,078 bytes, SHA-256 `f4f509077ee84e0a86ff568d8b2647dba036e171dbb048e8d83d0caf3e9c4246`, minSdk 24 / targetSdk 28 / compileSdk 35, без native libraries.
+- [Android CI 51289188431](https://github.com/gonscharovd/rftv-launcher/actions/runs/51289188431) и [Publisher 51290328096](https://github.com/gonscharovd/rftv-launcher/actions/runs/51290328096) завершены успешно.
 - Не менять signing key, package, существующие SharedPreferences/OTA, SDK24/28/35, ABI. Постоянный сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
 - Владелец установил 0.9.30 через OTA. Сообщил о незаметной реакции подключения ADB и отсутствии ожидаемых элементов строк пакетов. В 0.9.30 исправлено падение списка (двойной родитель View, CI 51263620394). Физическая проверка списка, Dock и обеих каруселей открыта.
 - Кандидат 0.9.31/43. RFTV — лёгкий лаунчер для разных Android TV. TV Manager помогает новичку понять назначение установленных приложений и безопасно отключить только проверенные необязательные пакеты. Сканирование выполняется при входе в раздел. Справочник CleanYourTV обновляет workflow update-tv-profiles через проверяемый PR. ТВ читает включённую в APK копию. Точный профиль определяет возможность автоматической очистки. Правила ручного предложения приведены в TV_MANAGER.md.

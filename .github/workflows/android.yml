@@ -292,4 +292,16 @@ jobs:
           emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
           script: |
             bash scripts/run_remote_instrumentation.sh
+            if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+              adb -e shell wm size 1280x720
+              adb -e shell wm density 180
+              adb -e shell settings put system font_scale 1.20
+              gradle --no-daemon connectedDebugAndroidTest \
+                -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter \
+                -Pandroid.testInstrumentationRunnerArguments.tvTheme=1
+              adb -e shell wm size reset
+              adb -e shell wm density reset
+              adb -e shell settings put system font_scale 1.0
+            fi
+            adb -e logcat -d -s System.out:I | grep RFTV_TV_BOUNDS || true
             bash scripts/measure_tv_emulator.sh

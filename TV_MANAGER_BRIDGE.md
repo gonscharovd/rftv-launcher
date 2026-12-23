@@ -2,7 +2,7 @@
 
 ## Status
 
-The published baseline is v0.9.30/42. Candidate v0.9.31/43 keeps the same local-only transport.
+The published baseline is v0.9.31/43. Candidate v0.9.32/44 keeps the same local-only transport.
 
 **Stable implementation: v0.9.30.** The current TV Manager uses the built-in `LocalAdbShellBridge` as its only built-in privileged package-operation provider. The unreachable Shizuku permission/bind path and its dependencies were removed in the 2026-12-22 maintenance branch. The first target-device check remains read-only.
 
@@ -24,7 +24,7 @@ A provider is not considered available merely because a helper app is installed,
 
 ## User-facing flow
 
-TV Manager presents three user-facing sections: Automatic cleanup, Manual cleanup and TV data. The entry screen is not a two-action interface.
+TV Manager has four sections. TV data shows read-only information. Manager settings shows access, disabled packages and the log. Automatic and Manual cleanup use the verified profile and evidence rules.
 
 ### Automatic cleanup
 
@@ -139,3 +139,5 @@ TV Manager's local ADB path is implemented but awaits physical acceptance. Do no
 
 
 Manual and Automatic cleanup must explicitly surface snapshot/journal integrity failures. They must not present unavailable previews as RED/protected packages or as an empty candidate set. Package mutation remains blocked until both snapshots and journal pass integrity validation; the operation-journal screen provides the diagnostic message.
+
+On Android 7–10, a transport refusal can move the check to another address assigned to the TV. A timeout during authorization needs the owner to check TV settings. UID and command verification have separate feedback.
