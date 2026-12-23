@@ -247,7 +247,8 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter() {
-        withMainActivity { activity ->
+        val mode = InstrumentationRegistry.getArguments().getString("tvTheme")?.toIntOrNull() ?: 0
+        withMainActivity(themeMode = mode) { activity ->
             val decor = activity.window.decorView
             waitForDockFavorite(decor)
             val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
@@ -343,8 +344,7 @@ class MainActivityRemoteInputSmokeTest {
             fun openManagerTile(title: String) {
                 val tile = waitUntil("TV Manager must expose $title") {
                     findViewOnMain(decor) { view ->
-                        view is android.widget.LinearLayout && view.isFocusable &&
-                            view.isClickable && findView(view) {
+                        view.isFocusable && view.isClickable && findView(view) {
                                 it is android.widget.TextView && it.text == title
                             } != null
                     }
@@ -353,13 +353,35 @@ class MainActivityRemoteInputSmokeTest {
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
             }
             fun waitForText(label: String) {
-                waitUntil("TV Manager must render $label") {
+                val observed = waitUntil("TV Manager must render $label") {
                     findViewOnMain(decor) { it is android.widget.TextView && it.text == label }
+                }
+                if (label in setOf("ЛОКАЛЬНЫЙ ADB", "Нет разрешённых кандидатов")) {
+                    val heading = waitForView(decor, "tv-panel-heading")
+                    val status = findViewOnMain(decor) { it.tag == "tv-adb-status" }
+                    val action = findViewOnMain(decor) { it.tag == "tv-adb-connect" }
+                        ?: findViewOnMain(decor) { it is android.widget.TextView && it.text == "Посмотреть приложения" }
+                    recordBounds(label, listOfNotNull(heading, observed, status, action))
                 }
                 assertTrue("The launcher must remain active in $label", !activity.isFinishing && !activity.isDestroyed)
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitForText("УСТРОЙСТВО")
+            waitForText("Данные по ТВ")
+            val deviceHeading = waitForView(decor, "tv-panel-heading")
+            val firmware = waitUntil("Firmware displayed locally") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Прошивка:") }
+            }
+            val cpu = waitUntil("CPU displayed locally") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Процессор:") }
+            }
+            recordBounds("Данные по ТВ", listOf(deviceHeading, firmware, cpu))
+            openManagerTile("Подробности устройства")
+            waitForText("Подробности устройства")
+            assertNotNull(findViewOnMain(decor) {
+                it is android.widget.TextView && it.text == "Fingerprint: ${android.os.Build.FINGERPRINT}"
+            })
+            press(KeyEvent.KEYCODE_BACK)
+            waitForText("Данные по ТВ")
             openManagerTile("Установленные пакеты")
             waitForText("ПАКЕТЫ")
             val inventoryInfo = waitUntil("Read-only inventory must expose package information") {
@@ -380,7 +402,7 @@ class MainActivityRemoteInputSmokeTest {
                 focusedView(decor)?.contentDescription == inventoryInfo.contentDescription
             }
             press(KeyEvent.KEYCODE_BACK)
-            waitForText("УСТРОЙСТВО")
+            waitForText("Данные по ТВ")
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from device info must restore its entry tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
@@ -419,7 +441,7 @@ class MainActivityRemoteInputSmokeTest {
                 try {
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
                     waitUntil("OK must visibly start ADB before the worker returns") {
-                        findViewOnMain(decor) { it === connect && it is android.widget.TextView &&
+                        findViewOnMain(decor) { it.tag == "tv-adb-status" && it is android.widget.TextView &&
                             it.text.startsWith("Подключаем ADB") }
                     }
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -427,10 +449,12 @@ class MainActivityRemoteInputSmokeTest {
                     finish.countDown()
                 }
                 waitUntil("The firmware denial and retry must remain visible") {
-                    findViewOnMain(decor) { it === connect && it is android.widget.TextView &&
-                        it.text.contains("прошивка запретила") && it.text.contains("настройки ТВ") }
+                    findViewOnMain(decor) { it.tag == "tv-adb-status" && it is android.widget.TextView &&
+                        it.text.contains("прошивка запретила") }
                 }
                 assertEquals(1, attempts.get())
+                assertEquals("Настройки ТВ", connect.text.toString())
+                recordBounds("ADB error", listOf(waitForView(decor, "tv-adb-status"), connect))
                 assertSame(connect, focusedView(decor))
             }
             press(KeyEvent.KEYCODE_BACK)
@@ -463,7 +487,7 @@ class MainActivityRemoteInputSmokeTest {
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must finish loading its package list") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ПАКЕТЫ" }
+                findViewOnMain(decor) { it is android.widget.TextView && it.tag == "manual-package-count" }
             }
             assertNull(
                 "Manual cleanup must not show a package-name search field",
@@ -480,6 +504,31 @@ class MainActivityRemoteInputSmokeTest {
                 .map { inventory.getChildAt(it) }
                 .filter { it.tag?.toString()?.startsWith("package-row:") == true }
                 .map { it as ViewGroup }
+            val heading = waitForView(decor, "tv-panel-heading")
+            val status = waitForView(decor, "tv-adb-status") as android.widget.TextView
+            val action = waitForView(decor, "tv-adb-connect")
+            val filters = waitForView(decor, "manual-package-filters") as ViewGroup
+            val count = waitForView(decor, "manual-package-count")
+            waitUntilTrue("Initial manual list must lay out its first row") {
+                val visible = java.util.concurrent.atomic.AtomicBoolean()
+                instrumentation.runOnMainSync {
+                    visible.set(visibleRows().firstOrNull()?.width?.let { it > 0 } == true)
+                }
+                visible.get()
+            }
+            instrumentation.runOnMainSync {
+                val scroll = inventory.parent.parent as android.widget.ScrollView
+                assertEquals("Measure before the package list has scrolled", 0, scroll.scrollY)
+                assertTrue(status.text.contains("прошивка запретила"))
+                val fullRows = visibleRows().takeWhile { row ->
+                    val bounds = android.graphics.Rect()
+                    row.getGlobalVisibleRect(bounds) && bounds.height() == row.height && bounds.width() == row.width
+                }
+                assertTrue("At least two full rows before scrolling, found ${fullRows.size}", fullRows.size >= 2)
+                recordBoundsOnMain("Ручная очистка · полных строк ${fullRows.size}",
+                    listOf(heading, status, action) + (0 until filters.childCount).map(filters::getChildAt) +
+                        listOf(count) + fullRows)
+            }
             instrumentation.runOnMainSync {
                 val rows = visibleRows()
                 assertEquals(installed.keys, rows.map { it.tag.toString().substringAfterLast(':') }.toSet())
@@ -491,6 +540,9 @@ class MainActivityRemoteInputSmokeTest {
                     val info = row.getChildAt(row.childCount - 1)
                     val state = row.getChildAt(row.childCount - 2) as android.widget.Switch
                     assertTrue(info.isFocusable && info.isClickable && info.isEnabled)
+                    assertEquals("i", (info as android.widget.TextView).text.toString())
+                    assertTrue(!row.getChildAt(row.childCount - 3).hasFocusable())
+                    if (row.width > 0) assertTrue(state.right <= info.left)
                     assertTrue(info.contentDescription.startsWith("Информация о пакете"))
                     assertEquals(View.VISIBLE, state.visibility)
                     assertTrue(!state.isEnabled && !state.isClickable && !state.isFocusable)
@@ -498,7 +550,7 @@ class MainActivityRemoteInputSmokeTest {
                 }
             }
             val redFilter = waitUntil("Red filter must remain accessible") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Красные" }
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Недоступные" }
             }
             focus(redFilter)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -513,11 +565,7 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             focus(allFilter)
             press(KeyEvent.KEYCODE_DPAD_DOWN)
-            waitUntilTrue("DPAD_DOWN from filters must enter the package list") {
-                focusedView(decor)?.contentDescription?.startsWith("Подробности пакета") == true
-            }
-            press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            waitUntilTrue("Right must skip locked switches and reach Info") {
+            waitUntilTrue("DOWN must skip locked switches and reach Info") {
                 focusedView(decor)?.contentDescription?.startsWith("Информация о пакете") == true
             }
             instrumentation.runOnMainSync {
@@ -527,20 +575,16 @@ class MainActivityRemoteInputSmokeTest {
                 assertEquals(1, info.lineCount)
                 assertTrue(info.layout.getLineWidth(0) <= info.width - info.totalPaddingLeft - info.totalPaddingRight + 1)
             }
-            press(KeyEvent.KEYCODE_DPAD_LEFT)
-            waitUntilTrue("Left must return to the package title") {
-                focusedView(decor)?.contentDescription?.startsWith("Подробности пакета") == true
-            }
-            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            val selectedInfo = focusedView(decor)?.contentDescription
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must show package details without leaving the launcher") {
                 findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("АНАЛИЗ RFTV ·") }
             }
             assertTrue("Package details must remain in the launcher", !activity.isFinishing && !activity.isDestroyed)
             press(KeyEvent.KEYCODE_BACK)
-            waitForText("ПАКЕТЫ")
-            waitUntilTrue("Back must restore Info within the selected filter") {
-                focusedView(decor)?.contentDescription?.startsWith("Информация о пакете") == true
+            waitForView(decor, "manual-package-count")
+            waitUntilTrue("Back must restore the same Info within the selected filter") {
+                focusedView(decor)?.contentDescription == selectedInfo
             }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
@@ -795,6 +839,7 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(preview.isSystemApp)
                 assertEquals(preview.decision.reason, expected, launcher.inventoryStatus(app, preview))
                 assertEquals(preview.decision.reason, allowed, preview.decision.allowed)
+                val controls = AtomicReference<Triple<View, android.widget.Switch, View>?>()
                 instrumentation.runOnMainSync {
                     val toggle = launcher.manualSwitch(app, "Опросы", preview, connected, false, false)
                     assertTrue(toggle.isChecked)
@@ -802,15 +847,28 @@ class MainActivityRemoteInputSmokeTest {
                     assertEquals(allowed, toggle.isFocusable)
                     assertEquals(allowed, toggle.isClickable)
                     if (allowed && !automatic) {
+                        val row = android.widget.LinearLayout(launcher)
+                        val infoButton = launcher.manualPackageControls(row, toggle, "Опросы") {}
+                        launcher.addContentView(row, ViewGroup.LayoutParams(-2, -2))
+                        assertTrue(toggle.requestFocus())
+                        controls.set(Triple(row, toggle, infoButton))
+                    }
+                }
+                controls.get()?.let { (row, toggle, infoButton) ->
+                    val neutral = row.background
+                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    assertSame(infoButton, focusedView(launcher.window.decorView))
+                    press(KeyEvent.KEYCODE_DPAD_LEFT)
+                    assertSame(toggle, focusedView(launcher.window.decorView))
+                    assertSame(neutral, row.background)
+                    instrumentation.runOnMainSync {
                         var requests = 0
                         toggle.bindPackageRequest(true, true) { requests++ }
-                        launcher.addContentView(toggle, ViewGroup.LayoutParams(-2, -2))
-                        assertTrue(toggle.isShown && toggle.requestFocus())
                         toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
                         toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
                         assertEquals(1, requests)
                         assertTrue(toggle.isChecked && !toggle.isEnabled)
-                        (toggle.parent as ViewGroup).removeView(toggle)
+                        (row.parent as ViewGroup).removeView(row)
                     }
                 }
             }
@@ -825,10 +883,10 @@ class MainActivityRemoteInputSmokeTest {
             checkPreview(yellow, false)
             connected = true
             info.firstInstallTime = 0
-            checkPreview(yellow, false)
+            checkPreview(red, false)
             info.firstInstallTime = installed.firstInstallTime
             owners = null
-            checkPreview(yellow, false)
+            checkPreview(red, false)
             owners = arrayOf(app.packageName, "org.example.other")
             checkPreview(red, false)
             checkPreview(red, false, automatic = true, verified = true)
@@ -845,8 +903,42 @@ class MainActivityRemoteInputSmokeTest {
             app.packageName = "org.example.unknown"
             info.packageName = app.packageName
             owners = arrayOf(app.packageName)
-            checkPreview(yellow, false)
+            checkPreview(red, false)
+            val unknown = requireNotNull(controller.previewFromMetadata(app, info, 0,
+                PackageOperationPolicy.Mode.MANUAL, true, device, null, false) { info to owners })
+            assertTrue(!unknown.isProtected)
+            instrumentation.runOnMainSync {
+                assertTrue(launcher.manualSwitch(app, "Снимок", unknown, true, true, true).isEnabled)
+            }
+            app.packageName = "com.android.captiveportallogin"
+            info.packageName = app.packageName
+            owners = arrayOf(app.packageName)
+            checkPreview(red, false)
         }
+    }
+
+    private fun recordBounds(label: String, views: List<View>) {
+        instrumentation.runOnMainSync { recordBoundsOnMain(label, views) }
+    }
+
+    private fun recordBoundsOnMain(label: String, views: List<View>) {
+        val rects = views.map { view ->
+            android.graphics.Rect().also {
+                assertTrue("$label must be visible", view.getGlobalVisibleRect(it))
+                assertEquals("$label clipped vertically: ${view.tag}", view.height, it.height())
+                assertEquals("$label clipped horizontally: ${view.tag}", view.width, it.width())
+                if (view is android.widget.TextView && view.tag != null) {
+                    assertTrue("$label text outside its bounds: ${view.tag}",
+                        view.layout.height <= view.height - view.totalPaddingTop - view.totalPaddingBottom + 1)
+                }
+            }
+        }
+        for (first in rects.indices) for (next in first + 1 until rects.size) {
+            assertTrue("$label overlaps: ${rects[first]} and ${rects[next]}",
+                !android.graphics.Rect.intersects(rects[first], rects[next]))
+        }
+        val config = views.first().resources.configuration
+        android.util.Log.i("RFTV_TV_BOUNDS", "$label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
     }
 
     private fun withMainActivity(themeMode: Int? = null, block: (Activity) -> Unit) {

@@ -1,6 +1,12 @@
 # Changelog
 
-## [0.9.31] — candidate, versionCode 43
+## [0.9.32] — candidate, versionCode 44
+
+- Tighter TV Manager layouts, separate access feedback and a compact package info button. Focus stays on the actionable control.
+- Separately report ADB authorization, UID and command checks. Try only addresses assigned to the TV after a transport failure.
+- Protect the Android captive portal sign-in component.
+
+## [0.9.31] — stable, versionCode 43
 
 - TV Manager shows connection progress, firmware errors and an Android settings handoff on the focused access control.
 - Package rows retain locked applications and show their state and a separate Info button. Back restores manual filters and focus.

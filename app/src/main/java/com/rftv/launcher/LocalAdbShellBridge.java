@@ -17,12 +17,12 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.Inet4Address;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
-import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
-import java.net.Socket;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -91,23 +91,36 @@ public final class LocalAdbShellBridge {
         try {
             // A vendor may bind adbd only to the TV's own LAN interface, not loopback.
             // Never scan the LAN or accept a remote device; only addresses assigned to this TV.
-            String host = findLegacyLocalEndpoint();
-            if (host == null) {
-                status = "ADB TCP 5555 на самом ТВ не отвечает. Проверь «Для разработчиков → Отладка ADB / по сети». Без ADB работает просмотр.";
-                return false;
-            }
-            status = "Найден локальный ADB TCP 5555. Подтверди разрешение отладки на экране ТВ, если появится запрос.";
             configurePersistentIdentity();
-            // Kadb 1.2.1 reads the RSA authorization response using socketTimeout;
-            // 750ms gave the owner virtually no time to accept the Android prompt.
-            // Five library retries remain bounded; give the first prompt a usable window.
-            connectTo(host, 5555, 500, 10000);
-            status = "Локальный ADB подключён · UID " + connectedUid;
-            return true;
+            Exception lastTransportFailure = null;
+            List<InetAddress> endpoints = legacyLocalAddresses();
+            for (InetAddress address : endpoints) {
+                if (Thread.currentThread().isInterrupted()) return false;
+                if (!address.isLoopbackAddress() && !isLocalAddress(address)) continue;
+                try (Socket probe = new Socket()) {
+                    probe.connect(new InetSocketAddress(address, 5555), 500);
+                } catch (Exception failure) {
+                    if (!canRetryEndpoint(failure) && !(failure instanceof SocketTimeoutException)) throw failure;
+                    lastTransportFailure = failure;
+                    continue;
+                }
+                try {
+                    connectTo(address.getHostAddress(), 5555, 500, 10000);
+                    status = "Доступ получен";
+                    return true;
+                } catch (java.lang.reflect.InvocationTargetException failure) {
+                    if (!canRetryEndpoint(failure)) throw failure;
+                    lastTransportFailure = failure;
+                }
+            }
+            status = "Отладка по сети недоступна. Открой настройки ТВ.";
+            if (lastTransportFailure != null) {
+                android.util.Log.w("RFTVManager", "No reachable local ADB transport");
+            }
+            return false;
         } catch (Throwable error) {
             disconnectClient();
-            status = "Не удалось подключить ADB на ТВ (порт 5555): " + legacyFailureReason(error) +
-                    ". Проверь разрешение отладки на ТВ; анализ пакетов доступен.";
+            status = "ADB: " + legacyFailureReason(error) + ".";
             android.util.Log.w("RFTVManager", "Legacy local ADB connection failed: " + legacyFailureReason(error));
             return false;
         }
@@ -176,9 +189,8 @@ public final class LocalAdbShellBridge {
         status = "Локальный ADB отключён. Анализ пакетов и светофор доступны.";
     }
 
-    private String findLegacyLocalEndpoint() {
+    private List<InetAddress> legacyLocalAddresses() {
         List<InetAddress> candidates = new ArrayList<>();
-        SecurityException denied = null;
         try {
             candidates.add(InetAddress.getByName("127.0.0.1"));
             java.util.Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
@@ -194,23 +206,23 @@ public final class LocalAdbShellBridge {
                     }
                 }
             }
-        } catch (SecurityException error) {
-            denied = error;
         } catch (Exception ignored) {
             // Loopback can still be checked if the underlying firmware denies enumeration.
         }
-        for (InetAddress address : candidates) {
-            if (Thread.currentThread().isInterrupted()) return null;
-            if (!address.isLoopbackAddress() && !isLocalAddress(address)) continue;
-            try (Socket probe = new Socket()) {
-                probe.connect(new InetSocketAddress(address, 5555), 250);
-                if (probe.isConnected()) return address.getHostAddress();
-            } catch (SecurityException error) {
-                denied = error;
-            } catch (Exception ignored) { }
-        }
-        if (denied != null) throw denied;
-        return null;
+        List<InetAddress> unique = new ArrayList<>(new java.util.LinkedHashSet<>(candidates));
+        return unique.subList(0, Math.min(4, unique.size()));
+    }
+
+    // Only a TCP refusal or missing route proves authorization never began.
+    static boolean canRetryEndpoint(Throwable error) {
+        Throwable cause = error instanceof java.lang.reflect.InvocationTargetException ? error.getCause() : error;
+        return cause instanceof java.net.ConnectException || cause instanceof java.net.NoRouteToHostException;
+    }
+
+    static ConnectionFailure stageFailure(String stage, Throwable error) {
+        String reason = legacyFailureReason(error);
+        if (stage.startsWith("Проверка") && reason.contains("RSA")) reason = "ТВ не ответил вовремя";
+        return new ConnectionFailure(stage + ": " + reason);
     }
 
     // Only messages authored by this bridge are safe to surface. Library errors
@@ -247,7 +259,14 @@ public final class LocalAdbShellBridge {
         Constructor<?> constructor = adbClass.getConstructor(
                 String.class, int.class, int.class, int.class);
         Object candidate = constructor.newInstance(host, port, connectTimeoutMs, socketTimeoutMs);
+        String stage = "Подключение и разрешение ADB";
+        boolean authorized = false;
         try {
+            // Kadb connects lazily. This read starts the handshake before sending shell commands.
+            adbClass.getMethod("supportsFeature", String.class).invoke(candidate, "shell_v2");
+            authorized = true;
+            stage = "Проверка пользователя ADB";
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             Object uidResponse = adbClass.getMethod("shell", String.class)
                     .invoke(candidate, "id -u");
             String uidOutput = (String) uidResponse.getClass().getMethod("getAllOutput").invoke(uidResponse);
@@ -257,14 +276,17 @@ public final class LocalAdbShellBridge {
                 throw new ConnectionFailure("ADB подключён, но UID shell/root не подтверждён");
             }
 
+            stage = "Проверка команд ADB";
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             Object response = adbClass.getMethod("shell", String.class)
                     .invoke(candidate, "echo RFTV_ADB_READY");
             String output = (String) response.getClass().getMethod("getAllOutput").invoke(response);
             int exitCode = (Integer) response.getClass().getMethod("getExitCode").invoke(response);
-            if (exitCode != 0 || output == null || !output.contains("RFTV_ADB_READY")) {
+            if (exitCode != 0 || output == null || !output.trim().equals("RFTV_ADB_READY")) {
                 throw new ConnectionFailure("ADB не подтвердил выполнение тестовой команды");
             }
             synchronized (lock) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
                 closeClientLocked();
                 client = candidate;
                 connected = true;
@@ -273,8 +295,9 @@ public final class LocalAdbShellBridge {
             }
         } catch (Throwable error) {
             try { adbClass.getMethod("close").invoke(candidate); } catch (Throwable ignored) { }
-            if (error instanceof Exception) throw (Exception) error;
-            throw new Exception(error);
+            if (!authorized && canRetryEndpoint(error) && error instanceof java.lang.reflect.InvocationTargetException)
+                throw (java.lang.reflect.InvocationTargetException) error;
+            throw stageFailure(stage, error);
         }
     }
 
@@ -490,6 +513,8 @@ public final class LocalAdbShellBridge {
         return id.equals("com.rftv.launcher") ||
                 id.equals("com.android.systemui") ||
                 id.equals("com.android.settings") ||
+                id.equals("com.android.captiveportallogin") ||
+                id.equals("com.google.android.captiveportallogin") ||
                 id.equals("com.android.packageinstaller") ||
                 id.equals("com.google.android.packageinstaller") ||
                 id.equals("com.android.permissioncontroller") ||

@@ -265,7 +265,6 @@ internal class TvManagerPackageController(
         val dependencyCheck = if (needsCheck && rolesKnown && !protectedByPlatform)
             passesDependencyChecks(packageName, app, dependencies) else null
         val unavailable = !rolesKnown || (needsCheck && !protectedByPlatform && dependencyCheck == null)
-        val protected = protectedByPlatform || evidence.conflict || dependencyCheck == false
         val confidence = when {
             profileEntry?.confidenceHigh == true -> PackageOperationPolicy.Confidence.HIGH
             observed -> PackageOperationPolicy.Confidence.MEDIUM
@@ -274,40 +273,42 @@ internal class TvManagerPackageController(
         val checked = dependencyCheck == true && (profileEntry?.dependenciesVerified == true || observed)
         val referenceEntry = referenceProfilesForPackage.firstOrNull()
             ?.packages?.firstOrNull { it.packageName == packageName }
-        val trafficLight = PackageTrafficLightPolicy.classify(
-            PackageTrafficLightPolicy.Facts(
-                isRftv = packageName == appContext.packageName,
-                isHomeLauncher = packageName in (dynamicProtectedPackages ?: emptySet()),
-                isSystemUi = packageName.equals("com.android.systemui", true),
-                isSettings = packageName.equals("com.android.settings", true),
-                isPackageInstallerOrManager = packageName in setOf(
-                    "com.android.packageinstaller", "com.google.android.packageinstaller",
-                    "com.android.permissioncontroller"
-                ),
-                isNetworkOrConnectivity = packageName.contains("wifi", true) ||
-                    packageName.contains("connectivity", true) ||
-                    packageName.contains("networkstack", true),
-                isBluetooth = packageName.contains("bluetooth", true),
-                isRemoteOrInput = packageName.contains("remote", true) ||
-                    packageName.contains("input", true) ||
-                    packageName.contains("irservice", true),
-                isInputMethod = packageName.contains("ime", true) ||
-                    packageName in (dynamicProtectedPackages ?: emptySet()),
-                providesTvInputService = tvInputServicePackages?.contains(packageName) == true,
-                sharedUserId = packageInfo.sharedUserId,
-                isPersistent = app.flags and ApplicationInfo.FLAG_PERSISTENT != 0,
-                isActiveScreensaver = packageName in (dynamicProtectedPackages ?: emptySet()),
-                isCriticalOemOrSoc = protected,
-                hardProtectedByPlatformPolicy = protected,
-                // Green comes only from the strict RFTV firmware profile; imported
-                // donor observations are descriptive, not a second authority.
-                exactModelFirmwareProfileMatched = hasExactProfile,
-                packageInExactProfile = exactProfile,
-                verifiedOptional = profileEntry?.verifiedOptional == true,
-                confidenceHigh = profileEntry?.confidenceHigh == true,
-                dependenciesVerified = checked
-            )
+        val facts = PackageTrafficLightPolicy.Facts(
+            isRftv = packageName == appContext.packageName,
+            isHomeLauncher = packageName in (dynamicProtectedPackages ?: emptySet()),
+            isSystemUi = packageName.equals("com.android.systemui", true),
+            isSettings = packageName.equals("com.android.settings", true),
+            isPackageInstallerOrManager = packageName in setOf(
+                "com.android.packageinstaller", "com.google.android.packageinstaller",
+                "com.android.permissioncontroller"
+            ),
+            isNetworkOrConnectivity = packageName.contains("wifi", true) ||
+                packageName.contains("connectivity", true) ||
+                packageName.contains("networkstack", true),
+            isBluetooth = packageName.contains("bluetooth", true),
+            isRemoteOrInput = packageName.contains("remote", true) ||
+                packageName.contains("input", true) ||
+                packageName.contains("irservice", true),
+            isInputMethod = packageName.contains("ime", true) ||
+                packageName in (dynamicProtectedPackages ?: emptySet()),
+            providesTvInputService = tvInputServicePackages?.contains(packageName) == true,
+            sharedUserId = packageInfo.sharedUserId,
+            isPersistent = app.flags and ApplicationInfo.FLAG_PERSISTENT != 0,
+            isActiveScreensaver = packageName in (dynamicProtectedPackages ?: emptySet()),
+            isCriticalOemOrSoc = protectedByPlatform,
+            hardProtectedByPlatformPolicy = protectedByPlatform,
+            // Green comes only from the strict RFTV firmware profile; imported
+            // donor observations are descriptive, not a second authority.
+            exactModelFirmwareProfileMatched = hasExactProfile,
+            packageInExactProfile = exactProfile,
+            verifiedOptional = profileEntry?.verifiedOptional == true,
+            confidenceHigh = profileEntry?.confidenceHigh == true,
+            dependenciesVerified = checked,
+            corroboratedManualObservation = observed,
+            conflictingEvidence = evidence.conflict
         )
+        val protected = PackageTrafficLightPolicy.isProtected(facts)
+        val trafficLight = PackageTrafficLightPolicy.classify(facts)
         val accessMode = serviceAccessModeProvider()
         val expectedUid = expectedUidForAccessMode(accessMode)
         val uid = serviceUidProvider()
@@ -324,7 +325,7 @@ internal class TvManagerPackageController(
             PackageOperationPolicy.Candidate(
                 packageName = packageName,
                 isOwnPackage = packageName == appContext.packageName,
-                isProtected = protected || trafficLight == PackageTrafficLightPolicy.Status.RED,
+                isProtected = protected,
                 exactDeviceProfileMatch = exactProfile,
                 explicitlyVerifiedOptional = profileEntry?.verifiedOptional == true,
                 confidence = confidence,
@@ -346,7 +347,7 @@ internal class TvManagerPackageController(
             PackageOperationPolicy.Decision(false, if (dependencyCheck == false)
                 "Обнаружена связь с другими функциями ТВ или системными службами."
             else "Есть сведения о высоком риске отключения этого приложения.")
-        } else if (unavailable && trafficLight != PackageTrafficLightPolicy.Status.RED) {
+        } else if (unavailable && !protected) {
             PackageOperationPolicy.Decision(false, "Не удалось проверить подпись, дату установки, системные роли или зависимости на этом ТВ. Доступен только просмотр.")
         } else if (hasSnapshot) {
             PackageOperationPolicy.Decision(
@@ -362,7 +363,7 @@ internal class TvManagerPackageController(
             enabledSetting = enabledSetting,
             isSystemApp = systemApp,
             isSuspended = suspended,
-            isProtected = trafficLight == PackageTrafficLightPolicy.Status.RED,
+            isProtected = protected,
             trafficLight = trafficLight,
             referenceModels = referenceProfilesForPackage.map { it.title },
             evidence = evidence,
@@ -637,6 +638,13 @@ internal class TvManagerPackageController(
                     snapshot
                 )
             }
+        }
+        refreshProtectionSnapshot()
+        val liveInfo = currentPackageInfo(packageName)
+        val liveApp = liveInfo?.applicationInfo
+        if (liveApp == null || dynamicProtectedPackages == null || tvInputServicePackages == null ||
+            isHardProtected(packageName, liveApp, liveInfo) || LocalAdbShellBridge.isHardProtectedPackage(packageName)) {
+            return OperationResult(false, "Системная роль пакета защищена или не подтверждена. Состояние не изменено.", snapshot)
         }
         val service = serviceProvider()
             ?: return OperationResult(false, "Привилегированный канал недоступен.", snapshot)

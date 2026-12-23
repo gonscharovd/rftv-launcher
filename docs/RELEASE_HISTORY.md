@@ -2,6 +2,12 @@
 
 Источник артефактных сведений — GitHub Releases и Publisher. История не заменяет проверку live Release при каждом обновлении.
 
+## v0.9.31 — stable, 2026-12-23
+
+- versionCode 43, `com.rftv.launcher`, API 24/28/35, 12 312 078 байт. SHA-256 `f4f509077ee84e0a86ff568d8b2647dba036e171dbb048e8d83d0caf3e9c4246`. Тег указывает на `600413f39d14f3e50d73955ab05edf3347051909`. [Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.31)
+- APK, контрольная сумма, метаданные и отчёт о подписи сверены с опубликованными размерами и SHA-256. ZIP проверен. Нативных библиотек нет. apksigner подтвердил APK Signature Scheme v2 и сертификат `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`. [Android CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/51289188431) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/51290328096)
+- На физической проверке зафиксированы тайм-аут ADB, перекрытия, крупные заголовки и фокус на всей строке пакета. Исправления готовятся для 0.9.32/44.
+
 ## v0.9.30 — stable, 2026-12-23
 
 - [Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.30) · versionCode 42 · main `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`.

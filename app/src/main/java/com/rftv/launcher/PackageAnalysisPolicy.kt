@@ -48,6 +48,8 @@ internal object PackageAnalysisPolicy {
         "com.android.permissioncontroller",
         "com.google.android.permissioncontroller",
         "com.android.networkstack",
+        "com.android.captiveportallogin",
+        "com.google.android.captiveportallogin",
         "com.android.bluetooth",
         "com.android.ext.services",
         "com.android.ext.shared",

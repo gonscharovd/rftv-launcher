@@ -292,4 +292,6 @@ jobs:
           emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
           script: |
             bash scripts/run_remote_instrumentation.sh
+            adb -e logcat -d -s RFTV_TV_BOUNDS:I
+            bash scripts/run_tv_compact_instrumentation.sh
             bash scripts/measure_tv_emulator.sh
