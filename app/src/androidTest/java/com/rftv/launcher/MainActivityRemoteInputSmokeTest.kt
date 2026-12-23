@@ -817,6 +817,7 @@ class MainActivityRemoteInputSmokeTest {
                 assertEquals(preview.decision.reason, expected, launcher.inventoryStatus(app, preview))
                 assertEquals(preview.decision.reason, allowed, preview.decision.allowed)
                 val controls = AtomicReference<Triple<View, android.widget.Switch, View>?>()
+                val windowFixture = AtomicReference<android.app.Dialog>()
                 instrumentation.runOnMainSync {
                     val toggle = launcher.manualSwitch(app, "Опросы", preview, connected, false, false)
                     assertTrue(toggle.isChecked)
@@ -826,26 +827,38 @@ class MainActivityRemoteInputSmokeTest {
                     if (allowed && !automatic) {
                         val row = android.widget.LinearLayout(launcher)
                         val infoButton = launcher.manualPackageControls(row, toggle, "Опросы") {}
-                        launcher.addContentView(row, ViewGroup.LayoutParams(-2, -2))
-                        assertTrue(toggle.requestFocus())
+                        val fixture = android.app.Dialog(launcher)
+                        fixture.setContentView(row)
+                        fixture.show()
+                        windowFixture.set(fixture)
                         controls.set(Triple(row, toggle, infoButton))
                     }
                 }
                 controls.get()?.let { (row, toggle, infoButton) ->
-                    val neutral = row.background
-                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
-                    assertSame(infoButton, focusedView(launcher.window.decorView))
-                    press(KeyEvent.KEYCODE_DPAD_LEFT)
-                    assertSame(toggle, focusedView(launcher.window.decorView))
-                    assertSame(neutral, row.background)
-                    instrumentation.runOnMainSync {
-                        var requests = 0
-                        toggle.bindPackageRequest(true, true) { requests++ }
-                        toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
-                        toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
-                        assertEquals(1, requests)
-                        assertTrue(toggle.isChecked && !toggle.isEnabled)
-                        (row.parent as ViewGroup).removeView(row)
+                    val fixture = windowFixture.get()
+                    val fixtureDecor = fixture.window!!.decorView
+                    try {
+                        waitUntilTrue("Synthetic row window is ready for remote input") {
+                            fixtureDecor.hasWindowFocus() && infoButton.width > 0
+                        }
+                        focus(toggle)
+                        val neutral = row.background
+                        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        assertSame(infoButton, focusedView(fixtureDecor))
+                        press(KeyEvent.KEYCODE_DPAD_LEFT)
+                        assertSame(toggle, focusedView(fixtureDecor))
+                        assertSame(neutral, row.background)
+                        instrumentation.runOnMainSync {
+                            var requests = 0
+                            toggle.bindPackageRequest(true, true) { requests++ }
+                            toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+                            toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+                            assertEquals(1, requests)
+                            assertTrue(toggle.isChecked && !toggle.isEnabled)
+                        }
+                    } finally {
+                        instrumentation.runOnMainSync { fixture.dismiss() }
+                        waitUntilTrue("Launcher focus returns after the fixture closes") { launcher.hasWindowFocus() }
                     }
                 }
             }

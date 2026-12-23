@@ -752,7 +752,8 @@ internal class TvManagerPackageController(
                 blockedOwned++
             }
         }
-        return EnablePlan(ready, blockedOwned, preExisting, unreadable)
+        return EnablePlan(owned.keys.mapNotNull { id -> ready[id]?.let { id to it } }.toMap(),
+            blockedOwned, preExisting, unreadable)
     }
 
     fun enableConfirmed(plan: EnablePlan): List<OperationResult>? {

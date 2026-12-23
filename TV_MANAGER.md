@@ -112,7 +112,7 @@ The local ADB implementation is provided by Kadb (Apache-2.0), a pure Kotlin/JVM
 - After the command, PackageManager state is read back. A zero exit code alone is not considered success.
 - If the result cannot be verified, RFTV attempts immediate exact-state rollback. If rollback also fails, the snapshot remains available for recovery.
 - Restore applies the captured original state (DEFAULT, ENABLED, DISABLED, DISABLED_USER or DISABLED_UNTIL_USED), never a generic ENABLED state.
-- Restore-all processes only RFTV-owned snapshots in reverse operation order. Packages disabled by the owner or another app are not changed.
+- The enable-all action previews locally verified RFTV-owned snapshots in reverse operation order. It reports disabled packages without a confirmed prior state and leaves them unchanged.
 - The journal is app-private, bounded to the latest 500 events and records before/after state, provider, timestamp and result.
 - Stable v0.9.23 validates the snapshot store and journal before any package mutation. Malformed JSON or structurally invalid entries are integrity failures, never an empty history; disable/restore operations fail closed until the store can be read and validated.
 - If PackageManager cannot reliably enumerate HOME/Settings/IME/TV Input protection, the candidate is treated as protected. Inventory/journal failures are reported as unavailable in the UI rather than presented as an empty list.
@@ -150,7 +150,7 @@ Current main includes hard-protection checks for shared UID android.uid.system, 
 Current safety contract:
 - Platform protection is absolute and cannot be overridden by imported donor data.
 - GREEN requires an exact model/firmware profile, explicit optional-package evidence, high confidence and verified dependencies.
-- Yellow requires corroborated evidence and successful local checks. Unconfirmed packages have a neutral mark in the same unavailable group as protected packages. Only protected components get the red protection mark.
+- Yellow requires corroborated evidence and successful local checks. Unconfirmed packages have a neutral mark in the red group alongside protected packages. Only protected components get the red protection mark.
 - Snapshot and journal integrity must be verified before manual/automatic disable, single restore or restore-all. Failure blocks the operation and must be shown as an explicit error state.
 - Restore returns only to a verified RFTV-owned original snapshot; it never enables every package or adopts packages disabled before RFTV.
 - The current Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / MT9632 has no validated exact profile. Automatic GREEN candidates must remain unavailable, and first physical validation must be read-only.
