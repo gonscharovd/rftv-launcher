@@ -1,6 +1,8 @@
 package com.rftv.launcher
 
 import android.app.Activity
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.Intent
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -745,6 +747,81 @@ class MainActivityRemoteInputSmokeTest {
                 instrumentation.runOnMainSync { screensaver?.finish() }
                 instrumentation.removeMonitor(monitor)
             }
+        }
+    }
+
+    @Test
+    fun preinstalledSurveyPreviewReachesRealSwitchOnlyWithIndependentChecks() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val shell = object : ITvManagerShellService.Stub() {
+                override fun getUid() = 2000
+                override fun destroy() = Unit
+                override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String =
+                    error("Read-only fixture")
+            }
+            var connected = true
+            val controller = TvManagerPackageController(activity, { if (connected) shell else null },
+                { 2000 }, { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+            assertTrue(controller.integrityVerified())
+            controller.refreshProtectionSnapshot()
+            val app = ApplicationInfo().apply {
+                packageName = "ru.sberdevices.survey"
+                uid = 12888
+                enabled = true
+                flags = ApplicationInfo.FLAG_SYSTEM
+                nonLocalizedLabel = "Опросы"
+            }
+            val info = PackageInfo().apply { packageName = app.packageName; applicationInfo = app }
+            val device = ManualPackageEvidence.Device("Sber", "Sber", "Different", "other")
+            var owners: Array<String>? = arrayOf(app.packageName)
+            val exact = TvManagerProfiles.PackageEntry(app.packageName, "Survey", "optional", "Test",
+                verifiedOptional = true, confidenceHigh = true, dependenciesVerified = true)
+            fun checkPreview(expected: PackageTrafficLightPolicy.Status, allowed: Boolean,
+                             automatic: Boolean = false, verified: Boolean = false) {
+                val mode = if (automatic) PackageOperationPolicy.Mode.AUTOMATIC else PackageOperationPolicy.Mode.MANUAL
+                val preview = requireNotNull(controller.previewFromMetadata(app, info, 0, mode, null,
+                    device, exact.takeIf { verified }, verified) { info to owners })
+                assertTrue(preview.isSystemApp)
+                assertEquals(preview.decision.reason, expected, launcher.inventoryStatus(app, preview))
+                assertEquals(preview.decision.reason, allowed, preview.decision.allowed)
+                instrumentation.runOnMainSync {
+                    val toggle = launcher.manualSwitch(app, "Опросы", preview, connected, false, false)
+                    assertTrue(toggle.isChecked)
+                    assertEquals(allowed, toggle.isEnabled)
+                    assertEquals(allowed, toggle.isFocusable)
+                    assertEquals(allowed, toggle.isClickable)
+                }
+            }
+            val yellow = PackageTrafficLightPolicy.Status.YELLOW
+            val red = PackageTrafficLightPolicy.Status.RED
+            checkPreview(yellow, true)
+            checkPreview(yellow, false, automatic = true)
+            checkPreview(PackageTrafficLightPolicy.Status.GREEN, true, automatic = true, verified = true)
+            app.flags = ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+            checkPreview(yellow, true)
+            connected = false
+            checkPreview(yellow, false)
+            connected = true
+            owners = null
+            checkPreview(yellow, false)
+            owners = arrayOf(app.packageName, "org.example.other")
+            checkPreview(red, false)
+            checkPreview(red, false, automatic = true, verified = true)
+            owners = arrayOf(app.packageName)
+            info.sharedUserId = "android.uid.system"
+            checkPreview(red, false)
+            info.sharedUserId = null
+            app.uid = 1000
+            checkPreview(red, false)
+            app.uid = 12888
+            app.flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_PERSISTENT
+            checkPreview(red, false)
+            app.flags = ApplicationInfo.FLAG_SYSTEM
+            app.packageName = "org.example.unknown"
+            info.packageName = app.packageName
+            owners = arrayOf(app.packageName)
+            checkPreview(yellow, false)
         }
     }
 

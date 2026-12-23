@@ -267,6 +267,14 @@ jobs:
           fi
           echo "KVM is available and accessible; hardware acceleration is required."
 
+      - name: Check out the PR base for paired measurements
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .baseline
+          persist-credentials: false
+
       - name: Run UI instrumentation on Android 9 TV emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

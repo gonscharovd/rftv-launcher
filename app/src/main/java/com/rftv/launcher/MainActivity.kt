@@ -5168,8 +5168,23 @@ class MainActivity : Activity() {
 
     private fun protectedInventoryEntry(app: ApplicationInfo): Boolean =
         app.packageName == packageName ||
-            app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 ||
+            app.uid !in android.os.Process.FIRST_APPLICATION_UID..android.os.Process.LAST_APPLICATION_UID ||
+            app.flags and ApplicationInfo.FLAG_PERSISTENT != 0 ||
+            LocalAdbShellBridge.isHardProtectedPackage(app.packageName) ||
             PackageAnalysisPolicy.isProtectedPackage(app.packageName)
+
+    internal fun inventoryStatus(app: ApplicationInfo, preview: TvManagerPackageController.Preview?) =
+        PackageTrafficLightPolicy.inventoryStatus(protectedInventoryEntry(app), preview?.trafficLight)
+
+    internal fun manualSwitch(
+        app: ApplicationInfo, label: String, preview: TvManagerPackageController.Preview?,
+        channelReady: Boolean, disabled: Boolean, owned: Boolean
+    ): android.widget.Switch {
+        val editable = preview != null && inventoryStatus(app, preview) != PackageTrafficLightPolicy.Status.RED &&
+            ManualPackageTogglePolicy.isEnabled(channelReady, disabled, owned,
+                !preview.isProtected && !preview.isSuspended && !owned && preview.decision.allowed)
+        return packageSwitch(label, disabled, editable)
+    }
 
     private fun packageInfoButton(label: String, open: () -> Unit) =
         glassButton("Инфо", open).apply {
@@ -5484,7 +5499,9 @@ class MainActivity : Activity() {
                 "Категория: ${analysis.category}\nУверенность: $analysisConfidence\n\nФакты:\n• " +
                     analysis.evidence.joinToString("\n• ") + "\n\nОграничение: ${analysis.limitation}"
             ))
-            body.addView(infoCard("МОЖНО ЛИ ОТКЛЮЧИТЬ", operationStatus.first, operationStatus.second))
+            val status = inventoryStatus(app, packagePreview)
+            body.addView(infoCard("СВЕТОФОР · ${PackageTrafficLightPolicy.label(status)}",
+                operationStatus.first, operationStatus.second))
             if (packagePreview != null && packagePreview.referenceModels.isNotEmpty()) {
                 val description = packagePreview.profileNote?.takeUnless { it.isBlank() || it.startsWith("Назначение указано") }
                 body.addView(infoCard("СПРАВОЧНИК CLEANYOURTV",
@@ -5909,7 +5926,7 @@ class MainActivity : Activity() {
                     val preview = item.preview
                     val disabled = item.disabled
                     val owned = item.snapshot
-                    val protected = preview?.isProtected != false
+                    val protected = item.status == PackageTrafficLightPolicy.Status.RED
                     val trafficLight = item.status
                     val trafficLabel = PackageTrafficLightPolicy.label(trafficLight)
                     val trafficColor = when (trafficLight) {
@@ -5999,14 +6016,10 @@ class MainActivity : Activity() {
                     textColumn.addView(detailView)
                     detailView.setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
-                    val canDisable = trafficLight != PackageTrafficLightPolicy.Status.RED &&
-                        !protected && !suspended && owned == null && preview?.decision?.allowed == true
                     val toggleAction = ManualPackageTogglePolicy.action(disabled, owned != null)
-                    val toggleEnabled = trafficLight != PackageTrafficLightPolicy.Status.RED &&
-                        preview != null && ManualPackageTogglePolicy.isEnabled(
-                            channelReady, disabled, owned != null, canDisable
-                        )
-                    val toggle = packageSwitch(label, disabled, toggleEnabled).apply {
+                    val toggle = manualSwitch(app, label, preview, channelReady, disabled, owned != null)
+                    val toggleEnabled = toggle.isEnabled
+                    toggle.apply {
                         contentDescription = when {
                             toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
                                 "Восстановить исходное состояние ${app.packageName}"
@@ -6154,7 +6167,7 @@ class MainActivity : Activity() {
                             setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED ||
                             (setting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
                         PackageRow(app, label, preview, disabled, snapshots[app.packageName],
-                            PackageTrafficLightPolicy.inventoryStatus(protectedInventoryEntry(app), preview?.trafficLight))
+                            inventoryStatus(app, preview))
                     }.sortedWith(
                         compareBy<PackageRow> {
                             PackageTrafficLightPolicy.sortOrder(it.status)

@@ -220,33 +220,58 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return null
         }
-        val suspended = app.flags and ApplicationInfo.FLAG_SUSPENDED != 0
-        val disabled = enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
-            enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
-            enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED ||
-            (enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
-        val profileEntry = profileEntries[packageName]
-        val exactProfile = profileEntry != null
         val packageInfo = try {
             packageManager.getPackageInfo(packageName, 0)
         } catch (_: Exception) {
             return null
         }
+        return previewFromMetadata(app, packageInfo, enabledSetting, mode, hasActiveSnapshot,
+            device, profileEntries[packageName], matchingProfiles.isNotEmpty()) {
+            val components = packageManager.getPackageInfo(packageName,
+                PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or
+                    PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
+            components to packageManager.getPackagesForUid(app.uid)
+        }
+    }
+
+    /** Read-only preview. Mutation always reloads PackageManager and the verified profile. */
+    internal fun previewFromMetadata(
+        app: ApplicationInfo,
+        packageInfo: PackageInfo,
+        enabledSetting: Int,
+        mode: PackageOperationPolicy.Mode,
+        hasActiveSnapshot: Boolean?,
+        device: ManualPackageEvidence.Device,
+        profileEntry: TvManagerProfiles.PackageEntry?,
+        hasExactProfile: Boolean,
+        dependencies: () -> Pair<PackageInfo, Array<String>?>
+    ): Preview? {
+        val packageName = app.packageName
+        if (packageInfo.packageName != packageName || packageInfo.applicationInfo?.uid != app.uid) return null
+        val exactProfile = profileEntry != null
+        val suspended = app.flags and ApplicationInfo.FLAG_SUSPENDED != 0
+        val disabled = enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
+            enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
+            enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED ||
+            (enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
         val systemApp = app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
         val referenceProfilesForPackage = referenceProfilesByPackage[packageName].orEmpty()
         val evidence = ManualPackageEvidence.assess(packageName, referenceProfilesForPackage, device)
-        val protectedByPlatform = systemApp || isHardProtected(packageName, app, packageInfo) ||
+        val rolesKnown = dynamicProtectedPackages != null && tvInputServicePackages != null
+        val protectedByPlatform = isHardProtected(packageName, app, packageInfo) ||
             LocalAdbShellBridge.isHardProtectedPackage(packageName)
-        // A non-matching entry in an existing exact profile must never fall back to the donor list.
-        val observed = matchingProfiles.isEmpty() && evidence.eligible && !protectedByPlatform
-        val conflict = observed && !passesManualDependencyChecks(packageName, app)
-        val protected = protectedByPlatform || evidence.conflict || conflict
+        val observed = !hasExactProfile && evidence.eligible && !protectedByPlatform
+        val needsCheck = observed || profileEntry?.verifiedOptional == true
+        val dependencyCheck = if (needsCheck && rolesKnown && !protectedByPlatform)
+            passesDependencyChecks(packageName, app, dependencies) else null
+        val unavailable = !rolesKnown || (needsCheck && !protectedByPlatform && dependencyCheck == null)
+        val protected = protectedByPlatform || evidence.conflict || dependencyCheck == false
         val confidence = when {
             profileEntry?.confidenceHigh == true -> PackageOperationPolicy.Confidence.HIGH
             observed -> PackageOperationPolicy.Confidence.MEDIUM
             else -> PackageOperationPolicy.Confidence.LOW
         }
-        val checked = profileEntry?.dependenciesVerified == true || (observed && !conflict)
+        val checked = dependencyCheck == true && (profileEntry?.dependenciesVerified == true || observed)
         val referenceEntry = referenceProfilesForPackage.firstOrNull()
             ?.packages?.firstOrNull { it.packageName == packageName }
         val trafficLight = PackageTrafficLightPolicy.classify(
@@ -268,7 +293,7 @@ internal class TvManagerPackageController(
                     packageName.contains("irservice", true),
                 isInputMethod = packageName.contains("ime", true) ||
                     packageName in (dynamicProtectedPackages ?: emptySet()),
-                providesTvInputService = tvInputServicePackages?.contains(packageName) ?: true,
+                providesTvInputService = tvInputServicePackages?.contains(packageName) == true,
                 sharedUserId = packageInfo.sharedUserId,
                 isPersistent = app.flags and ApplicationInfo.FLAG_PERSISTENT != 0,
                 isActiveScreensaver = packageName in (dynamicProtectedPackages ?: emptySet()),
@@ -276,11 +301,11 @@ internal class TvManagerPackageController(
                 hardProtectedByPlatformPolicy = protected,
                 // Green comes only from the strict RFTV firmware profile; imported
                 // donor observations are descriptive, not a second authority.
-                exactModelFirmwareProfileMatched = matchingProfiles.isNotEmpty(),
+                exactModelFirmwareProfileMatched = hasExactProfile,
                 packageInExactProfile = exactProfile,
                 verifiedOptional = profileEntry?.verifiedOptional == true,
                 confidenceHigh = profileEntry?.confidenceHigh == true,
-                dependenciesVerified = profileEntry?.dependenciesVerified == true
+                dependenciesVerified = checked
             )
         )
         val accessMode = serviceAccessModeProvider()
@@ -317,10 +342,12 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return null
         }
-        val decision = if (conflict || evidence.conflict) {
-            PackageOperationPolicy.Decision(false, if (conflict)
-                "Приложение связано с другими функциями ТВ либо проверка зависимостей не удалась."
+        val decision = if (dependencyCheck == false || evidence.conflict) {
+            PackageOperationPolicy.Decision(false, if (dependencyCheck == false)
+                "Обнаружена связь с другими функциями ТВ или системными службами."
             else "Есть сведения о высоком риске отключения этого приложения.")
+        } else if (unavailable && trafficLight != PackageTrafficLightPolicy.Status.RED) {
+            PackageOperationPolicy.Decision(false, "Не удалось проверить системные роли или зависимости на этом ТВ. Доступен только просмотр.")
         } else if (hasSnapshot) {
             PackageOperationPolicy.Decision(
                 allowed = false,
@@ -335,7 +362,7 @@ internal class TvManagerPackageController(
             enabledSetting = enabledSetting,
             isSystemApp = systemApp,
             isSuspended = suspended,
-            isProtected = protected,
+            isProtected = trafficLight == PackageTrafficLightPolicy.Status.RED,
             trafficLight = trafficLight,
             referenceModels = referenceProfilesForPackage.map { it.title },
             evidence = evidence,
@@ -344,7 +371,7 @@ internal class TvManagerPackageController(
             profileNote = profileEntry?.note ?: evidence.purpose ?: referenceEntry?.description,
             profileRisk = profileEntry?.risk ?: referenceEntry?.observedRisk,
             confidence = confidence,
-            dependenciesVerified = profileEntry?.dependenciesVerified == true,
+            dependenciesVerified = checked,
             decision = decision
         )
     }
@@ -757,25 +784,29 @@ internal class TvManagerPackageController(
         Int.MIN_VALUE
     }
 
-    // Only inspect detailed components for corroborated manual candidates. Repeat
+    // Only inspect detailed components for potential manual or exact candidates. Repeat
     // on the worker before writing a snapshot. Missing or ambiguous data fails closed.
-    private fun passesManualDependencyChecks(packageName: String, app: ApplicationInfo): Boolean {
+    private fun passesDependencyChecks(
+        packageName: String,
+        app: ApplicationInfo,
+        dependencies: () -> Pair<PackageInfo, Array<String>?>
+    ): Boolean? {
         return try {
-            val info = packageManager.getPackageInfo(packageName,
-                PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or
-                    PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
+            val (info, owners) = dependencies()
+            if (info.packageName != packageName || info.applicationInfo?.uid != app.uid ||
+                owners == null || packageName !in owners) return null
             val policy = appContext.getSystemService(Context.DEVICE_POLICY_SERVICE)
-                as? android.app.admin.DevicePolicyManager ?: return false
+                as? android.app.admin.DevicePolicyManager ?: return null
             val accessibility = android.provider.Settings.Secure.getString(
                 appContext.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ).orEmpty().split(':')
-            info.sharedUserId == null && packageManager.getPackagesForUid(app.uid)?.singleOrNull() == packageName &&
+            info.sharedUserId == null && owners.singleOrNull() == packageName &&
                 policy.activeAdmins.orEmpty().none { it.packageName == packageName } &&
                 accessibility.none { android.content.ComponentName.unflattenFromString(it)?.packageName == packageName } &&
                 info.permissions.isNullOrEmpty() && info.providers.orEmpty().none { it.exported } &&
                 info.services.orEmpty().none { it.exported || it.permission?.startsWith("android.permission.BIND_") == true }
         } catch (_: Exception) {
-            false
+            null
         }
     }
 
@@ -786,10 +817,11 @@ internal class TvManagerPackageController(
     ): Boolean {
         val id = packageName.lowercase()
         if (id == appContext.packageName || PackageAnalysisPolicy.isProtectedPackage(id)) return true
-        if (TvManagerDynamicProtectionPolicy.isProtected(packageName, dynamicProtectedPackages)) return true
+        if (app.uid !in android.os.Process.FIRST_APPLICATION_UID..android.os.Process.LAST_APPLICATION_UID ||
+            packageInfo.sharedUserId != null || dynamicProtectedPackages?.let { TvManagerDynamicProtectionPolicy.isProtected(packageName, it) } == true) return true
 
         // These platform identities are hard-deny rules, independent of donor profiles.
-        val tvInputPackages = tvInputServicePackages ?: return true
+        val tvInputPackages = tvInputServicePackages.orEmpty()
         return PackageAnalysisPolicy.isHardProtectedMetadata(
             sharedUserId = packageInfo.sharedUserId,
             isPersistent = (app.flags and ApplicationInfo.FLAG_PERSISTENT) != 0,
