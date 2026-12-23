@@ -2032,14 +2032,14 @@ class MainActivity : Activity() {
                 dismissDockActionsOverlay(restoreFocus = false)
                 startDockReorder(app)
             },
-            glassButton("Убрать из избранного") {
+            glassButton("Убрать с главного экрана") {
                 dismissDockActionsOverlay(restoreFocus = false)
                 favoritePackages.remove(app.packageName)
                 persistAppLists()
                 buildDockContent()
                 dockContent.post { focusFirstApp() }
             },
-            glassButton("Настройки приложения") {
+            glassButton("Системные настройки приложения") {
                 dismissDockActionsOverlay(restoreFocus = false)
                 openAppDetails(app)
             },
@@ -3013,15 +3013,15 @@ class MainActivity : Activity() {
             ""
         }
         val systemState = when {
-            enabled == false -> "Android DreamService выключен; заставка ТВ может управляться прошивкой отдельно"
-            enabled == true && isRftvDreamSelected() -> "В Android выбрана заставка RFTV"
-            enabled == true && configured.isNotBlank() -> "В Android выбрана системная заставка"
-            else -> "Состояние Android DreamService не сообщает прошивка телевизора"
+            enabled == false -> "Системная заставка выключена; прошивка ТВ может управлять ей отдельно"
+            enabled == true && isRftvDreamSelected() -> "В настройках ТВ выбрана RFTV"
+            enabled == true && configured.isNotBlank() -> "В настройках ТВ выбрана другая заставка"
+            else -> "Телевизор не сообщает, какая системная заставка выбрана"
         }
         val modeLabel = if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) {
-            "Режим: заставка телевизора"
+            "Выбрано в RFTV: заставка телевизора"
         } else {
-            "Режим: заставка RFTV"
+            "Выбрано в RFTV: заставка RFTV"
         }
         return "$modeLabel\n$systemState"
     }
@@ -3090,16 +3090,16 @@ class MainActivity : Activity() {
     }
 
 
-    private fun addSystemSettings(body: LinearLayout) {
+    private fun addWeatherSettings(body: LinearLayout) {
         val selected = RftvWeatherRepository.selectedLocation(this)
         body.addView(sectionLabel("ПОГОДА"))
         body.addView(infoCard("ТЕКУЩИЙ ГОРОД", selected.name,
-            "Погода на главном экране и в заставке использует выбранные координаты."))
+            "Город для погоды на главном экране и в заставке RFTV."))
         body.addView(controlTile("Выбрать город", "Найти населённый пункт вручную") {
             showWeatherCitySearchDialog()
         }.apply { tag = "system-weather-city" },
             LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
-        body.addView(controlTile("Определить местоположение", "Разовый запрос координат по разрешению Android") {
+        body.addView(controlTile("Определить город автоматически", "Разово, с разрешения Android") {
             requestWeatherLocationPermission()
         }.apply { tag = "system-weather-location" },
             LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
@@ -3108,7 +3108,15 @@ class MainActivity : Activity() {
         }.apply { tag = "system-weather-refresh" },
             LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(14) })
 
+    }
+
+    private fun addSystemSettings(body: LinearLayout) {
         body.addView(sectionLabel("ЛАУНЧЕР ПО УМОЛЧАНИЮ"))
+        body.addView(controlTile("Выбрать лаунчер по умолчанию",
+            "Подтвердить выбор в настройках ТВ") {
+            openHomeLauncherSettings()
+        }.apply { tag = "system-home-picker" },
+            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val homeApps = try {
             packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -3121,17 +3129,13 @@ class MainActivity : Activity() {
             Log.w("RFTVSettings", "Unable to enumerate HOME activities", error)
             emptyList()
         }
-        body.addView(infoCard("НАЙДЕННЫЕ HOME-ПРИЛОЖЕНИЯ",
+        body.addView(infoCard("ДОСТУПНЫЕ ЛАУНЧЕРЫ",
             if (homeApps.isEmpty()) "Список недоступен" else "Найдено: " + homeApps.size,
-            if (homeApps.isEmpty()) "Прошивка не предоставила список HOME-приложений."
+            if (homeApps.isEmpty()) "Телевизор не предоставил список лаунчеров."
             else homeApps.joinToString("\n")))
-        body.addView(controlTile("Открыть системный выбор лаунчера",
-            "Подтверждение выполняется средствами Android/прошивки") {
-            openHomeLauncherSettings()
-        }.apply { tag = "system-home-picker" },
-            LinearLayout.LayoutParams(-1, dp(64)))
+
         body.addView(TextView(this).apply {
-            text = "RFTV не назначает себя лаунчером программно. Если StarOS не предоставляет системный экран выбора, назначение нужно выполнить в настройках телевизора."
+            text = "RFTV не меняет лаунчер самостоятельно. Если прошивка не открывает системный выбор, выбери лаунчер в настройках телевизора."
             textSize = sp(13f)
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             setPadding(dp(4), dp(12), dp(4), 0)
@@ -3304,7 +3308,7 @@ class MainActivity : Activity() {
                 }
                 homeWeatherTextSafeUpdate(snapshot, location.name)
                 Toast.makeText(this, "Город погоды: " + location.name, Toast.LENGTH_SHORT).show()
-                if (settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 4) {
+                if (settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.SCREENSAVER_WEATHER) {
                     settingsReturnFocusTag = "system-weather-city"
                     refreshSettingsDetail()
                 }
@@ -3529,7 +3533,7 @@ class MainActivity : Activity() {
                     } else {
                         "Установлена последняя версия $installedVersion"
                     }
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                         (otaStatusView ?: statusView).text = otaStatus
                         val activeButton = otaUpdateButtonView ?: updateButton
                         activeButton.text = if (comparison > 0) "Скачать и установить $tag" else "Обновлений нет"
@@ -3541,7 +3545,7 @@ class MainActivity : Activity() {
                 postOtaCallback {
                     otaCheckInProgress = false
                     otaStatus = "Не удалось проверить обновления: ${error.message ?: "ошибка сети"}"
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                         (otaStatusView ?: statusView).text = otaStatus
                         val activeButton = otaUpdateButtonView ?: updateButton
                         activeButton.isEnabled = false
@@ -3601,13 +3605,13 @@ class MainActivity : Activity() {
                     .apply()
                 postOtaCallback {
                     otaStatus = "Найден стабильный релиз $tag · загружаем APK…"
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                         (otaStatusView ?: statusView).text = otaStatus
                     }
                     downloadOta(verifiedApkUrl, identity) { value, message ->
                         otaProgress = value
                         otaStatus = message
-                        if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                        if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                             (otaStatusView ?: statusView).text = message
                             (otaProgressView ?: progressView).progress = value
                         }
@@ -3617,7 +3621,7 @@ class MainActivity : Activity() {
                 postOtaCallback {
                     otaInProgress = false
                     otaStatus = "Не удалось начать обновление: ${error.message ?: "ошибка сети"}"
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && settingsSelectedIndex == 3) {
+                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                         (otaStatusView ?: statusView).text = otaStatus
                     }
                 }
@@ -3963,13 +3967,7 @@ class MainActivity : Activity() {
         }
         detailScroll.addView(detail)
         contentColumn.addView(detailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val sections = listOf(
-            "Внешний вид" to "Тема, обои, Dock и заставка",
-            "Приложения" to "Все приложения и скрытые",
-            "TV Manager" to "Данные, настройки и очистка пакетов",
-            "О лаунчере" to "Версия и OTA-обновления",
-            "Система" to "Погода и лаунчер по умолчанию"
-        )
+        val sections = SettingsNavigationSpec.sections
         val navItems = mutableListOf<LinearLayout>()
         settingsNavViews.clear()
         settingsEntryFocusView = null
@@ -4022,11 +4020,16 @@ class MainActivity : Activity() {
             selectedIndex = index.coerceIn(0, sections.lastIndex)
             settingsSelectedIndex = selectedIndex
             refreshNavigation()
+            screensaverModeStatusView = null
             detail.removeAllViews()
             header.visibility = View.GONE
-            when (selectedIndex) {
-                0 -> addWallpaperSettings(detail)
-                1 -> {
+            when (sections[selectedIndex]) {
+                SettingsNavigationSpec.Section.APPEARANCE -> addWallpaperSettings(detail)
+                SettingsNavigationSpec.Section.SCREENSAVER_WEATHER -> {
+                    addScreensaverSettings(detail)
+                    addWeatherSettings(detail)
+                }
+                SettingsNavigationSpec.Section.APPLICATIONS -> {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_APP_CATALOG,
                         "Все приложения",
@@ -4038,7 +4041,7 @@ class MainActivity : Activity() {
                         "Восстановить приложения, скрытые из Dock и каталога"
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
                 }
-                2 -> {
+                SettingsNavigationSpec.Section.TV_MANAGER -> {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
                         "Данные о ТВ",
@@ -4060,8 +4063,8 @@ class MainActivity : Activity() {
                         "Все приложения, их назначение и доступные действия"
                     ) { showTvManualCleanup() }, LinearLayout.LayoutParams(-1, dp(68)))
                 }
-                3 -> addAboutSystemSettings(detail)
-                else -> addSystemSettings(detail)
+                SettingsNavigationSpec.Section.ABOUT -> addAboutSystemSettings(detail)
+                SettingsNavigationSpec.Section.SYSTEM -> addSystemSettings(detail)
             }
             val firstRight = findFirstFocusable(detail)
             settingsEntryFocusView = firstRight
@@ -4092,12 +4095,13 @@ class MainActivity : Activity() {
                 }, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
                 addView(iconBox, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(14) })
                 addView(TextView(this@MainActivity).apply {
-                    text = section.first
+                    text = section.title
                     textSize = sp(RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP)
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
-                    maxLines = 1
-                }, LinearLayout.LayoutParams(-2, -2))
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(0, -2, 1f))
                 setOnFocusChangeListener { view, focused ->
                     if (focused && selectedIndex != index) renderSection(index)
                     else refreshNavigation()
@@ -4221,6 +4225,7 @@ class MainActivity : Activity() {
         settingsContentColumnView = null
         settingsEntryFocusView = null
         settingsNavViews.clear()
+        screensaverModeStatusView = null
         otaStatusView = null
         otaUpdateButtonView = null
         otaProgressView = null
@@ -4714,7 +4719,10 @@ class MainActivity : Activity() {
         }
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
 
-        body.addView(sectionLabel("ИСТОЧНИК ЗАСТАВКИ"))
+    }
+
+    private fun addScreensaverSettings(body: LinearLayout) {
+        body.addView(sectionLabel("ТИП ЗАСТАВКИ"))
         screensaverModeStatusView = TextView(this).apply {
             text = currentScreensaverSummary()
             textSize = sp(13f)
@@ -4724,23 +4732,68 @@ class MainActivity : Activity() {
         }
         body.addView(screensaverModeStatusView, LinearLayout.LayoutParams(-1, -2))
         body.addView(controlTile(
-            "Системная заставка",
+            if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) "✓ Заставка телевизора" else "Заставка телевизора",
             if (screensaverMode == ScreensaverDisplayPolicy.MODE_SYSTEM) "Выбран режим телевизора" else "Использовать заставку, выбранную в настройках ТВ"
         ) {
             selectScreensaverMode(ScreensaverDisplayPolicy.MODE_SYSTEM)
         }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_SYSTEM}" },
             LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
         body.addView(controlTile(
-            "Заставка лаунчера",
+            if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) "✓ Заставка RFTV" else "Заставка RFTV",
             if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) "Выбран экран ожидания RFTV" else "Использовать часы, погоду и новости RFTV"
         ) {
             selectScreensaverMode(ScreensaverDisplayPolicy.MODE_LAUNCHER)
         }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_LAUNCHER}" },
             LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
 
-        body.addView(sectionLabel("ЯРКОСТЬ ЗАСТАВКИ"))
+        body.addView(sectionLabel("ЗАПУСК ЗАСТАВКИ RFTV ЧЕРЕЗ"))
         body.addView(TextView(this).apply {
-            text = "RFTV запрашивает яркость у Android. Если прошивка Sber Android 9–10 её игнорирует, на 10% и 50% дополнительно затемняется изображение, не сама подсветка. Системная заставка использует настройки ТВ."
+            text = "Таймер действует на главном экране RFTV, если Android не запускает заставку сам. Системный таймер телевизора не меняется."
+            textSize = sp(12f)
+            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+            setPadding(dp(2), 0, dp(2), dp(8))
+            isFocusable = false
+        }, LinearLayout.LayoutParams(-1, -2))
+        val screensaverIntervals = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+        }
+        listOf(0, 5, 15, 30, 60).forEach { minutes ->
+            val selected = screensaverTimeoutMinutes == minutes
+            val label = if (minutes == 0) "Выкл." else "$minutes мин."
+            val chip = TextView(this).apply {
+                text = if (selected) "✓ $label" else label
+                textSize = sp(12f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                tag = "screensaver-timeout-$minutes"
+                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
+                setOnFocusChangeListener { view, focused ->
+                    view.background = optionSurface(focused, screensaverTimeoutMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
+                }
+                setOnClickListener {
+                    screensaverTimeoutMinutes = minutes
+                    prefs.edit().putInt("screensaver_timeout_minutes", minutes).apply()
+                    settingsDetailScrollY = settingsContentColumnView
+                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
+                    settingsReturnFocusTag = "screensaver-timeout-$minutes"
+                    refreshSettingsDetail()
+                }
+            }
+            screensaverIntervals.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (minutes > 0) leftMargin = dp(6)
+            })
+        }
+        body.addView(screensaverIntervals, LinearLayout.LayoutParams(-1, dp(54)))
+
+        body.addView(sectionLabel("ЯРКОСТЬ ЗАСТАВКИ RFTV"))
+        body.addView(TextView(this).apply {
+            text = "Только для заставки RFTV. Если Sber Android 9–10 не меняет яркость, на 10% и 50% затемняется изображение, а не подсветка. Другие заставки используют настройки ТВ."
             textSize = sp(12f)
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             setPadding(dp(2), 0, dp(2), dp(8))
@@ -4784,43 +4837,6 @@ class MainActivity : Activity() {
         }
         body.addView(brightnessRow, LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(8) })
 
-        body.addView(sectionLabel("АВТОЗАПУСК ПОСЛЕ БЕЗДЕЙСТВИЯ"))
-        val screensaverIntervals = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            clipChildren = false
-        }
-        listOf(0, 5, 15, 30, 60).forEach { minutes ->
-            val selected = screensaverTimeoutMinutes == minutes
-            val label = if (minutes == 0) "Выкл." else "$minutes мин."
-            val chip = TextView(this).apply {
-                text = if (selected) "• $label" else label
-                textSize = sp(12f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-                isFocusable = true
-                isFocusableInTouchMode = true
-                isClickable = true
-                tag = "screensaver-timeout-$minutes"
-                background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
-                setOnFocusChangeListener { view, focused ->
-                    view.background = optionSurface(focused, screensaverTimeoutMinutes == minutes, RftvDesignSystem.Radius.BUTTON)
-                }
-                setOnClickListener {
-                    screensaverTimeoutMinutes = minutes
-                    prefs.edit().putInt("screensaver_timeout_minutes", minutes).apply()
-                    settingsDetailScrollY = settingsContentColumnView
-                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
-                    settingsReturnFocusTag = "screensaver-timeout-$minutes"
-                    refreshSettingsDetail()
-                }
-            }
-            screensaverIntervals.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                if (minutes > 0) leftMargin = dp(6)
-            })
-        }
-        body.addView(screensaverIntervals, LinearLayout.LayoutParams(-1, dp(54)))
     }
 
     private fun wallpaperCarouselLabel(dark: Boolean): String {

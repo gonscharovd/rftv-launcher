@@ -225,24 +225,77 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
             })
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            for ((index, title) in listOf("Внешний вид", "Приложения", "TV Manager", "О лаунчере", "Система").withIndex()) {
+            for ((index, title) in listOf("Внешний вид", "Заставка и погода", "Приложения", "TV Manager", "О лаунчере", "Система").withIndex()) {
                 if (index != 0) press(KeyEvent.KEYCODE_DPAD_DOWN)
                 waitUntil("Sidebar must focus $title") {
                     findViewOnMain(decor) { view ->
                         view.isFocused && findView(view) { it is android.widget.TextView && it.text == title } != null
                     }
                 }
-                if (index == 3) waitUntil("About must show the installed version") {
+                if (title == "О лаунчере") waitUntil("About must show the installed version") {
                     findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Версия ") }
                 }
             }
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            waitUntilTrue("City must be accessible without requesting location") {
-                focusedView(decor)?.tag == "system-weather-city"
+            waitUntilTrue("System must focus the native HOME chooser first, without opening it") {
+                focusedView(decor)?.tag == "system-home-picker"
             }
+            assertTrue("Weather controls must no longer appear in System",
+                findViewOnMain(decor) { it.tag == "system-weather-city" } == null)
             press(KeyEvent.KEYCODE_DPAD_LEFT)
             press(KeyEvent.KEYCODE_BACK)
             waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+        }
+    }
+
+    @Test
+    fun screensaverWeatherSectionIsReachableAtCompactAndLargeLauncherScales() {
+        for (scale in listOf(90, 110)) {
+            withMainActivity(themeMode = 1, launcherScale = scale) { activity ->
+                val decor = activity.window.decorView
+                waitForDockFavorite(decor)
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Open launcher settings") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertNotNull(findViewOnMain(decor) { it.tag == "launcher-scale-$scale" })
+                assertTrue("Appearance must not contain weather or screensaver controls",
+                    findViewOnMain(decor) { it.tag == "screensaver-mode-system" ||
+                        it.tag == "system-weather-city" } == null)
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                val sectionLabel = waitUntil("Screensaver and Weather selected at scale $scale") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text == "Заставка и погода" }
+                } as android.widget.TextView
+                instrumentation.runOnMainSync {
+                    val bounds = android.graphics.Rect()
+                    assertTrue(sectionLabel.getGlobalVisibleRect(bounds))
+                    assertTrue("Section label must fit in its two lines", sectionLabel.layout != null &&
+                        (0 until sectionLabel.lineCount).all { sectionLabel.layout.getEllipsisCount(it) == 0 })
+                }
+                assertTrue(findViewOnMain(decor) { it.tag == "launcher-scale-$scale" } == null)
+                assertNotNull(findViewOnMain(decor) { it.tag == "screensaver-timeout-5" })
+                assertNotNull(findViewOnMain(decor) { it.tag == "screensaver-brightness-50" })
+                assertTrue(findViewOnMain(decor) { it.tag == "system-home-picker" } == null)
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                waitUntilTrue("Right enters the first screensaver setting") {
+                    focusedView(decor)?.tag == "screensaver-mode-system"
+                }
+                repeat(12) {
+                    if (focusedView(decor)?.tag != "system-weather-city") press(KeyEvent.KEYCODE_DPAD_DOWN)
+                }
+                waitUntilTrue("City must be reachable by D-pad without entering System") {
+                    focusedView(decor)?.tag == "system-weather-city"
+                }
+                instrumentation.runOnMainSync {
+                    val city = findView(decor) { it.tag == "system-weather-city" }!!
+                    assertTrue(city.getGlobalVisibleRect(android.graphics.Rect()))
+                }
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            }
         }
     }
 
@@ -276,6 +329,14 @@ class MainActivityRemoteInputSmokeTest {
             assertSame("Settings must initially focus the Appearance section", appearanceSection, firstSettingsFocus)
 
             press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("The new screensaver and weather section must receive focus") {
+                focusedView(decor)?.let { view ->
+                    findView(view) { it is android.widget.TextView && it.text == "Заставка и погода" } != null
+                } == true
+            }
+            assertNotNull("Weather must be in the same section as the screensaver",
+                findViewOnMain(decor) { it.tag == "system-weather-city" })
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
             val nextSettingsFocus = focusedView(decor)
             val applicationsSection = waitUntil("Settings must expose the Applications navigation item") {
                 findViewOnMain(decor) { view ->
@@ -284,7 +345,7 @@ class MainActivityRemoteInputSmokeTest {
                     } != null
                 }
             }
-            assertSame("DPAD_DOWN must move focus from Appearance to Applications", applicationsSection, nextSettingsFocus)
+            assertSame("DPAD_DOWN must move focus from Screensaver and Weather to Applications", applicationsSection, nextSettingsFocus)
             assertTrue("Settings focus must remain inside the Activity window", isDescendantOf(nextSettingsFocus!!, decor))
 
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -749,7 +810,7 @@ class MainActivityRemoteInputSmokeTest {
                 assertFocusedActionVisible()
                 press(KeyEvent.KEYCODE_DPAD_UP)
                 assertEquals("Up boundary must keep Move focused", "Переместить", dialogAction())
-                for (label in listOf("Убрать из избранного", "Настройки приложения", "Отмена")) {
+                for (label in listOf("Убрать с главного экрана", "Системные настройки приложения", "Отмена")) {
                     press(KeyEvent.KEYCODE_DPAD_DOWN)
                     waitUntilTrue("DPAD down must focus $label") { dialogAction() == label }
                     assertFocusedActionVisible()
@@ -1283,7 +1344,7 @@ class MainActivityRemoteInputSmokeTest {
         android.util.Log.i("RFTV_TV_BOUNDS", "$label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
     }
 
-    private fun withMainActivity(themeMode: Int? = null, block: (Activity) -> Unit) {
+    private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -1295,6 +1356,7 @@ class MainActivityRemoteInputSmokeTest {
         try {
             seedLaunchableFavorites(context)
             if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
+            if (launcherScale != null) check(preferences.edit().putInt("launcher_scale_percent", launcherScale).commit())
             val intent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }

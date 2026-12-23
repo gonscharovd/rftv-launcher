@@ -15,21 +15,33 @@ class SettingsNavigationSpecTest {
 
     @Test
     fun everySettingsSectionHasAnIcon() {
-        assertEquals(5, SettingsNavigationSpec.SECTION_ICONS.size)
+        assertEquals(6, SettingsNavigationSpec.SECTION_ICONS.size)
     }
 
     @Test
     fun missingFutureIconUsesSafeFallbackInsteadOfThrowing() {
-        assertEquals("info", SettingsNavigationSpec.iconFor(5))
+        assertEquals("info", SettingsNavigationSpec.iconFor(6))
     }
 
     @Test
     fun visibleSectionsKeepTheirExpectedIcons() {
         assertEquals("theme", SettingsNavigationSpec.iconFor(0))
-        assertEquals("apps", SettingsNavigationSpec.iconFor(1))
-        assertEquals("tv", SettingsNavigationSpec.iconFor(2))
-        assertEquals("info", SettingsNavigationSpec.iconFor(3))
-        assertEquals("settings", SettingsNavigationSpec.iconFor(4))
+        assertEquals("clock", SettingsNavigationSpec.iconFor(1))
+        assertEquals("apps", SettingsNavigationSpec.iconFor(2))
+        assertEquals("tv", SettingsNavigationSpec.iconFor(3))
+        assertEquals("info", SettingsNavigationSpec.iconFor(4))
+        assertEquals("settings", SettingsNavigationSpec.iconFor(5))
+    }
+
+    @Test
+    fun sectionIdentityAndLabelsStayStableWhenScreensaverIsSeparated() {
+        val sections = SettingsNavigationSpec.sections
+        assertEquals(listOf("Внешний вид", "Заставка и погода", "Приложения", "TV Manager", "О лаунчере", "Система"),
+            sections.map { it.title })
+        assertEquals(SettingsNavigationSpec.Section.SCREENSAVER_WEATHER, sections[1])
+        assertEquals(SettingsNavigationSpec.Section.ABOUT, sections[4])
+        assertEquals(SettingsNavigationSpec.Section.SYSTEM, sections[5])
+        assertEquals(sections.size, sections.toSet().size)
     }
 
     @Test
