@@ -1,22 +1,23 @@
 # RFTV — физическая приёмка и измерения на Sber TV
 
-Дата актуализации: 2026-12-23. Предыдущая опубликованная stable-база — v0.9.28 / versionCode 40. Целевая подготовленная версия — v0.9.29 / versionCode 41; проверять её публикацию и точные метаданные в latest Release до установки. Физическая приёмка владельцем не подтверждена. Чек-лист предназначен для тестового устройства **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
+Дата актуализации: 2026-12-23. Текущая проверенная stable-база — v0.9.29 / versionCode 41. Release опубликован и автоматически проверен; фактические bytes проверены независимо. Физическая приёмка владельцем не подтверждена. Чек-лист предназначен для тестового устройства **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
 
-## Предыдущая зафиксированная сборка (для сравнения)
+## Зафиксированная сборка
 
-- Stable Release: [RFTV Launcher 0.9.28](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28)
+- Stable Release: [RFTV Launcher 0.9.29](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.29)
+- Source commit: `952dbc85e8ead15085f182af6cc7b2c8e91442e9`
 - Package: com.rftv.launcher
-- versionName / versionCode: 0.9.28 / 40
-- APK: app-release.apk, 12,292,610 bytes; ABI-independent (no native libraries)
-- SHA-256: 997295de4d7c9921566b0a342449da0b183844e8bf9d61e6fad1ae4847514f58
+- versionName / versionCode: 0.9.29 / 41
+- APK: app-release.apk, 12,297,334 bytes; ABI-independent (no native libraries), minSdk 24, targetSdk 28.
+- SHA-256: a2166cdd8b30540180ed1955b6beaf013dab5d7240b061961a3dfe1b18f2f0a1
 - Signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917
-- Main CI [51001848849](https://github.com/gonscharovd/rftv-launcher/actions/runs/51001848849) и Publisher [51002412209](https://github.com/gonscharovd/rftv-launcher/actions/runs/51002412209) — SUCCESS.
-- Установка: только встроенный OTA либо фактически опубликованный [latest stable APK](https://github.com/gonscharovd/rftv-launcher/releases/latest). Для новой версии сравнить hash/size/metadata именно её assets. **Debug APK не устанавливать.**
+- Main CI [51256957985](https://github.com/gonscharovd/rftv-launcher/actions/runs/51256957985) и Publisher [51257623685](https://github.com/gonscharovd/rftv-launcher/actions/runs/51257623685) — SUCCESS.
+- Установка: только встроенный OTA либо [официальный stable APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.29/app-release.apk). **Debug APK не устанавливать.**
 - Не очищать данные RFTV, не удалять приложение, не сбрасывать ТВ, не отключать системные пакеты и не менять штатный HOME/launcher в ходе приёмки.
 
 Отмечайте только то, что реально проверено на экране ТВ. Если функция недоступна из-за прошивки, укажите «не поддерживается / недоступна», а не «пройдено».
 
-## 0. Перед началом и OTA — v0.9.29 / 41 (после публикации)
+## 0. Перед началом и OTA — v0.9.29 / 41
 
 - [ ] На ТВ записать фактические StarOS, Android/API и модель; текущую установленную версию RFTV.
 - [ ] OTA обнаруживает stable v0.9.29, не draft и не prerelease.
