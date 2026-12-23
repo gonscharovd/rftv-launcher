@@ -864,6 +864,16 @@ class MainActivityRemoteInputSmokeTest {
             }
             val yellow = PackageTrafficLightPolicy.Status.YELLOW
             val red = PackageTrafficLightPolicy.Status.RED
+            app.enabled = false
+            val previouslyDisabled = requireNotNull(controller.previewFromMetadata(app, info, 3,
+                PackageOperationPolicy.Mode.MANUAL, false, device, null, false) { info to owners })
+            assertTrue(previouslyDisabled.canEnablePreExisting)
+            instrumentation.runOnMainSync {
+                val toggle = launcher.manualSwitch(app, "Опросы", previouslyDisabled, true, true, false)
+                assertTrue(toggle.isEnabled)
+                assertTrue(!toggle.isChecked)
+            }
+            app.enabled = true
             checkPreview(yellow, true)
             checkPreview(yellow, false, automatic = true)
             checkPreview(PackageTrafficLightPolicy.Status.GREEN, true, automatic = true, verified = true)

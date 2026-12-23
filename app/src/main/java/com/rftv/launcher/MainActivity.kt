@@ -4938,10 +4938,10 @@ class MainActivity : Activity() {
                 } else {
                     dialog.setMessage(
                         "Можно включить: ${plan.ready.size}\n" +
-                        "Заблокировано: ${plan.blockedOwned + plan.preExisting}\n" +
-                        "Без подтверждённого исходного состояния RFTV: ${plan.preExisting}\n" +
+                        "Заблокировано: ${plan.blocked.values.sum()}\n" +
+                        plan.blocked.entries.joinToString("") { (reason, count) -> "$reason: $count\n" } +
                         "Состояние не прочитано: ${plan.unreadable}\n\n" +
-                        "Будут восстановлены только проверенные пакеты, отключённые через RFTV."
+                        "Проверенные пакеты будут включены. Для пакетов, отключённых через RFTV, вернётся сохранённое состояние."
                     )
                     if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
                     else dialog.setNegativeButton("Отмена", null).setPositiveButton("Включить") { _, _ ->
@@ -5067,7 +5067,11 @@ class MainActivity : Activity() {
     ): android.widget.Switch {
         val editable = preview != null && inventoryStatus(app, preview) != PackageTrafficLightPolicy.Status.RED &&
             !preview.isProtected && !preview.isSuspended && preview.dependenciesVerified &&
-            ManualPackageTogglePolicy.isEnabled(channelReady, disabled, owned, !owned && preview.decision.allowed)
+            channelReady && when {
+                disabled && owned -> PackageOperationPolicy.canEnableState(preview.enabledSetting)
+                disabled -> preview.canEnablePreExisting
+                else -> !owned && preview.decision.allowed
+            }
         return packageSwitch(label, disabled, editable)
     }
 
@@ -5224,7 +5228,9 @@ class MainActivity : Activity() {
             packagePreview.isProtected -> "Защищённый компонент" to packagePreview.decision.reason
             packagePreview.trafficLight == PackageTrafficLightPolicy.Status.RED ->
                 "Отключение недоступно" to packagePreview.decision.reason
-            packagePreview.decision.allowed -> "Требуется ручное подтверждение" to packagePreview.decision.reason
+            packagePreview.canEnablePreExisting -> "Можно включить" to
+                "Исходное отключённое состояние будет сохранено для отката."
+            packagePreview.decision.allowed -> "Можно отключить" to packagePreview.decision.reason
             else -> "Изменение заблокировано" to packagePreview.decision.reason
         }
 
@@ -5684,10 +5690,18 @@ class MainActivity : Activity() {
                     detailView.setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
                     val toggleAction = ManualPackageTogglePolicy.action(disabled, owned != null)
+                    val enablingPreExisting = disabled && owned == null && preview?.canEnablePreExisting == true
                     val toggle = manualSwitch(app, label, preview, channelReady, disabled, owned != null)
+                    if (owned?.enableRollback == true) {
+                        toggle.isEnabled = false
+                        toggle.isClickable = false
+                        toggle.isFocusable = false
+                    }
                     val toggleEnabled = toggle.isEnabled
                     toggle.apply {
                         contentDescription = when {
+                            owned?.enableRollback == true -> "Требуется откат включения ${app.packageName}"
+                            enablingPreExisting && toggleEnabled -> "Включить ${app.packageName}"
                             toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
                                 "Восстановить исходное состояние ${app.packageName}"
                             owned != null -> "Для ${app.packageName} сохранён snapshot; используй отдельное действие восстановления ниже"
@@ -5706,11 +5720,13 @@ class MainActivity : Activity() {
                         tvManagerFocusPackage = app.packageName
                         fun applyChange(confirmedWarning: Boolean) {
                             tvManagerExecutor.execute {
-                                val result = if (toggleAction == ManualPackageTogglePolicy.Action.RESTORE)
-                                    tvManagerController.restore(app.packageName)
-                                else tvManagerController.disable(
-                                    app.packageName, PackageOperationPolicy.Mode.MANUAL, confirmedWarning
-                                )
+                                val result = when {
+                                    enablingPreExisting -> tvManagerController.enablePreExisting(app.packageName)
+                                    toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
+                                        tvManagerController.restore(app.packageName)
+                                    else -> tvManagerController.disable(
+                                        app.packageName, PackageOperationPolicy.Mode.MANUAL, confirmedWarning)
+                                }
                                 runOnUiThread {
                                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing ||
                                         isDestroyed || page != "panel" || activePanelTitle != "Ручная очистка") return@runOnUiThread
@@ -5720,7 +5736,7 @@ class MainActivity : Activity() {
                             }
                         }
                         when {
-                            toggleAction == ManualPackageTogglePolicy.Action.RESTORE ||
+                            enablingPreExisting || toggleAction == ManualPackageTogglePolicy.Action.RESTORE ||
                                 (toggleAction == ManualPackageTogglePolicy.Action.DISABLE &&
                                     trafficLight == PackageTrafficLightPolicy.Status.GREEN) -> applyChange(false)
                             toggleAction == ManualPackageTogglePolicy.Action.DISABLE &&

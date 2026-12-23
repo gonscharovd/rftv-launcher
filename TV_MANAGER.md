@@ -41,7 +41,7 @@ The device page shows firmware, CPU, memory and display. «Подробност�
 
 ADB diagnostics and restoration controls are moved out of the device-information page into Manager Settings. The disabled-package and journal views are reachable from that section. The previously unreachable standalone three-tile TV Manager screen and its obsolete entry methods are removed rather than maintained as duplicate navigation paths.
 
-The manual Switch policy has explicit states: an enabled package with no RFTV snapshot may be disabled only when the current decision allows it; a package disabled by RFTV may restore only its recorded snapshot; a package already disabled before RFTV remains locked; an enabled package with a still-active snapshot is restored through the explicit restore action, not by changing the Switch. Cancelling a confirmation restores both the previous checked state and the policy-derived enabled/disabled state of the Switch.
+The manual Switch policy has explicit states: an enabled package with no RFTV snapshot may be disabled only when the current decision allows it; a package disabled by RFTV may restore only its recorded snapshot; a previously disabled GREEN or YELLOW package can be enabled after local verification; an enabled package with a still-active snapshot is restored through the explicit restore action, not by changing the Switch. Cancelling a confirmation restores both the previous checked state and the policy-derived enabled/disabled state of the Switch.
 
 Package inventory scans now verify snapshot/journal integrity once per scan and reuse already-read PackageManager metadata for hard-protection checks. If a preview is unavailable, the UI reports an unverified state rather than treating missing evidence as proof that a package is critical or safe. These changes do not broaden package-operation permissions or add package deletion.
 
@@ -112,7 +112,7 @@ The local ADB implementation is provided by Kadb (Apache-2.0), a pure Kotlin/JVM
 - After the command, PackageManager state is read back. A zero exit code alone is not considered success.
 - If the result cannot be verified, RFTV attempts immediate exact-state rollback. If rollback also fails, the snapshot remains available for recovery.
 - Restore applies the captured original state (DEFAULT, ENABLED, DISABLED, DISABLED_USER or DISABLED_UNTIL_USED), never a generic ENABLED state.
-- The enable-all action previews locally verified RFTV-owned snapshots in reverse operation order. It reports disabled packages without a confirmed prior state and leaves them unchanged.
+- The enable-all action previews verified RFTV-owned restorations and explicit enables of eligible previously disabled packages. Previously disabled states use a separate rollback record, and blocked packages are counted by reason.
 - The journal is app-private, bounded to the latest 500 events and records before/after state, provider, timestamp and result.
 - Stable v0.9.23 validates the snapshot store and journal before any package mutation. Malformed JSON or structurally invalid entries are integrity failures, never an empty history; disable/restore operations fail closed until the store can be read and validated.
 - If PackageManager cannot reliably enumerate HOME/Settings/IME/TV Input protection, the candidate is treated as protected. Inventory/journal failures are reported as unavailable in the UI rather than presented as an empty list.
@@ -152,7 +152,7 @@ Current safety contract:
 - GREEN requires an exact model/firmware profile, explicit optional-package evidence, high confidence and verified dependencies.
 - Yellow requires corroborated evidence and successful local checks. Unconfirmed packages have a neutral mark in the red group alongside protected packages. Only protected components get the red protection mark.
 - Snapshot and journal integrity must be verified before manual/automatic disable, single restore or restore-all. Failure blocks the operation and must be shown as an explicit error state.
-- Restore returns only to a verified RFTV-owned original snapshot; it never enables every package or adopts packages disabled before RFTV.
+- Restore uses verified RFTV-owned snapshots. Explicit enable only accepts verified GREEN or YELLOW packages in DISABLED or DISABLED_USER and never adopts them as RFTV-owned.
 - The current Sber SDX-50U4123B / StarOS 1.103.91 / Android 9 / MT9632 has no validated exact profile. Automatic GREEN candidates must remain unavailable, and first physical validation must be read-only.
 - No signed online profile database is implemented. Bundled CleanYourTV records are local reference-only observations and never grant GREEN status.
 - The bridge, pairing and package operations are source/CI tested but have not been physically validated on the target Sber TV.
