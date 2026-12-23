@@ -437,7 +437,9 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 waitUntil("The firmware denial and retry must remain visible") {
                     findViewOnMain(decor) { it.tag == "tv-adb-status" && it is android.widget.TextView &&
-                        it.text.contains("прошивка запретила") }
+                        it.text.contains("прошивка запретила") &&
+                        // setText updates immediately, while wrap-content height updates on the next traversal.
+                        !it.isLayoutRequested && !decor.isLayoutRequested }
                 }
                 assertEquals(1, attempts.get())
                 assertEquals("Получить доступ для очистки ТВ", connect.text.toString())
