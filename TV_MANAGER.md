@@ -2,7 +2,7 @@
 
 ## Priority and current implementation status
 
-**Stable v0.9.30/42. Candidate v0.9.31/43.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM loopback probe. If the endpoint or exact verified firmware profile is unavailable, both cleanup modes remain analysis-only. Initial target-device acceptance is read-only.
+**Stable v0.9.30/42. Candidate v0.9.31/43.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM local endpoint check. If the endpoint or exact verified firmware profile is unavailable, both cleanup modes remain analysis-only. Initial target-device acceptance is read-only.
 
 - Device and package inventory through Android PackageManager.
 - Package details: requested permissions, granted/denied state, declared services/receivers/activities, category, risk, confidence and analysis limitations.
@@ -73,7 +73,7 @@ The primary RFTV target, Sber SDX-50U4123B on Android 9 / API 28 with MediaTek M
 An ordinary Android application runs under its own UID. Enabling Developer options or ADB debugging does not grant the app ADB Shell permissions. RFTV therefore uses an embedded ADB host client, not app-UID shell commands.
 
 - Android 11+: the TV Manager exposes a six-digit Wireless debugging pairing screen. RFTV discovers the pairing/connect endpoints over local mDNS, performs the ADB pairing protocol, and stores the host private key under the app-private `filesDir/adb/` directory. A previously paired key is reused on later launches.
-- Android 7–10: RFTV makes a bounded connection attempt to `127.0.0.1:5555`. It does not enable TCP debugging or change system settings. If the OEM build does not expose an authorized local ADB listener, package changes remain unavailable and the traffic-light analysis continues in read-only mode.
+- Android 7–10: RFTV makes bounded connection attempts on TCP 5555 at loopback and IPv4 addresses assigned to the TV. It does not enable TCP debugging or change system settings. If the OEM build does not expose an authorized local ADB listener, package changes remain unavailable and the traffic-light analysis continues in read-only mode.
 - The bridge exposes only the existing fixed package enabled-state AIDL operation; it does not expose arbitrary shell commands, package uninstall, data clearing or generic scripts.
 - A connected ADB transport is verified by executing a harmless shell probe. A successful socket open alone is not considered a connection.
 - ADB host identity is kept in app-private storage and is not written to SharedPreferences or external storage.

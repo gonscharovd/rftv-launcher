@@ -7,6 +7,19 @@ class OtaArtifactIdentityTest {
     private val digest = "a".repeat(64)
     private val identity = OtaArtifactIdentity("v0.9.29", digest, 12_000_000L)
 
+    @Test fun metadataLimitCountsBytesAndClosesOversizedBodies() {
+        val text = "Обновление"
+        assertEquals(text, OtaArtifactIdentity.readReleaseMetadata(text.byteInputStream()))
+        val limit = OtaArtifactIdentity.MAX_METADATA_BYTES
+        assertEquals(limit, OtaArtifactIdentity.readReleaseMetadata(ByteArray(limit).inputStream()).length)
+        var closed = false
+        val oversized = object : java.io.ByteArrayInputStream(ByteArray(limit + 1)) {
+            override fun close() { closed = true }
+        }
+        assertTrue(runCatching { OtaArtifactIdentity.readReleaseMetadata(oversized) }.exceptionOrNull() is IllegalStateException)
+        assertTrue(closed)
+    }
+
     @Test fun exactArtifactIsRequiredEvenAfterPermissionRoundTrip() {
         assertTrue(identity.matchesFile(12_000_000L, digest))
         assertFalse(identity.matchesFile(12_000_001L, digest))

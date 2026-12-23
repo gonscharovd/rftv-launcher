@@ -52,7 +52,7 @@
 ## TV Manager transport
 
 - Android 11+: код реализует Wireless debugging pairing через 6-значный код, mDNS discovery и сохранение identity в app-private filesDir/adb.
-- Android 7–10: bounded probe только 127.0.0.1:5555; доступность зависит от OEM firmware.
+- Android 7–10: проверка TCP 5555 только на loopback и собственных IPv4-адресах ТВ; доступность зависит от OEM firmware.
 - Bridge проверяет фактический shell UID через id -u; допустимы только 0 или 2000.
 - Не предоставляет произвольный shell UI, uninstall или data wipe.
 - Shizuku API/provider dependencies, Manifest provider, bridge, permission listener и user-service удалены в технической ветке 2026-12-22: полный call-site аудит показал, что requestPermission нигде не вызывался, а bind был достижим только из callback этого запроса. Local ADB и его AIDL контракт не затронуты.

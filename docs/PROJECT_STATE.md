@@ -22,6 +22,18 @@
 
 Базовая локальная проверка 52e6603 прошла (194 JVM, 8 Python, lint 0 ошибок, Debug APK). Открытый PR #153 обновляет только каталог, этот кандидат его не меняет. Перед интеграцией сверить точный head, API 28 и результаты CI. До подтверждения владельца не считать 1.0 принятой.
 
+### Аудит кандидата [#157](https://github.com/gonscharovd/rftv-launcher/pull/157)
+
+| Область | Результат проверки |
+|---|---|
+| Управление пультом | У переключателя появилась соседняя кнопка «Инфо». Явные переходы влево и вправо пропускают заблокированные переключатели. Возврат восстанавливает фильтр или поиск и фокус. |
+| Доступ | Ранее запуск сопровождался временным Toast, а запрет доступа при проверке порта терялся. Теперь состояние остаётся на кнопке. Повторный OK во время подключения игнорируется. Ответ после таймаута не выдаёт полномочий. Причина отказа на конкретном ТВ без его диагностики неизвестна. |
+| Защита и данные | Повторная проверка перед изменением, журнал, снимки и проверка результата сохранены. Отсутствующие данные не дают разрешения. При повреждённом журнале инвентаризация остаётся доступной. Системные и обновлённые системные приложения запрещены для отключения. |
+| Ресурсы и жизненный цикл | Проверены отмена фоновых задач, освобождение изображений и жизненный цикл заставки. В инвентаризации индекс профиля строится один раз. Повторное создание списка на каждую букву поиска остаётся кандидатом для замера на слабом ТВ. |
+| Сеть и OTA | Проверены сетевые таймауты, лимиты погоды и новостей, проверка подписи, версии, ABI и SHA-256. Оба запроса метаданных релиза теперь ограничены 2 МиБ. Геолокация запрашивается при выборе определения города, установка APK проходит через штатный установщик. |
+| Зависимости | Проверены сигнатуры вызовов Kadb 1.2.1. Три предупреждения TrustAllX509TrustManager относятся к Kadb и Bouncy Castle. Они не подавлены. Нужна отдельная проверка поведения Android 11+ на реальном устройстве. |
+| Локальные проверки | 198 JVM, 8 Python, lint 0 ошибок и 30 предупреждений. Сборка Debug и тестового APK. CI запускает API 28 с TV-профилем. Подписанная сборка пропускается на PR. |
+
 ### Подтверждённые изменения
 
 | Область | Проверки |
@@ -55,7 +67,7 @@
 | Control Center, Settings, overlays, dialogs | Реализовано в Views; есть отдельные navigation/focus policies | Settings navigation/focus и backdrop policy tests; автоматическая смена темы с сохранением фокуса | Полный обход пультом и возврат фокуса не подтверждены |
 | Screensaver | Ручной Activity и optional DreamService; общий dashboard, local-only bundled wallpaper fallback, dismiss/session policy | Repository/session/dismiss/display tests; API28 offline assets / rejected session | Ручной запуск, таймеры, OEM DreamService и выход пультом не подтверждены |
 | TV Manager: сведения, анализ, профили, операции | Реализованы диагностика, traffic-light policy, preview, snapshots/journal, read-back/rollback и store integrity | Policy, package identity, integrity, MAC и rollback tests; exact firmware required for both cleanup modes | Реальные package operations не проводились |
-| Local ADB | Pure JVM/Kotlin/Java host; Android 11/API 30+ wireless pairing в коде; API 24–30 legacy loopback probe зависит от OEM | LocalAdbShellBridge JVM tests | Pairing/reconnect/UID/endpoint на ТВ не подтверждены |
+| Local ADB | Pure JVM/Kotlin/Java host; Android 11/API 30+ wireless pairing в коде; API 24–29 local ADB зависит от OEM | LocalAdbShellBridge JVM tests | Pairing/reconnect/UID/endpoint на ТВ не подтверждены |
 | OTA | Stable Releases, checksum, package/version/ABI/signature checks, штатный Android installer | ReleaseVersionPolicy/OtaArtifactIdentity tests; signed artifact и publisher CI проверяют фактические bytes, package, signer и version | Реальная установка и сохранение настроек не подтверждены |
 
 **Физическая приёмка:** ни один текущий экран/сценарий не отмечается как пройденный на телевизоре на основании только CI. Последняя подтверждённая аппаратная матрица отсутствует.
@@ -66,7 +78,7 @@
 - В CI проверяется отсутствие ABI-specific native libraries; ADB implementation использует pure JVM dependencies. Это снижает ABI-риск, но не доказывает совместимость с каждым OEM.
 - Manifest объявляет Leanback и touchscreen optional. HOME/LEANBACK intent filters обеспечивают launcher entry points.
 - `DreamService` зарегистрирован, но доступность и возможность выбора зависят от прошивки/OEM; ручной Screensaver Activity — отдельный путь.
-- Android 11+ wireless debugging требует системной поддержки Wireless debugging, mDNS/network discovery и пользовательского pairing. На Android 7–10 предусмотрен ограниченный loopback probe на 127.0.0.1:5555; это не универсальный Android API и может быть закрыт OEM.
+- Android 11+ wireless debugging требует системной поддержки Wireless debugging, mDNS/network discovery и пользовательского pairing. На Android 7–10 предусмотрен опрос TCP 5555 только на loopback и собственных IPv4-адресах ТВ; это не универсальный Android API и может быть закрыт OEM.
 - Wi-Fi multicast discovery зависит от Wi-Fi/network stack и multicast lock. System settings panels и TV Input API зависят от OEM; отсутствие должно вести к fallback, а не к фиктивному успешному переключателю.
 - Manifest permissions: INTERNET, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES. Реальное предоставление location, package visibility и unknown-source install permission зависит от Android/OEM/пользователя.
 - Weather repository имеет Chelyabinsk как начальную локацию и сохраняемые location coordinates/name/timezone. Это fallback, не универсальное определение местоположения; доступность геопровайдеров на TV не гарантирована.

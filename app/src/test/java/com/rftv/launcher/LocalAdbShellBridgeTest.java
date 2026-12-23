@@ -9,6 +9,15 @@ import org.junit.Test;
 
 public class LocalAdbShellBridgeTest {
     @Test
+    public void showBridgeGuidanceWithoutEchoingLibraryCredentials() {
+        String guidance = "Не найден сервис сопряжения";
+        assertEquals(guidance, LocalAdbShellBridge.legacyFailureReason(
+                new LocalAdbShellBridge.ConnectionFailure(guidance)));
+        assertFalse(LocalAdbShellBridge.legacyFailureReason(
+                new IllegalStateException("pairing 123456")).contains("123456"));
+    }
+
+    @Test
     public void pairingCodeMustContainExactlySixAsciiDigits() {
         assertTrue(LocalAdbShellBridge.isValidPairingCode("042619"));
         assertFalse(LocalAdbShellBridge.isValidPairingCode("42619"));

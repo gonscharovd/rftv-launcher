@@ -3464,7 +3464,7 @@ class MainActivity : Activity() {
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
-                val release = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val release = org.json.JSONObject(OtaArtifactIdentity.readReleaseMetadata(connection.inputStream))
                 val (verifiedUrl, identity) = readOtaArtifact(release)
                 val tag = identity.tag
                 val verifiedDigest = identity.sha256
@@ -3542,7 +3542,7 @@ class MainActivity : Activity() {
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
                 }
-                val release = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val release = org.json.JSONObject(OtaArtifactIdentity.readReleaseMetadata(connection.inputStream))
                 val (verifiedApkUrl, identity) = readOtaArtifact(release)
                 val tag = identity.tag
                 val verifiedDigest = identity.sha256
@@ -5184,7 +5184,7 @@ class MainActivity : Activity() {
             contentDescription = "$label · ${if (disabled) "Отключено" else "Включено"} · Только просмотр"
         }
 
-    private fun showTvPackages(queryText: String = "", returnInfo: String? = null) {
+    private fun showTvPackages(queryText: String = "", returnPackage: String? = null, focusInfo: Boolean = false) {
         data class PackageRow(
             val app: ApplicationInfo,
             val label: String,
@@ -5196,12 +5196,12 @@ class MainActivity : Activity() {
         )
 
         val generation = ++tvManagerInventoryGeneration
-        val matched = TvManagerProfiles.matchingProfiles()
+        val matched = TvManagerProfiles.matchingProfiles().flatMap { it.packages }.associateBy { it.packageId }
         fun risk(packageId: String, protected: Boolean): Pair<String, Int> {
             if (protected || PackageAnalysisPolicy.isProtectedPackage(packageId)) {
                 return Pair("КРИТИЧЕСКИЙ", RftvDesignSystem.ColorTokens.RISK_CRITICAL)
             }
-            val known = matched.flatMap { it.packages }.firstOrNull { it.packageId == packageId }
+            val known = matched[packageId]
             return when (known?.risk) {
                 "Критический", "Высокий" -> Pair("ВЫСОКИЙ РИСК", RftvDesignSystem.ColorTokens.RISK_CRITICAL)
                 else -> Pair("НЕ ПРОВЕРЕН", RftvDesignSystem.ColorTokens.RISK_REVIEW)
@@ -5247,7 +5247,7 @@ class MainActivity : Activity() {
                 filtered.forEach { item ->
                     fun openDetails(fromInfo: Boolean) {
                         val id = item.app.packageName
-                        navigateToNestedPanel({ showTvPackages(query, if (fromInfo) id else null) }) {
+                        navigateToNestedPanel({ showTvPackages(query, id, fromInfo) }) {
                             showTvPackageDetails(item.app)
                         }
                     }
@@ -5265,13 +5265,19 @@ class MainActivity : Activity() {
                         RftvDesignSystem.Radius.CONTROL
                     )
                     val info = packageInfoButton(item.label) { openDetails(true) }
+                    card.id = View.generateViewId()
+                    info.id = View.generateViewId()
+                    card.nextFocusRightId = info.id
+                    info.nextFocusLeftId = card.id
                     val row = LinearLayout(this).apply {
                         gravity = Gravity.CENTER_VERTICAL
                         addView(card, LinearLayout.LayoutParams(0, -2, 1f))
                         addView(packageSwitch(item.label, item.disabled, false))
                         addView(info)
                     }
-                    if (returnInfo == item.app.packageName && query == queryText) info.post { info.requestFocus() }
+                    if (returnPackage == item.app.packageName && query == queryText) {
+                        row.post { (if (focusInfo) info else card).requestFocus() }
+                    }
                     list.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
                         bottomMargin = dp(7)
                     })
@@ -5610,7 +5616,7 @@ class MainActivity : Activity() {
     private fun startAdbAttempt(repairOnFailure: Boolean = false, connect: () -> Boolean) {
         if (tvManagerAdbInFlight || activityDestroyed || isFinishing || isDestroyed) return
         val attempt = ++adbAttempt
-        val requestingRoot = root
+        val requestingRoot = java.lang.ref.WeakReference(root)
         val reconnect = tvManagerShellService != null
         tvManagerAdbInFlight = true
         tvManagerShellService = null
@@ -5623,7 +5629,7 @@ class MainActivity : Activity() {
             tvManagerAdbInFlight = false
             adbFeedback = "Время ожидания ADB истекло. Проверь отладку и разрешение на ТВ."
             updateAdbButton()
-            if (reconnect) refreshTvManagerScreen()
+            if (reconnect && root === requestingRoot.get()) refreshTvManagerScreen()
         }
         handler.postDelayed(timeout, 90_000L)
         // Serialize attempts. A timed-out transport must never grant package access.
@@ -5654,7 +5660,7 @@ class MainActivity : Activity() {
                     tvManagerShellService = localAdbShellBridge.binderService
                 }
                 updateAdbButton()
-                val promptForCode = !ready && repairOnFailure && page == "panel" && root === requestingRoot
+                val promptForCode = !ready && repairOnFailure && page == "panel" && root === requestingRoot.get() && hasWindowFocus()
                 if (ready || reconnect) refreshTvManagerScreen()
                 if (promptForCode) {
                     showTvManagerAdbPairingDialog()
