@@ -229,7 +229,7 @@ internal class TvManagerPackageController(
             device, profileEntries[packageName], matchingProfiles.isNotEmpty()) {
             val components = packageManager.getPackageInfo(packageName,
                 PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or
-                    PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
+                    PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
             components to packageManager.getPackagesForUid(app.uid)
         }
     }
@@ -347,7 +347,7 @@ internal class TvManagerPackageController(
                 "Обнаружена связь с другими функциями ТВ или системными службами."
             else "Есть сведения о высоком риске отключения этого приложения.")
         } else if (unavailable && trafficLight != PackageTrafficLightPolicy.Status.RED) {
-            PackageOperationPolicy.Decision(false, "Не удалось проверить системные роли или зависимости на этом ТВ. Доступен только просмотр.")
+            PackageOperationPolicy.Decision(false, "Не удалось проверить подпись, дату установки, системные роли или зависимости на этом ТВ. Доступен только просмотр.")
         } else if (hasSnapshot) {
             PackageOperationPolicy.Decision(
                 allowed = false,
@@ -724,13 +724,14 @@ internal class TvManagerPackageController(
     fun journal(): List<TvManagerOperationStore.JournalEntry> = store.journal()
 
     @Suppress("DEPRECATION")
+    private fun signingFlags() = if (Build.VERSION.SDK_INT >= 28) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else {
+        PackageManager.GET_SIGNATURES
+    }
+
     private fun currentPackageInfo(packageName: String): PackageInfo? = try {
-        val flags = if (Build.VERSION.SDK_INT >= 28) {
-            PackageManager.GET_SIGNING_CERTIFICATES
-        } else {
-            PackageManager.GET_SIGNATURES
-        }
-        packageManager.getPackageInfo(packageName, flags)
+        packageManager.getPackageInfo(packageName, signingFlags())
     } catch (_: Exception) {
         null
     }
@@ -794,7 +795,8 @@ internal class TvManagerPackageController(
         return try {
             val (info, owners) = dependencies()
             if (info.packageName != packageName || info.applicationInfo?.uid != app.uid ||
-                owners == null || packageName !in owners) return null
+                owners == null || packageName !in owners || info.firstInstallTime <= 0L ||
+                packageSigningDigest(info) == null) return null
             val policy = appContext.getSystemService(Context.DEVICE_POLICY_SERVICE)
                 as? android.app.admin.DevicePolicyManager ?: return null
             val accessibility = android.provider.Settings.Secure.getString(

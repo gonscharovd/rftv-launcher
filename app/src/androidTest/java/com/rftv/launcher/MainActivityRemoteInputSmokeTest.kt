@@ -772,7 +772,17 @@ class MainActivityRemoteInputSmokeTest {
                 flags = ApplicationInfo.FLAG_SYSTEM
                 nonLocalizedLabel = "Опросы"
             }
-            val info = PackageInfo().apply { packageName = app.packageName; applicationInfo = app }
+            // Borrow only the test installation's public signer metadata, never its identity.
+            val installed = activity.packageManager.getPackageInfo(activity.packageName,
+                if (android.os.Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                else android.content.pm.PackageManager.GET_SIGNATURES)
+            val info = PackageInfo().apply {
+                packageName = app.packageName
+                applicationInfo = app
+                firstInstallTime = installed.firstInstallTime
+                if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = installed.signingInfo
+                else signatures = installed.signatures
+            }
             val device = ManualPackageEvidence.Device("Sber", "Sber", "Different", "other")
             var owners: Array<String>? = arrayOf(app.packageName)
             val exact = TvManagerProfiles.PackageEntry(app.packageName, "Survey", "optional", "Test",
@@ -791,6 +801,17 @@ class MainActivityRemoteInputSmokeTest {
                     assertEquals(allowed, toggle.isEnabled)
                     assertEquals(allowed, toggle.isFocusable)
                     assertEquals(allowed, toggle.isClickable)
+                    if (allowed && !automatic) {
+                        var requests = 0
+                        toggle.bindPackageRequest(true, true) { requests++ }
+                        launcher.addContentView(toggle, ViewGroup.LayoutParams(-2, -2))
+                        assertTrue(toggle.isShown && toggle.requestFocus())
+                        toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+                        toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+                        assertEquals(1, requests)
+                        assertTrue(toggle.isChecked && !toggle.isEnabled)
+                        (toggle.parent as ViewGroup).removeView(toggle)
+                    }
                 }
             }
             val yellow = PackageTrafficLightPolicy.Status.YELLOW
@@ -803,6 +824,9 @@ class MainActivityRemoteInputSmokeTest {
             connected = false
             checkPreview(yellow, false)
             connected = true
+            info.firstInstallTime = 0
+            checkPreview(yellow, false)
+            info.firstInstallTime = installed.firstInstallTime
             owners = null
             checkPreview(yellow, false)
             owners = arrayOf(app.packageName, "org.example.other")
