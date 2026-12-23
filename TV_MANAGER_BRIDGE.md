@@ -2,7 +2,7 @@
 
 ## Status
 
-The published baseline is v0.9.31/43. Candidate v0.9.32/44 keeps the same local-only transport.
+The published baseline is v0.9.32/44. Candidate v0.9.33/45 corrects the legacy authorization frame while retaining local-only operation.
 
 **Stable implementation: v0.9.30.** The current TV Manager uses the built-in `LocalAdbShellBridge` as its only built-in privileged package-operation provider. The unreachable Shizuku permission/bind path and its dependencies were removed in the 2026-12-22 maintenance branch. The first target-device check remains read-only.
 
@@ -141,3 +141,5 @@ TV Manager's local ADB path is implemented but awaits physical acceptance. Do no
 Manual and Automatic cleanup must explicitly surface snapshot/journal integrity failures. They must not present unavailable previews as RED/protected packages or as an empty candidate set. Package mutation remains blocked until both snapshots and journal pass integrity validation; the operation-journal screen provides the diagnostic message.
 
 On Android 7–10, a transport refusal can move the check to another address assigned to the TV. A timeout during authorization needs the owner to check TV settings. UID and command verification have separate feedback.
+
+Kadb 1.2.1 waits at AdbConnection.kt:134 after sending a public-key string without the trailing NUL. Android 9 adbd rejects that frame before asking Android to display the confirmation dialog. The legacy path reuses Kadb signing and shell framing and sends a terminated public-key string. It grants access only after CNXN and successful UID and test-command read-back. [AOSP Android 9 receiver](https://android.googlesource.com/platform/system/core/+/android-9.0.0_r61/adb/adbd_auth.cpp#127) · [Kadb 1.2.1](https://github.com/flyfishxu/Kadb/blob/1.2.1/kadb/src/commonMain/kotlin/com/flyfishxu/kadb/core/AdbConnection.kt#L125).

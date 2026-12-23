@@ -451,7 +451,8 @@ internal class TvManagerPackageController(
         val preview = previewWithVerifiedStore(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
         if (!preview.decision.allowed) return OperationResult(false, preview.decision.reason)
-        if (mode == PackageOperationPolicy.Mode.MANUAL && !warningConfirmed) {
+        if (mode == PackageOperationPolicy.Mode.MANUAL &&
+            preview.trafficLight == PackageTrafficLightPolicy.Status.YELLOW && !warningConfirmed) {
             return OperationResult(false, "Для ручного отключения требуется отдельное подтверждение предупреждения.")
         }
         val app = try {
@@ -564,7 +565,9 @@ internal class TvManagerPackageController(
         return OperationResult(true, "Пакет отключён; новое состояние подтверждено.", snapshot)
     }
 
-    fun restore(packageName: String): OperationResult {
+    fun restore(packageName: String): OperationResult = restoreInternal(packageName, previewOnly = false)
+
+    private fun restoreInternal(packageName: String, previewOnly: Boolean): OperationResult {
         val integrityStatus = store.integrityStatus()
         if (integrityStatus == TvManagerOperationStore.IntegrityStatus.INVALID) {
             return OperationResult(
@@ -626,6 +629,7 @@ internal class TvManagerPackageController(
             )
         }
         if (observedState == snapshot.originalEnabledSetting) {
+            if (previewOnly) return OperationResult(false, "Пакет уже восстановлен.", snapshot)
             val closed = runCatching {
                 store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)
             }.getOrDefault(false)
@@ -645,6 +649,12 @@ internal class TvManagerPackageController(
         if (liveApp == null || dynamicProtectedPackages == null || tvInputServicePackages == null ||
             isHardProtected(packageName, liveApp, liveInfo) || LocalAdbShellBridge.isHardProtectedPackage(packageName)) {
             return OperationResult(false, "Системная роль пакета защищена или не подтверждена. Состояние не изменено.", snapshot)
+        }
+        val preview = previewWithVerifiedStore(packageName, PackageOperationPolicy.Mode.MANUAL, true)
+        if (preview == null || preview.trafficLight == PackageTrafficLightPolicy.Status.RED ||
+            !preview.dependenciesVerified || preview.isSuspended || !snapshot.applicationEnabled ||
+            snapshot.originalEnabledSetting !in 0..1) {
+            return OperationResult(false, "Безопасное включение пакета не подтверждено.", snapshot)
         }
         val service = serviceProvider()
             ?: return OperationResult(false, "Привилегированный канал недоступен.", snapshot)
@@ -673,6 +683,7 @@ internal class TvManagerPackageController(
             )
         )
         if (!decision.allowed) return OperationResult(false, decision.reason, snapshot)
+        if (previewOnly) return OperationResult(true, decision.reason, snapshot)
         val result = restoreState(service, snapshot)
         val verified = result && verifyState(packageName, snapshot.originalEnabledSetting)
         if (!verified) {
@@ -708,25 +719,49 @@ internal class TvManagerPackageController(
     fun activeSnapshots(): List<TvManagerOperationStore.Snapshot> =
         store.activeSnapshots().sortedByDescending { it.createdAt }
 
-    fun restoreAll(): List<OperationResult> {
-        val integrityStatus = store.integrityStatus()
-        if (integrityStatus == TvManagerOperationStore.IntegrityStatus.INVALID ||
-            (integrityStatus == TvManagerOperationStore.IntegrityStatus.LEGACY_RESTORE_ONLY &&
-                !store.hasLegacyActiveSnapshots())) {
-            return listOf(OperationResult(
-                false,
-                "Snapshot/journal не прошли проверку целостности. Массовое восстановление заблокировано."
-            ))
+    data class EnablePlan(
+        val ready: Map<String, String>,
+        val blockedOwned: Int,
+        val preExisting: Int,
+        val unreadable: Int
+    )
+
+    fun previewEnableAll(): EnablePlan {
+        val owned = if (restoreAvailable()) activeSnapshots().associateBy { it.packageName } else emptyMap()
+        val ready = linkedMapOf<String, String>()
+        var blockedOwned = 0
+        var preExisting = 0
+        var unreadable = 0
+        for (app in packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)) {
+            val packageId = app.packageName
+            val disabled = when (currentState(packageId)) {
+                0 -> !app.enabled
+                1 -> false
+                2, 3, 4 -> true
+                else -> null
+            }
+            if (disabled == null) { unreadable++; continue }
+            if (!disabled) continue
+            val snapshot = owned[packageId]
+            if (snapshot == null) {
+                // A current signature identifies the installed app, but proves no prior enabled state.
+                preExisting++
+            } else if (restoreInternal(packageId, previewOnly = true).success) {
+                ready[packageId] = snapshot.operationId
+            } else {
+                blockedOwned++
+            }
         }
-        val snapshots = try {
-            activeSnapshots()
-        } catch (error: Exception) {
-            return listOf(OperationResult(
-                false,
-                "Не удалось проверить сохранённые snapshot. Восстановление заблокировано: ${error.message ?: "ошибка чтения"}"
-            ))
+        return EnablePlan(ready, blockedOwned, preExisting, unreadable)
+    }
+
+    fun enableConfirmed(plan: EnablePlan): List<OperationResult>? {
+        if (plan.ready.isEmpty() || previewEnableAll() != plan) return null
+        return plan.ready.map { (packageId, operationId) ->
+            val unchanged = runCatching { store.activeSnapshot(packageId)?.operationId == operationId }.getOrDefault(false)
+            if (unchanged) restore(packageId)
+            else OperationResult(false, "Запись о состоянии пакета изменилась.")
         }
-        return snapshots.map { snapshot -> restore(snapshot.packageName) }
     }
 
     fun journal(): List<TvManagerOperationStore.JournalEntry> = store.journal()

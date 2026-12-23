@@ -2,7 +2,7 @@
 
 ## Priority and current implementation status
 
-**Stable v0.9.31/43. Candidate v0.9.32/44.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM local endpoint check. Without access all operations remain locked. Only automatic cleanup always requires the exact verified firmware profile. Initial target-device acceptance is read-only.
+**Stable v0.9.32/44. Candidate v0.9.33/45.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM local endpoint check. Without access all operations remain locked. Only automatic cleanup always requires the exact verified firmware profile. Initial target-device acceptance is read-only.
 
 - Device and package inventory through Android PackageManager.
 - Package details: requested permissions, granted/denied state, declared services/receivers/activities, category, risk, confidence and analysis limitations.
@@ -14,16 +14,16 @@
 - No package was disabled during development. Physical device testing has not yet been performed; the first target-device validation must remain read-only.
 
 - «Получить доступ» в настройках менеджера запускает локальную проверку. Отладку и сопряжение разрешает владелец штатными средствами Android. Возврат из настроек запускает повторную проверку. Без подтверждённого shell/root UID и тестовой команды доступен только просмотр. Root не требуется.
-- Ручной список показывает все доступные PackageManager пакеты, включая RFTV, в порядке зелёные → жёлтые → недоступные. Есть цветовые фильтры, поиск остаётся в «Данных о ТВ». Справа от названия видны состояние и отдельная кнопка i. Пульт пропускает заблокированный переключатель.
+- Ручной список показывает все доступные PackageManager пакеты, включая RFTV, в порядке зелёные → жёлтые → красные. Есть цветовые фильтры. Справа от названия видны состояние и отдельная кнопка i. Пульт пропускает заблокированный переключатель.
 - Предустановка и обновление системного приложения сами по себе не определяют цвет. Критические UID, общие UID, постоянные службы, защищённые роли и выявленные конфликты блокируют отключение. Если проверка недоступна, переключатель неактивен. Для жёлтого предложения нужен подтверждённый опыт других ТВ, для зелёного — точный проверенный профиль. Оба режима проверяют локальные зависимости.
-- Без подтверждений пакет остаётся в группе «Недоступные» с нейтральной меткой «Недостаточно данных». Известные защищённые компоненты отмечены красным и подписью «Защита системы». Восстановление пакета по снимку RFTV зависит от идентичности, текущего состояния и защиты, независимо от группы.
+- Без подтверждений пакет остаётся в красной группе с отдельной меткой «Недостаточно данных». Известные защищённые компоненты отмечены подписью «Защита системы». Восстановление пакета по снимку RFTV зависит от идентичности, текущего состояния и защиты, независимо от группы.
 
 ## Ручная очистка без точного профиля
 
 **Решение владельца от 23.12.2026, 13:09 (UTC+05).** Полная блокировка ручного режима без точного профиля из #152 отменена (superseded). Автоочистка по-прежнему требует точного профиля модели и сборки, явной необязательности пакета, высокой уверенности и проверенных зависимостей. Без точного профиля разрешено предложить жёлтый пакет только вручную, если подтверждён опыт отключения на сопоставимых устройствах. Нужны понятное назначение, проверка местных ограничений, доступ, исправный журнал и отдельное подтверждение с предупреждением. Неизвестные и красные остаются видимыми и заблокированными.
 
 1. Индекс сопоставляет полные package ID из PackageManager со всеми записями CleanYourTV. Дополнительные варианты списков видны в справке. Для предложения учитывается только основной debloat.txt, запись владельца с конкретными моделью и сборкой, отметкой reboot-checked и без признаков неудачи. Наличие в списке само по себе ничего не разрешает.
-2. Консервативный критерий реализации — тот же производитель или бренд и совпадающая модель либо код устройства. Для других моделей этой марки требуются две разные конфигурации. Нужен проверенный текст назначения из записи низкого риска или проверенное описание роли. Автоматические подсказки импортёра по части имени не считаются доказательством.
+2. Одна запись подходит для совпадающего производителя и модели либо кода устройства. Иначе нужны две разные конфигурации, в том числе от разных производителей. Для Sber PB766 проверены опросы, отчёты о сбоях и очистка памяти отдельно от приложений, которые прошивка включила повторно. Нужен проверенный текст назначения из записи низкого риска или проверенное описание роли. Автоматические подсказки импортёра по части имени не считаются доказательством.
 3. Для сверки использованы [описание списков](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/README.md), [at30a6](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sber-salute-tv-at30a6/debloat.txt), [t5d](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sber-salute-tv-t5d/debloat.txt), [TCL](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/tcl-43s434/debloat.txt) и [Sony](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sony-kd-43x8000g/debloat.txt). Примеры назначения — опросы, отчёты о сбоях и отзывы. Удаление подтверждений из каталога снимает предложение.
 4. Запреты платформы, критические роли и противопоказания приоритетны. Проверяются общий UID, администраторы устройства, специальные службы, провайдеры и объявленные разрешения. Ошибка проверки блокирует действие. Android не позволяет доказать отсутствие всех скрытых зависимостей. Поэтому кнопка i и подтверждение показывают примеры других прошивок и предупреждают о неопределённости.
 5. Автоматическая очистка не использует эти наблюдения. При наличии точного профиля ручной выбор не обходит его ограничения. Перед изменением проверки повторяются. Переключатель показывает последнее прочитанное состояние до подтверждения результата.
@@ -32,10 +32,10 @@
 
 Four destinations in the agreed order (#140):
 
-1. **Данные о ТВ** — model, firmware, CPU, memory, display and installed-package inventory. The read-only inventory retains its own search.
-2. **Настройки менеджера** — Local ADB connection and actual permissions, exact-profile status, operation-store integrity, restore-all, disabled-package inventory and operation journal.
+1. **Данные о ТВ** — model, firmware, CPU and ABI, memory, storage, display and read-only counts of installed and disabled packages.
+2. **Настройки менеджера** — two actions. Get cleanup access and enable all eligible disabled packages. The confirmation shows excluded counts. The journal is available from the preview.
 3. **Автоматическая очистка** — read-only preview; only exact-profile, high-confidence, dependency-verified GREEN candidates can be offered.
-4. **Ручная очистка** — the full installed-package list, sorted GREEN → YELLOW → unavailable, with filters but no name-search field. Package-specific details remain available.
+4. **Ручная очистка** — the full installed-package list, sorted GREEN → YELLOW → RED, with filters but no name-search field. Package-specific details remain available.
 
 The device page shows firmware, CPU, memory and display. «Подробности устройства» shows build identity and ABI locally.
 

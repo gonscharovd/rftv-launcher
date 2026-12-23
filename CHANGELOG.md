@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.33] — candidate, versionCode 45
+
+- Fix the Android 9 legacy ADB public-key terminator and distinguish pending consent from shell checks.
+- Evaluate corroborated donor records across manufacturers and keep local safety checks.
+- Show package counts on TV data. Manager settings exposes access and a safe batch restore preview.
+
 ## [0.9.32] — candidate, versionCode 44
 
 - Tighter TV Manager layouts, separate access feedback and a compact package info button. Focus stays on the actionable control.

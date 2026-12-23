@@ -49,6 +49,7 @@ public final class LocalAdbShellBridge {
     private final Context context;
     private final Object lock = new Object();
     private volatile Object client;
+    private Socket pendingLegacySocket;
     private volatile String status = "Локальный ADB ещё не проверялся";
     private volatile boolean connected;
     private volatile int connectedUid = -1;
@@ -91,26 +92,28 @@ public final class LocalAdbShellBridge {
         try {
             // A vendor may bind adbd only to the TV's own LAN interface, not loopback.
             // Never scan the LAN or accept a remote device; only addresses assigned to this TV.
-            configurePersistentIdentity();
             Exception lastTransportFailure = null;
             List<InetAddress> endpoints = legacyLocalAddresses();
             for (InetAddress address : endpoints) {
                 if (Thread.currentThread().isInterrupted()) return false;
                 if (!address.isLoopbackAddress() && !isLocalAddress(address)) continue;
-                try (Socket probe = new Socket()) {
-                    probe.connect(new InetSocketAddress(address, 5555), 500);
+                Socket socket = new Socket();
+                try {
+                    socket.connect(new InetSocketAddress(address, 5555), 500);
                 } catch (Exception failure) {
+                    socket.close();
                     if (!canRetryEndpoint(failure) && !(failure instanceof SocketTimeoutException)) throw failure;
                     lastTransportFailure = failure;
                     continue;
                 }
                 try {
-                    connectTo(address.getHostAddress(), 5555, 500, 10000);
+                    connectLegacySocket(socket, 4000, 25000);
                     status = "Доступ получен";
+                    // The installed transport now owns the connected socket.
                     return true;
-                } catch (java.lang.reflect.InvocationTargetException failure) {
-                    if (!canRetryEndpoint(failure)) throw failure;
-                    lastTransportFailure = failure;
+                } catch (Throwable failure) {
+                    socket.close();
+                    throw failure;
                 }
             }
             status = "Отладка по сети недоступна. Открой настройки ТВ.";
@@ -123,6 +126,34 @@ public final class LocalAdbShellBridge {
             status = "ADB: " + legacyFailureReason(error) + ".";
             android.util.Log.w("RFTVManager", "Legacy local ADB connection failed: " + legacyFailureReason(error));
             return false;
+        }
+    }
+
+    // The same verified path is exercised by a loopback daemon fixture on Android.
+    void connectLegacySocket(Socket socket, int responseMs, int consentMs) throws Exception {
+        InetAddress address = socket.getInetAddress();
+        if (address == null || (!address.isLoopbackAddress() && !isLocalAddress(address))) {
+            socket.close();
+            throw new SecurityException("ADB endpoint must belong to this device");
+        }
+        synchronized (lock) {
+            if (Thread.currentThread().isInterrupted()) {
+                socket.close();
+                throw new InterruptedException();
+            }
+            pendingLegacySocket = socket;
+        }
+        try {
+            configurePersistentIdentity();
+            LegacyAdbTransport candidate = LegacyAdbTransport.authorize(socket, responseMs, consentMs);
+            verifyAndInstall(candidate, socket.getPort());
+        } catch (Throwable error) {
+            socket.close();
+            throw error;
+        } finally {
+            synchronized (lock) {
+                if (pendingLegacySocket == socket) pendingLegacySocket = null;
+            }
         }
     }
 
@@ -265,28 +296,31 @@ public final class LocalAdbShellBridge {
             // Kadb connects lazily. This read starts the handshake before sending shell commands.
             adbClass.getMethod("supportsFeature", String.class).invoke(candidate, "shell_v2");
             authorized = true;
-            stage = "Проверка пользователя ADB";
-            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            Object uidResponse = adbClass.getMethod("shell", String.class)
-                    .invoke(candidate, "id -u");
-            String uidOutput = (String) uidResponse.getClass().getMethod("getAllOutput").invoke(uidResponse);
-            int uidExitCode = (Integer) uidResponse.getClass().getMethod("getExitCode").invoke(uidResponse);
-            int shellUid = uidExitCode == 0 ? parseShellUid(uidOutput) : -1;
-            if (shellUid != 0 && shellUid != 2000) {
-                throw new ConnectionFailure("ADB подключён, но UID shell/root не подтверждён");
-            }
+            verifyAndInstall(candidate, port);
+        } catch (Throwable error) {
+            closeTransport(candidate);
+            if (!authorized && canRetryEndpoint(error) && error instanceof java.lang.reflect.InvocationTargetException)
+                throw (java.lang.reflect.InvocationTargetException) error;
+            throw stageFailure(stage, error);
+        }
+    }
 
-            stage = "Проверка команд ADB";
+    private void verifyAndInstall(Object candidate, int port) throws Exception {
+        String stage = "Проверка пользователя ADB";
+        try {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            Object response = adbClass.getMethod("shell", String.class)
-                    .invoke(candidate, "echo RFTV_ADB_READY");
-            String output = (String) response.getClass().getMethod("getAllOutput").invoke(response);
-            int exitCode = (Integer) response.getClass().getMethod("getExitCode").invoke(response);
-            if (exitCode != 0 || output == null || !output.trim().equals("RFTV_ADB_READY")) {
-                throw new ConnectionFailure("ADB не подтвердил выполнение тестовой команды");
-            }
+            LegacyAdbTransport.Result uid = shellOn(candidate, "id -u");
+            int shellUid = uid.getExitCode() == 0 ? parseShellUid(uid.getOutput()) : -1;
+            if (shellUid != 0 && shellUid != 2000)
+                throw new ConnectionFailure("ТВ не подтвердил пользователя ADB");
+            stage = "Проверка команд ADB";
+            LegacyAdbTransport.Result response = shellOn(candidate, "echo RFTV_ADB_READY");
+            if (response.getExitCode() != 0 || !"RFTV_ADB_READY".equals(response.getOutput() == null ? null : response.getOutput().trim()))
+                throw new ConnectionFailure("ТВ не подтвердил тестовую команду ADB");
             synchronized (lock) {
-                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+                if (Thread.currentThread().isInterrupted() ||
+                        (candidate instanceof LegacyAdbTransport &&
+                            (pendingLegacySocket == null || pendingLegacySocket.isClosed()))) throw new InterruptedException();
                 closeClientLocked();
                 client = candidate;
                 connected = true;
@@ -294,11 +328,26 @@ public final class LocalAdbShellBridge {
                 connectedPort = port;
             }
         } catch (Throwable error) {
-            try { adbClass.getMethod("close").invoke(candidate); } catch (Throwable ignored) { }
-            if (!authorized && canRetryEndpoint(error) && error instanceof java.lang.reflect.InvocationTargetException)
-                throw (java.lang.reflect.InvocationTargetException) error;
+            closeTransport(candidate);
             throw stageFailure(stage, error);
         }
+    }
+
+    private static LegacyAdbTransport.Result shellOn(Object transport, String command)
+            throws Exception {
+        if (transport instanceof LegacyAdbTransport) return ((LegacyAdbTransport) transport).shell(command);
+        Object result = transport.getClass().getMethod("shell", String.class).invoke(transport, command);
+        return new LegacyAdbTransport.Result(
+                (int) result.getClass().getMethod("getExitCode").invoke(result),
+                (String) result.getClass().getMethod("getAllOutput").invoke(result));
+    }
+
+    private static void closeTransport(Object transport) {
+        if (transport == null) return;
+        try {
+            if (transport instanceof AutoCloseable) ((AutoCloseable) transport).close();
+            else transport.getClass().getMethod("close").invoke(transport);
+        } catch (Exception ignored) { }
     }
 
     private void runPair(String host, int port, String code) throws Exception {
@@ -458,13 +507,13 @@ public final class LocalAdbShellBridge {
             return "ERROR: пакет запрещён политикой защиты TV Manager";
         }
         try {
-            Object response = runShell("cmd package " + command + " --user 0 " + packageName);
-            int exit = (Integer) response.getClass().getMethod("getExitCode").invoke(response);
-            String output = (String) response.getClass().getMethod("getAllOutput").invoke(response);
+            LegacyAdbTransport.Result response = runShell("cmd package " + command + " --user 0 " + packageName);
+            int exit = response.getExitCode();
+            String output = response.getOutput();
             if (exit != 0) {
                 response = runShell("pm " + command + " --user 0 " + packageName);
-                exit = (Integer) response.getClass().getMethod("getExitCode").invoke(response);
-                output = (String) response.getClass().getMethod("getAllOutput").invoke(response);
+                exit = response.getExitCode();
+                output = response.getOutput();
             }
             return exit == 0 ? "OK: " + (output == null ? "" : output.trim()) :
                     "ERROR (exit " + exit + "): " + (output == null ? "" : output.trim());
@@ -473,10 +522,10 @@ public final class LocalAdbShellBridge {
         }
     }
 
-    private Object runShell(String command) throws Exception {
+    private LegacyAdbTransport.Result runShell(String command) throws Exception {
         Object current = client;
         if (current == null) throw new IllegalStateException("ADB connection is closed");
-        return current.getClass().getMethod("shell", String.class).invoke(current, command);
+        return shellOn(current, command);
     }
 
     public static boolean isValidPairingCode(String pairingCode) {
@@ -530,6 +579,10 @@ public final class LocalAdbShellBridge {
 
     private void disconnectClient() {
         synchronized (lock) {
+            if (pendingLegacySocket != null) {
+                try { pendingLegacySocket.close(); } catch (java.io.IOException ignored) { }
+                pendingLegacySocket = null;
+            }
             closeClientLocked();
             connected = false;
             connectedUid = -1;
@@ -540,9 +593,7 @@ public final class LocalAdbShellBridge {
     private void closeClientLocked() {
         Object old = client;
         client = null;
-        if (old != null) {
-            try { old.getClass().getMethod("close").invoke(old); } catch (Throwable ignored) { }
-        }
+        closeTransport(old);
     }
 
     private static final class Endpoint {
