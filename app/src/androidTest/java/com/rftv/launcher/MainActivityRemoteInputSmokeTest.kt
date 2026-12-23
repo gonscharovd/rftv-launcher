@@ -384,16 +384,16 @@ class MainActivityRemoteInputSmokeTest {
             waitForText("Данные по ТВ")
             assertNull(findViewOnMain(decor) { it is android.widget.EditText ||
                 (it is android.widget.TextView && it.text == "Установленные пакеты") })
-            val installed = waitUntil("Installed package count") {
+            val installedCount = waitUntil("Installed package count") {
                 findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Установленных пакетов:") }
             } as android.widget.TextView
             val disabledCount = waitUntil("Disabled package count") {
                 findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Отключённых пакетов:") }
             } as android.widget.TextView
             val checkedApps = activity.packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
-            assertEquals("Установленных пакетов: ${checkedApps.size}", installed.text)
+            assertEquals("Установленных пакетов: ${checkedApps.size}", installedCount.text)
             assertEquals("Отключённых пакетов: ${checkedApps.count { !it.enabled }}", disabledCount.text)
-            recordBounds("Счётчики ТВ", listOf(installed, disabledCount))
+            recordBounds("Счётчики ТВ", listOf(installedCount, disabledCount))
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from device info must restore its entry tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
