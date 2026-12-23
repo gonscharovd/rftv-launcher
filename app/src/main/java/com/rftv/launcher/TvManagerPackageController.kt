@@ -220,6 +220,9 @@ internal class TvManagerPackageController(
         profileEntry: TvManagerProfiles.PackageEntry?,
         hasExactProfile: Boolean,
         roles: ProtectionSnapshot = protectionSnapshot(),
+        permissionInventory: () -> List<PackageInfo> = {
+            packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
+        },
         dependencies: () -> Pair<PackageInfo, Array<String>?>
     ): Preview? {
         val packageName = app.packageName
@@ -239,7 +242,7 @@ internal class TvManagerPackageController(
         val observed = !hasExactProfile && evidence.eligible && !protectedByPlatform
         val needsCheck = observed || profileEntry?.verifiedOptional == true
         val dependencyCheck = if (needsCheck && !protectedByPlatform)
-            checkDependencies(packageName, app, dependencies) else DependencyCheck.UNKNOWN
+            checkDependencies(packageName, app, permissionInventory, dependencies) else DependencyCheck.UNKNOWN
         val unavailable = !rolesKnown || (needsCheck && dependencyCheck == DependencyCheck.UNKNOWN)
         val confidence = when {
             profileEntry?.confidenceHigh == true -> PackageOperationPolicy.Confidence.HIGH
@@ -319,10 +322,9 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return null
         }
-        val decision = if (dependencyCheck == DependencyCheck.LINKED || evidence.conflict) {
-            PackageOperationPolicy.Decision(false, if (dependencyCheck == DependencyCheck.LINKED)
-                "Обнаружена связь с другими функциями ТВ или системными службами."
-            else "Есть сведения о высоком риске отключения этого приложения.")
+        val decision = if (dependencyCheck.blockedReason != null || evidence.conflict) {
+            PackageOperationPolicy.Decision(false, dependencyCheck.blockedReason
+                ?: "Есть сведения о высоком риске отключения этого приложения.")
         } else if (unavailable && !protected) {
             PackageOperationPolicy.Decision(false, "Не удалось проверить подпись, дату установки, системные роли или зависимости на этом ТВ. Доступен только просмотр.")
         } else if (hasSnapshot) {
@@ -363,7 +365,7 @@ internal class TvManagerPackageController(
                     "Подтверждённых конфигураций CleanYourTV: ${evidence.observations.size}. " + when {
                         !rolesKnown -> "Системные роли ТВ проверены не полностью. Изменение заблокировано."
                         dependencyCheck == DependencyCheck.UNKNOWN -> "Подпись, UID или зависимости не проверены. Изменение заблокировано."
-                        dependencyCheck == DependencyCheck.LINKED -> "Найдены связанные компоненты. Изменение заблокировано."
+                        dependencyCheck.blockedReason != null -> dependencyCheck.blockedReason
                         !accessVerified -> "Требуется проверенный доступ ADB."
                         else -> "Локальные проверки пройдены."
                     }
@@ -915,11 +917,18 @@ internal class TvManagerPackageController(
 
     // Only inspect detailed components for potential manual or exact candidates. Repeat
     // on the worker before writing a snapshot. Missing or ambiguous data fails closed.
-    private enum class DependencyCheck { CLEAR, LINKED, PROTECTED, UNKNOWN }
+    private class DependencyCheck(val blockedReason: String? = null) {
+        companion object {
+            val CLEAR = DependencyCheck()
+            val PROTECTED = DependencyCheck()
+            val UNKNOWN = DependencyCheck()
+        }
+    }
 
     private fun checkDependencies(
         packageName: String,
         app: ApplicationInfo,
+        permissionInventory: () -> List<PackageInfo>,
         dependencies: () -> Pair<PackageInfo, Array<String>?>
     ): DependencyCheck {
         return try {
@@ -939,10 +948,9 @@ internal class TvManagerPackageController(
                     DependencyCheck.PROTECTED
                 owners?.singleOrNull() != packageName || info.firstInstallTime <= 0L ||
                     packageSigningDigest(info) == null -> DependencyCheck.UNKNOWN
-                !info.permissions.isNullOrEmpty() || info.providers.orEmpty().any { it.exported } ||
-                    info.services.orEmpty().any { it.exported || it.permission?.startsWith("android.permission.BIND_") == true } ->
-                    DependencyCheck.LINKED
-                else -> DependencyCheck.CLEAR
+                else -> LocalPackageComponents.blockedReason(info, permissionInventory) { permission ->
+                    packageManager.getPermissionInfo(permission, 0).packageName == "android"
+                }?.let(::DependencyCheck) ?: DependencyCheck.CLEAR
             }
         } catch (_: Exception) {
             DependencyCheck.UNKNOWN

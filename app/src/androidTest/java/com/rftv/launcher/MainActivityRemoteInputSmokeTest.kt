@@ -982,6 +982,126 @@ class MainActivityRemoteInputSmokeTest {
         }
     }
 
+    @Test
+    fun disabledSberManifestFixturesDistinguishStandardComponentsFromExternalDependencies() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val service = object : ITvManagerShellService.Stub() {
+                override fun getUid() = 2000
+                override fun destroy() = Unit
+                override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String =
+                    error("Read-only manifest fixture")
+            }
+            var access = true
+            val controller = TvManagerPackageController(activity, { if (access) service else null },
+                { if (access) 2000 else -1 }, { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "SaluteTV", "m7332_eu")
+            val roles = TvManagerPackageController.ProtectionSnapshot(emptySet(), true, emptySet())
+            val signer = activity.packageManager.getPackageInfo(activity.packageName,
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+            val disabledUser = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
+            fun manifest(id: String, uid: Int, version: String, flags: Int = 0) = PackageInfo().apply {
+                packageName = "ru.sberdevices.$id"
+                versionName = version
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = "ru.sberdevices.$id"
+                    this.uid = uid
+                    this.flags = flags
+                    enabled = false
+                }
+                firstInstallTime = signer.firstInstallTime
+                signingInfo = signer.signingInfo
+            }
+            fun marker(info: PackageInfo) {
+                val name = "${info.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+                info.permissions = arrayOf(android.content.pm.PermissionInfo().apply {
+                    this.name = name
+                    packageName = info.packageName
+                    protectionLevel = android.content.pm.PermissionInfo.PROTECTION_SIGNATURE
+                })
+                info.requestedPermissions = arrayOf(name)
+            }
+            fun provider(info: PackageInfo, exported: Boolean) = android.content.pm.ProviderInfo().apply {
+                packageName = info.packageName
+                this.exported = exported
+            }
+            fun component(info: PackageInfo, name: String, permission: String?) =
+                android.content.pm.ServiceInfo().apply {
+                    packageName = info.packageName
+                    this.name = name
+                    this.permission = permission
+                    exported = true
+                }
+            fun preview(info: PackageInfo, external: PackageInfo? = null, enabled: Boolean = false,
+                        mode: PackageOperationPolicy.Mode = PackageOperationPolicy.Mode.MANUAL): TvManagerPackageController.Preview {
+                val app = requireNotNull(info.applicationInfo)
+                app.enabled = enabled
+                return requireNotNull(controller.previewFromMetadata(
+                    app, info, if (enabled) 1 else disabledUser, mode, false, device, null, false, roles,
+                    permissionInventory = { listOfNotNull(info, external) }
+                ) { info to arrayOf(info.packageName) })
+            }
+            val beta = manifest("openbeta", 10047, "1.2.2")
+            val promo = manifest("smarthome.promo", 10035, "1.6.0",
+                ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)
+            val jobClass = "androidx.work.impl.background.systemjob.SystemJobService"
+            val jobPermission = "android.permission.BIND_JOB_SERVICE"
+            marker(beta)
+            marker(promo)
+            beta.providers = Array(2) { provider(beta, false) }
+            promo.providers = Array(3) { provider(promo, false) }
+            beta.services = arrayOf(component(beta, jobClass, jobPermission))
+            for (info in listOf(beta, promo)) {
+                access = false
+                val offline = preview(info)
+                assertEquals(PackageTrafficLightPolicy.Status.YELLOW, offline.trafficLight)
+                assertTrue(offline.dependenciesVerified && !offline.canEnablePreExisting)
+                access = true
+                val now = preview(info)
+                assertTrue(info.packageName, now.canEnablePreExisting)
+                instrumentation.runOnMainSync {
+                    assertTrue(launcher.manualSwitch(info.applicationInfo!!, info.packageName, now, true, true, false).isEnabled)
+                }
+                assertTrue(preview(info, enabled = true).decision.allowed)
+                assertTrue(!preview(info, enabled = true, mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
+            }
+            val survey = manifest("survey", 10044, "1.5.2")
+            val readCsat = "${survey.packageName}.READ_CSAT"
+            survey.permissions = arrayOf(readCsat, "${survey.packageName}.READ_CSI").map { name ->
+                android.content.pm.PermissionInfo().apply {
+                    packageName = survey.packageName
+                    this.name = name
+                    protectionLevel = android.content.pm.PermissionInfo.PROTECTION_NORMAL
+                }
+            }.toTypedArray()
+            survey.services = arrayOf(component(survey, "WidgetsUpdateService", null))
+            survey.providers = Array(2) { provider(survey, true) }
+            val live = manifest("starlivetv", 10055, "fixture").apply {
+                requestedPermissions = arrayOf(readCsat)
+                requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
+            }
+            val linked = preview(survey, external = live)
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW, linked.trafficLight)
+            assertTrue(!linked.dependenciesVerified && !linked.canEnablePreExisting)
+            assertTrue(linked.decision.reason.contains(live.packageName))
+            assertTrue(!preview(beta, external = live.apply { requestedPermissions = beta.requestedPermissions }).canEnablePreExisting)
+            beta.services = arrayOf(component(beta, "com.example.OtherJobService", jobPermission))
+            assertTrue(!preview(beta).canEnablePreExisting)
+            beta.services = arrayOf(component(beta, jobClass, "com.example.CUSTOM_BIND"))
+            assertTrue(!preview(beta).canEnablePreExisting)
+            promo.providers = arrayOf(provider(promo, true))
+            assertTrue(!preview(promo).canEnablePreExisting)
+            promo.providers = emptyArray()
+            promo.permissions.orEmpty().single().name = "com.example.CUSTOM"
+            assertTrue(!preview(promo).canEnablePreExisting)
+            marker(promo)
+            promo.applicationInfo!!.uid = 1000
+            promo.sharedUserId = "android.uid.system"
+            assertEquals(PackageTrafficLightPolicy.Status.RED, preview(promo).trafficLight)
+            assertTrue(!preview(promo).canEnablePreExisting)
+        }
+    }
+
     private fun recordBounds(label: String, views: List<View>) {
         instrumentation.runOnMainSync { recordBoundsOnMain(label, views) }
     }

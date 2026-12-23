@@ -5231,24 +5231,27 @@ class MainActivity : Activity() {
             packagePreview.canEnablePreExisting -> "Можно включить" to
                 "Исходное отключённое состояние будет сохранено для отката."
             packagePreview.decision.allowed -> "Можно отключить" to packagePreview.decision.reason
+            packagePreview.dependenciesVerified && tvManagerShellService == null ->
+                "Нужен доступ ADB" to "Подключи ADB в настройках менеджера ТВ."
             else -> "Изменение заблокировано" to packagePreview.decision.reason
         }
 
         runOnUiThread {
             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
             showPanel("Пакет · $appLabel") { body ->
-            body.addView(infoCard(
-                "АНАЛИЗ RFTV · $analysisSeverity",
-                packagePreview?.evidence?.purpose ?: analysis.purpose,
-                "Категория: ${analysis.category}\nУверенность: $analysisConfidence\n\nФакты:\n• " +
-                    analysis.evidence.joinToString("\n• ") + "\n\nОграничение: ${analysis.limitation}"
-            ))
+            body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", packagePreview?.evidence?.purpose ?: analysis.purpose, ""))
             val status = inventoryStatus(app, packagePreview)
             val statusLabel = if (status == PackageTrafficLightPolicy.Status.RED &&
                 !protectedInventoryEntry(app) && packagePreview?.isProtected != true) "НЕДОСТУПЕН"
                 else PackageTrafficLightPolicy.label(status)
             body.addView(infoCard("СВЕТОФОР · $statusLabel",
-                operationStatus.first, listOfNotNull(packagePreview?.colorReason, operationStatus.second).joinToString("\n")))
+                operationStatus.first, operationStatus.second))
+            body.addView(infoCard(
+                "АНАЛИЗ RFTV · $analysisSeverity",
+                packagePreview?.colorReason ?: analysis.purpose,
+                "Категория: ${analysis.category}\nУверенность: $analysisConfidence\n\nФакты:\n• " +
+                    analysis.evidence.joinToString("\n• ") + "\n\nОграничение: ${analysis.limitation}"
+            ))
             if (packagePreview != null && packagePreview.referenceModels.isNotEmpty()) {
                 val description = packagePreview.profileNote?.takeUnless { it.isBlank() || it.startsWith("Назначение указано") }
                 body.addView(infoCard("СПРАВОЧНИК CLEANYOURTV",
