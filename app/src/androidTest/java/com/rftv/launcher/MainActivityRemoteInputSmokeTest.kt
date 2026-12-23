@@ -1092,7 +1092,7 @@ class MainActivityRemoteInputSmokeTest {
             promo.providers = arrayOf(provider(promo, true))
             assertTrue(!preview(promo).canEnablePreExisting)
             promo.providers = emptyArray()
-            promo.permissions.single().name = "com.example.CUSTOM"
+            promo.permissions.orEmpty().single().name = "com.example.CUSTOM"
             assertTrue(!preview(promo).canEnablePreExisting)
             marker(promo)
             promo.applicationInfo!!.uid = 1000
