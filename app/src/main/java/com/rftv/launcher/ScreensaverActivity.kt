@@ -3,15 +3,12 @@ package com.rftv.launcher
 import android.content.Intent
 import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
-import java.io.File
 import java.lang.ref.WeakReference
-import java.util.Calendar
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
@@ -137,43 +134,14 @@ class ScreensaverActivity : Activity() {
     }
 
     private fun loadCurrentWallpaper() {
-        val prefs = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
-        val themeMode = prefs.getInt("theme_mode", 2)
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val dark = when (themeMode) {
-            1 -> true
-            0 -> false
-            else -> hour >= 19 || hour < 7
-        }
-        val index = prefs.getInt(if (dark) "wallpaper_dark" else "wallpaper_light", 0).coerceAtLeast(0)
-        val directory = File(filesDir, "wallpapers")
-        val full = File(directory, WallpaperImageUrls.cacheFileName(dark, index, false))
-        val preview = File(directory, WallpaperImageUrls.cacheFileName(dark, index, true))
-        val selected = when {
-            full.isFile && full.length() > 10_000L -> full
-            preview.isFile && preview.length() > 5_000L -> preview
-            else -> null
-        } ?: return
-
         val generation = wallpaperRequestGeneration.next()
         wallpaperFuture = io.submit {
-            val source = try {
-                BitmapFactory.decodeFile(selected.absolutePath, BitmapFactory.Options().apply {
-                    inPreferredConfig = Bitmap.Config.RGB_565
-                    inSampleSize = 2
-                })
-            } catch (_: Exception) { null }
-            val blurred = source?.let {
-                try {
-                    GlassBackdrop.createBlurredSnapshot(it, 480, 270, radius = 10, passes = 3)
-                } catch (_: Exception) { null }
-            }
-            source?.recycle()
+            val blurred = ScreensaverWallpaperLoader.loadCurrent(applicationContext) ?: return@submit
             if (Thread.currentThread().isInterrupted || !wallpaperRequestGeneration.isCurrent(generation)) {
-                blurred?.takeIf { !it.isRecycled }?.recycle()
+                if (!blurred.isRecycled) blurred.recycle()
                 return@submit
             }
-            val resources = listOfNotNull(blurred)
+            val resources = listOf(blurred)
             synchronized(pendingWallpaperLock) {
                 if (!alive || isFinishing || !wallpaperRequestGeneration.isCurrent(generation)) {
                     resources.forEach { if (!it.isRecycled) it.recycle() }
@@ -191,7 +159,7 @@ class ScreensaverActivity : Activity() {
                         pendingWallpaperBitmaps.takeAll(resources)
                     }
                     if (!ownsBitmap) return@post
-                    if (alive && !isFinishing && wallpaperRequestGeneration.isCurrent(generation) && blurred != null) dashboardView.wallpaper.setImageBitmap(blurred)
+                    if (alive && !isFinishing && wallpaperRequestGeneration.isCurrent(generation)) dashboardView.wallpaper.setImageBitmap(blurred)
                     else resources.forEach { if (!it.isRecycled) it.recycle() }
                 }
                 if (!posted && resources.isNotEmpty() &&

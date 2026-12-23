@@ -3,13 +3,10 @@ package com.rftv.launcher
 import android.content.Intent
 import android.service.dreams.DreamService
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
-import android.widget.ImageView
-import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
@@ -198,24 +195,7 @@ class RftvDreamService : DreamService() {
         wallpaperFuture?.cancel(true)
         val generation = wallpaperRequestGeneration.next()
         wallpaperFuture = wallpaperExecutor.submit {
-            val file = activeHomeWallpaperFile() ?: return@submit
-            val source = try {
-                BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
-                    inPreferredConfig = Bitmap.Config.RGB_565
-                    inSampleSize = 2
-                })
-            } catch (error: Exception) {
-                android.util.Log.w("RFTVDream", "Wallpaper decode failed", error)
-                null
-            } ?: return@submit
-            val blurred = try {
-                GlassBackdrop.createBlurredSnapshot(source, 480, 270, radius = 10, passes = 3)
-            } catch (error: Exception) {
-                android.util.Log.w("RFTVDream", "Wallpaper blur failed", error)
-                null
-            } finally {
-                source.recycle()
-            } ?: return@submit
+            val blurred = ScreensaverWallpaperLoader.loadCurrent(applicationContext) ?: return@submit
             if (Thread.currentThread().isInterrupted || !wallpaperRequestGeneration.isCurrent(generation)) {
                 if (!blurred.isRecycled) blurred.recycle()
                 return@submit
@@ -263,27 +243,4 @@ class RftvDreamService : DreamService() {
             }
         }
     }
-
-    private fun activeHomeWallpaperFile(): File? {
-        val prefs = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
-        val mode = prefs.getInt("theme_mode", 2)
-        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        val dark = when (mode) {
-            1 -> true
-            0 -> false
-            else -> hour >= 19 || hour < 7
-        }
-        val index = prefs.getInt(if (dark) "wallpaper_dark" else "wallpaper_light", 0).coerceAtLeast(0)
-        val directory = File(filesDir, "wallpapers")
-        val full = File(directory, WallpaperImageUrls.cacheFileName(dark, index, false))
-        val preview = File(directory, WallpaperImageUrls.cacheFileName(dark, index, true))
-        return when {
-            full.isFile && full.length() > 10_000L -> full
-            preview.isFile && preview.length() > 5_000L -> preview
-            else -> null
-        }
-    }
-
-
-
 }
