@@ -101,7 +101,6 @@ class PackageOperationPolicyTest {
             safeCandidate, adbAccess, PackageOperationPolicy.Mode.MANUAL
         )
         assertTrue(reviewed.allowed)
-        assertFalse(reviewed.requiresExplicitWarning)
         assertTrue(reviewed.reason.contains("прошёл проверку профиля"))
     }
 
@@ -118,7 +117,6 @@ class PackageOperationPolicyTest {
             unknown, adbAccess, PackageOperationPolicy.Mode.MANUAL
         )
         assertFalse(manual.allowed)
-        assertFalse(manual.requiresExplicitWarning)
         assertTrue(manual.reason.contains("низкой уверенностью"))
 
         val automatic = PackageOperationPolicy.canDisable(
@@ -133,23 +131,48 @@ class PackageOperationPolicyTest {
     }
 
     @Test
-    fun manualModeStillRequiresWarningForMediumConfidenceOnExactProfile() {
-        val reviewed = safeCandidate.copy(
-            confidence = PackageOperationPolicy.Confidence.MEDIUM,
-            exactDeviceProfileMatch = true,
-            explicitlyVerifiedOptional = false,
-            dependenciesChecked = false,
-            hasUnresolvedDependencies = true
-        )
-        val manual = PackageOperationPolicy.canDisable(
-            reviewed, adbAccess, PackageOperationPolicy.Mode.MANUAL
-        )
-        assertTrue(manual.allowed)
-        assertTrue(manual.requiresExplicitWarning)
+    fun mediumConfidenceStillRequiresAnExactVerifiedProfileAndCheckedDependencies() {
+        val candidate = safeCandidate.copy(confidence = PackageOperationPolicy.Confidence.MEDIUM)
+        assertFalse(PackageOperationPolicy.canDisable(candidate, adbAccess).allowed)
+        assertTrue(PackageOperationPolicy.canDisable(candidate, adbAccess, PackageOperationPolicy.Mode.MANUAL).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(candidate.copy(dependenciesChecked = false),
+            adbAccess, PackageOperationPolicy.Mode.MANUAL).allowed)
     }
 
     @Test
-    fun absentExactFirmwareProfileKeepsBothCleanupModesReadOnlyEvenWithHighConfidence() {
+    fun manualModeRejectsEachMissingProfileGuarantee() {
+        for (candidate in listOf(
+            safeCandidate.copy(explicitlyVerifiedOptional = false),
+            safeCandidate.copy(dependenciesChecked = false),
+            safeCandidate.copy(hasUnresolvedDependencies = true)
+        )) {
+            assertFalse(PackageOperationPolicy.canDisable(
+                candidate, adbAccess, PackageOperationPolicy.Mode.MANUAL
+            ).allowed)
+        }
+    }
+
+    @Test
+    fun corroboratedYellowRequiresManualConfirmationAccessAndIntactGuards() {
+        val candidate = safeCandidate.copy(exactDeviceProfileMatch = false, explicitlyVerifiedOptional = false,
+            confidence = PackageOperationPolicy.Confidence.MEDIUM, corroboratedManualObservation = true)
+        fun manual(value: PackageOperationPolicy.Candidate) =
+            PackageOperationPolicy.canDisable(value, adbAccess, PackageOperationPolicy.Mode.MANUAL)
+        assertTrue(manual(candidate).allowed)
+        assertTrue(manual(candidate).reason.contains("подтверждением"))
+        assertFalse(PackageOperationPolicy.canDisable(candidate, adbAccess).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(candidate, adbAccess.copy(verified = false),
+            PackageOperationPolicy.Mode.MANUAL).allowed)
+        for (blocked in listOf(
+            candidate.copy(isProtected = true), candidate.copy(isOwnPackage = true),
+            candidate.copy(corroboratedManualObservation = false), candidate.copy(hasOriginalState = false),
+            candidate.copy(dependenciesChecked = false), candidate.copy(hasUnresolvedDependencies = true),
+            candidate.copy(currentlyEnabled = false), candidate.copy(confidence = PackageOperationPolicy.Confidence.LOW)
+        )) assertFalse(manual(blocked).allowed)
+    }
+
+    @Test
+    fun missingProfileAndMissingReportsBlockBothModesEvenWithHighConfidence() {
         val unmatched = safeCandidate.copy(exactDeviceProfileMatch = false)
         for (mode in PackageOperationPolicy.Mode.entries) {
             val decision = PackageOperationPolicy.canDisable(unmatched, adbAccess, mode)

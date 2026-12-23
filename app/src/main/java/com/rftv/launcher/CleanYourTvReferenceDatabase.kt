@@ -23,7 +23,9 @@ internal object CleanYourTvReferenceDatabase {
         val firmware: String?,
         val android: String,
         val source: String,
-        val packages: List<PackageReference>
+        val packages: List<PackageReference>,
+        val device: String? = null,
+        val rebootCheckedPackages: Set<String> = emptySet()
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -80,6 +82,12 @@ internal object CleanYourTvReferenceDatabase {
                             val profile = profiles.optJSONObject(index) ?: continue
                             val entries = mutableListOf<PackageReference>()
                             appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
+                            // Additional lists are not the primary configuration the author tested.
+                            val checked = if (schemaVersion == 2 && ManualPackageEvidence.acceptsReport(
+                                    profile.optString("id"), profile.optString("source"),
+                                    profile.optString("evidenceType"), profile.optionalString("firmware"),
+                                    profile.optString("notes")
+                                )) entries.mapTo(mutableSetOf()) { it.packageName } else emptySet()
                             if (schemaVersion >= 2) {
                                 val variants = profile.optJSONArray("additionalLists")
                                 for (variantIndex in 0 until (variants?.length() ?: 0)) {
@@ -96,7 +104,9 @@ internal object CleanYourTvReferenceDatabase {
                                 firmware = profile.optionalString("firmware"),
                                 android = profile.optString("android"),
                                 source = profile.optString("source"),
-                                packages = entries.distinctBy { it.packageName }
+                                packages = entries.distinctBy { it.packageName },
+                                device = profile.optionalString("device"),
+                                rebootCheckedPackages = checked
                             ))
                         }
                     }

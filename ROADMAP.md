@@ -4,17 +4,8 @@
 
 ## Текущее состояние
 
-- Main: 257e96c345738dc3a43732485f62315e0794f842 (PR #130 documentation reconciliation merged).
-- Последний стабильный Release: [v0.9.27](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.27), versionName 0.9.27, versionCode 39, stable, четыре assets.
-- APK: com.rftv.launcher, minSdk 24, targetSdk 28, compileSdk 35, ABI-independent, 12,310,554 bytes; SHA-256 51cb5e43e23bf9e50367598e50f14520f021973efc9c6ccad3f14d7b1a1d613f.
-- Permanent signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917.
-- Main Android CI [50842943744](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943744) — SUCCESS. Publisher [50843553041](https://github.com/gonscharovd/rftv-launcher/actions/runs/50843553041) — SUCCESS; v0.9.27 опубликован.
-- PR #129 merged в main. Включены PR #126 (RAM refresh/focus), #127 (screensaver dismissal и LOW-confidence package guard), #128 (snapshot/journal integrity gates).
-- Физическая установка и приёмка v0.9.27 на Sber SDX-50U4123B не подтверждены. Не считать UI/DPAD/OTA/ADB поведение физически проверенным.
-- PR #15 закрыт без merge как superseded PR #130. Его ветка сохранена до проверки и очистки refs.
-- PR #130 merged в main; Android CI на его head завершился SUCCESS.
-- automation/update-tv-profiles содержит один commit e98475c5c8a313f3300982560d00efc7237a051a поверх main и обновляет только reference catalogue. Автоматический PR не создан: run [50842943807](https://github.com/gonscharovd/rftv-launcher/actions/runs/50842943807) завершился ошибкой GitHub Actions policy «not permitted to create or approve pull requests». Импорт и тесты прошли; изменение не объединено.
-- Предыдущая инвентаризация обнаружила 136 branch refs. Массовое удаление не выполнять: каждый ref классифицировать по открытым PR, уникальным commits, merged/superseded истории и возможности восстановления.
+- Main `52e6603e49bbb3f2a1f1d0d58f3000aed988a567` · [v0.9.30/42](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.30). [Android CI 51271571008](https://github.com/gonscharovd/rftv-launcher/actions/runs/51271571008) и [Publisher 51272344957](https://github.com/gonscharovd/rftv-launcher/actions/runs/51272344957) завершены успешно.
+- Кандидат 0.9.31/43. Проверить доступ и управление пультом в TV Manager. Приёмка по DEVICE_TESTING.md пока открыта. Метаданные подписанной сборки приведены в docs/RELEASE_HISTORY.md.
 
 ## Закрытые без merge, но superseded PR
 

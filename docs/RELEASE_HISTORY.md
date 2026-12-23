@@ -2,6 +2,19 @@
 
 Источник артефактных сведений — GitHub Releases и Publisher. История не заменяет проверку live Release при каждом обновлении.
 
+## v0.9.30 — stable, 2026-12-23
+
+- [Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.30) · versionCode 42 · main `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`.
+- com.rftv.launcher · API 24/28/35 · 12,300,502 bytes · SHA-256 `15bd8e712283a19cf00c181c7d14371c1f477ea3a5ca356052262ad6111e0729`.
+- Сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
+- [Android CI 51271571008](https://github.com/gonscharovd/rftv-launcher/actions/runs/51271571008) и [Publisher 51272344957](https://github.com/gonscharovd/rftv-launcher/actions/runs/51272344957) завершены успешно.
+- Исправлено повторное добавление списка «Установленные пакеты» в иерархию View. Обновлены Dock, выбор участников карусели и локальный ADB. Владелец установил OTA. Физическая приёмка остаётся открытой.
+
+## v0.9.29 — stable, 2026-12-23
+
+- [Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.29) · versionCode 41 · main `952dbc85e8ead15085f182af6cc7b2c8e91442e9`.
+- 12,297,334 bytes · SHA-256 `a2166cdd8b30540180ed1955b6beaf013dab5d7240b061961a3dfe1b18f2f0a1`.
+
 ## v0.9.28 — stable, 2026-12-22
 
 - [GitHub Release](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.28)

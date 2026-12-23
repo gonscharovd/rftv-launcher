@@ -1,6 +1,6 @@
 # RFTV Launcher — архитектура
 
-**Срез кода:** main 0034e88f04719878f51d3b63510f8fceabd0a817 (2026-12-22; после PR #136). **Stable Release:** v0.9.28 (versionCode 40).
+**Stable** v0.9.30/42 · main `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`. Кандидат 0.9.31/43 сохраняет Android Views и локальный ADB.
 **Package / namespace:** com.rftv.launcher
 **Build:** Kotlin 2.0.21, Android Views, Gradle 8.9, AGP 8.7.3, JDK 17, compileSdk 35, minSdk 24, targetSdk 28.
 
@@ -37,7 +37,7 @@
 - tvmanager/TvManagerScreen.kt — пользовательский entry/navigation.
 - TvManagerPackageController.kt — preview, policy gates, package operations, verification and rollback.
 - PackageAnalysisPolicy.kt, PackageTrafficLightPolicy.kt, PackageOperationPolicy.kt, TvManagerDynamicProtectionPolicy.kt — анализ, RED/YELLOW/GREEN, операция и защита.
-- TvManagerProfiles.kt, TvManagerReferenceIndex.kt, CleanYourTvReferenceDatabase.kt — профили и reference-only donor catalogue.
+- TvManagerProfiles.kt, TvManagerReferenceIndex.kt, CleanYourTvReferenceDatabase.kt, ManualPackageEvidence.kt — точный профиль для автоочистки и отдельные наблюдения для ручной проверки.
 - TvManagerOperationStore.kt, TvManagerStoreIntegrityPolicy.kt — snapshots, journal и integrity checks.
 - LocalAdbShellBridge.java — embedded pure JVM ADB host bridge; AIDL contract в app/src/main/aidl.
 - AIDL contract ITvManagerShellService — ограниченный Binder API, который реализует LocalAdbShellBridge; контракт сохранён, поскольку Local ADB использует его напрямую.
@@ -52,7 +52,7 @@
 ## TV Manager transport
 
 - Android 11+: код реализует Wireless debugging pairing через 6-значный код, mDNS discovery и сохранение identity в app-private filesDir/adb.
-- Android 7–10: bounded probe только 127.0.0.1:5555; доступность зависит от OEM firmware.
+- Android 7–10: проверка TCP 5555 только на loopback и собственных IPv4-адресах ТВ; доступность зависит от OEM firmware.
 - Bridge проверяет фактический shell UID через id -u; допустимы только 0 или 2000.
 - Не предоставляет произвольный shell UI, uninstall или data wipe.
 - Shizuku API/provider dependencies, Manifest provider, bridge, permission listener и user-service удалены в технической ветке 2026-12-22: полный call-site аудит показал, что requestPermission нигде не вызывался, а bind был достижим только из callback этого запроса. Local ADB и его AIDL контракт не затронуты.

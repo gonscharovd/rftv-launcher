@@ -2,16 +2,31 @@
 
 ## Priority and current implementation status
 
-**Current source prepares v0.9.29 (versionCode 41); stable v0.9.28 remains the previous published baseline until the Publisher verifies the new release.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM loopback probe. If the endpoint or exact verified firmware profile is unavailable, both cleanup modes remain analysis-only. Initial target-device acceptance is read-only.
+**Stable v0.9.30/42. Candidate v0.9.31/43.** Four user-facing TV Manager sections, strict three-state traffic-light policy, bundled CleanYourTV reference data and separated RFTV-owned/pre-existing disabled states are integrated in main (#140, #152). Package operations are fail-closed and use built-in Local ADB; Android 11+ wireless pairing, Android 7–10 OEM local endpoint check. Without access all operations remain locked. Only automatic cleanup always requires the exact verified firmware profile. Initial target-device acceptance is read-only.
 
 - Device and package inventory through Android PackageManager.
 - Package details: requested permissions, granted/denied state, declared services/receivers/activities, category, risk, confidence and analysis limitations.
 - Sensitive permissions are metadata, not proof of recording, tracking or data transmission.
 - Built-in pure Kotlin/JVM ADB host client with a narrow local Binder adapter; no ADB executable or ABI-specific native libraries are packaged.
-- Manual cleanup UI with a searchable package list, per-package switches, package-specific confirmation, protected-package locks and DPAD navigation.
+- Manual cleanup UI with a complete color-filtered package list without search, per-package switches, package-specific confirmation, protected-package locks and DPAD navigation.
 - Durable before-change snapshots, operation journal, read-back verification, exact-state restoration and reverse-order restore-all.
 - Automatic batch orchestration with fail-fast behavior and reverse-order rollback. It remains unavailable until an exact tested profile explicitly marks optional packages, high confidence and verified dependencies.
 - No package was disabled during development. Physical device testing has not yet been performed; the first target-device validation must remain read-only.
+
+- «Получить доступ» в настройках менеджера запускает локальную проверку. Отладку и сопряжение разрешает владелец штатными средствами Android. Возврат из настроек запускает повторную проверку. Без подтверждённого shell/root UID и тестовой команды доступен только просмотр. Root не требуется.
+- Ручной список показывает все доступные PackageManager пакеты, включая RFTV, в порядке зелёные → жёлтые → красные. Есть цветовые фильтры, поиск остаётся в «Данных о ТВ». Справа от названия видны состояние и отдельная кнопка «Инфо». Пульт пропускает заблокированный переключатель.
+- Предустановка и обновление системного приложения сами по себе не определяют цвет. Критические UID, общие UID, постоянные службы, защищённые роли и выявленные конфликты блокируют отключение. Если проверка недоступна, переключатель неактивен. Для жёлтого предложения нужен подтверждённый опыт других ТВ, для зелёного — точный проверенный профиль. Оба режима проверяют локальные зависимости.
+- При недостатке данных строка жёлтая, если нет независимого основания для защиты. Красные и неизвестные пакеты отключать нельзя. Восстановление ранее изменённого RFTV пакета проверяется отдельно по сохранённому исходному состоянию.
+
+## Ручная очистка без точного профиля
+
+**Решение владельца от 23.12.2026, 13:09 (UTC+05).** Полная блокировка ручного режима без точного профиля из #152 отменена (superseded). Автоочистка по-прежнему требует точного профиля модели и сборки, явной необязательности пакета, высокой уверенности и проверенных зависимостей. Без точного профиля разрешено предложить жёлтый пакет только вручную, если подтверждён опыт отключения на сопоставимых устройствах. Нужны понятное назначение, проверка местных ограничений, доступ, исправный журнал и отдельное подтверждение с предупреждением. Неизвестные и красные остаются видимыми и заблокированными.
+
+1. Индекс сопоставляет полные package ID из PackageManager со всеми записями CleanYourTV. Дополнительные варианты списков видны в справке. Для предложения учитывается только основной debloat.txt, запись владельца с конкретными моделью и сборкой, отметкой reboot-checked и без признаков неудачи. Наличие в списке само по себе ничего не разрешает.
+2. Консервативный критерий реализации — тот же производитель или бренд и совпадающая модель либо код устройства. Для других моделей этой марки требуются две разные конфигурации. Нужен проверенный текст назначения из записи низкого риска или проверенное описание роли. Автоматические подсказки импортёра по части имени не считаются доказательством.
+3. Для сверки использованы [описание списков](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/README.md), [at30a6](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sber-salute-tv-at30a6/debloat.txt), [t5d](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sber-salute-tv-t5d/debloat.txt), [TCL](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/tcl-43s434/debloat.txt) и [Sony](https://github.com/Gathin23/cleanyourtv/blob/2e51b2920d3c1162cdc1cbbcb760ff745a34e29a/examples/sony-kd-43x8000g/debloat.txt). Примеры назначения — опросы, отчёты о сбоях и отзывы. Удаление подтверждений из каталога снимает предложение.
+4. Запреты платформы, критические роли и противопоказания приоритетны. Проверяются общий UID, администраторы устройства, специальные службы, провайдеры и объявленные разрешения. Ошибка проверки блокирует действие. Android не позволяет доказать отсутствие всех скрытых зависимостей. Поэтому «Инфо» и подтверждение показывают примеры других прошивок и предупреждают о неопределённости.
+5. Автоматическая очистка не использует эти наблюдения. При наличии точного профиля ручной выбор не обходит его ограничения. Перед изменением проверки повторяются. Переключатель показывает последнее прочитанное состояние до подтверждения результата.
 
 ## Current interface structure and acceptance rules
 
@@ -36,7 +51,7 @@ The report reads declared permissions and component metadata from PackageManager
 
 This screen does not read AppOps history, packet captures, runtime sensor use or remote endpoints. Where sensitive permissions and network access coexist, the report requests review with low confidence; it does not assert surveillance. Declared services and receivers do not prove that a component is currently running.
 
-Package dependencies are not fully resolvable through PackageManager on all supported TV builds. Unknown dependencies remain unknown and do not authorize package disabling. A warning cannot replace a verified exact firmware profile.
+Package dependencies are not fully resolvable through PackageManager on all supported TV builds. Unknown dependencies remain unknown and do not authorize package disabling. Warnings alone never grant permission.
 
 ## Reference catalogue and attribution
 
@@ -46,7 +61,7 @@ The generated `app/src/main/assets/tv_manager/tv_profiles.json` catalogue is bui
 
 The importer is `scripts/import_cleanyourtv.py`. The scheduled/manual GitHub Actions workflow `.github/workflows/update-tv-profiles.yml` refreshes the data weekly and opens or updates a reviewable PR. It copies the upstream MIT `LICENSE` verbatim and regenerates `NOTICE`.
 
-Package identifiers and device notes are reference material. A package appearing in a donor debloat list is not universally safe and does not grant RFTV GREEN status. Imported safety flags remain false; exact device matching, platform RED protection and independent dependency verification remain mandatory. RFTV summaries do not claim that a package is safe on another model.
+Package identifiers and device notes are reference material. A package appearing in a donor debloat list is not universally safe and does not grant RFTV GREEN status. Imported safety flags remain false; platform RED protection and dependency checks remain mandatory. RFTV summaries do not claim that a package is safe on another model.
 
 ## Exact profile matching
 
@@ -62,14 +77,14 @@ All fields must be explicitly present in a reviewed profile. Empty manufacturer/
 
 A profile match alone is not permission to disable packages. Every automatic candidate must additionally be explicitly marked optional, have high-confidence analysis, have verified dependencies and pass the protected-package policy.
 
-The primary RFTV target, Sber SDX-50U4123B on Android 9 / API 28 with MediaTek MT9632 / ARMv7, does not match any imported reference profile, including the two curated Sber entries; their hardware and firmware identifiers differ. Its exact build fingerprint and package inventory have not yet been validated. Automatic cleanup is therefore unavailable on this target; manual cleanup is the only supported selection mode once local ADB is connected.
+The primary RFTV target, Sber SDX-50U4123B on Android 9 / API 28 with MediaTek MT9632 / ARMv7, does not match any imported reference profile, including the two curated Sber entries; their hardware and firmware identifiers differ. Its exact build fingerprint and package inventory have not yet been validated. Automatic cleanup is therefore unavailable on this target; manual proposals follow the 13:09 policy above. ADB alone grants no proposal.
 
 ## Privileged access
 
 An ordinary Android application runs under its own UID. Enabling Developer options or ADB debugging does not grant the app ADB Shell permissions. RFTV therefore uses an embedded ADB host client, not app-UID shell commands.
 
 - Android 11+: the TV Manager exposes a six-digit Wireless debugging pairing screen. RFTV discovers the pairing/connect endpoints over local mDNS, performs the ADB pairing protocol, and stores the host private key under the app-private `filesDir/adb/` directory. A previously paired key is reused on later launches.
-- Android 7–10: RFTV makes a bounded connection attempt to `127.0.0.1:5555`. It does not enable TCP debugging or change system settings. If the OEM build does not expose an authorized local ADB listener, package changes remain unavailable and the traffic-light analysis continues in read-only mode.
+- Android 7–10: RFTV makes bounded connection attempts on TCP 5555 at loopback and IPv4 addresses assigned to the TV. It does not enable TCP debugging or change system settings. If the OEM build does not expose an authorized local ADB listener, package changes remain unavailable and the traffic-light analysis continues in read-only mode.
 - The bridge exposes only the existing fixed package enabled-state AIDL operation; it does not expose arbitrary shell commands, package uninstall, data clearing or generic scripts.
 - A connected ADB transport is verified by executing a harmless shell probe. A successful socket open alone is not considered a connection.
 - ADB host identity is kept in app-private storage and is not written to SharedPreferences or external storage.
@@ -83,8 +98,8 @@ The local ADB implementation is provided by Kadb (Apache-2.0), a pure Kotlin/JVM
 - Each package is shown with display label, package ID, system/user state, enabled state and protection status.
 - Package details expose requested permissions and declared component counts. Unknown dependencies are explicitly identified.
 - The owner must confirm each disable operation separately. The warning explains that the app or dependent TV features may stop working.
-- A package with LOW analysis confidence or unknown identity is not disableable even in Manual cleanup; a warning is not a substitute for evidence. Such entries remain read-only. MEDIUM-confidence manual candidates may proceed only through a package-specific warning and explicit confirmation; HIGH-confidence candidates still require the normal preview and confirmation.
-- The current Sber SDX-50U4123B / StarOS 1.103.91 profile is not validated. Because unmatched packages are LOW confidence, manual package changes on this target remain unavailable; the initial TV Manager acceptance is read-only.
+- A package with LOW analysis confidence or unknown identity is not disableable even in Manual cleanup; a warning is not a substitute for evidence. Such entries remain read-only. MEDIUM candidates may be proposed only manually under the documented corroboration, dependency, access and confirmation checks.
+- The current Sber SDX-50U4123B / StarOS 1.103.91 profile is not validated. Initial TV Manager acceptance is read-only, even if the UI offers a manual candidate.
 - If snapshot/journal integrity validation fails, Manual and Automatic cleanup must show an explicit blocked/error state rather than treating missing previews as RED/protected packages or reporting an empty safe-candidate list. Package mutation remains blocked until integrity can be verified; the operation journal screen provides the diagnostic message.
 - Protected packages are locked: RFTV, HOME/launchers, System UI, Settings, installer, permission controller, package manager, input methods, active screensaver, network, Bluetooth, audio/video, remote/input and known OEM/SoC components.
 - Packages already disabled before RFTV are not adopted into its restore set.

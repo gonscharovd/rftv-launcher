@@ -72,6 +72,17 @@ internal object PackageTrafficLightPolicy {
             facts.isCriticalOemOrSoc ||
             facts.hardProtectedByPlatformPolicy
 
+    // Missing evidence never means verified or protected. Known platform flags
+    // and the launcher itself remain authoritative even when the store fails.
+    fun inventoryStatus(protected: Boolean, observed: Status?): Status =
+        if (protected) Status.RED else observed ?: Status.YELLOW
+
+    fun sortOrder(status: Status): Int = when (status) {
+        Status.GREEN -> 0
+        Status.YELLOW -> 1
+        Status.RED -> 2
+    }
+
     fun label(status: Status): String = when (status) {
         Status.RED -> "Красный"
         Status.YELLOW -> "Жёлтый"

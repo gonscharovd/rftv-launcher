@@ -10,7 +10,6 @@ internal object SettingsNavigationSpec {
     const val RETURN_TV_MANAGER_SETTINGS = "settings:return:tv-manager-settings"
     const val RETURN_TV_CLEANUP = "settings:return:tv-cleanup"
     const val RETURN_TV_DISABLED = "settings:return:tv-disabled"
-    const val RETURN_TV_LOG = "settings:return:tv-log"
 
     fun iconFor(sectionIndex: Int): String = SECTION_ICONS.getOrElse(sectionIndex) { "info" }
 }

@@ -106,9 +106,9 @@ public final class LocalAdbShellBridge {
             return true;
         } catch (Throwable error) {
             disconnectClient();
-            status = "ADB TCP 5555 отвечает, но подключение не подтверждено: " + legacyFailureReason(error) +
+            status = "Не удалось подключить ADB на ТВ (порт 5555): " + legacyFailureReason(error) +
                     ". Проверь разрешение отладки на ТВ; анализ пакетов доступен.";
-            android.util.Log.w("RFTVManager", "Legacy local ADB connection failed", error);
+            android.util.Log.w("RFTVManager", "Legacy local ADB connection failed: " + legacyFailureReason(error));
             return false;
         }
     }
@@ -133,7 +133,7 @@ public final class LocalAdbShellBridge {
             return true;
         } catch (Throwable error) {
             disconnectClient();
-            status = "Локальный ADB пока недоступен. Анализ пакетов и светофор продолжают работать.";
+            status = "ADB: " + legacyFailureReason(error) + ". Проверь отладку по Wi‑Fi и повтори сопряжение.";
             return false;
         }
     }
@@ -152,21 +152,21 @@ public final class LocalAdbShellBridge {
             configurePersistentIdentity();
             Endpoint pairing = discover(PAIRING_SERVICE, 12);
             if (pairing == null) {
-                throw new IllegalStateException("Не найден сервис сопряжения. Включи «Отладку по Wi‑Fi» и открой экран сопряжения.");
+                throw new ConnectionFailure("Не найден сервис сопряжения. Включи «Отладку по Wi‑Fi» и открой экран сопряжения.");
             }
             runPair(pairing.host, pairing.port, pairingCode);
             Endpoint connect = discover(CONNECT_SERVICE, 12);
             if (connect == null) {
-                throw new IllegalStateException("Сопряжение выполнено, но ADB-порт подключения не обнаружен. Проверь, что «Отладка по Wi‑Fi» включена.");
+                throw new ConnectionFailure("Сопряжение выполнено, но ADB-порт подключения не обнаружен. Проверь, что «Отладка по Wi‑Fi» включена.");
             }
             connectTo(connect.host, connect.port);
             status = "ADB сопряжён и подключён · ключ сохранён локально";
             return true;
         } catch (Throwable error) {
             disconnectClient();
-            Throwable cause = error.getCause() == null ? error : error.getCause();
-            status = "Не удалось подключить ADB: " +
-                    (cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage());
+            status = error instanceof ConnectionFailure ? error.getMessage() :
+                    "Не удалось подключить ADB: " + legacyFailureReason(error) +
+                    ". Проверь отладку по Wi‑Fi и запроси новый код.";
             return false;
         }
     }
@@ -178,6 +178,7 @@ public final class LocalAdbShellBridge {
 
     private String findLegacyLocalEndpoint() {
         List<InetAddress> candidates = new ArrayList<>();
+        SecurityException denied = null;
         try {
             candidates.add(InetAddress.getByName("127.0.0.1"));
             java.util.Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
@@ -193,6 +194,8 @@ public final class LocalAdbShellBridge {
                     }
                 }
             }
+        } catch (SecurityException error) {
+            denied = error;
         } catch (Exception ignored) {
             // Loopback can still be checked if the underlying firmware denies enumeration.
         }
@@ -202,14 +205,24 @@ public final class LocalAdbShellBridge {
             try (Socket probe = new Socket()) {
                 probe.connect(new InetSocketAddress(address, 5555), 250);
                 if (probe.isConnected()) return address.getHostAddress();
+            } catch (SecurityException error) {
+                denied = error;
             } catch (Exception ignored) { }
         }
+        if (denied != null) throw denied;
         return null;
+    }
+
+    // Only messages authored by this bridge are safe to surface. Library errors
+    // may contain transport details or pairing data.
+    static final class ConnectionFailure extends IllegalStateException {
+        ConnectionFailure(String message) { super(message); }
     }
 
     static String legacyFailureReason(Throwable error) {
         Throwable cause = error;
         for (int depth = 0; cause != null && depth < 8; depth++) {
+            if (cause instanceof ConnectionFailure) return cause.getMessage();
             if (cause instanceof SocketTimeoutException) return "истекло время ожидания ответа или разрешения RSA";
             if (cause instanceof SecurityException) return "прошивка запретила доступ";
             if (cause instanceof ClassNotFoundException || cause instanceof NoSuchMethodException ||
@@ -241,7 +254,7 @@ public final class LocalAdbShellBridge {
             int uidExitCode = (Integer) uidResponse.getClass().getMethod("getExitCode").invoke(uidResponse);
             int shellUid = uidExitCode == 0 ? parseShellUid(uidOutput) : -1;
             if (shellUid != 0 && shellUid != 2000) {
-                throw new IllegalStateException("ADB подключён, но UID shell/root не подтверждён");
+                throw new ConnectionFailure("ADB подключён, но UID shell/root не подтверждён");
             }
 
             Object response = adbClass.getMethod("shell", String.class)
@@ -249,7 +262,7 @@ public final class LocalAdbShellBridge {
             String output = (String) response.getClass().getMethod("getAllOutput").invoke(response);
             int exitCode = (Integer) response.getClass().getMethod("getExitCode").invoke(response);
             if (exitCode != 0 || output == null || !output.contains("RFTV_ADB_READY")) {
-                throw new IllegalStateException("ADB не подтвердил выполнение тестовой команды");
+                throw new ConnectionFailure("ADB не подтвердил выполнение тестовой команды");
             }
             synchronized (lock) {
                 closeClientLocked();
@@ -295,7 +308,7 @@ public final class LocalAdbShellBridge {
             completed.countDown();
         }
         if (!completed.await(35, TimeUnit.SECONDS)) {
-            throw new IllegalStateException("Истекло время сопряжения ADB");
+            throw new ConnectionFailure("Истекло время сопряжения ADB");
         }
         if (failure.get() != null) throw new Exception("Сопряжение ADB отклонено", failure.get());
     }
@@ -303,7 +316,7 @@ public final class LocalAdbShellBridge {
     private void configurePersistentIdentity() throws Exception {
         File directory = new File(context.getFilesDir(), "adb");
         if (!directory.exists() && !directory.mkdirs()) {
-            throw new IllegalStateException("Не удалось создать каталог ключа ADB");
+            throw new ConnectionFailure("Не удалось создать каталог ключа ADB");
         }
         File certificateFile = new File(directory, "adbcert");
         File privateKeyFile = new File(directory, "adbkey");
@@ -362,7 +375,6 @@ public final class LocalAdbShellBridge {
         }
         CountDownLatch resolved = new CountDownLatch(1);
         AtomicReference<Endpoint> endpoint = new AtomicReference<>();
-        AtomicReference<NsdManager.DiscoveryListener> listenerRef = new AtomicReference<>();
         NsdManager.DiscoveryListener listener = new NsdManager.DiscoveryListener() {
             @Override public void onDiscoveryStarted(String type) { }
             @Override public void onServiceFound(NsdServiceInfo service) {
@@ -384,13 +396,12 @@ public final class LocalAdbShellBridge {
             @Override public void onStartDiscoveryFailed(String type, int errorCode) { resolved.countDown(); }
             @Override public void onStopDiscoveryFailed(String type, int errorCode) { }
         };
-        listenerRef.set(listener);
         try {
             nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener);
             resolved.await(timeoutSeconds, TimeUnit.SECONDS);
             return endpoint.get();
         } finally {
-            try { nsd.stopServiceDiscovery(listenerRef.get()); } catch (Throwable ignored) { }
+            try { nsd.stopServiceDiscovery(listener); } catch (Throwable ignored) { }
             if (multicast != null && multicast.isHeld()) multicast.release();
         }
     }

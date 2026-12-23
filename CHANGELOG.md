@@ -1,6 +1,13 @@
 # Changelog
 
-## [0.9.30] — candidate, physical acceptance pending
+## [0.9.31] — candidate, versionCode 43
+
+- TV Manager shows connection progress, firmware errors and an Android settings handoff on the focused access control.
+- Package rows retain locked applications and show their state and a separate Info button. Back restores manual filters and focus.
+- Preinstallation alone neither authorizes nor blocks a package. Critical roles and shared UIDs remain protected. Automatic cleanup requires an exact profile. Manual cleanup may propose corroborated YELLOW observations only after local checks and an explicit warning.
+- Wi-Fi and GPS hardware are optional for Android TV.
+
+## [0.9.30] — published, physical acceptance pending
 
 - Dock: measured text height, safe viewport margins, scrollable modal and focus outline without scaled/clipped buttons.
 - Wallpaper settings: checkmarked day/night carousel memberships; OK toggles membership (never the active index directly); at least one photo, multiple photos rotate; existing explicit collections preserved.

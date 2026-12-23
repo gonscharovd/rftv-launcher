@@ -3,18 +3,45 @@
 **Срез:** 2026-12-23 • Road to 1.0
 **Репозиторий:** https://github.com/gonscharovd/rftv-launcher
 **Основная ветка:** `main`
-**Source commit опубликованного v0.9.29:** `952dbc85e8ead15085f182af6cc7b2c8e91442e9` (#147).
+**Source commit опубликованного v0.9.30:** `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`.
 **Целевая совместимость:** universal Android TV / TV boxes, API 24+; Sber/StarOS — физическая тестовая площадка, не архитектурная основа.
 
 > Проверять current GitHub CI/Releases перед каждой итерацией. Source, unit и emulator CI не являются доказательством приёмки на физическом ТВ.
 
 ## 1. Текущий Release и CI
 
-- Текущий опубликованный stable: [v0.9.29](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.29), versionCode 41, package com.rftv.launcher, 12,297,334 bytes, SHA-256 `a2166cdd8b30540180ed1955b6beaf013dab5d7240b061961a3dfe1b18f2f0a1`, minSdk 24 / targetSdk 28 / compileSdk 35, без native libraries.
-- Release опубликован 23.12.2026 в 10:36 (UTC+05). [Main Android CI 51256957985](https://github.com/gonscharovd/rftv-launcher/actions/runs/51256957985) SUCCESS (source, Debug, signed Release, API28 instrumentation), [Publisher 51257623685](https://github.com/gonscharovd/rftv-launcher/actions/runs/51257623685) SUCCESS. Независимо скачаны 4 публичных assets; размер и SHA-256 APK совпали с checksum/digest, ZIP integrity OK, сертификат SHA-256 извлечён из APK Signing Block и совпал с постоянным signer; tag указывает на exact source commit. Автоматический Publisher подтвердил подпись apksigner и метаданные aapt.
+- Ревью [#157](https://github.com/gonscharovd/rftv-launcher/pull/157) после [CI 51285094676](https://github.com/gonscharovd/rftv-launcher/actions/runs/51285094676) на 05fb6af выявило лишнюю блокировку предустановленных приложений. Добавлена проверка от ApplicationInfo до переключателя с фиктивным UID shell и реальным справочником. Сверить новый head и его CI перед интеграцией. Сравнение на одном AVD доступно в журнале API 28 по RFTV_SAMPLE. Данные эмулятора не подтверждают плавность на ТВ.
+
+- Текущий опубликованный stable: [v0.9.30](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.30), versionCode 42, package com.rftv.launcher, 12,300,502 bytes, SHA-256 `15bd8e712283a19cf00c181c7d14371c1f477ea3a5ca356052262ad6111e0729`, minSdk 24 / targetSdk 28 / compileSdk 35, без native libraries.
+- [Android CI 51271571008](https://github.com/gonscharovd/rftv-launcher/actions/runs/51271571008) и [Publisher 51272344957](https://github.com/gonscharovd/rftv-launcher/actions/runs/51272344957) завершены успешно.
 - Не менять signing key, package, существующие SharedPreferences/OTA, SDK24/28/35, ABI. Постоянный сертификат SHA-256 `22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917`.
-- Физическая приёмка v0.9.29 начата владельцем 23.12.2026 10:51 (UTC+05); выявлены четыре замечания: обрезка элементов контекстного Dock, выбор текущих обоев вместо участия в карусели, недоступность ADB и выход из неизвестного подменю TV Manager. 1.0 не подтверждён.
-- Кандидат следующей версии: измеряемые по тексту кнопки и ограниченный скролл Dock; независимые множества day/night с галочками (один элемент — статические обои, несколько — карусель); ADB только на локальном адресе самого ТВ, увеличенное окно RSA-разрешения, различимые причины ошибок; fail-closed при ошибке хранилища и явная ошибка чтения пакета вместо автоматического возврата. В расширенном API28 тесте PR #156 воспроизведено падение «Данные о ТВ → Установленные пакеты» (CI 51263620394, IllegalStateException: child already has a parent, showTvPackages:5244): лишний ScrollView заранее присоединял тот же список. Удалено двойное присоединение; повторный CI и физическая приёмка обязательны. Тесты расширены на все четыре раздела и вложенные экраны. Требуются PR CI, интеграционный CI, подписанный релиз и повторная физическая проверка.
+- Владелец установил 0.9.30 через OTA. Сообщил о незаметной реакции подключения ADB и отсутствии ожидаемых элементов строк пакетов. В 0.9.30 исправлено падение списка (двойной родитель View, CI 51263620394). Физическая проверка списка, Dock и обеих каруселей открыта.
+- Кандидат 0.9.31/43. RFTV — лёгкий лаунчер для разных Android TV. TV Manager помогает новичку понять назначение установленных приложений и безопасно отключить только проверенные необязательные пакеты. Сканирование выполняется при входе в раздел. Справочник CleanYourTV обновляет workflow update-tv-profiles через проверяемый PR. ТВ читает включённую в APK копию. Точный профиль определяет возможность автоматической очистки. Правила ручного предложения приведены в TV_MANAGER.md.
+
+- «Получить доступ» в настройках менеджера запускает локальную проверку. Отладку и сопряжение разрешает владелец штатными средствами Android. Возврат из настроек запускает повторную проверку. Без подтверждённого shell/root UID и тестовой команды доступен только просмотр. Root не требуется.
+- Ручной список показывает все доступные PackageManager пакеты, включая RFTV, в порядке зелёные → жёлтые → красные. Есть цветовые фильтры, поиск остаётся в «Данных о ТВ». Справа от названия видны состояние и отдельная кнопка «Инфо». Пульт пропускает заблокированный переключатель.
+- Предустановка и обновление системного приложения сами по себе не определяют цвет. Критические UID, общие UID, постоянные службы, защищённые роли и выявленные конфликты блокируют отключение. Если проверка недоступна, переключатель неактивен. Для жёлтого предложения нужен подтверждённый опыт других ТВ, для зелёного — точный проверенный профиль. Оба режима проверяют локальные зависимости.
+- При недостатке данных строка жёлтая, если нет независимого основания для защиты. Красные и неизвестные пакеты отключать нельзя. Восстановление ранее изменённого RFTV пакета проверяется отдельно по сохранённому исходному состоянию.
+
+Базовая локальная проверка 52e6603 прошла (194 JVM, 8 Python, lint 0 ошибок, Debug APK). Открытый PR #153 обновляет только каталог, этот кандидат его не меняет. Перед интеграцией сверить точный head, API 28 и результаты CI. До подтверждения владельца не считать 1.0 принятой.
+
+**Решение владельца от 23.12.2026, 13:09 (UTC+05).** Полная блокировка ручного режима без точного профиля из #152 отменена (superseded). Автоочистка по-прежнему требует точного профиля модели и сборки, явной необязательности пакета, высокой уверенности и проверенных зависимостей. Без точного профиля разрешено предложить жёлтый пакет только вручную, если подтверждён опыт отключения на сопоставимых устройствах. Нужны понятное назначение, проверка местных ограничений, доступ, исправный журнал и отдельное подтверждение с предупреждением. Неизвестные и красные остаются видимыми и заблокированными.
+
+Рабочая сверка PR #157. На c5725a6 прошли [CI и 10 тестов API 28](https://github.com/gonscharovd/rftv-launcher/actions/runs/51282983199). Следующая ревизия вводит ручную политику из решения 13:09, проверку каталога и расширенные сценарии интерфейса. Результаты c5725a6 относятся только к предыдущему коду. Сверить новый head после запуска CI.
+
+### Аудит кандидата [#157](https://github.com/gonscharovd/rftv-launcher/pull/157)
+
+| Область | Результат проверки |
+|---|---|
+| Управление пультом | У переключателя появилась соседняя кнопка «Инфо». Явные переходы влево и вправо пропускают заблокированные переключатели. Возврат восстанавливает фильтр или поиск и фокус. |
+| Доступ | Ранее запуск сопровождался временным Toast, а запрет доступа при проверке порта терялся. Теперь состояние остаётся на кнопке. Повторный OK во время подключения игнорируется. Ответ после таймаута не выдаёт полномочий. Причина отказа на конкретном ТВ без его диагностики неизвестна. |
+| Защита и данные | Повторная проверка перед изменением, журнал, снимки и проверка результата сохранены. Отсутствующие данные не дают разрешения. При повреждённом журнале инвентаризация остаётся доступной. Для предложения проверяются также дата установки и доступность подписи для восстановления. |
+| Ресурсы и жизненный цикл | Проверены отмена фоновых задач, освобождение изображений и жизненный цикл заставки. В инвентаризации индекс профиля строится один раз. Повторное создание списка на каждую букву поиска остаётся кандидатом для замера на слабом ТВ. |
+| Сеть и OTA | Проверены сетевые таймауты, лимиты погоды и новостей, проверка подписи, версии, ABI и SHA-256. Оба запроса метаданных релиза теперь ограничены 2 МиБ. Геолокация запрашивается при выборе определения города, установка APK проходит через штатный установщик. |
+| Зависимости | Проверены сигнатуры вызовов Kadb 1.2.1. Три предупреждения TrustAllX509TrustManager относятся к Kadb и Bouncy Castle. Они не подавлены. Нужна отдельная проверка поведения Android 11+ на реальном устройстве. |
+| Локальные проверки | 201 JVM, 8 Python, lint 0 ошибок и 30 предупреждений. Сборка Debug и тестового APK. CI запускает API 28 с TV-профилем. Подписанная сборка пропускается на PR. |
+| Интерфейс | Светлая тема и карусель, автоматическая тема и возврат фокуса, тёмная тема и геометрия часов, все пять разделов настроек, скрытые приложения, четыре входа TV Manager. Удалён неиспользуемый тег отдельного раздела журнала. Обработано отсутствие браузера на ТВ. |
+| Измерения | На GitHub-hosted эмуляторе API 28 скрипт measure_tv_emulator.sh измеряет отдельный запуск Debug, память и кадры. Результаты зависят от виртуальной машины. На физическом ТВ измерений нет. |
 
 ### Подтверждённые изменения
 
@@ -24,7 +51,7 @@
 | #149 — Dock | PR CI [51168972427](https://github.com/gonscharovd/rftv-launcher/actions/runs/51168972427) SUCCESS, merge 722b84e; main CI [51171174308](https://github.com/gonscharovd/rftv-launcher/actions/runs/51171174308) SUCCESS. Модальное меню в окне Home вместо гонки window focus, явный DPAD и восстановление фокуса. |
 | #150 — заставка | CI [51165629628](https://github.com/gonscharovd/rftv-launcher/actions/runs/51165629628) SUCCESS, merge c02a588; main [51172558568](https://github.com/gonscharovd/rftv-launcher/actions/runs/51172558568) SUCCESS. Local wallpaper независимо от online dashboard; generation guards и защита rejected manual session. |
 | #148 — автоматическая day/night тема | CI [51173836958](https://github.com/gonscharovd/rftv-launcher/actions/runs/51173836958) SUCCESS с новым API28 тестом; merge 56f64a8; main [51177590368](https://github.com/gonscharovd/rftv-launcher/actions/runs/51177590368) SUCCESS. Цвета/обводки и стеклянные поверхности обновляются с сохранением actual focus. |
-| #152 — TV Manager и сокращение кода | CI [51181338672](https://github.com/gonscharovd/rftv-launcher/actions/runs/51181338672) SUCCESS; merge 0c7bb6b, main [51246563815](https://github.com/gonscharovd/rftv-launcher/actions/runs/51246563815) SUCCESS. Удалено 92 неиспользуемых токена и 4 мёртвых helper, отключение в обеих очистках заблокировано без verified exact profile. |
+| #152 — TV Manager и сокращение кода | CI [51181338672](https://github.com/gonscharovd/rftv-launcher/actions/runs/51181338672) SUCCESS; merge 0c7bb6b, main [51246563815](https://github.com/gonscharovd/rftv-launcher/actions/runs/51246563815) SUCCESS. Удалено 92 неиспользуемых токена и 4 мёртвых helper, в #152 блокировались оба режима. Для ручного режима действует более позднее решение 13:09. |
 | #151 — wallpaper retry | CI [51247773171](https://github.com/gonscharovd/rftv-launcher/actions/runs/51247773171) SUCCESS после синхронизации, merge d313532, main [51249894493](https://github.com/gonscharovd/rftv-launcher/actions/runs/51249894493) SUCCESS. 30с/2мин/5мин, временный fallback не изменяет выбранное фото. |
 | #154 — offline screensaver wallpaper | CI [51249872262](https://github.com/gonscharovd/rftv-launcher/actions/runs/51249872262) SUCCESS; merge 96859a1. Общий local-only loader для Activity/DreamService, cache optional и fallback на встроенную выбранную фотографию; независимый API28 тест day/night при отсутствующем cache. Интеграционный CI [51252206928](https://github.com/gonscharovd/rftv-launcher/actions/runs/51252206928) SUCCESS до интеграции версии. |
 | #147 — релиз | PR CI [51252862694](https://github.com/gonscharovd/rftv-launcher/actions/runs/51252862694) SUCCESS; merged `952dbc8`, main [51256957985](https://github.com/gonscharovd/rftv-launcher/actions/runs/51256957985) SUCCESS, Publisher [51257623685](https://github.com/gonscharovd/rftv-launcher/actions/runs/51257623685) SUCCESS. Published stable v0.9.29/41, exact bytes and signer independently verified. |
@@ -48,8 +75,8 @@
 | Dock, каталог, избранное, скрытые приложения, запуск | Реализовано | Loader/policy/return tests; API28 DPAD/OK/Enter smoke | DPAD, запуск и возврат не подтверждены |
 | Control Center, Settings, overlays, dialogs | Реализовано в Views; есть отдельные navigation/focus policies | Settings navigation/focus и backdrop policy tests; автоматическая смена темы с сохранением фокуса | Полный обход пультом и возврат фокуса не подтверждены |
 | Screensaver | Ручной Activity и optional DreamService; общий dashboard, local-only bundled wallpaper fallback, dismiss/session policy | Repository/session/dismiss/display tests; API28 offline assets / rejected session | Ручной запуск, таймеры, OEM DreamService и выход пультом не подтверждены |
-| TV Manager: сведения, анализ, профили, операции | Реализованы диагностика, traffic-light policy, preview, snapshots/journal, read-back/rollback и store integrity | Policy, package identity, integrity, MAC и rollback tests; exact firmware required for both cleanup modes | Реальные package operations не проводились |
-| Local ADB | Pure JVM/Kotlin/Java host; Android 11/API 30+ wireless pairing в коде; API 24–30 legacy loopback probe зависит от OEM | LocalAdbShellBridge JVM tests | Pairing/reconnect/UID/endpoint на ТВ не подтверждены |
+| TV Manager: сведения, анализ, профили, операции | Реализованы диагностика, traffic-light policy, preview, snapshots/journal, read-back/rollback и store integrity | Policy, package identity, integrity, MAC и rollback tests; точная прошивка обязательна для автоочистки | Реальные package operations не проводились |
+| Local ADB | Pure JVM/Kotlin/Java host; Android 11/API 30+ wireless pairing в коде; API 24–29 local ADB зависит от OEM | LocalAdbShellBridge JVM tests | Pairing/reconnect/UID/endpoint на ТВ не подтверждены |
 | OTA | Stable Releases, checksum, package/version/ABI/signature checks, штатный Android installer | ReleaseVersionPolicy/OtaArtifactIdentity tests; signed artifact и publisher CI проверяют фактические bytes, package, signer и version | Реальная установка и сохранение настроек не подтверждены |
 
 **Физическая приёмка:** ни один текущий экран/сценарий не отмечается как пройденный на телевизоре на основании только CI. Последняя подтверждённая аппаратная матрица отсутствует.
@@ -60,7 +87,7 @@
 - В CI проверяется отсутствие ABI-specific native libraries; ADB implementation использует pure JVM dependencies. Это снижает ABI-риск, но не доказывает совместимость с каждым OEM.
 - Manifest объявляет Leanback и touchscreen optional. HOME/LEANBACK intent filters обеспечивают launcher entry points.
 - `DreamService` зарегистрирован, но доступность и возможность выбора зависят от прошивки/OEM; ручной Screensaver Activity — отдельный путь.
-- Android 11+ wireless debugging требует системной поддержки Wireless debugging, mDNS/network discovery и пользовательского pairing. На Android 7–10 предусмотрен ограниченный loopback probe на 127.0.0.1:5555; это не универсальный Android API и может быть закрыт OEM.
+- Android 11+ wireless debugging требует системной поддержки Wireless debugging, mDNS/network discovery и пользовательского pairing. На Android 7–10 предусмотрен опрос TCP 5555 только на loopback и собственных IPv4-адресах ТВ; это не универсальный Android API и может быть закрыт OEM.
 - Wi-Fi multicast discovery зависит от Wi-Fi/network stack и multicast lock. System settings panels и TV Input API зависят от OEM; отсутствие должно вести к fallback, а не к фиктивному успешному переключателю.
 - Manifest permissions: INTERNET, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES. Реальное предоставление location, package visibility и unknown-source install permission зависит от Android/OEM/пользователя.
 - Weather repository имеет Chelyabinsk как начальную локацию и сохраняемые location coordinates/name/timezone. Это fallback, не универсальное определение местоположения; доступность геопровайдеров на TV не гарантирована.
@@ -83,7 +110,7 @@
 - MainActivity остаётся крупным maintenance-риском, дальнейшая декомпозиция только конкретных изолированных блоков после стабилизации, без полной переписи.
 - Действующие manifest permissions проверены по call-sites: Wi-Fi/multicast нужны для Local ADB discovery, coarse/fine — явной геолокации weather, QUERY_ALL_PACKAGES — launcher inventory, REQUEST_INSTALL_PACKAGES — OTA. Не удалять без доказательства.
 - Обои валидируются/пакуются на сборке; runtime first display и screensaver не требуют сети. Mutable build source и воспроизводимость по digest — отдельная задача после стабильной приёмки; источник/лицензия сохранены.
-- CleanYourTV справочник — 552 профиля и 1 966 package identifiers, только reference. Никакой GREEN без точного верифицированного RFTV profile и независимой проверки.
+- CleanYourTV справочник — 552 профиля и 1 966 package identifiers, и отдельные подтверждённые наблюдения для ручного режима. Никакой GREEN без точного верифицированного RFTV profile и независимой проверки.
 
 ## 10. История остановок и фактические причины
 
@@ -99,6 +126,6 @@
 
 - Часы крупные сверху слева. TV Manager ровно четыре раздела: «Данные о ТВ», «Настройки менеджера», «Автоматическая очистка», «Ручная очистка». Outline-only focus: светлая тема чёрный текст/тёмно-серая обводка, тёмная белый текст/светло-серая обводка. Новые подтверждённые решения имеют приоритет.
 - Не расширять product scope, не переписывать MainActivity, не удалять историю, ветки, релизы или пользовательские данные и не менять постоянный signing key.
-- Интеграционный CI #154 и release CI #147 завершены, v0.9.29/41 опубликован и верифицирован. Устройство не модифицировалось; владелец получил ссылку и чек-лист.
+- База 0.9.30/42 опубликована. Перед выпуском кандидата требуются проверка head, зелёный CI и решение руководителя.
 - Следующая точка: физическая приёмка по DEVICE_TESTING.md на Sber/StarOS, включая OTA и сохранность настроек, пульт, визуальный язык, day/night, офлайн-заставку и четыре раздела TV Manager только read-only. 1.0 не утверждать до приёмки владельца.
 - После приёмки — исправлять только реальные UX/совместимость/ресурсные регрессии, затем финальное решение владельца.

@@ -1,6 +1,8 @@
 package com.rftv.launcher
 
 import android.app.Activity
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.Intent
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -203,6 +205,47 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun darkHomeAndSettingsKeepClockAndNavigationVisible() {
+        withMainActivity(themeMode = 1) { activity ->
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val clock = waitForView(decor, "rftv-home-clock") as android.widget.TextView
+            instrumentation.runOnMainSync {
+                val rect = android.graphics.Rect()
+                assertTrue(clock.getGlobalVisibleRect(rect))
+                assertTrue(rect.centerX() < decor.width / 2 && rect.centerY() < decor.height / 2)
+                assertEquals(1, clock.lineCount)
+                assertTrue(clock.layout.getLineWidth(0) <= clock.width + 1)
+            }
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            focus(waitUntil("Open launcher settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            })
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            for ((index, title) in listOf("Внешний вид", "Приложения", "TV Manager", "О лаунчере", "Система").withIndex()) {
+                if (index != 0) press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntil("Sidebar must focus $title") {
+                    findViewOnMain(decor) { view ->
+                        view.isFocused && findView(view) { it is android.widget.TextView && it.text == title } != null
+                    }
+                }
+                if (index == 3) waitUntil("About must show the installed version") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Версия ") }
+                }
+            }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            waitUntilTrue("City must be accessible without requesting location") {
+                focusedView(decor)?.tag == "system-weather-city"
+            }
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            press(KeyEvent.KEYCODE_BACK)
+            waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+        }
+    }
+
+    @Test
     fun settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
@@ -257,6 +300,19 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(decor) { it.tag == SETTINGS_APP_CATALOG_TAG }?.hasFocus() == true
             }
 
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("Hidden apps tile") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_HIDDEN_APPS
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Hidden apps must open") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_HIDDEN_APPS } == null
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back must restore hidden apps") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_HIDDEN_APPS
+            }
+
             // Move from Applications to TV Manager using the remote, then verify
             // all four destinations and the search-free manual package list.
             press(KeyEvent.KEYCODE_DPAD_LEFT)
@@ -306,6 +362,23 @@ class MainActivityRemoteInputSmokeTest {
             waitForText("УСТРОЙСТВО")
             openManagerTile("Установленные пакеты")
             waitForText("ПАКЕТЫ")
+            val inventoryInfo = waitUntil("Read-only inventory must expose package information") {
+                findViewOnMain(decor) { it.contentDescription?.startsWith("Информация о пакете") == true }
+            }
+            instrumentation.runOnMainSync {
+                val row = inventoryInfo.parent as ViewGroup
+                val state = row.getChildAt(row.indexOfChild(inventoryInfo) - 1) as android.widget.Switch
+                assertTrue(!state.isEnabled && !state.isFocusable && !state.isClickable)
+            }
+            focus(inventoryInfo)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Inventory info must open details") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("АНАЛИЗ RFTV ·") }
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back must restore the same info control") {
+                focusedView(decor)?.contentDescription == inventoryInfo.contentDescription
+            }
             press(KeyEvent.KEYCODE_BACK)
             waitForText("УСТРОЙСТВО")
             press(KeyEvent.KEYCODE_BACK)
@@ -330,6 +403,36 @@ class MainActivityRemoteInputSmokeTest {
             )
             openManagerTile("ADB и разрешения")
             waitForText("СИСТЕМНЫЙ СТАТУС ADB")
+            if (android.os.Build.VERSION.SDK_INT < 30) {
+                val attempts = java.util.concurrent.atomic.AtomicInteger()
+                val finish = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync {
+                    (activity as MainActivity).legacyAdbConnect = {
+                        attempts.incrementAndGet()
+                        finish.await(15, java.util.concurrent.TimeUnit.SECONDS)
+                        throw SecurityException("Denied by test firmware")
+                    }
+                }
+                val connect = waitForView(decor, "tv-adb-connect")
+                assertEquals("Получить доступ", (connect as android.widget.TextView).text.toString())
+                focus(connect)
+                try {
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    waitUntil("OK must visibly start ADB before the worker returns") {
+                        findViewOnMain(decor) { it === connect && it is android.widget.TextView &&
+                            it.text.startsWith("Подключаем ADB") }
+                    }
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                } finally {
+                    finish.countDown()
+                }
+                waitUntil("The firmware denial and retry must remain visible") {
+                    findViewOnMain(decor) { it === connect && it is android.widget.TextView &&
+                        it.text.contains("прошивка запретила") && it.text.contains("настройки ТВ") }
+                }
+                assertEquals(1, attempts.get())
+                assertSame(connect, focusedView(decor))
+            }
             press(KeyEvent.KEYCODE_BACK)
             waitForText("ЛОКАЛЬНЫЙ ADB")
             openManagerTile("Отключённые пакеты")
@@ -369,11 +472,66 @@ class MainActivityRemoteInputSmokeTest {
             val allFilter = waitUntil("Manual cleanup must expose its traffic-light filters") {
                 findViewOnMain(decor) { it is android.widget.TextView && it.text == "Все" }
             }
+            val inventory = waitForView(decor, "manual-packages") as ViewGroup
+            val installed = activity.packageManager.getInstalledApplications(
+                android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS
+            ).associateBy { it.packageName }
+            fun visibleRows(): List<ViewGroup> = (0 until inventory.childCount)
+                .map { inventory.getChildAt(it) }
+                .filter { it.tag?.toString()?.startsWith("package-row:") == true }
+                .map { it as ViewGroup }
+            instrumentation.runOnMainSync {
+                val rows = visibleRows()
+                assertEquals(installed.keys, rows.map { it.tag.toString().substringAfterLast(':') }.toSet())
+                assertEquals(installed.size, rows.size)
+                val order = rows.map { listOf("GREEN", "YELLOW", "RED").indexOf(it.tag.toString().split(':')[1]) }
+                assertEquals(order.sorted(), order)
+                assertTrue(rows.any { it.tag == "package-row:RED:${activity.packageName}" })
+                for (row in rows) {
+                    val info = row.getChildAt(row.childCount - 1)
+                    val state = row.getChildAt(row.childCount - 2) as android.widget.Switch
+                    assertTrue(info.isFocusable && info.isClickable && info.isEnabled)
+                    assertTrue(info.contentDescription.startsWith("Информация о пакете"))
+                    assertEquals(View.VISIBLE, state.visibility)
+                    assertTrue(!state.isEnabled && !state.isClickable && !state.isFocusable)
+                    assertEquals(installed.getValue(row.tag.toString().substringAfterLast(':')).enabled, state.isChecked)
+                }
+            }
+            val redFilter = waitUntil("Red filter must remain accessible") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == "Красные" }
+            }
+            focus(redFilter)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            instrumentation.runOnMainSync {
+                assertTrue(visibleRows().isNotEmpty())
+                assertTrue(visibleRows().all { it.tag.toString().startsWith("package-row:RED:") })
+            }
+            focus(allFilter)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            instrumentation.runOnMainSync { assertEquals(installed.size, visibleRows().size) }
+            focus(redFilter)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
             focus(allFilter)
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             waitUntilTrue("DPAD_DOWN from filters must enter the package list") {
                 focusedView(decor)?.contentDescription?.startsWith("Подробности пакета") == true
             }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            waitUntilTrue("Right must skip locked switches and reach Info") {
+                focusedView(decor)?.contentDescription?.startsWith("Информация о пакете") == true
+            }
+            instrumentation.runOnMainSync {
+                val info = decor.findFocus() as android.widget.TextView
+                val rect = android.graphics.Rect()
+                assertTrue(info.getGlobalVisibleRect(rect))
+                assertEquals(1, info.lineCount)
+                assertTrue(info.layout.getLineWidth(0) <= info.width - info.totalPaddingLeft - info.totalPaddingRight + 1)
+            }
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            waitUntilTrue("Left must return to the package title") {
+                focusedView(decor)?.contentDescription?.startsWith("Подробности пакета") == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must show package details without leaving the launcher") {
                 findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("АНАЛИЗ RFTV ·") }
@@ -381,6 +539,9 @@ class MainActivityRemoteInputSmokeTest {
             assertTrue("Package details must remain in the launcher", !activity.isFinishing && !activity.isDestroyed)
             press(KeyEvent.KEYCODE_BACK)
             waitForText("ПАКЕТЫ")
+            waitUntilTrue("Back must restore Info within the selected filter") {
+                focusedView(decor)?.contentDescription?.startsWith("Информация о пакете") == true
+            }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
@@ -586,6 +747,105 @@ class MainActivityRemoteInputSmokeTest {
                 instrumentation.runOnMainSync { screensaver?.finish() }
                 instrumentation.removeMonitor(monitor)
             }
+        }
+    }
+
+    @Test
+    fun preinstalledSurveyPreviewReachesRealSwitchOnlyWithIndependentChecks() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val shell = object : ITvManagerShellService.Stub() {
+                override fun getUid() = 2000
+                override fun destroy() = Unit
+                override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String =
+                    error("Read-only fixture")
+            }
+            var connected = true
+            val controller = TvManagerPackageController(activity, { if (connected) shell else null },
+                { 2000 }, { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+            assertTrue(controller.integrityVerified())
+            controller.refreshProtectionSnapshot()
+            val app = ApplicationInfo().apply {
+                packageName = "ru.sberdevices.survey"
+                uid = 12888
+                enabled = true
+                flags = ApplicationInfo.FLAG_SYSTEM
+                nonLocalizedLabel = "Опросы"
+            }
+            // Borrow only the test installation's public signer metadata, never its identity.
+            val installed = activity.packageManager.getPackageInfo(activity.packageName,
+                if (android.os.Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                else android.content.pm.PackageManager.GET_SIGNATURES)
+            val info = PackageInfo().apply {
+                packageName = app.packageName
+                applicationInfo = app
+                firstInstallTime = installed.firstInstallTime
+                if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = installed.signingInfo
+                else signatures = installed.signatures
+            }
+            val device = ManualPackageEvidence.Device("Sber", "Sber", "Different", "other")
+            var owners: Array<String>? = arrayOf(app.packageName)
+            val exact = TvManagerProfiles.PackageEntry(app.packageName, "Survey", "optional", "Test",
+                verifiedOptional = true, confidenceHigh = true, dependenciesVerified = true)
+            fun checkPreview(expected: PackageTrafficLightPolicy.Status, allowed: Boolean,
+                             automatic: Boolean = false, verified: Boolean = false) {
+                val mode = if (automatic) PackageOperationPolicy.Mode.AUTOMATIC else PackageOperationPolicy.Mode.MANUAL
+                val preview = requireNotNull(controller.previewFromMetadata(app, info, 0, mode, null,
+                    device, exact.takeIf { verified }, verified) { info to owners })
+                assertTrue(preview.isSystemApp)
+                assertEquals(preview.decision.reason, expected, launcher.inventoryStatus(app, preview))
+                assertEquals(preview.decision.reason, allowed, preview.decision.allowed)
+                instrumentation.runOnMainSync {
+                    val toggle = launcher.manualSwitch(app, "Опросы", preview, connected, false, false)
+                    assertTrue(toggle.isChecked)
+                    assertEquals(allowed, toggle.isEnabled)
+                    assertEquals(allowed, toggle.isFocusable)
+                    assertEquals(allowed, toggle.isClickable)
+                    if (allowed && !automatic) {
+                        var requests = 0
+                        toggle.bindPackageRequest(true, true) { requests++ }
+                        launcher.addContentView(toggle, ViewGroup.LayoutParams(-2, -2))
+                        assertTrue(toggle.isShown && toggle.requestFocus())
+                        toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+                        toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+                        assertEquals(1, requests)
+                        assertTrue(toggle.isChecked && !toggle.isEnabled)
+                        (toggle.parent as ViewGroup).removeView(toggle)
+                    }
+                }
+            }
+            val yellow = PackageTrafficLightPolicy.Status.YELLOW
+            val red = PackageTrafficLightPolicy.Status.RED
+            checkPreview(yellow, true)
+            checkPreview(yellow, false, automatic = true)
+            checkPreview(PackageTrafficLightPolicy.Status.GREEN, true, automatic = true, verified = true)
+            app.flags = ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+            checkPreview(yellow, true)
+            connected = false
+            checkPreview(yellow, false)
+            connected = true
+            info.firstInstallTime = 0
+            checkPreview(yellow, false)
+            info.firstInstallTime = installed.firstInstallTime
+            owners = null
+            checkPreview(yellow, false)
+            owners = arrayOf(app.packageName, "org.example.other")
+            checkPreview(red, false)
+            checkPreview(red, false, automatic = true, verified = true)
+            owners = arrayOf(app.packageName)
+            info.sharedUserId = "android.uid.system"
+            checkPreview(red, false)
+            info.sharedUserId = null
+            app.uid = 1000
+            checkPreview(red, false)
+            app.uid = 12888
+            app.flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_PERSISTENT
+            checkPreview(red, false)
+            app.flags = ApplicationInfo.FLAG_SYSTEM
+            app.packageName = "org.example.unknown"
+            info.packageName = app.packageName
+            owners = arrayOf(app.packageName)
+            checkPreview(yellow, false)
         }
     }
 
