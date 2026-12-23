@@ -1,34 +1,34 @@
 # RFTV — физическая приёмка и измерения на Sber TV
 
-Дата актуализации: 2026-12-23. Текущая проверенная stable-база — v0.9.30 / versionCode 42. Release опубликован и автоматически проверен; фактические bytes проверены независимо. Физическая приёмка владельцем не подтверждена. Чек-лист предназначен для тестового устройства **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
+Дата актуализации: 2026-12-23. Текущая проверенная stable-база — v0.9.31 / versionCode 43. Release опубликован и автоматически проверен; фактические bytes проверены независимо. Физическая приёмка владельцем не подтверждена. Чек-лист предназначен для тестового устройства **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**.
 
 ## Зафиксированная сборка
 
 - Stable Release: [RFTV Launcher 0.9.31](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.31)
-- Source commit: `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`
+- Source commit: `600413f39d14f3e50d73955ab05edf3347051909`
 - Package: com.rftv.launcher
-- versionName / versionCode: 0.9.30 / 42
-- APK: app-release.apk, 12,300,502 bytes; ABI-independent (no native libraries), minSdk 24, targetSdk 28.
-- SHA-256: 15bd8e712283a19cf00c181c7d14371c1f477ea3a5ca356052262ad6111e0729
+- versionName / versionCode: 0.9.31 / 43
+- APK: app-release.apk, 12,312,078 bytes; ABI-independent (no native libraries), minSdk 24, targetSdk 28.
+- SHA-256: f4f509077ee84e0a86ff568d8b2647dba036e171dbb048e8d83d0caf3e9c4246
 - Signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917
-- Main CI [51271571008](https://github.com/gonscharovd/rftv-launcher/actions/runs/51271571008) и Publisher [51272344957](https://github.com/gonscharovd/rftv-launcher/actions/runs/51272344957) — SUCCESS.
-- Установка: только встроенный OTA либо [официальный stable APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.30/app-release.apk). **Debug APK не устанавливать.**
+- Main CI [51289188431](https://github.com/gonscharovd/rftv-launcher/actions/runs/51289188431) и Publisher [51290328096](https://github.com/gonscharovd/rftv-launcher/actions/runs/51290328096) — SUCCESS.
+- Установка: только встроенный OTA либо [официальный stable APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.31/app-release.apk). **Debug APK не устанавливать.**
 - Не очищать данные RFTV, не удалять приложение, не сбрасывать ТВ, не отключать системные пакеты и не менять штатный HOME/launcher в ходе приёмки.
 
 Отмечайте только то, что реально проверено на экране ТВ. Если функция недоступна из-за прошивки, укажите «не поддерживается / недоступна», а не «пройдено».
 
-## 0. Перед началом и OTA — v0.9.30 / 42
+## 0. Перед началом и OTA — v0.9.31 / 42
 
 - [ ] На ТВ записать фактические StarOS, Android/API и модель; текущую установленную версию RFTV.
-- [ ] OTA обнаруживает stable v0.9.30, не draft и не prerelease.
+- [ ] OTA обнаруживает stable v0.9.31, не draft и не prerelease.
 - [ ] Отображаются версия и changelog; загрузка завершается без ошибки.
 - [ ] SHA-256, package, versionCode, ABI и сертификат проходят проверки.
 - [ ] Открывается штатный Android installer; имя приложения — RFTV Launcher.
-- [ ] Подтвердить установку штатным установщиком; после обновления версия — 0.9.30 / 42.
+- [ ] Подтвердить установку штатным установщиком; после обновления версия — 0.9.31 / 43.
 - [ ] Сохранены тема, выбранные дневные/ночные обои, режим карусели, интервал, глобальный масштаб, избранное, порядок Dock и скрытые приложения.
 - [ ] Не устанавливать Debug APK, не очищать данные и не выполнять сброс ТВ.
 
-## Приёмка 0.9.30 и следующего подписанного кандидата
+## Приёмка 0.9.31 и следующего подписанного кандидата
 
 - [ ] После OTA проверить тему, Dock и избранное. Крупные часы сверху слева. Контекстное меню Dock полностью видно при перемещении фокуса.
 - [ ] Включить две дневные и одну ночную фотографию. Смена текущей фотографии не меняет галочки. Изменение ночной группы не меняет дневную.

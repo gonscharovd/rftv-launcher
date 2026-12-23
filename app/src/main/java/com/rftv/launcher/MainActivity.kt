@@ -4975,12 +4975,8 @@ class MainActivity : Activity() {
 
     private fun showTvManagerSettings() {
         val generation = ++tvManagerInventoryGeneration
-        showPanel("Настройки менеджера", fullScreen = true) { body ->
-            body.addView(infoCard(
-                "ПРОВЕРКА ХРАНИЛИЩА",
-                "Проверяем журнал и сохранённые состояния…",
-                "До завершения проверки операции с пакетами не выполняются."
-            ))
+        showPanel("Настройки менеджера", fullScreen = true, compactHeader = true) { body ->
+            body.addView(tvNote("Проверяем журнал…"))
         }
         tvManagerExecutor.execute {
             val integrityOk = tvManagerController.integrityVerified()
@@ -5042,8 +5038,7 @@ class MainActivity : Activity() {
     private fun showTvDeviceInfo() {
         val generation = ++tvManagerInventoryGeneration
         showPanel("Данные по ТВ", fullScreen = true) { body ->
-            body.addView(infoCard("ПРИЛОЖЕНИЯ", "Сканирование…",
-                "Получаем системные и пользовательские пакеты в фоне."))
+            body.addView(tvNote("Читаем список приложений…"))
         }
         tvManagerExecutor.execute {
             try {
@@ -5089,7 +5084,7 @@ class MainActivity : Activity() {
             body.addView(tvNote("Память: ${formatBytes(memory.availMem)} свободно из ${formatBytes(memory.totalMem)}"))
             body.addView(tvNote("Хранилище: ${formatBytes(freeStorage)} свободно из ${formatBytes(totalStorage)}"))
             body.addView(tvNote("ПРИЛОЖЕНИЯ · ${systemApps.size} системных · ${userApps.size} пользовательских"))
-            body.addView(glassButton("Экспортировать fingerprint устройства") {
+            body.addView(tvButton("Отправить сведения о прошивке") {
                 val fingerprint = listOf(
                     "manufacturer=${Build.MANUFACTURER}",
                     "model=${Build.MODEL}",
@@ -5204,13 +5199,11 @@ class MainActivity : Activity() {
                 else -> Pair("НЕ ПРОВЕРЕН", RftvDesignSystem.ColorTokens.RISK_REVIEW)
             }
         }
-        showPanel("Установленные пакеты") { body ->
-            body.addView(infoCard("КЛАССИФИКАЦИЯ",
-                "Красный — критический · жёлтый — не проверен",
-                "Зелёный статус не назначается автоматически. Для него требуется проверенный профиль именно этой модели и прошивки."))
+        showPanel("Установленные пакеты", fullScreen = true, compactHeader = true) { body ->
+            body.addView(tvNote("Только просмотр. Кнопка i открывает сведения о приложении."))
             val search = android.widget.EditText(this).apply {
                 setText(queryText)
-                hint = "Поиск по названию или package name"
+                hint = "Имя или ID приложения"
                 setSingleLine(true)
                 textSize = sp(RftvDesignSystem.Size.APP_SEARCH_TEXT_SP)
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
@@ -5767,8 +5760,7 @@ class MainActivity : Activity() {
         val generation = ++tvManagerInventoryGeneration
         val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
         val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        resultContainer.addView(infoCard("СТРОГАЯ ПРОВЕРКА", "Проверяем кандидатов…",
-            "Сканирование профиля и текущего состояния пакетов выполняется в фоне."))
+        resultContainer.addView(tvNote("Проверяем приложения…"))
         showPanel("Автоматическая очистка", fullScreen = true, compactHeader = true) { body ->
             body.addView(resultContainer)
         }
@@ -5867,7 +5859,7 @@ class MainActivity : Activity() {
             fun render() {
                 list.removeAllViews()
                 if (!inventoryLoaded) {
-                    list.addView(infoCard("СКАНИРОВАНИЕ", "Загружаем список пакетов", "Чтение PackageManager выполняется в фоне, интерфейс остаётся доступен."))
+                    list.addView(tvNote("Читаем список приложений…"))
                     return
                 }
                 if (scanError != null) {
