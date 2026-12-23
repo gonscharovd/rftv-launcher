@@ -866,14 +866,35 @@ class MainActivityRemoteInputSmokeTest {
                         press(KeyEvent.KEYCODE_DPAD_LEFT)
                         assertSame(toggle, focusedView(fixtureDecor))
                         assertSame(neutral, row.background)
+                        val warning = AtomicReference<android.app.AlertDialog>()
+                        var confirmed = 0
+                        var cancelled = 0
                         instrumentation.runOnMainSync {
-                            var requests = 0
-                            toggle.bindPackageRequest(true, true) { requests++ }
-                            toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
-                            toggle.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
-                            assertEquals(1, requests)
-                            assertTrue(toggle.isChecked && !toggle.isEnabled)
+                            toggle.bindPackageRequest(true, true) {
+                                warning.set(launcher.confirmYellowPackageDisable("Опросы", {
+                                    cancelled++
+                                    toggle.isEnabled = true
+                                }, { confirmed++ }))
+                            }
                         }
+                        press(KeyEvent.KEYCODE_DPAD_CENTER)
+                        instrumentation.runOnMainSync {
+                            val dialog = requireNotNull(warning.get())
+                            assertTrue(dialog.isShowing)
+                            assertEquals(0, confirmed)
+                            assertTrue(toggle.isChecked && !toggle.isEnabled)
+                            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick()
+                        }
+                        waitUntilTrue("Focus returns to the candidate row after cancelling") { fixtureDecor.hasWindowFocus() }
+                        focus(toggle)
+                        press(KeyEvent.KEYCODE_DPAD_CENTER)
+                        instrumentation.runOnMainSync {
+                            assertEquals(1, cancelled)
+                            assertEquals(0, confirmed)
+                            requireNotNull(warning.get()).getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+                        }
+                        instrumentation.waitForIdleSync()
+                        assertEquals(1, confirmed)
                     } finally {
                         instrumentation.runOnMainSync { fixture.dismiss() }
                         waitUntilTrue("Launcher focus returns after the fixture closes") { launcher.hasWindowFocus() }
@@ -898,13 +919,13 @@ class MainActivityRemoteInputSmokeTest {
             app.flags = ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
             checkPreview(yellow, true)
             connected = false
-            checkPreview(yellow, false)
+            checkPreview(red, false)
             connected = true
             info.firstInstallTime = 0
-            checkPreview(yellow, false)
+            checkPreview(red, false)
             info.firstInstallTime = installed.firstInstallTime
             owners = null
-            checkPreview(yellow, false)
+            checkPreview(red, false)
             owners = arrayOf(app.packageName, "org.example.other")
             checkPreview(red, false)
             checkPreview(red, false, automatic = true, verified = true)
@@ -976,15 +997,13 @@ class MainActivityRemoteInputSmokeTest {
                 ) { info to arrayOf(id) })
                 assertTrue("$id must have evidence from the shipped catalogue", preview.evidence.eligible)
                 val color = launcher.inventoryStatus(app, preview)
-                val expected = if (item.uid == 1000) PackageTrafficLightPolicy.Status.RED
-                    else PackageTrafficLightPolicy.Status.YELLOW
-                assertEquals(id, expected, color)
+                assertEquals(id, PackageTrafficLightPolicy.Status.RED, color)
                 assertEquals(id, item.uid == 1000, preview.isProtected)
-                assertEquals(id, item.uid != 1000, PackageTrafficLightPolicy.matchesFilter(color, "Жёлтые"))
+                assertFalse(id, PackageTrafficLightPolicy.matchesFilter(color, "Жёлтые"))
                 assertEquals(state, preview.enabledSetting)
                 assertTrue(!preview.decision.allowed && !preview.canEnablePreExisting && !preview.dependenciesVerified)
                 assertTrue(preview.colorReason, preview.colorReason.contains(
-                    if (item.uid == 1000) "UID" else "проверены не полностью"))
+                    if (item.uid == 1000) "UID" else "Не удалось проверить"))
                 instrumentation.runOnMainSync {
                     assertTrue(!launcher.manualSwitch(app, item.id, preview, false, true, false).isEnabled)
                 }
@@ -1051,11 +1070,12 @@ class MainActivityRemoteInputSmokeTest {
                     exported = true
                 }
             fun preview(info: PackageInfo, external: PackageInfo? = null, enabled: Boolean = false,
-                        mode: PackageOperationPolicy.Mode = PackageOperationPolicy.Mode.MANUAL): TvManagerPackageController.Preview {
+                        mode: PackageOperationPolicy.Mode = PackageOperationPolicy.Mode.MANUAL,
+                        hasActiveSnapshot: Boolean = false): TvManagerPackageController.Preview {
                 val app = requireNotNull(info.applicationInfo)
                 app.enabled = enabled
                 return requireNotNull(controller.previewFromMetadata(
-                    app, info, if (enabled) 1 else disabledUser, mode, false, device, null, false, roles,
+                    app, info, if (enabled) 1 else disabledUser, mode, hasActiveSnapshot, device, null, false, roles,
                     permissionInventory = { listOfNotNull(info, external) }
                 ) { info to arrayOf(info.packageName) })
             }
@@ -1072,16 +1092,25 @@ class MainActivityRemoteInputSmokeTest {
             for (info in listOf(beta, promo)) {
                 access = false
                 val offline = preview(info)
-                assertEquals(PackageTrafficLightPolicy.Status.YELLOW, offline.trafficLight)
+                assertEquals(PackageTrafficLightPolicy.Status.RED, offline.trafficLight)
+                assertTrue(offline.evidence.eligible && offline.colorReason.contains("ADB"))
                 assertTrue(offline.dependenciesVerified && !offline.canEnablePreExisting)
                 access = true
                 val now = preview(info)
+                assertEquals(info.packageName, PackageTrafficLightPolicy.Status.YELLOW, now.trafficLight)
                 assertTrue(info.packageName, now.canEnablePreExisting)
                 instrumentation.runOnMainSync {
                     assertTrue(launcher.manualSwitch(info.applicationInfo!!, info.packageName, now, true, true, false).isEnabled)
                 }
                 assertTrue(preview(info, enabled = true).decision.allowed)
                 assertTrue(!preview(info, enabled = true, mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
+            }
+            val conflict = preview(beta, enabled = true, hasActiveSnapshot = true)
+            assertEquals(PackageTrafficLightPolicy.Status.RED, conflict.trafficLight)
+            assertTrue(conflict.evidence.eligible && !conflict.decision.allowed && !conflict.canRestoreOwned)
+            assertTrue(conflict.colorReason.contains("сохранённая операция"))
+            instrumentation.runOnMainSync {
+                assertTrue(!launcher.manualSwitch(beta.applicationInfo!!, beta.packageName, conflict, true, false, true).isEnabled)
             }
             val survey = manifest("survey", 10044, "1.5.2")
             val readCsat = "${survey.packageName}.READ_CSAT"
@@ -1099,9 +1128,13 @@ class MainActivityRemoteInputSmokeTest {
                 requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
             }
             val linked = preview(survey, external = live)
-            assertEquals(PackageTrafficLightPolicy.Status.YELLOW, linked.trafficLight)
+            assertEquals(PackageTrafficLightPolicy.Status.RED, linked.trafficLight)
+            assertTrue(linked.evidence.eligible)
             assertTrue(!linked.dependenciesVerified && !linked.canEnablePreExisting)
-            assertTrue(linked.decision.reason.contains(live.packageName))
+            assertTrue(linked.colorReason.contains(live.packageName))
+            instrumentation.runOnMainSync {
+                assertTrue(!launcher.manualSwitch(survey.applicationInfo!!, survey.packageName, linked, true, true, false).isEnabled)
+            }
             assertTrue(!preview(beta, external = live.apply { requestedPermissions = beta.requestedPermissions }).canEnablePreExisting)
             beta.services = arrayOf(component(beta, "com.example.OtherJobService", jobPermission))
             assertTrue(!preview(beta).canEnablePreExisting)

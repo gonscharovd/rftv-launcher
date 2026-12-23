@@ -70,7 +70,9 @@ internal class TvManagerPackageController(
         val dependenciesVerified: Boolean,
         val decision: PackageOperationPolicy.Decision,
         val canEnablePreExisting: Boolean,
-        val colorReason: String
+        val colorReason: String,
+        val canRestoreOwned: Boolean,
+        val localTrafficLight: PackageTrafficLightPolicy.Status
     )
 
     data class OperationResult(
@@ -241,8 +243,11 @@ internal class TvManagerPackageController(
             LocalAdbShellBridge.isHardProtectedPackage(packageName)
         val observed = !hasExactProfile && evidence.eligible && !protectedByPlatform
         val needsCheck = observed || profileEntry?.verifiedOptional == true
+        var checkedMetadata: PackageInfo? = null
         val dependencyCheck = if (needsCheck && !protectedByPlatform)
-            checkDependencies(packageName, app, permissionInventory, dependencies) else DependencyCheck.UNKNOWN
+            checkDependencies(packageName, app, permissionInventory) {
+                dependencies().also { checkedMetadata = it.first }
+            } else DependencyCheck.UNKNOWN
         val unavailable = !rolesKnown || (needsCheck && dependencyCheck == DependencyCheck.UNKNOWN)
         val confidence = when {
             profileEntry?.confidenceHigh == true -> PackageOperationPolicy.Confidence.HIGH
@@ -287,7 +292,7 @@ internal class TvManagerPackageController(
             conflictingEvidence = evidence.conflict
         )
         val protected = PackageTrafficLightPolicy.isProtected(facts)
-        val trafficLight = PackageTrafficLightPolicy.classify(facts)
+        val localTrafficLight = PackageTrafficLightPolicy.classify(facts)
         val accessMode = serviceAccessModeProvider()
         val expectedUid = expectedUidForAccessMode(accessMode)
         val uid = serviceUidProvider()
@@ -299,41 +304,62 @@ internal class TvManagerPackageController(
             verified = accessVerified
         )
         val state = PackageOperationPolicy.EnabledSetting.from(enabledSetting)
-        val hasOriginalState = state != null
-        val policyDecision = PackageOperationPolicy.canDisable(
-            PackageOperationPolicy.Candidate(
-                packageName = packageName,
-                isOwnPackage = packageName == appContext.packageName,
-                isProtected = protected,
-                exactDeviceProfileMatch = exactProfile,
-                explicitlyVerifiedOptional = profileEntry?.verifiedOptional == true,
-                confidence = confidence,
-                corroboratedManualObservation = observed,
-                dependenciesChecked = checked,
-                hasUnresolvedDependencies = !checked,
-                currentlyEnabled = !disabled && !suspended,
-                hasOriginalState = hasOriginalState
-            ),
-            access,
-            mode
+        val candidate = PackageOperationPolicy.Candidate(
+            packageName = packageName,
+            isOwnPackage = packageName == appContext.packageName,
+            isProtected = protected,
+            exactDeviceProfileMatch = exactProfile,
+            explicitlyVerifiedOptional = profileEntry?.verifiedOptional == true,
+            confidence = confidence,
+            corroboratedManualObservation = observed,
+            dependenciesChecked = checked,
+            hasUnresolvedDependencies = !checked,
+            currentlyEnabled = app.enabled && !disabled && !suspended,
+            hasOriginalState = state != null
         )
-        val hasSnapshot = try {
-            hasActiveSnapshot ?: (store.activeSnapshot(packageName) != null)
+        val snapshot = try {
+            if (hasActiveSnapshot == false) null else store.activeSnapshot(packageName)
         } catch (_: Exception) {
             return null
         }
+        val hasSnapshot = snapshot != null || hasActiveSnapshot == true
+        val locallyEligible = localTrafficLight != PackageTrafficLightPolicy.Status.RED && checked && !suspended
+        val canEnable = locallyEligible && PackageOperationPolicy.canEnablePreExisting(
+            localTrafficLight, enabledSetting, app.enabled, suspended, checked, accessVerified, hasSnapshot)
+        val canRestoreOwned = locallyEligible && accessVerified && !app.enabled &&
+            enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER &&
+            snapshot != null && !snapshot.enableRollback && snapshot.applicationEnabled &&
+            snapshot.originalEnabledSetting in 0..1 && checkedMetadata?.let { info ->
+                val digest = packageSigningDigest(info)
+                digest != null && TvManagerPackageIdentityPolicy.matches(snapshot.firstInstallTime,
+                    snapshot.signingCertificateSha256, info.firstInstallTime, digest)
+            } == true
+        val manualDecision = PackageOperationPolicy.canDisable(candidate, access, PackageOperationPolicy.Mode.MANUAL)
+        val canDisable = locallyEligible && !hasSnapshot && manualDecision.allowed
+        val trafficLight = if (canEnable || canRestoreOwned || canDisable) localTrafficLight
+            else PackageTrafficLightPolicy.Status.RED
         val decision = if (dependencyCheck.blockedReason != null || evidence.conflict) {
             PackageOperationPolicy.Decision(false, dependencyCheck.blockedReason
                 ?: "Есть сведения о высоком риске отключения этого приложения.")
         } else if (unavailable && !protected) {
             PackageOperationPolicy.Decision(false, "Не удалось проверить подпись, дату установки, системные роли или зависимости на этом ТВ. Доступен только просмотр.")
+        } else if (protected) {
+            PackageOperationPolicy.Decision(false, "Пакет входит в защищённую системную категорию.")
         } else if (hasSnapshot) {
             PackageOperationPolicy.Decision(
                 allowed = false,
                 reason = "Для пакета уже существует сохранённая операция RFTV. Сначала проверь и заверши восстановление."
             )
+        } else if (localTrafficLight == PackageTrafficLightPolicy.Status.RED || !checked) {
+            PackageOperationPolicy.Decision(false, "Нет подтверждённых данных для изменения этого пакета.")
+        } else if (suspended) {
+            PackageOperationPolicy.Decision(false, "Пакет приостановлен системой.")
+        } else if (!accessVerified) {
+            PackageOperationPolicy.Decision(false, "Требуется проверенный доступ ADB.")
+        } else if ((disabled || !app.enabled) && !canEnable) {
+            PackageOperationPolicy.Decision(false, "Текущее отключённое состояние нельзя безопасно изменить.")
         } else {
-            policyDecision
+            PackageOperationPolicy.canDisable(candidate, access, mode)
         }
         return Preview(
             packageName = packageName,
@@ -352,8 +378,9 @@ internal class TvManagerPackageController(
             confidence = confidence,
             dependenciesVerified = checked,
             decision = decision,
-            canEnablePreExisting = PackageOperationPolicy.canEnablePreExisting(
-                trafficLight, enabledSetting, app.enabled, suspended, checked, accessVerified, hasSnapshot),
+            canEnablePreExisting = canEnable,
+            canRestoreOwned = canRestoreOwned,
+            localTrafficLight = localTrafficLight,
             colorReason = when {
                 app.uid !in android.os.Process.FIRST_APPLICATION_UID..android.os.Process.LAST_APPLICATION_UID ||
                     packageInfo.sharedUserId != null || dependencyCheck == DependencyCheck.PROTECTED ->
@@ -362,14 +389,8 @@ internal class TvManagerPackageController(
                 evidence.conflict -> "Есть сведения о высоком риске."
                 trafficLight == PackageTrafficLightPolicy.Status.GREEN -> "Проверенный профиль этой прошивки."
                 trafficLight == PackageTrafficLightPolicy.Status.YELLOW ->
-                    "Подтверждённых конфигураций CleanYourTV: ${evidence.observations.size}. " + when {
-                        !rolesKnown -> "Системные роли ТВ проверены не полностью. Изменение заблокировано."
-                        dependencyCheck == DependencyCheck.UNKNOWN -> "Подпись, UID или зависимости не проверены. Изменение заблокировано."
-                        dependencyCheck.blockedReason != null -> dependencyCheck.blockedReason
-                        !accessVerified -> "Требуется проверенный доступ ADB."
-                        else -> "Локальные проверки пройдены."
-                    }
-                else -> "Нет подтверждённых данных для предложения."
+                    "Подтверждённых конфигураций CleanYourTV: ${evidence.observations.size}. Локальные проверки пройдены."
+                else -> decision.reason
             }
         )
     }
@@ -681,7 +702,7 @@ internal class TvManagerPackageController(
             return OperationResult(false, "Системная роль пакета защищена или не подтверждена. Состояние не изменено.", snapshot)
         }
         val preview = previewWithVerifiedStore(packageName, PackageOperationPolicy.Mode.MANUAL, true)
-        if (preview == null || preview.trafficLight == PackageTrafficLightPolicy.Status.RED ||
+        if (preview == null || preview.localTrafficLight == PackageTrafficLightPolicy.Status.RED ||
             !preview.dependenciesVerified || preview.isSuspended || !snapshot.applicationEnabled ||
             snapshot.originalEnabledSetting !in 0..1) {
             return OperationResult(false, "Безопасное включение пакета не подтверждено.", snapshot)
@@ -866,7 +887,7 @@ internal class TvManagerPackageController(
         refreshProtectionSnapshot()
         val preview = previewWithVerifiedStore(snapshot.packageName, PackageOperationPolicy.Mode.MANUAL, true)
         if (preview == null || preview.isSuspended || !preview.dependenciesVerified ||
-            preview.trafficLight == PackageTrafficLightPolicy.Status.RED) return false
+            preview.localTrafficLight == PackageTrafficLightPolicy.Status.RED) return false
         return restoreState(service, snapshot)
     }
 

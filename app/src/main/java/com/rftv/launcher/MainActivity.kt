@@ -5136,12 +5136,23 @@ class MainActivity : Activity() {
         val editable = preview != null && inventoryStatus(app, preview) != PackageTrafficLightPolicy.Status.RED &&
             !preview.isProtected && !preview.isSuspended && preview.dependenciesVerified &&
             channelReady && when {
-                disabled && owned -> PackageOperationPolicy.canEnableState(preview.enabledSetting)
+                disabled && owned -> preview.canRestoreOwned
                 disabled -> preview.canEnablePreExisting
                 else -> !owned && preview.decision.allowed
             }
         return packageSwitch(label, disabled, editable)
     }
+
+    internal fun confirmYellowPackageDisable(
+        label: String, onCancel: () -> Unit, onConfirm: () -> Unit
+    ): AlertDialog =
+        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+            .setTitle("Отключить $label?")
+            .setMessage("Отключение проверяли на других ТВ, но не на этой прошивке. Приложение и связанные функции могут перестать работать.\n\nRFTV сохранит исходное состояние. Подробнее о проверках — в кнопке i.")
+            .setNegativeButton("Отмена") { _, _ -> onCancel() }
+            .setPositiveButton("Отключить") { _, _ -> onConfirm() }
+            .setOnCancelListener { onCancel() }
+            .show()
 
     private fun tvNote(label: String) = TextView(this).apply {
         text = label
@@ -5295,12 +5306,11 @@ class MainActivity : Activity() {
                 "Целостность журнала или данные PackageManager не подтверждены. Любое изменение заблокировано."
             packagePreview.isProtected -> "Защищённый компонент" to packagePreview.decision.reason
             packagePreview.trafficLight == PackageTrafficLightPolicy.Status.RED ->
-                "Отключение недоступно" to packagePreview.decision.reason
+                "Только просмотр" to packagePreview.colorReason
+            packagePreview.canRestoreOwned -> "Можно восстановить" to "Будет возвращено сохранённое состояние."
             packagePreview.canEnablePreExisting -> "Можно включить" to
                 "Исходное отключённое состояние будет сохранено для отката."
             packagePreview.decision.allowed -> "Можно отключить" to packagePreview.decision.reason
-            packagePreview.dependenciesVerified && tvManagerShellService == null ->
-                "Нужен доступ ADB" to "Подключи ADB в настройках менеджера ТВ."
             else -> "Изменение заблокировано" to packagePreview.decision.reason
         }
 
@@ -5309,9 +5319,7 @@ class MainActivity : Activity() {
             showPanel("Пакет · $appLabel") { body ->
             body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", packagePreview?.evidence?.purpose ?: analysis.purpose, ""))
             val status = inventoryStatus(app, packagePreview)
-            val statusLabel = if (status == PackageTrafficLightPolicy.Status.RED &&
-                !protectedInventoryEntry(app) && packagePreview?.isProtected != true) "НЕДОСТУПЕН"
-                else PackageTrafficLightPolicy.label(status)
+            val statusLabel = PackageTrafficLightPolicy.label(status)
             body.addView(infoCard("СВЕТОФОР · $statusLabel",
                 operationStatus.first, operationStatus.second))
             body.addView(infoCard(
@@ -5770,11 +5778,7 @@ class MainActivity : Activity() {
                     val suspended = preview?.isSuspended == true
                     val trafficContext = when {
                         protected -> "Защита системы"
-                        trafficLight == PackageTrafficLightPolicy.Status.RED -> "Недостаточно данных"
-                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW && owned != null -> "Нужно завершить прежнюю операцию · i"
-                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW && preview?.dependenciesVerified != true -> "Защита: обнаружены зависимости или непроверенные функции · i"
-                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW && !channelReady -> "Нужен доступ · опыт других ТВ"
-                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW && !disabled && preview?.decision?.allowed != true -> "Изменение заблокировано · i"
+                        trafficLight == PackageTrafficLightPolicy.Status.RED -> "Изменение заблокировано · i"
                         trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> "Опыт других ТВ · с предупреждением"
                         else -> "Проверен для этой прошивки"
                     }
@@ -5879,12 +5883,7 @@ class MainActivity : Activity() {
                                     trafficLight == PackageTrafficLightPolicy.Status.GREEN) -> applyChange(false)
                             toggleAction == ManualPackageTogglePolicy.Action.DISABLE &&
                                 trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> {
-                                AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
-                                    .setTitle("Отключить $label?")
-                                    .setMessage("Отключение проверяли на других ТВ, но не на этой прошивке. Приложение и связанные функции могут перестать работать.\n\nRFTV сохранит исходное состояние. Подробнее о проверках — в кнопке i.")
-                                    .setNegativeButton("Отмена") { _, _ -> resetToggle(button) }
-                                    .setPositiveButton("Отключить") { _, _ -> applyChange(true) }
-                                    .setOnCancelListener { resetToggle(toggle) }.show()
+                                confirmYellowPackageDisable(label, { resetToggle(button) }) { applyChange(true) }
                             }
                             else -> resetToggle(button)
                         }
@@ -5902,7 +5901,8 @@ class MainActivity : Activity() {
                             tvManagerFocusPackage = null
                         }
                     }
-                    if (owned != null && trafficLight != PackageTrafficLightPolicy.Status.RED && !protected && !toggleEnabled && channelReady) {
+                    if (owned != null && preview?.localTrafficLight != PackageTrafficLightPolicy.Status.RED &&
+                        preview?.dependenciesVerified == true && !protected && !toggleEnabled && channelReady) {
                         list.addView(glassButton("Проверить прежнюю операцию") {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Проверить прежнюю операцию?")
