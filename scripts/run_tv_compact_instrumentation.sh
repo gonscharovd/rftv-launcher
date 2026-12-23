@@ -18,5 +18,5 @@ adb -e shell wm size
 adb -e shell wm density
 adb -e shell settings get system font_scale
 gradle --no-daemon connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#settingsSidebarMovesFocusWithDpadAfterOpeningFromControlCenter,com.rftv.launcher.MainActivityRemoteInputSmokeTest#preinstalledSurveyPreviewReachesRealSwitchOnlyWithIndependentChecks \
   -Pandroid.testInstrumentationRunnerArguments.tvTheme=1

@@ -5080,38 +5080,30 @@ class MainActivity : Activity() {
             body.addView(tvButton("Установленные пакеты") {
                 navigateToNestedPanel({ showTvDeviceInfo() }) { showTvPackages() }
             })
-            body.addView(tvNote("Экран ${metrics.widthPixels} × ${metrics.heightPixels} · В работе $uptimeText"))
+            body.addView(tvNote("Прошивка: ${Build.DISPLAY}").apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            body.addView(tvNote("Процессор: ${Runtime.getRuntime().availableProcessors()} ядер · ${Build.SUPPORTED_ABIS.firstOrNull() ?: "ABI неизвестен"}"))
+            body.addView(tvNote("Экран ${metrics.widthPixels} × ${metrics.heightPixels} · ${metrics.densityDpi} dpi · В работе $uptimeText"))
             body.addView(tvNote("Память: ${formatBytes(memory.availMem)} свободно из ${formatBytes(memory.totalMem)}"))
             body.addView(tvNote("Хранилище: ${formatBytes(freeStorage)} свободно из ${formatBytes(totalStorage)}"))
             body.addView(tvNote("ПРИЛОЖЕНИЯ · ${systemApps.size} системных · ${userApps.size} пользовательских"))
-            body.addView(tvButton("Отправить сведения о прошивке") {
-                val fingerprint = listOf(
-                    "manufacturer=${Build.MANUFACTURER}",
-                    "model=${Build.MODEL}",
-                    "brand=${Build.BRAND}",
-                    "board=${Build.BOARD}",
-                    "hardware=${Build.HARDWARE}",
-                    "device=${Build.DEVICE}",
-                    "product=${Build.PRODUCT}",
-                    "android_release=${Build.VERSION.RELEASE}",
-                    "sdk=${Build.VERSION.SDK_INT}",
-                    "build_id=${Build.ID}",
-                    "display=${Build.DISPLAY}",
-                    "build_fingerprint=${Build.FINGERPRINT}",
-                    "supported_abis=${Build.SUPPORTED_ABIS.joinToString(",")}"
-                ).joinToString("\n")
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "RFTV — fingerprint устройства")
-                    putExtra(Intent.EXTRA_TEXT, fingerprint)
+            body.addView(tvButton("Подробности устройства") {
+                navigateToNestedPanel({ renderTvDeviceInfo(installedApps) }) {
+                    showPanel("Подробности устройства", fullScreen = true, compactHeader = true) { details ->
+                        listOf(
+                            "Прошивка: ${Build.DISPLAY} · ${Build.ID}",
+                            "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}",
+                            "Бренд: ${Build.BRAND} · Устройство: ${Build.DEVICE}",
+                            "Продукт: ${Build.PRODUCT} · Плата: ${Build.BOARD} · Платформа: ${Build.HARDWARE}",
+                            "ABI: ${Build.SUPPORTED_ABIS.joinToString()}",
+                            "Fingerprint: ${Build.FINGERPRINT}"
+                        ).forEach { details.addView(tvNote(it)) }
+                    }
                 }
-                try {
-                    startActivity(Intent.createChooser(send, "Экспорт fingerprint"))
-                } catch (error: Exception) {
-                    Log.w("RFTVManager", "No fingerprint export handler", error)
-                    Toast.makeText(this, "На ТВ нет приложения для экспорта fingerprint", Toast.LENGTH_LONG).show()
-                }
-            }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
+            })
+
 
         }
     }
@@ -5130,9 +5122,10 @@ class MainActivity : Activity() {
         app: ApplicationInfo, label: String, preview: TvManagerPackageController.Preview?,
         channelReady: Boolean, disabled: Boolean, owned: Boolean
     ): android.widget.Switch {
-        val editable = preview != null && inventoryStatus(app, preview) != PackageTrafficLightPolicy.Status.RED &&
+        val editable = preview != null && !protectedInventoryEntry(app) && !preview.isProtected &&
             ManualPackageTogglePolicy.isEnabled(channelReady, disabled, owned,
-                !preview.isProtected && !preview.isSuspended && !owned && preview.decision.allowed)
+                inventoryStatus(app, preview) != PackageTrafficLightPolicy.Status.RED &&
+                    !preview.isSuspended && !owned && preview.decision.allowed)
         return packageSwitch(label, disabled, editable)
     }
 
@@ -5163,6 +5156,24 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(8) }
         }
+
+    internal fun manualPackageControls(
+        row: LinearLayout, toggle: android.widget.Switch, label: String, openDetails: () -> Unit
+    ): TextView {
+        toggle.setOnFocusChangeListener { view, focused ->
+            view.background = RftvDesignSystem.interactiveSurface(
+                this, focused, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
+            )
+        }
+        row.addView(toggle)
+        val info = packageInfoButton(label, openDetails)
+        row.addView(info)
+        info.id = View.generateViewId()
+        toggle.id = View.generateViewId()
+        if (toggle.isEnabled) info.nextFocusLeftId = toggle.id
+        toggle.nextFocusRightId = info.id
+        return info
+    }
 
     private fun packageSwitch(label: String, disabled: Boolean, editable: Boolean) =
         android.widget.Switch(this).apply {
@@ -5453,8 +5464,8 @@ class MainActivity : Activity() {
             packagePreview == null -> "Проверка недоступна" to
                 "Целостность журнала или данные PackageManager не подтверждены. Любое изменение заблокировано."
             packagePreview.isProtected -> "Защищённый компонент" to packagePreview.decision.reason
-            !packagePreview.decision.allowed && packagePreview.confidence == PackageOperationPolicy.Confidence.LOW ->
-                "Только просмотр" to "Недостаточно подтверждений, что это приложение можно отключить. Подключение ADB этого не изменит."
+            packagePreview.trafficLight == PackageTrafficLightPolicy.Status.RED ->
+                "Отключение недоступно" to packagePreview.decision.reason
             packagePreview.decision.allowed -> "Требуется ручное подтверждение" to packagePreview.decision.reason
             else -> "Изменение заблокировано" to packagePreview.decision.reason
         }
@@ -5469,7 +5480,10 @@ class MainActivity : Activity() {
                     analysis.evidence.joinToString("\n• ") + "\n\nОграничение: ${analysis.limitation}"
             ))
             val status = inventoryStatus(app, packagePreview)
-            body.addView(infoCard("СВЕТОФОР · ${PackageTrafficLightPolicy.label(status)}",
+            val statusLabel = if (status == PackageTrafficLightPolicy.Status.RED &&
+                !protectedInventoryEntry(app) && packagePreview?.isProtected != true) "НЕДОСТУПЕН"
+                else PackageTrafficLightPolicy.label(status)
+            body.addView(infoCard("СВЕТОФОР · $statusLabel",
                 operationStatus.first, operationStatus.second))
             if (packagePreview != null && packagePreview.referenceModels.isNotEmpty()) {
                 val description = packagePreview.profileNote?.takeUnless { it.isBlank() || it.startsWith("Назначение указано") }
@@ -5585,11 +5599,13 @@ class MainActivity : Activity() {
     }
 
     private fun adbButton() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         addView(tvNote(adbStatus()).apply {
             tag = "tv-adb-status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        })
+            setPadding(0, dp(4), dp(10), dp(6))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         addView(tvButton(adbLabel()) {
             if (!tvManagerAdbInFlight) {
                 if (adbFeedback.isNotEmpty() && tvManagerShellService == null && !settingsUnavailable) openAdbSettings()
@@ -5875,7 +5891,7 @@ class MainActivity : Activity() {
                     when (selectedTrafficFilter) {
                         "Зелёные" -> status == PackageTrafficLightPolicy.Status.GREEN
                         "Жёлтые" -> status == PackageTrafficLightPolicy.Status.YELLOW
-                        "Красные" -> status == PackageTrafficLightPolicy.Status.RED
+                        "Недоступные" -> status == PackageTrafficLightPolicy.Status.RED
                         else -> true
                     }
                 }
@@ -5889,32 +5905,26 @@ class MainActivity : Activity() {
                     val preview = item.preview
                     val disabled = item.disabled
                     val owned = item.snapshot
-                    val protected = item.status == PackageTrafficLightPolicy.Status.RED
+                    val protected = protectedInventoryEntry(app) || preview?.isProtected == true
                     val trafficLight = item.status
-                    val trafficLabel = PackageTrafficLightPolicy.label(trafficLight)
+                    val trafficLabel = if (trafficLight == PackageTrafficLightPolicy.Status.RED && !protected) "Недоступен"
+                        else PackageTrafficLightPolicy.label(trafficLight)
                     val trafficColor = when (trafficLight) {
-                        PackageTrafficLightPolicy.Status.RED -> 0xFFE45C64.toInt()
+                        PackageTrafficLightPolicy.Status.RED -> if (protected) 0xFFE45C64.toInt() else 0xFF858A94.toInt()
                         PackageTrafficLightPolicy.Status.YELLOW -> 0xFFE6B84D.toInt()
                         PackageTrafficLightPolicy.Status.GREEN -> 0xFF55B982.toInt()
                     }
                     val suspended = preview?.isSuspended == true
                     val trafficContext = when {
-                        trafficLight == PackageTrafficLightPolicy.Status.RED -> "Защита · только просмотр"
-                        preview == null -> "Проверка недоступна"
-                        preview.decision.allowed && preview.evidence.eligible -> "Только вручную · есть опыт других ТВ"
-                        preview.decision.allowed -> "Можно отключить после подтверждения"
-                        preview.evidence.eligible -> "Опыт других ТВ"
-                        trafficLight == PackageTrafficLightPolicy.Status.GREEN ->
-                            "Проверен для этой прошивки"
-                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW &&
-                            preview.referenceModels.isNotEmpty() ->
-                            "Нет подтверждения"
-                        else -> "Недостаточно данных · только просмотр"
+                        protected -> "Защита системы"
+                        trafficLight == PackageTrafficLightPolicy.Status.RED -> "Недостаточно данных"
+                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> "Есть опыт других ТВ"
+                        else -> "Проверен для этой прошивки"
                     }
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
-                        setPadding(dp(12), dp(8), dp(12), dp(8))
+                        setPadding(dp(12), dp(4), dp(12), dp(4))
                         background = RftvDesignSystem.interactiveSurface(
                             this@MainActivity, false, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
                         )
@@ -6026,19 +6036,8 @@ class MainActivity : Activity() {
                             resetToggle(button)
                         }
                     }
-                    toggle.setOnFocusChangeListener { view, focused ->
-                        view.background = RftvDesignSystem.interactiveSurface(
-                            this@MainActivity, focused, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
-                        )
-                    }
-                    row.addView(toggle)
-                    val info = packageInfoButton(label) { openDetails() }
-                    row.addView(info)
+                    val info = manualPackageControls(row, toggle, label) { openDetails() }
                     row.tag = "package-row:${trafficLight.name}:${app.packageName}"
-                    info.id = View.generateViewId()
-                    toggle.id = View.generateViewId()
-                    if (toggleEnabled) info.nextFocusLeftId = toggle.id
-                    toggle.nextFocusRightId = info.id
                     list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     loadCatalogIcon(app.packageName, packageIcon, sizeDp = 42)
                     if (tvManagerFocusPackage == app.packageName) {
@@ -6050,7 +6049,7 @@ class MainActivity : Activity() {
                             tvManagerFocusPackage = null
                         }
                     }
-                    if (owned != null && !toggleEnabled && channelReady) {
+                    if (owned != null && !protected && !toggleEnabled && channelReady) {
                         list.addView(glassButton("Проверить и вернуть исходное состояние") {
                             AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
                                 .setTitle("Завершить незавершённую операцию?")
@@ -6073,7 +6072,7 @@ class MainActivity : Activity() {
             }
 
             val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
+            listOf("Все", "Зелёные", "Жёлтые", "Недоступные").forEach { filter ->
                 filterRow.addView(tvButton(filter) {
                     selectedTrafficFilter = filter
                     render()
@@ -6081,6 +6080,7 @@ class MainActivity : Activity() {
                     rightMargin = dp(5)
                 })
             }
+            filterRow.tag = "manual-package-filters"
             body.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
             render()
@@ -6362,6 +6362,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             val heading = TextView(this).apply {
+                if (compactHeader) tag = "tv-panel-heading"
                 text = title
                 textSize = sp(if (compactHeader) 22f else RftvDesignSystem.Size.PAGE_TITLE_SP)
                 typeface = Typeface.DEFAULT_BOLD

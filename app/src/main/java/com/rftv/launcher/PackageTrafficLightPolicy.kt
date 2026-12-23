@@ -3,9 +3,9 @@ package com.rftv.launcher
 /**
  * Deterministic package traffic-light classification.
  *
- * RED is an absolute platform protection state. Reference data can never override it.
+ * RED is the locked group, which includes protected and unconfirmed packages.
  * GREEN requires an exact model/firmware profile, package membership in that profile,
- * and independent safety/dependency verification. All other packages remain YELLOW.
+ * and independent safety/dependency verification. YELLOW requires corroborated donor evidence and local checks.
  *
  * This policy only classifies packages; it does not authorize or execute package changes.
  */
@@ -39,11 +39,13 @@ internal object PackageTrafficLightPolicy {
         val verifiedOptional: Boolean = false,
         val confidenceHigh: Boolean = false,
         val dependenciesVerified: Boolean = false,
+        val corroboratedManualObservation: Boolean = false,
+        val conflictingEvidence: Boolean = false,
 
     )
 
     fun classify(facts: Facts): Status {
-        if (isRed(facts)) return Status.RED
+        if (isProtected(facts) || facts.conflictingEvidence) return Status.RED
 
         val exactProfilePackageVerified =
             facts.exactModelFirmwareProfileMatched &&
@@ -52,10 +54,15 @@ internal object PackageTrafficLightPolicy {
                 facts.confidenceHigh &&
                 facts.dependenciesVerified
 
-        return if (exactProfilePackageVerified) Status.GREEN else Status.YELLOW
+        return when {
+            exactProfilePackageVerified -> Status.GREEN
+            !facts.exactModelFirmwareProfileMatched && facts.corroboratedManualObservation &&
+                facts.dependenciesVerified -> Status.YELLOW
+            else -> Status.RED
+        }
     }
 
-    private fun isRed(facts: Facts): Boolean =
+    fun isProtected(facts: Facts): Boolean =
         facts.isRftv ||
             facts.isHomeLauncher ||
             facts.isSystemUi ||
@@ -75,7 +82,7 @@ internal object PackageTrafficLightPolicy {
     // Missing evidence never means verified or protected. Known platform flags
     // and the launcher itself remain authoritative even when the store fails.
     fun inventoryStatus(protected: Boolean, observed: Status?): Status =
-        if (protected) Status.RED else observed ?: Status.YELLOW
+        if (protected) Status.RED else observed ?: Status.RED
 
     fun sortOrder(status: Status): Int = when (status) {
         Status.GREEN -> 0

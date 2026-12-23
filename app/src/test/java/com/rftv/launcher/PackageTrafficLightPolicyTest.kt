@@ -13,7 +13,7 @@ class PackageTrafficLightPolicyTest {
     )
 
     @Test
-    fun unknownRemainsVisibleBetweenVerifiedAndProtectedPackages() {
+    fun unknownRemainsVisibleInLockedGroup() {
         val policy = PackageTrafficLightPolicy
         val rows = listOf(
             policy.inventoryStatus(true, PackageTrafficLightPolicy.Status.GREEN),
@@ -21,7 +21,7 @@ class PackageTrafficLightPolicyTest {
             policy.inventoryStatus(false, PackageTrafficLightPolicy.Status.GREEN),
             policy.inventoryStatus(true, null)
         ).sortedBy(policy::sortOrder)
-        assertEquals(listOf("Зелёный", "Жёлтый", "Красный", "Красный"), rows.map(policy::label))
+        assertEquals(listOf("Зелёный", "Красный", "Красный", "Красный"), rows.map(policy::label))
     }
 
     @Test
@@ -56,13 +56,13 @@ class PackageTrafficLightPolicyTest {
             PackageTrafficLightPolicy.classify(independentlyVerifiedExactProfilePackage)
         )
         assertEquals(
-            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.Status.RED,
             PackageTrafficLightPolicy.classify(
                 independentlyVerifiedExactProfilePackage.copy(exactModelFirmwareProfileMatched = false)
             )
         )
         assertEquals(
-            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.Status.RED,
             PackageTrafficLightPolicy.classify(
                 independentlyVerifiedExactProfilePackage.copy(packageInExactProfile = false)
             )
@@ -72,19 +72,19 @@ class PackageTrafficLightPolicyTest {
     @Test
     fun exactProfileStillNeedsIndependentOptionalityConfidenceAndDependencyChecks() {
         assertEquals(
-            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.Status.RED,
             PackageTrafficLightPolicy.classify(
                 independentlyVerifiedExactProfilePackage.copy(verifiedOptional = false)
             )
         )
         assertEquals(
-            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.Status.RED,
             PackageTrafficLightPolicy.classify(
                 independentlyVerifiedExactProfilePackage.copy(confidenceHigh = false)
             )
         )
         assertEquals(
-            PackageTrafficLightPolicy.Status.YELLOW,
+            PackageTrafficLightPolicy.Status.RED,
             PackageTrafficLightPolicy.classify(
                 independentlyVerifiedExactProfilePackage.copy(dependenciesVerified = false)
             )
@@ -92,21 +92,18 @@ class PackageTrafficLightPolicyTest {
     }
 
     @Test
-    fun referencePackageWithoutExactModelFirmwareMatchRemainsYellow() {
-        assertEquals(
-            PackageTrafficLightPolicy.Status.YELLOW,
-            PackageTrafficLightPolicy.classify(
-                independentlyVerifiedExactProfilePackage.copy(exactModelFirmwareProfileMatched = false)
-            )
-        )
-    }
-
-    @Test
-    fun unknownPackageIsYellow() {
-        assertEquals(
-            PackageTrafficLightPolicy.Status.YELLOW,
-            PackageTrafficLightPolicy.classify(PackageTrafficLightPolicy.Facts())
-        )
+    fun onlyCorroboratedDonorWithLocalVerificationIsYellow() {
+        val policy = PackageTrafficLightPolicy
+        val donor = PackageTrafficLightPolicy.Facts(corroboratedManualObservation = true, dependenciesVerified = true)
+        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, policy.classify(donor))
+        assertEquals(PackageTrafficLightPolicy.Status.RED, policy.classify(donor.copy(dependenciesVerified = false)))
+        val conflicting = donor.copy(conflictingEvidence = true)
+        assertEquals(PackageTrafficLightPolicy.Status.RED, policy.classify(conflicting))
+        assertEquals(false, policy.isProtected(conflicting))
+        val captivePortal = donor.copy(isNetworkOrConnectivity = true)
+        assertEquals(PackageTrafficLightPolicy.Status.RED, policy.classify(captivePortal))
+        assertEquals(true, policy.isProtected(captivePortal))
+        assertEquals(PackageTrafficLightPolicy.Status.RED, policy.classify(PackageTrafficLightPolicy.Facts()))
     }
 
     @Test
