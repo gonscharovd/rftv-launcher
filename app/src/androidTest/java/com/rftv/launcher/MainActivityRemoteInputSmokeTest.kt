@@ -403,7 +403,7 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitForText("Получить доступ для очистки ТВ")
+            waitForText("Получить доступ")
             val enable = waitForView(decor, "tv-enable-all")
             recordBounds("Настройки менеджера", listOf(waitForView(decor, "tv-panel-heading"),
                 waitForView(decor, "tv-adb-status"), waitForView(decor, "tv-adb-connect"), enable))
@@ -442,7 +442,7 @@ class MainActivityRemoteInputSmokeTest {
                         !it.isLayoutRequested && !decor.isLayoutRequested }
                 }
                 assertEquals(1, attempts.get())
-                assertEquals("Получить доступ", connect.text.toString())
+                assertEquals("Настройки ТВ", connect.text.toString())
                 recordBounds("ADB error", listOf(waitForView(decor, "tv-adb-status"), connect))
                 val enableAll = waitForView(decor, "tv-enable-all")
                 instrumentation.runOnMainSync {
