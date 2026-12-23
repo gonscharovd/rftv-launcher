@@ -133,6 +133,7 @@ class MainActivity : Activity() {
     @Volatile private var tvManagerAccessMode = PackageOperationPolicy.AccessMode.NONE
     private var tvManagerFocusPackage: String? = null
     private var tvManagerInventoryGeneration: Int = 0
+    private var tvManagerAdbInFlight = false
 
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var activityDestroyed = false
@@ -215,6 +216,8 @@ class MainActivity : Activity() {
                 synchronized(appIconRequestLock) {
                     appIconCache.remove(it)
                     appIconRequests.remove(it)
+                    appIconCache.remove("$it@42")
+                    appIconRequests.remove("$it@42")
                 }
             }
             if (!PackageChangePolicy.shouldRefresh(
@@ -351,13 +354,13 @@ class MainActivity : Activity() {
     private val carouselTask = object : Runnable {
         override fun run() {
             if (page == "home") {
-                if (isDarkTheme() && darkCarousel) {
+                if (isDarkTheme() && (darkCarousel || wallpaperDark !in darkCarouselEnabledWallpapers)) {
                     wallpaperDark = WallpaperCarouselPolicy.nextEnabledIndex(
                         wallpaperDark, darkCarouselEnabledWallpapers, darkWallpapers.size
                     )
                     prefs.edit().putInt("wallpaper_dark", wallpaperDark).apply()
                     applyWallpaper()
-                } else if (!isDarkTheme() && lightCarousel) {
+                } else if (!isDarkTheme() && (lightCarousel || wallpaperLight !in lightCarouselEnabledWallpapers)) {
                     wallpaperLight = WallpaperCarouselPolicy.nextEnabledIndex(
                         wallpaperLight, lightCarouselEnabledWallpapers, lightWallpapers.size
                     )
@@ -398,12 +401,14 @@ class MainActivity : Activity() {
         wallpaperDark = prefs.getInt("wallpaper_dark", 0)
         lightCarousel = prefs.getBoolean("wallpaper_light_carousel", false)
         darkCarousel = prefs.getBoolean("wallpaper_dark_carousel", false)
-        lightCarouselEnabledWallpapers = WallpaperCarouselPolicy.parseEnabledIndices(
-            prefs.getStringSet("wallpaper_light_carousel_items", null), lightWallpapers.size
+        lightCarouselEnabledWallpapers = WallpaperCarouselPolicy.initialEnabledIndices(
+            prefs.getStringSet("wallpaper_light_carousel_items", null), lightCarousel, wallpaperLight, lightWallpapers.size
         ).toMutableSet()
-        darkCarouselEnabledWallpapers = WallpaperCarouselPolicy.parseEnabledIndices(
-            prefs.getStringSet("wallpaper_dark_carousel_items", null), darkWallpapers.size
+        darkCarouselEnabledWallpapers = WallpaperCarouselPolicy.initialEnabledIndices(
+            prefs.getStringSet("wallpaper_dark_carousel_items", null), darkCarousel, wallpaperDark, darkWallpapers.size
         ).toMutableSet()
+        lightCarousel = lightCarouselEnabledWallpapers.size > 1
+        darkCarousel = darkCarouselEnabledWallpapers.size > 1
         carouselIntervalMinutes = prefs.getInt("wallpaper_interval", 5).let { saved ->
             WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES.minByOrNull { kotlin.math.abs(it - saved) } ?: 5
         }
@@ -2043,7 +2048,20 @@ class MainActivity : Activity() {
             action.nextFocusDownId = actions[(index + 1).coerceAtMost(actions.lastIndex)].id
             action.nextFocusLeftId = action.id
             action.nextFocusRightId = action.id
-            panel.addView(action, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            // Labels must measure their actual font height (OEM TV font scaling
+            // can exceed the nominal design height). Keep the focus outline inside
+            // the measured bounds instead of scaling a clipped button.
+            (action as TextView).apply {
+                minHeight = dp(48)
+                setPadding(dp(18), dp(8), dp(18), dp(8))
+                setOnFocusChangeListener { view, focused ->
+                    view.background = RftvDesignSystem.interactiveSurface(
+                        this@MainActivity, focused, RftvDesignSystem.Radius.BUTTON, isDarkTheme())
+                    setTextColor(if (focused) RftvDesignSystem.focusedText(isDarkTheme())
+                        else RftvDesignSystem.primaryText(isDarkTheme()))
+                }
+            }
+            panel.addView(action, LinearLayout.LayoutParams(-1, -2).apply {
                 if (index < actions.lastIndex) bottomMargin = dp(8)
             })
         }
@@ -2052,8 +2070,22 @@ class MainActivity : Activity() {
             .associateWith { it.importantForAccessibility }
         underlyingAccessibility.keys.forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         val width = root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val panelWidth = (width * .58f).toInt().coerceAtLeast(1)
-        modalOverlay.addView(panel, FrameLayout.LayoutParams(panelWidth, -2, Gravity.CENTER))
+        val inset = (width * .06f).toInt()
+        val panelWidth = (width * .64f).toInt().coerceIn(1, (width - 2 * inset).coerceAtLeast(1))
+        val scroll = ScrollView(this).apply {
+            tag = "rftv-dock-actions-scroll"
+            isFocusable = false
+            isFocusableInTouchMode = false
+            isVerticalScrollBarEnabled = false
+            isSmoothScrollingEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(panel, FrameLayout.LayoutParams(-1, -2))
+        }
+        modalOverlay.addView(scroll, FrameLayout.LayoutParams(panelWidth, -2, Gravity.CENTER).apply {
+            val verticalInset = ((root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels) * .06f).toInt()
+            topMargin = verticalInset
+            bottomMargin = verticalInset
+        })
         val modal = DockActionsModal(modalOverlay, actions, app.packageName, underlyingAccessibility)
         dockActionsModal = modal
         root.addView(modalOverlay, FrameLayout.LayoutParams(-1, -1))
@@ -2108,6 +2140,9 @@ class MainActivity : Activity() {
                         (index + if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
                             .coerceIn(0, modal.actions.lastIndex)
                     modal.actions[next].requestFocus()
+                    val bounds = android.graphics.Rect()
+                    modal.actions[next].getDrawingRect(bounds)
+                    modal.actions[next].requestRectangleOnScreen(bounds, true)
                 }
                 true
             }
@@ -4422,8 +4457,11 @@ class MainActivity : Activity() {
         frame.background = appIconFocusSurface(focused)
     }
 
-    private fun loadCatalogIcon(packageId: String, target: ImageView) {
-        val cached = appIconCache.get(packageId)
+    private fun loadCatalogIcon(packageId: String, target: ImageView, sizeDp: Int = 96) {
+        val iconKey = if (sizeDp == 96) packageId else "$packageId@$sizeDp"
+        val imageTag = "rftv-app-icon:$iconKey"
+        target.tag = imageTag
+        val cached = appIconCache.get(iconKey)
         if (cached != null && !cached.isRecycled) {
             target.setImageBitmap(cached)
             return
@@ -4432,13 +4470,12 @@ class MainActivity : Activity() {
         // A catalog can be opened repeatedly while icons are still decoding. Keep one
         // in-flight decode per package and route its result to the currently attached tile.
         val requestToken = Any()
-        if (appIconRequests.putIfAbsent(packageId, requestToken) != null) return
+        if (appIconRequests.putIfAbsent(iconKey, requestToken) != null) return
         val appContext = applicationContext
         val appPackageManager = appContext.packageManager
-        val iconSize = dp(96)
+        val iconSize = dp(sizeDp)
         val activityReference = WeakReference(this)
         val targetReference = WeakReference(target)
-        val imageTag = "rftv-app-icon:$packageId"
         try {
             appIconExecutor.execute {
                 val bitmap = try {
@@ -4454,31 +4491,31 @@ class MainActivity : Activity() {
 
                 val activity = activityReference.get()
                 if (bitmap == null) {
-                    activity?.appIconRequests?.remove(packageId, requestToken)
+                    activity?.appIconRequests?.remove(iconKey, requestToken)
                     return@execute
                 }
                 val accepted = activity != null && synchronized(activity.appIconRequestLock) {
                     if (activity.activityDestroyed ||
-                        activity.appIconRequests[packageId] !== requestToken
+                        activity.appIconRequests[iconKey] !== requestToken
                     ) {
                         false
                     } else {
-                        activity.appIconCache.put(packageId, bitmap)
+                        activity.appIconCache.put(iconKey, bitmap)
                         true
                     }
                 }
                 if (!accepted) {
                     if (!bitmap.isRecycled) bitmap.recycle()
-                    activity?.appIconRequests?.remove(packageId, requestToken)
+                    activity?.appIconRequests?.remove(iconKey, requestToken)
                     return@execute
                 }
 
                 val posted = activity!!.handler.post {
                     val currentActivity = activityReference.get() ?: return@post
                     if (currentActivity.activityDestroyed || bitmap.isRecycled ||
-                        currentActivity.appIconRequests[packageId] !== requestToken
+                        currentActivity.appIconRequests[iconKey] !== requestToken
                     ) {
-                        currentActivity.appIconRequests.remove(packageId, requestToken)
+                        currentActivity.appIconRequests.remove(iconKey, requestToken)
                         return@post
                     }
                     val attachedTarget = targetReference.get()
@@ -4487,12 +4524,12 @@ class MainActivity : Activity() {
                             currentActivity.root.findViewWithTag<ImageView>(imageTag)
                         } else null
                     attachedTarget?.setImageBitmap(bitmap)
-                    currentActivity.appIconRequests.remove(packageId, requestToken)
+                    currentActivity.appIconRequests.remove(iconKey, requestToken)
                 }
-                if (!posted) activity.appIconRequests.remove(packageId, requestToken)
+                if (!posted) activity.appIconRequests.remove(iconKey, requestToken)
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            appIconRequests.remove(packageId, requestToken)
+            appIconRequests.remove(iconKey, requestToken)
         }
     }
 
@@ -4581,9 +4618,11 @@ class MainActivity : Activity() {
         body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
 
         body.addView(sectionLabel("СВЕТЛЫЕ ОБОИ"))
+        body.addView(wallpaperCarouselHint(false))
         body.addView(wallpaperPicker(false))
 
         body.addView(sectionLabel("ТЁМНЫЕ ОБОИ"))
+        body.addView(wallpaperCarouselHint(true))
         body.addView(wallpaperPicker(true))
 
         body.addView(sectionLabel("ИНТЕРВАЛ СМЕНЫ ОБОЕВ"))
@@ -4733,9 +4772,25 @@ class MainActivity : Activity() {
         body.addView(screensaverIntervals, LinearLayout.LayoutParams(-1, dp(54)))
     }
 
+    private fun wallpaperCarouselLabel(dark: Boolean): String {
+        val enabled = if (dark) darkCarouselEnabledWallpapers else lightCarouselEnabledWallpapers
+        val count = if (dark) darkWallpapers.size else lightWallpapers.size
+        return "В карусели: ${enabled.size} из $count · OK — добавить/исключить · " +
+            if (enabled.size == 1) "одни обои" else "автоматическая смена"
+    }
+
+    private fun wallpaperCarouselHint(dark: Boolean): View = TextView(this).apply {
+        tag = "wallpaper-carousel-${if (dark) "dark" else "light"}"
+        text = wallpaperCarouselLabel(dark)
+        textSize = sp(12f)
+        setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
+        setPadding(dp(2), 0, dp(2), dp(6))
+    }
+
     private fun wallpaperPicker(dark: Boolean): HorizontalScrollView {
         val palettes = if (dark) darkWallpapers else lightWallpapers
-        val selected = if (dark) wallpaperDark else wallpaperLight
+        val theme = if (dark) "dark" else "light"
+        fun enabled() = if (dark) darkCarouselEnabledWallpapers else lightCarouselEnabledWallpapers
         val picker = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -4748,7 +4803,7 @@ class MainActivity : Activity() {
             clipChildren = false
         }
         palettes.forEachIndexed { index, colors ->
-            val selectedWallpaper = index == selected
+            val selectedWallpaper = index in enabled()
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -4756,30 +4811,11 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
-                contentDescription = "Обои ${index + 1}${if (selectedWallpaper) ", выбраны" else ""}. OK — выбрать"
+                contentDescription = "Обои ${index + 1}: ${if (selectedWallpaper) "в карусели" else "не в карусели"}. OK — ${if (selectedWallpaper) "исключить" else "добавить"}"
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 background = optionSurface(false, selectedWallpaper, RftvDesignSystem.Radius.CARD)
                 setOnFocusChangeListener { view, focused ->
-                    view.background = optionSurface(focused, index == (if (dark) wallpaperDark else wallpaperLight), RftvDesignSystem.Radius.CARD)
-                }
-                setOnClickListener {
-                    if (dark) {
-                        wallpaperDark = index
-                        prefs.edit().putInt("wallpaper_dark", index).apply()
-                    } else {
-                        wallpaperLight = index
-                        prefs.edit().putInt("wallpaper_light", index).apply()
-                    }
-                    // An explicit choice begins a new bounded attempt sequence for that photo.
-                    wallpaperRetryPolicy.reset(WallpaperImageUrls.cacheKey(dark, index, false))
-                    wallpaperRetryPolicy.reset(WallpaperImageUrls.cacheKey(dark, index, true))
-                    requestedWallpaperKey = null
-                    lastAppliedWallpaperKey = null
-                    applyWallpaper()
-                    settingsDetailScrollY = settingsContentColumnView
-                        ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
-                    settingsReturnFocusTag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
-                    refreshSettingsDetail()
+                    view.background = optionSurface(focused, index in enabled(), RftvDesignSystem.Radius.CARD)
                 }
             }
             val previewFrame = FrameLayout(this).apply {
@@ -4806,13 +4842,45 @@ class MainActivity : Activity() {
                 isFocusable = false
                 isClickable = false
             }
-            if (selectedWallpaper) {
-                indicator.addView(View(this).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(indicatorColor)
-                    }
-                }, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.CENTER))
+            val checkmark = TextView(this).apply {
+                text = "✓"
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                textSize = sp(13f)
+                includeFontPadding = false
+                isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            indicator.addView(checkmark, FrameLayout.LayoutParams(-1, -1))
+            fun renderMembership() {
+                val included = index in enabled()
+                checkmark.visibility = if (included) View.VISIBLE else View.INVISIBLE
+                item.background = optionSurface(item.hasFocus(), included, RftvDesignSystem.Radius.CARD)
+                item.contentDescription = "Обои ${index + 1}: ${if (included) "в карусели" else "не в карусели"}. OK — ${if (included) "исключить" else "добавить"}"
+            }
+            renderMembership()
+            item.setOnClickListener {
+                val updated = WallpaperCarouselPolicy.toggleEnabled(enabled(), index, palettes.size)
+                if (updated == enabled()) {
+                    Toast.makeText(this@MainActivity, "В карусели должны остаться хотя бы одни обои", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val running = updated.size > 1
+                if (dark) {
+                    darkCarouselEnabledWallpapers = updated.toMutableSet()
+                    darkCarousel = running
+                } else {
+                    lightCarouselEnabledWallpapers = updated.toMutableSet()
+                    lightCarousel = running
+                }
+                prefs.edit()
+                    .putStringSet("wallpaper_${theme}_carousel_items", updated.map(Int::toString).toSet())
+                    .putBoolean("wallpaper_${theme}_carousel", running)
+                    .apply()
+                // Membership isn't the currently displayed photo. Don't reload it,
+                // or replace the focused tile/thumbnail on each remote click.
+                renderMembership()
+                root.findViewWithTag<TextView>("wallpaper-carousel-$theme")?.text = wallpaperCarouselLabel(dark)
             }
             previewFrame.addView(indicator, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(6)
@@ -5061,7 +5129,12 @@ class MainActivity : Activity() {
                     putExtra(Intent.EXTRA_SUBJECT, "RFTV — fingerprint устройства")
                     putExtra(Intent.EXTRA_TEXT, fingerprint)
                 }
-                startActivity(Intent.createChooser(send, "Экспорт fingerprint"))
+                try {
+                    startActivity(Intent.createChooser(send, "Экспорт fingerprint"))
+                } catch (error: Exception) {
+                    Log.w("RFTVManager", "No fingerprint export handler", error)
+                    Toast.makeText(this, "На ТВ нет приложения для экспорта fingerprint", Toast.LENGTH_LONG).show()
+                }
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
             body.addView(infoCard("ОПЕРАТИВНАЯ ПАМЯТЬ",
                 "${formatBytes(memory.totalMem)} всего · ${formatBytes(memory.availMem)} свободно",
@@ -5120,8 +5193,9 @@ class MainActivity : Activity() {
                 background = roundedGlass(RftvDesignSystem.searchFieldFill(isDarkTheme()), RftvDesignSystem.Radius.CONTROL)
             }
             body.addView(search, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(10) })
+            // showPanel already owns the scroll viewport. Attaching this list to
+            // an extra ScrollView and then to body crashes on the second addView.
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val scroll = ScrollView(this).apply { addView(list) }
             var rows: List<PackageRow> = emptyList()
             var loaded = false
             var scanError: String? = null
@@ -5181,7 +5255,12 @@ class MainActivity : Activity() {
                         putExtra(Intent.EXTRA_SUBJECT, "RFTV — список пакетов")
                         putExtra(Intent.EXTRA_TEXT, report)
                     }
-                    startActivity(Intent.createChooser(send, "Экспорт пакетов"))
+                    try {
+                        startActivity(Intent.createChooser(send, "Экспорт пакетов"))
+                    } catch (error: Exception) {
+                        Log.w("RFTVManager", "No package export handler", error)
+                        Toast.makeText(this, "На ТВ нет приложения для экспорта списка", Toast.LENGTH_LONG).show()
+                    }
                 }
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
             tvManagerExecutor.execute {
@@ -5259,8 +5338,17 @@ class MainActivity : Activity() {
                 PackageManager.GET_PERMISSIONS or PackageManager.GET_SERVICES or
                     PackageManager.GET_RECEIVERS or PackageManager.GET_ACTIVITIES
             )
-        } catch (_: Exception) {
-            runOnUiThread { if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel") navigateBack() }
+        } catch (error: Exception) {
+            Log.w("RFTVManager", "Unable to read package details for ${app.packageName}", error)
+            runOnUiThread {
+                if (generation == tvManagerInventoryGeneration && !activityDestroyed &&
+                    !isFinishing && !isDestroyed && page == "panel" && activePanelTitle.startsWith("Пакет ·")) {
+                    showPanel("Пакет · ${app.packageName}") { body ->
+                        body.addView(infoCard("ОШИБКА ЧТЕНИЯ", "Сведения о пакете недоступны",
+                            error.message ?: "PackageManager не вернул сведения. Изменения заблокированы."))
+                    }
+                }
+            }
             return@execute
         }
         val requested = packageInfo.requestedPermissions ?: emptyArray()
@@ -5412,15 +5500,20 @@ class MainActivity : Activity() {
     }
 
     private fun connectTvManagerAdb() {
+        if (tvManagerAdbInFlight || activityDestroyed || isFinishing || isDestroyed) return
+        val requestingPanel = activePanelTitle
         if (Build.VERSION.SDK_INT >= 30) {
             if (localAdbShellBridge.hasPersistentIdentity()) {
                 // Reuse the saved host identity first; request a new pairing code only if
                 // the previous trust relationship is no longer available.
+                tvManagerAdbInFlight = true
+                Toast.makeText(this, "Подключаем ADB…", Toast.LENGTH_SHORT).show()
                 tvManagerAdbExecutor.execute {
                     val ready = localAdbShellBridge.connectPaired()
                     runOnUiThread {
                         completeTvManagerAdbConnection(ready)
-                        if (!ready && !activityDestroyed && !isFinishing && !isDestroyed) {
+                        if (!ready && !activityDestroyed && !isFinishing && !isDestroyed &&
+                            page == "panel" && activePanelTitle == requestingPanel) {
                             showTvManagerAdbPairingDialog()
                         }
                     }
@@ -5431,6 +5524,8 @@ class MainActivity : Activity() {
             return
         }
 
+        tvManagerAdbInFlight = true
+        Toast.makeText(this, "Подключаем ADB. Если ТВ запросит разрешение отладки, подтверди его.", Toast.LENGTH_LONG).show()
         tvManagerAdbExecutor.execute {
             val ready = localAdbShellBridge.connectLegacy()
             runOnUiThread { completeTvManagerAdbConnection(ready) }
@@ -5438,6 +5533,7 @@ class MainActivity : Activity() {
     }
 
     private fun showTvManagerAdbPairingDialog() {
+        if (tvManagerAdbInFlight || activityDestroyed || isFinishing || isDestroyed) return
         val codeInput = android.widget.EditText(this).apply {
             hint = "000000"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -5448,7 +5544,7 @@ class MainActivity : Activity() {
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
         }
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
             .setTitle("Сопряжение ADB по Wi‑Fi")
             .setMessage("Открой на ТВ «Для разработчиков → Отладка по Wi‑Fi → Сопряжение с помощью кода». RFTV автоматически найдёт адрес и порт. Введи шестизначный код с экрана ТВ.")
             .setView(codeInput)
@@ -5462,7 +5558,10 @@ class MainActivity : Activity() {
                             codeInput.error = "Нужно ровно 6 цифр"
                             return@setOnClickListener
                         }
+                        if (tvManagerAdbInFlight) return@setOnClickListener
+                        tvManagerAdbInFlight = true
                         dialog.dismiss()
+                        Toast.makeText(this, "Сопряжение ADB…", Toast.LENGTH_SHORT).show()
                         tvManagerAdbExecutor.execute {
                             val ready = localAdbShellBridge.pairAndConnect(code)
                             runOnUiThread { completeTvManagerAdbConnection(ready) }
@@ -5474,6 +5573,7 @@ class MainActivity : Activity() {
     }
 
     private fun completeTvManagerAdbConnection(ready: Boolean) {
+        tvManagerAdbInFlight = false
         if (activityDestroyed || isFinishing || isDestroyed) {
             if (ready) localAdbShellBridge.disconnect()
             return
@@ -5522,8 +5622,9 @@ class MainActivity : Activity() {
             ) { connectTvManagerAdb() }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
             body.addView(infoCard("ЛОКАЛЬНЫЙ IP", ip,
                 "Сетевой адрес интерфейса устройства. Не является подтверждением подключения ADB."))
-            body.addView(infoCard("ADB-ПОРТ", access.portLabel,
-                "Порт отображается только если его удалось достоверно определить."))
+            body.addView(infoCard("ADB-ПОРТ",
+                localAdbShellBridge.connectedPort.takeIf { it > 0 }?.toString() ?: access.portLabel,
+                "Порт отображается только после подтверждения локального ADB."))
             body.addView(sectionLabel("ПРОВЕРЕННЫЕ ВОЗМОЖНОСТИ"))
             body.addView(infoCard("Чтение системной информации",
                 if (access.systemInfoAvailable) "Доступно" else "Не подтверждено",
@@ -5615,7 +5716,7 @@ class MainActivity : Activity() {
                 } else if (scanError == null) {
                     resultContainer.addView(infoCard("АВТОМАТИЧЕСКИЙ РЕЖИМ НЕДОСТУПЕН",
                         "Профиль не подтверждает безопасные кандидаты",
-                        "Для текущего ТВ автоматическое отключение запрещено. Можно использовать ручную очистку с отдельным подтверждением каждого пакета."))
+                        "Для текущего ТВ автоматическое отключение запрещено. Ручной раздел доступен для анализа; отключение разрешается только после строгой проверки пакета и точного профиля."))
                     resultContainer.addView(glassButton("Перейти к ручному отключению") {
                         navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
@@ -5637,7 +5738,7 @@ class MainActivity : Activity() {
         showPanel("Ручная очистка", fullScreen = true, showHeader = false) { body ->
             body.addView(infoCard("ПЕРЕД ИЗМЕНЕНИЕМ",
                 if (channelReady) "ADB shell подключён · UID $tvManagerShellUid" else "Локальный ADB не подключён",
-                "Каждое допустимое изменение выполняется отдельно: сначала сохраняется исходное состояние, затем проверяется результат. Пакеты с низкой уверенностью или неизвестным назначением нельзя отключить даже после предупреждения. При ошибке выполняется попытка отката. Уже отключённые до RFTV пакеты не включаются в список восстановления."))
+                (if (channelReady) "" else localAdbShellBridge.status + "\n\n") + "Каждое допустимое изменение выполняется отдельно: сначала сохраняется исходное состояние, затем проверяется результат. Пакеты с низкой уверенностью или неизвестным назначением нельзя отключить даже после предупреждения. При ошибке выполняется попытка отката. Уже отключённые до RFTV пакеты не включаются в список восстановления."))
             if (!channelReady) {
                 body.addView(glassButton("Подключить локальный ADB") { connectTvManagerAdb() },
                     LinearLayout.LayoutParams(-2, dp(48)))
@@ -5845,7 +5946,7 @@ class MainActivity : Activity() {
                     }
                     row.addView(toggle)
                     list.addView(row, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(8) })
-                    loadCatalogIcon(app.packageName, packageIcon)
+                    loadCatalogIcon(app.packageName, packageIcon, sizeDp = 42)
                     if (tvManagerFocusPackage == app.packageName) {
                         titleView.post {
                             titleView.requestFocus()

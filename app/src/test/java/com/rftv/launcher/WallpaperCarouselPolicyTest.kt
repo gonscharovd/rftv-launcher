@@ -33,6 +33,13 @@ class WallpaperCarouselPolicyTest {
     }
 
     @Test
+    fun migrationPreservesStaticWallpaperOrExplicitMembership() {
+        assertEquals(setOf(7), WallpaperCarouselPolicy.initialEnabledIndices(null, false, 7, 10))
+        assertEquals((0 until 10).toSet(), WallpaperCarouselPolicy.initialEnabledIndices(null, true, 7, 10))
+        assertEquals(setOf(2, 8), WallpaperCarouselPolicy.initialEnabledIndices(setOf("2", "8"), false, 7, 10))
+    }
+
+    @Test
     fun intervalChoicesAreExactlyTheRequestedOptions() {
         assertEquals(listOf(1, 5, 10, 30, 60), WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES)
     }

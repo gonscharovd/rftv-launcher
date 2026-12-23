@@ -284,6 +284,34 @@ class MainActivityRemoteInputSmokeTest {
                 "The first TV Manager destination must receive focus",
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
             )
+            fun openManagerTile(title: String) {
+                val tile = waitUntil("TV Manager must expose $title") {
+                    findViewOnMain(decor) { view ->
+                        view is android.widget.LinearLayout && view.isFocusable &&
+                            view.isClickable && findView(view) {
+                                it is android.widget.TextView && it.text == title
+                            } != null
+                    }
+                }
+                focus(tile)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+            }
+            fun waitForText(label: String) {
+                waitUntil("TV Manager must render $label") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text == label }
+                }
+                assertTrue("The launcher must remain active in $label", !activity.isFinishing && !activity.isDestroyed)
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitForText("УСТРОЙСТВО")
+            openManagerTile("Установленные пакеты")
+            waitForText("ПАКЕТЫ")
+            press(KeyEvent.KEYCODE_BACK)
+            waitForText("УСТРОЙСТВО")
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from device info must restore its entry tile") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
+            }
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             waitUntilTrue("DPAD_DOWN must focus Manager Settings") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
@@ -300,15 +328,35 @@ class MainActivityRemoteInputSmokeTest {
                 "Manager Settings must expose operation journal",
                 findViewOnMain(decor) { it is android.widget.TextView && it.text == "Журнал операций" }
             )
+            openManagerTile("ADB и разрешения")
+            waitForText("СИСТЕМНЫЙ СТАТУС ADB")
+            press(KeyEvent.KEYCODE_BACK)
+            waitForText("ЛОКАЛЬНЫЙ ADB")
+            openManagerTile("Отключённые пакеты")
+            waitForText("НАЙДЕНО ОТКЛЮЧЁННЫХ ПАКЕТОВ")
+            press(KeyEvent.KEYCODE_BACK)
+            waitForText("ЛОКАЛЬНЫЙ ADB")
+            openManagerTile("Журнал операций")
+            waitForText("ИСТОРИЯ")
+            press(KeyEvent.KEYCODE_BACK)
+            waitForText("ЛОКАЛЬНЫЙ ADB")
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manager Settings must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
             }
-            for (tag in tvSectionTags.drop(2)) {
-                press(KeyEvent.KEYCODE_DPAD_DOWN)
-                waitUntilTrue("DPAD_DOWN must focus TV Manager destination $tag") {
-                    findViewOnMain(decor) { it.tag == tag }?.hasFocus() == true
-                }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("DPAD_DOWN must focus automatic cleanup") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_CLEANUP }?.hasFocus() == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitForText("Нет разрешённых кандидатов")
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from automatic cleanup must restore its entry") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_CLEANUP }?.hasFocus() == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("DPAD_DOWN must focus Manual Cleanup") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must finish loading its package list") {
@@ -326,10 +374,63 @@ class MainActivityRemoteInputSmokeTest {
             waitUntilTrue("DPAD_DOWN from filters must enter the package list") {
                 focusedView(decor)?.contentDescription?.startsWith("Подробности пакета") == true
             }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Manual cleanup must show package details without leaving the launcher") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("АНАЛИЗ RFTV ·") }
+            }
+            assertTrue("Package details must remain in the launcher", !activity.isFinishing && !activity.isDestroyed)
+            press(KeyEvent.KEYCODE_BACK)
+            waitForText("ПАКЕТЫ")
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
             }
+        }
+    }
+
+    @Test
+    fun wallpaperCarouselMembershipIsIndependentOfActivePhotoAndOtherTheme() {
+        withMainActivity(themeMode = 0) { activity ->
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val preferences = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            val currentLight = preferences.getInt("wallpaper_light", 0)
+            val currentDark = preferences.getInt("wallpaper_dark", 0)
+            val originalLight = WallpaperCarouselPolicy.initialEnabledIndices(
+                preferences.getStringSet("wallpaper_light_carousel_items", null),
+                preferences.getBoolean("wallpaper_light_carousel", false), currentLight, 10)
+            val originalDark = preferences.getStringSet("wallpaper_dark_carousel_items", null)?.toSet()
+            val index = if (originalLight.size > 1) originalLight.first()
+                else (0 until 10).first { it !in originalLight }
+            val expected = WallpaperCarouselPolicy.toggleEnabled(originalLight, index, 10)
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_ENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val settings = waitUntil("Launcher settings tile") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            }
+            focus(settings)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val tile = waitForView(decor, "wallpaper-select-light-$index")
+            focus(tile)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("OK must change carousel membership, not the active wallpaper") {
+                preferences.getStringSet("wallpaper_light_carousel_items", null) ==
+                    expected.map(Int::toString).toSet()
+            }
+            assertEquals(currentLight, preferences.getInt("wallpaper_light", 0))
+            assertEquals(currentDark, preferences.getInt("wallpaper_dark", 0))
+            assertEquals(originalDark, preferences.getStringSet("wallpaper_dark_carousel_items", null))
+            assertSame("The focused thumbnail must not be rebuilt", tile, focusedView(decor))
+            assertEquals(expected.size > 1, preferences.getBoolean("wallpaper_light_carousel", false))
+            assertTrue((waitForView(decor, "wallpaper-carousel-light") as android.widget.TextView)
+                .text.toString().contains("${expected.size} из 10"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Second OK must restore membership without changing current photo") {
+                preferences.getStringSet("wallpaper_light_carousel_items", null) ==
+                    originalLight.map(Int::toString).toSet()
+            }
+            assertEquals(currentLight, preferences.getInt("wallpaper_light", 0))
         }
     }
 
@@ -401,11 +502,28 @@ class MainActivityRemoteInputSmokeTest {
                         failure
                     )
                 }
+                fun assertFocusedActionVisible() {
+                    waitUntilTrue("The focused action, including its text, must fit in the modal viewport") {
+                        val visible = AtomicReference(false)
+                        instrumentation.runOnMainSync {
+                            val button = decor.findFocus() as? android.widget.TextView
+                                ?: return@runOnMainSync
+                            val rect = android.graphics.Rect()
+                            val layout = button.layout ?: return@runOnMainSync
+                            visible.set(button.getGlobalVisibleRect(rect) &&
+                                rect.width() >= button.width && rect.height() >= button.height &&
+                                layout.height <= button.height - button.compoundPaddingTop - button.compoundPaddingBottom)
+                        }
+                        visible.get()
+                    }
+                }
+                assertFocusedActionVisible()
                 press(KeyEvent.KEYCODE_DPAD_UP)
                 assertEquals("Up boundary must keep Move focused", "Переместить", dialogAction())
                 for (label in listOf("Убрать из избранного", "Настройки приложения", "Отмена")) {
                     press(KeyEvent.KEYCODE_DPAD_DOWN)
                     waitUntilTrue("DPAD down must focus $label") { dialogAction() == label }
+                    assertFocusedActionVisible()
                 }
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
                 assertEquals("Down boundary must keep Cancel focused", "Отмена", dialogAction())

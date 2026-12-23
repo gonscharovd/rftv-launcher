@@ -83,7 +83,16 @@ internal class TvManagerOperationStore(context: Context) {
     }
 
     @Synchronized
-    fun integrityStatus(): IntegrityStatus {
+    fun integrityStatus(): IntegrityStatus = try {
+        readIntegrityStatus()
+    } catch (error: Exception) {
+        // A corrupt preference type or inaccessible OEM storage must fail closed,
+        // not escape the manager's worker thread and terminate the launcher.
+        android.util.Log.e("RFTVManager", "Unable to verify operation store", error)
+        IntegrityStatus.INVALID
+    }
+
+    private fun readIntegrityStatus(): IntegrityStatus {
         val activeRaw = preferences.getString(KEY_ACTIVE, "{}") ?: "{}"
         val journalRaw = preferences.getString(KEY_JOURNAL, "[]") ?: "[]"
         val activeMac = preferences.getString(KEY_ACTIVE_MAC, null)

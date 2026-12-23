@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.30] — candidate, physical acceptance pending
+
+- Dock: measured text height, safe viewport margins, scrollable modal and focus outline without scaled/clipped buttons.
+- Wallpaper settings: checkmarked day/night carousel memberships; OK toggles membership (never the active index directly); at least one photo, multiple photos rotate; existing explicit collections preserved.
+- TV Manager: Android 7–10 local ADB checks only addresses assigned to the TV, permits time for RSA authorization, reports distinguishable connection errors and actual verified port/UID. No remote-host discovery or relaxed package protections.
+- TV Manager: wrong-type operation preferences fail closed rather than escaping the worker; package read failures show a diagnostic instead of jumping Back, export handlers are guarded, package list icons decode at row size. An API28 test reproduced a pre-existing launcher crash in TV data → Installed packages: the same list was attached to two parents. Removed the redundant ScrollView; physical retest still required.
+- Regression tests cover Dock action visibility, carousel membership, all four manager sections and nested read-only paths, and corrupt operation storage. CI and signed release are required before publication.
+
 ## [0.9.29] — 2026-12-23 — stable Release
 
 - Dock: long-press OK/ENTER opens a modal inside the Home window; preserves DPAD focus and restores the original tile on dismissal.
