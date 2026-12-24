@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.48 — scale and focus polish (versionCode 60)
+
+- Settings sidebar chrome is width-capped at 125%, while text retains the requested scale.
+- Full-width navigation and settings cards keep stable geometry and use a focus outline, preventing clipping at 50% and 75%.
+- Short automatic-theme label and clearer incomplete safety-check note. Package classification and permissions are unchanged.
+- Regression tests cover all four scales, sidebar width and TV Manager focus bounds.
+
 ## 0.9.47 — кандидат (versionCode 59)
 
 - Цвет проверенного пакета не зависит от подключения ADB; переключатели и операции всё так же заблокированы без подтверждённого доступа. Сохраняется выбранный фильтр при переподключении. Однократное восстановление ранее разрешённого подключения при входе в менеджер.

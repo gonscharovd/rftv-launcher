@@ -422,10 +422,15 @@ internal object RftvDesignSystem {
         return desiredWidth.coerceIn(Size.CONTROL_CENTER_PANEL_WIDTH, Size.CONTROL_CENTER_MAX_WIDTH)
     }
 
-    fun settingsSidebarWidthDp(screenWidthDp: Int): Int {
+    fun settingsSidebarWidthDp(screenWidthDp: Int, percent: Int = 100): Int {
         val desiredWidth = (screenWidthDp.coerceAtLeast(1) * Size.SETTINGS_SIDEBAR_WIDTH_FRACTION).toInt()
-        return desiredWidth.coerceIn(Size.SETTINGS_SIDEBAR_MIN_WIDTH, Size.SETTINGS_SIDEBAR_MAX_WIDTH)
+        val baseWidth = desiredWidth.coerceIn(Size.SETTINGS_SIDEBAR_MIN_WIDTH, Size.SETTINGS_SIDEBAR_MAX_WIDTH)
+        // At large scale cap the physical sidebar width at its standard size, leaving more detail space.
+        return settingsNavigationChromeDp(baseWidth, percent)
     }
+
+    fun settingsNavigationChromeDp(value: Int, percent: Int): Int =
+        (value / launcherScaleFactor(percent).coerceAtLeast(1f)).roundToInt()
 
     fun surface(
         context: Context,
