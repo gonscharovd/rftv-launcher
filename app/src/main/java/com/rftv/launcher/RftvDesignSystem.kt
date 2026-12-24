@@ -18,10 +18,13 @@ internal object RftvDesignSystem {
         const val TEXT_PRIMARY = -1
         // Light-theme palette: cool porcelain glass with ink typography.
         const val LIGHT_TEXT_PRIMARY = 0xFF182330.toInt()
-        const val LIGHT_TEXT_SECONDARY = 0xFF526171.toInt()
-        const val LIGHT_LABEL_ON_GLASS = 0xFF526171.toInt()
+        const val LIGHT_TEXT_SECONDARY = 0xFF344354.toInt()
+        const val LIGHT_LABEL_ON_GLASS = 0xFF344354.toInt()
         const val LIGHT_PANEL_GRADIENT_START = 0xE8EEF2F6.toInt()
         const val LIGHT_PANEL_SURFACE = 0xD8E5E9EE.toInt()
+        // Text-heavy light panels need a predictable minimum opacity over dark photographs.
+        // The remaining 22% transparency retains the blurred wallpaper through the panel.
+        const val LIGHT_READABLE_PANEL_ALPHA = 0xC8
         const val LIGHT_GLASS_STROKE = 0x8094A5B6.toInt()
         const val LIGHT_DOCK_SURFACE = 0xA8E5E9EE.toInt()
         const val LIGHT_DOCK_STROKE = 0x8094A5B6.toInt()
@@ -106,13 +109,14 @@ internal object RftvDesignSystem {
         const val SETTINGS_NAV_SELECTED_TEXT = 0xFFFFFFFF.toInt()
         const val SETTINGS_NAV_ICON_RESTING_TEXT = 0xD9FFFFFF.toInt()
         const val SETTINGS_NAV_LABEL_RESTING_TEXT = 0xC2FFFFFF.toInt()
-        const val HOME_EDGE_GRADIENT_TOP = 0x32000000
+        const val HOME_EDGE_GRADIENT_TOP = 0x48000000
         const val HOME_EDGE_GRADIENT_UPPER_MID = 0x08000000
         const val HOME_EDGE_GRADIENT_LOWER_MID = 0x14000000
         const val HOME_EDGE_GRADIENT_BOTTOM = 0x78000000
         const val HOME_WEATHER_SHADOW = 0x66000000
         const val HOME_DATE_TEXT = 0xE8FFFFFF.toInt()
-        const val HOME_DATE_SHADOW = 0x99000000.toInt()
+        const val HOME_DATE_SHADOW = 0xB0000000.toInt()
+        const val HOME_CLOCK_SHADOW = 0xB0000000.toInt()
         const val PANEL_BACKDROP_TINT = 0x38050B16
         const val OVERLAY_BACKDROP_TINT = 0x48050B16
         const val PANEL_BACKDROP_GRADIENT_START = 0x2008101E
@@ -176,7 +180,10 @@ internal object RftvDesignSystem {
             intArrayOf(fill, fill),
             Radius.BUTTON,
             stroke,
-            if (focused) Size.FOCUS_OUTLINE_STROKE else 1
+            if (focused) Size.FOCUS_OUTLINE_STROKE else 1,
+            // Use the same measured photo-overlay opacity in both normal and focused states.
+            // Unlike a blurred panel, these controls sit directly on unbounded photography.
+            minimumFillAlpha = fill ushr 24 and 0xFF
         )
     }
 
@@ -361,16 +368,25 @@ internal object RftvDesignSystem {
         return (height / designScalePx(context)).roundToInt()
     }
 
+    val LAUNCHER_SCALE_OPTIONS = listOf(50, 75, 100, 125)
     @Volatile private var launcherScalePercent: Int = 100
 
+    /** Old 90–110 values and any invalid value migrate once to the nearest supported size. */
+    fun normalizeLauncherScalePercent(percent: Int): Int =
+        LAUNCHER_SCALE_OPTIONS.minByOrNull { kotlin.math.abs(it.toLong() - percent.toLong()) } ?: 100
+
     fun setLauncherScalePercent(percent: Int) {
-        launcherScalePercent = percent.coerceIn(90, 110)
+        launcherScalePercent = normalizeLauncherScalePercent(percent)
     }
 
     fun launcherScalePercent(): Int = launcherScalePercent
 
     fun launcherScaleFactor(percent: Int): Float =
-        percent.coerceIn(90, 110) / 100f
+        normalizeLauncherScalePercent(percent) / 100f
+
+    /** Layout width caps must account for the selected size before converting back to pixels. */
+    fun scaledScreenWidthUnits(widthPx: Int, heightPx: Int, percent: Int): Int =
+        (designScreenWidthUnits(widthPx, heightPx) / launcherScaleFactor(percent)).toInt().coerceAtLeast(1)
 
     fun scaledSp(value: Float, scalePx: Float, density: Float): Float =
         value * scalePx / density.coerceAtLeast(0.1f)
@@ -445,9 +461,10 @@ internal object RftvDesignSystem {
         colors: IntArray,
         radiusDp: Int,
         strokeColor: Int,
-        strokeWidthDp: Int = 1
+        strokeWidthDp: Int = 1,
+        minimumFillAlpha: Int = 0
     ): LayerDrawable {
-        val translucentColors = IntArray(colors.size) { index -> reduceAlpha(colors[index]) }
+        val translucentColors = IntArray(colors.size) { index -> glassFillColor(colors[index], minimumFillAlpha) }
         val translucentStroke = reduceAlpha(strokeColor, divisor = 2)
         val base = gradientSurface(context, translucentColors, radiusDp, translucentStroke, strokeWidthDp)
         if (colors.none { (it ushr 24 and 0xFF) > 0 }) {
@@ -505,7 +522,8 @@ internal object RftvDesignSystem {
         context,
         if (dark) intArrayOf(ColorTokens.SETTINGS_SHELL_START, ColorTokens.SETTINGS_SHELL_END) else intArrayOf(ColorTokens.LIGHT_SETTINGS_SHELL_START, ColorTokens.LIGHT_SETTINGS_SHELL_END),
         Radius.SETTINGS_SHELL,
-        if (dark) ColorTokens.CONTROL_CENTER_STROKE else ColorTokens.LIGHT_GLASS_STROKE
+        if (dark) ColorTokens.CONTROL_CENTER_STROKE else ColorTokens.LIGHT_GLASS_STROKE,
+        minimumFillAlpha = if (dark) 0 else ColorTokens.LIGHT_READABLE_PANEL_ALPHA
     )
 
     fun settingsSidebarSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
@@ -539,7 +557,8 @@ internal object RftvDesignSystem {
     }
 
     fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =
-        glassSurface(context, if (dark) intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE) else intArrayOf(ColorTokens.LIGHT_PANEL_SURFACE, ColorTokens.LIGHT_PANEL_SURFACE), Radius.DOCK, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE)
+        glassSurface(context, if (dark) intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE) else intArrayOf(ColorTokens.LIGHT_PANEL_SURFACE, ColorTokens.LIGHT_PANEL_SURFACE), Radius.DOCK, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE,
+            minimumFillAlpha = if (dark) 0 else ColorTokens.LIGHT_READABLE_PANEL_ALPHA)
 
     fun cardSurface(context: Context, dark: Boolean = true): LayerDrawable =
         glassSurface(context, if (dark) intArrayOf(ColorTokens.CARD_SURFACE_START, ColorTokens.CARD_SURFACE_END) else intArrayOf(ColorTokens.LIGHT_CARD_SURFACE_START, ColorTokens.LIGHT_CARD_SURFACE_END), Radius.CARD, if (dark) ColorTokens.CARD_SURFACE_STROKE else ColorTokens.LIGHT_CARD_SURFACE_STROKE)
@@ -549,6 +568,13 @@ internal object RftvDesignSystem {
             .scaleY(if (focused) scale else 1f)
             .setDuration(Motion.FOCUS_DURATION_MS)
             .start()
+    }
+
+    internal fun glassFillColor(color: Int, minimumFillAlpha: Int = 0): Int {
+        val reduced = reduceAlpha(color)
+        val originalAlpha = color ushr 24 and 0xFF
+        val alpha = maxOf(reduced ushr 24 and 0xFF, minimumFillAlpha.coerceIn(0, originalAlpha))
+        return (color and 0x00FFFFFF) or (alpha shl 24)
     }
 
     internal fun reduceAlpha(color: Int, divisor: Int = GlassAlpha.OPACITY_DIVISOR): Int {

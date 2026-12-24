@@ -40,7 +40,8 @@ internal object PackageOperationPolicy {
         val hasUnresolvedDependencies: Boolean,
         val currentlyEnabled: Boolean,
         val hasOriginalState: Boolean,
-        val corroboratedManualObservation: Boolean = false
+        val corroboratedManualObservation: Boolean = false,
+        val individualWarningOnly: Boolean = false
     )
 
     data class Access(
@@ -59,6 +60,9 @@ internal object PackageOperationPolicy {
         if (candidate.packageName.isBlank()) return deny("Не указан идентификатор пакета.")
         if (candidate.isOwnPackage) return deny("Нельзя отключить сам RFTV Launcher.")
         if (candidate.isProtected) return deny("Пакет входит в защищённую системную категорию.")
+        if (candidate.individualWarningOnly && (mode != Mode.MANUAL || candidate.exactDeviceProfileMatch || !candidate.corroboratedManualObservation)) {
+            return deny("Связанные функции допускают только отдельное ручное отключение с предупреждением.")
+        }
         if (candidate.confidence == Confidence.LOW) {
             return deny("Нельзя отключить пакет с низкой уверенностью анализа: назначение или последствия недостаточно подтверждены.")
         }

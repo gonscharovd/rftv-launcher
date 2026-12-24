@@ -32,6 +32,50 @@ class MainActivityRemoteInputSmokeTest {
         get() = InstrumentationRegistry.getInstrumentation()
 
     @Test
+    fun explicitNativeDialogThemesKeepMessageAndButtonsReadableInBothThemes() {
+        withMainActivity(themeMode = 0) { activity ->
+            instrumentation.runOnMainSync {
+                for (dark in listOf(false, true)) {
+                    val dialog = RftvDialogThemePolicy.builder(activity, dark)
+                        .setTitle("Проверка")
+                        .setMessage("Проверка читаемости")
+                        .setPositiveButton("Закрыть", null)
+                        .show()
+                    try {
+                        val value = android.util.TypedValue()
+                        assertTrue(dialog.context.theme.resolveAttribute(android.R.attr.colorBackgroundFloating, value, true))
+                        val background = if (value.resourceId != 0) dialog.context.getColor(value.resourceId) else value.data
+                        val backgroundLuminance = android.graphics.Color.luminance(background)
+                        if (dark) assertTrue("Dark native panel should stay dark", backgroundLuminance < 0.25f)
+                        else {
+                            assertEquals(dialog.context.getColor(R.color.rftv_dialog_light_surface), background)
+                            assertTrue("Light native panel must be porcelain", backgroundLuminance > 0.75f)
+                        }
+                        val message = dialog.findViewById<android.widget.TextView>(android.R.id.message)
+                        assertNotNull(message)
+                        fun checkText(text: Int) {
+                            fun component(shift: Int): Int {
+                                val alpha = (text ushr 24) and 0xFF
+                                return ((((text ushr shift) and 0xFF) * alpha +
+                                    ((background ushr shift) and 0xFF) * (255 - alpha) + 127) / 255)
+                            }
+                            val effective = android.graphics.Color.rgb(component(16), component(8), component(0))
+                            val l = android.graphics.Color.luminance(effective)
+                            val ratio = (maxOf(l, backgroundLuminance) + 0.05f) /
+                                (minOf(l, backgroundLuminance) + 0.05f)
+                            assertTrue("Native dialog contrast ($dark): $ratio", ratio >= 4.5f)
+                        }
+                        checkText(message!!.currentTextColor)
+                        checkText(dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).currentTextColor)
+                    } finally {
+                        dialog.dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
@@ -170,13 +214,24 @@ class MainActivityRemoteInputSmokeTest {
             focus(favorite)
 
             instrumentation.runOnMainSync {
+                fun assertMatchingPhotoWidgetSurfaces(dark: Boolean) {
+                    val expected = RftvDesignSystem.homeWeatherPillColors(dark).restingFill
+                    for (widget in listOf(weather, trigger)) {
+                        val surface = widget.background as android.graphics.drawable.LayerDrawable
+                        val gradient = surface.getDrawable(0) as android.graphics.drawable.GradientDrawable
+                        assertTrue("Real home widget must retain its calibrated photo opacity",
+                            gradient.colors?.all { it == expected } == true)
+                    }
+                }
                 launcher.homeThemeHourProvider = { 12 }
                 launcher.refreshHomeThemeForClock()
                 assertEquals(RftvDesignSystem.homeWeatherPillColors(false).restingText, weatherText.currentTextColor)
+                assertMatchingPhotoWidgetSurfaces(false)
                 assertSame(favorite, decor.findFocus())
                 launcher.homeThemeHourProvider = { 21 }
                 launcher.refreshHomeThemeForClock()
                 assertEquals(RftvDesignSystem.homeWeatherPillColors(true).restingText, weatherText.currentTextColor)
+                assertMatchingPhotoWidgetSurfaces(true)
                 assertSame(favorite, decor.findFocus())
                 val unchangedSurface = weather.background
                 launcher.refreshHomeThemeForClock()
@@ -249,8 +304,75 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun appearanceScaleChoicesChangeActualSizeAndKeepRoundedWallpaperFrames() {
+        withMainActivity(themeMode = 1, launcherScale = 90) { activity ->
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            focus(waitUntil("Open launcher settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            })
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(100, RftvDesignSystem.launcherScalePercent())
+            val defaultScale = waitForView(decor, "launcher-scale-100") as android.widget.TextView
+            assertTrue(defaultScale.text.toString().startsWith("✓"))
+            assertTrue(findViewOnMain(decor) { it.tag == "launcher-scale-90" } == null)
+            var smallTextSize = 0f
+            for (scale in listOf(50, 125)) {
+                focus(waitForView(decor, "launcher-scale-$scale"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Scale $scale must be applied and focus restored") {
+                    focusedView(decor)?.tag == "launcher-scale-$scale" &&
+                        RftvDesignSystem.launcherScalePercent() == scale
+                }
+                val chip = waitForView(decor, "launcher-scale-$scale") as android.widget.TextView
+                instrumentation.runOnMainSync {
+                    assertTrue(chip.text.toString().startsWith("✓"))
+                    if (scale == 50) smallTextSize = chip.textSize
+                    else assertTrue("Actual text geometry must scale by 125/50", chip.textSize > smallTextSize * 2.4f)
+                    val interval = findView(decor) { it.tag == "wallpaper-interval-1" }!!
+                    val photo = findView(decor) { it.tag == "wallpaper-preview-light-0" } as ViewGroup
+                    val darkPhoto = findView(decor) { it.tag == "wallpaper-preview-dark-0" } as ViewGroup
+                    val intervalLocation = IntArray(2)
+                    val photoLocation = IntArray(2)
+                    interval.getLocationOnScreen(intervalLocation)
+                    photo.getLocationOnScreen(photoLocation)
+                    assertTrue("Carousel interval must be above the first thumbnail", intervalLocation[1] < photoLocation[1])
+                    for (frame in listOf(photo, darkPhoto)) {
+                        assertTrue("Photo and membership marker must be clipped to the rounded frame", frame.clipToOutline)
+                        val outline = android.graphics.Outline()
+                        frame.outlineProvider.getOutline(frame, outline)
+                        assertTrue(outline.canClip() && !outline.isEmpty)
+                        assertEquals(android.widget.ImageView.ScaleType.CENTER_CROP,
+                            (frame.getChildAt(0) as android.widget.ImageView).scaleType)
+                    }
+                }
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            val home = waitForView(decor, "rftv-home-clock") as android.widget.TextView
+            val weather = waitForView(decor, "rftv-home-weather-pill")
+            val gear = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            instrumentation.runOnMainSync {
+                val clockRect = android.graphics.Rect()
+                val weatherRect = android.graphics.Rect()
+                val gearRect = android.graphics.Rect()
+                assertTrue(home.getGlobalVisibleRect(clockRect))
+                assertTrue(weather.getGlobalVisibleRect(weatherRect))
+                assertTrue(gear.getGlobalVisibleRect(gearRect))
+                assertTrue("Home clock and weather must not overlap at 125%", clockRect.right <= weatherRect.left)
+                assertTrue("Weather and gear must not overlap at 125%", weatherRect.right <= gearRect.left)
+                assertTrue(gearRect.right <= decor.width)
+                assertEquals(1, home.lineCount)
+                assertTrue("Clock digits must fit at 125%", home.layout.getLineWidth(0) <= home.width + 1)
+            }
+        }
+    }
+
+    @Test
     fun screensaverWeatherSectionIsReachableAtCompactAndLargeLauncherScales() {
-        for (scale in listOf(90, 110)) {
+        for (scale in listOf(50, 125)) {
             withMainActivity(themeMode = 1, launcherScale = scale) { activity ->
                 val decor = activity.window.decorView
                 waitForDockFavorite(decor)

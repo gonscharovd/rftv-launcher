@@ -8,6 +8,14 @@
 
 > Проверять current GitHub CI/Releases перед каждой итерацией. Source, unit и emulator CI не являются доказательством приёмки на физическом ТВ.
 
+## Кандидат 0.9.42/54 — контраст после физической приёмки 0.9.41/53 (24.12.2026)
+
+- Установленный официальный v0.9.41/53 с main `098c8bd6e5f0d323259c8637b056425f7cfa659d`, CI 51513663988, Publisher 51514433604, SHA256 APK `28e5398495c26bc0b4dcc791add33e71ba3832d687d8b4b1440fb834682647ae`, приёмка фактического 1080p/90%. HOME RFTV, 93 приложения/4 исходно отключённых, все сохранены. Новые разделы/DPAD и четыре жёлтых переключателя подтверждены; никаких операций с пакетами не выполняли.
+- Физический дефект светлой темы: HOME fallback native dialog тёмный фон и тёмные надписи; secondary text на нижних частях прозрачной панели сливается с фото. Локальный патч `fix/dot-light-contrast`: Material.Light parent + явный light builder, предыдущий dark builder без изменения, контрастный ink и минимальная альфа 0xC8 только на светлых settings/general text panels. Проверены 16/16 JVM тестов и aapt2 compile/link (SDK34); добавлена instrumentation проверка Android dialog contrast. Полная Android CI и физическая приёмка ещё не выполнены. Кандидат 0.9.42/54; стабильный релиз и установленная версия остаются 0.9.41/53. PR, новый релиз и физическая приёмка ещё не выполнялись.
+- Дополнение владельца (10:29): 50/75/100/125% с реальным масштабом и миграцией старых 90–110% в 100%; ширина Dock ограничена с учётом масштаба, плитки настроек измеряются с переносом строк. Интервал теперь выше обоев, PhotoView и галочка обрезаются круглой рамкой, семантика карусели сохранена. Реальная заливка home weather/gear больше не уменьшается вчетверо; выборочная численная проверка top-right 96×54 всех 20 фото официального APK 0.9.41, обе темы: старый минимум ниже 4.5:1 у 20/20, исправленный 20/20 не ниже 4.63:1. Это расчёт, не физические скриншоты 0.9.42.
+- Итог локальных JVM тестов 32/32; добавлены Android-тесты реального выбора масштаба на 50% и 125%, фокуса, округлённой рамки, расположения интервала и геометрии Home. 720p compact CI запускает новые сценарии. Android CI и физическая проверка кандидата ещё не выполнены.
+- Следующий шаг: независимое ревью, PR и CI кандидата, и только с разрешения владельца физическая проверка. Пакетные политики, HOME state, TestOS и принятый дизайн главного экрана не меняются.
+
 ## Кандидат 0.9.41/53 — согласованная компоновка настроек (24.12.2026)
 
 - База: опубликованный main 0.9.40/52, `cb2d96979434fe7e9c94096849408b64cd0878e8`. Локальная ветка `fix/dot-rftv-0941`; PR, CI и релиз кандидата ещё не подтверждены. TV Manager 0.9.40, безопасность, домашний экран и положение часов не меняются.
@@ -174,3 +182,4 @@
 - База 0.9.31/43 опубликована. Перед выпуском кандидата требуются проверка head, зелёный CI и решение руководителя.
 - Следующая точка: физическая приёмка по DEVICE_TESTING.md на Sber/StarOS, включая OTA и сохранность настроек, пульт, визуальный язык, day/night, офлайн-заставку и четыре раздела TV Manager только read-only. 1.0 не утверждать до приёмки владельца.
 - После приёмки — исправлять только реальные UX/совместимость/ресурсные регрессии, затем финальное решение владельца.
+- TV Manager dependency evidence is typed (clear, individual warning, hard block, unknown). An owned plain signature permission with no enabled authorized external client may allow an individually confirmed, foreign-donor yellow action after the current-user package/application inventories agree. Critical/unknown consumers and public/privileged declarations or external components remain blocked; individually warned candidates cannot enter batches or exact-green automatic cleanup. Fresh dependency and warning-class checks apply immediately before mutation. PrintSpooler remains blocked because the app transport cannot independently establish absence of the print service; imported KEEP remains conservative because the importer does not distinguish it from DO NOT DISABLE.

@@ -37,7 +37,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -414,7 +413,11 @@ class MainActivity : Activity() {
         }
         // Legacy per-Dock dimensions remain stored for backward compatibility but are
         // no longer read: Dock geometry is adaptive and follows the shared widget height.
-        launcherScalePercent = prefs.getInt("launcher_scale_percent", 100).coerceIn(90, 110)
+        val storedScale = prefs.getInt("launcher_scale_percent", 100)
+        launcherScalePercent = RftvDesignSystem.normalizeLauncherScalePercent(storedScale)
+        if (storedScale != launcherScalePercent) {
+            prefs.edit().putInt("launcher_scale_percent", launcherScalePercent).apply()
+        }
         RftvDesignSystem.setLauncherScalePercent(launcherScalePercent)
         screensaverTimeoutMinutes = prefs.getInt("screensaver_timeout_minutes", 15).coerceIn(0, 60)
         screensaverMode = ScreensaverDisplayPolicy.normalizeMode(
@@ -1709,7 +1712,7 @@ class MainActivity : Activity() {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             includeFontPadding = false
             // Keep the digits crisp over photography without a heavy halo.
-            setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), 0x88000000.toInt())
+            setShadowLayer(dp(4).coerceAtLeast(2).toFloat(), 0f, dp(1).coerceAtLeast(1).toFloat(), RftvDesignSystem.ColorTokens.HOME_CLOCK_SHADOW)
         }
         dateText = TextView(this).apply {
             textSize = sp(RftvDesignSystem.Size.HOME_DATE_TEXT_SP)
@@ -1720,7 +1723,7 @@ class MainActivity : Activity() {
             includeFontPadding = false
             maxLines = 2
             setLineSpacing(dp(2).toFloat(), 1f)
-            setShadowLayer(4f, 0f, dp(1).toFloat(), RftvDesignSystem.ColorTokens.HOME_DATE_SHADOW)
+            setShadowLayer(dp(2).coerceAtLeast(2).toFloat(), 0f, dp(1).coerceAtLeast(1).toFloat(), RftvDesignSystem.ColorTokens.HOME_DATE_SHADOW)
         }
         timeRow.addView(clockText, LinearLayout.LayoutParams(-2, -2))
         timeRow.addView(dateText, LinearLayout.LayoutParams(-2, -2).apply {
@@ -1821,7 +1824,10 @@ class MainActivity : Activity() {
     }
 
     private fun calculateDockWidthPx(tileCount: Int): Int {
-        val screenWidthDp = RftvDesignSystem.designScreenWidthUnits(this)
+        val metrics = resources.displayMetrics
+        val screenWidthDp = RftvDesignSystem.scaledScreenWidthUnits(
+            metrics.widthPixels, metrics.heightPixels, launcherScalePercent
+        )
         val widthDp = DockWidthPolicy.widthDp(
             tileCount = tileCount,
             screenWidthDp = screenWidthDp,
@@ -2471,7 +2477,7 @@ class MainActivity : Activity() {
             "Скрыть приложение",
             "Настройки приложения"
         )
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle(app.label)
             .setItems(actions) { _, which ->
                 when (which) {
@@ -2553,7 +2559,7 @@ class MainActivity : Activity() {
                 setOnLongClickListener {
                     val nextPackage = hidden.getOrNull(index + 1)?.packageName
                         ?: hidden.getOrNull(index - 1)?.packageName
-                    AlertDialog.Builder(ContextThemeWrapper(this@MainActivity, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                    RftvDialogThemePolicy.builder(this@MainActivity, isDarkTheme())
                         .setTitle(app.label)
                         .setItems(arrayOf("Вернуть в общий список")) { _, _ ->
                             hiddenPackages.remove(app.packageName)
@@ -2948,7 +2954,7 @@ class MainActivity : Activity() {
             return
         }
         val sourceLabels = sources.map { it.title }.toTypedArray()
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Источник сигнала")
             .setItems(sourceLabels) { _, selectedIndex ->
                 val source = sources.getOrNull(selectedIndex) ?: return@setItems
@@ -3098,15 +3104,15 @@ class MainActivity : Activity() {
         body.addView(controlTile("Выбрать город", "Найти населённый пункт вручную") {
             showWeatherCitySearchDialog()
         }.apply { tag = "system-weather-city" },
-            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         body.addView(controlTile("Определить город автоматически", "Разово, с разрешения Android") {
             requestWeatherLocationPermission()
         }.apply { tag = "system-weather-location" },
-            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         body.addView(controlTile("Обновить погоду", "Загрузить данные для выбранного города") {
             refreshSelectedWeather()
         }.apply { tag = "system-weather-refresh" },
-            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(14) })
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
     }
 
@@ -3116,7 +3122,7 @@ class MainActivity : Activity() {
             "Подтвердить выбор в настройках ТВ") {
             openHomeLauncherSettings()
         }.apply { tag = "system-home-picker" },
-            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val homeApps = try {
             packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -3150,7 +3156,7 @@ class MainActivity : Activity() {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
         }
-        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Выбрать город")
             .setView(input)
             .setNegativeButton("Отмена", null)
@@ -3177,7 +3183,7 @@ class MainActivity : Activity() {
                             Toast.makeText(this, "Город не найден или нет подключения", Toast.LENGTH_LONG).show()
                             return@post
                         }
-                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                        RftvDialogThemePolicy.builder(this, isDarkTheme())
                             .setTitle("Выбери населённый пункт")
                             .setItems(results.map { it.name }.toTypedArray()) { _, index ->
                                 results.getOrNull(index)?.let { applyWeatherLocation(it) }
@@ -3371,7 +3377,7 @@ class MainActivity : Activity() {
             packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
                 ?.activityInfo?.packageName?.takeIf { it in installed }
         }.getOrNull()
-        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Выбор главного экрана")
             .setMessage(
                 "Прошивка не предоставила системный экран выбора лаунчера.\n\n" +
@@ -3996,6 +4002,7 @@ class MainActivity : Activity() {
             action()
         }.apply {
             tag = returnTag
+            minimumHeight = dp(68)
         }
 
         fun refreshNavigation() {
@@ -4034,34 +4041,34 @@ class MainActivity : Activity() {
                         SettingsNavigationSpec.RETURN_APP_CATALOG,
                         "Все приложения",
                         "Установленные приложения, дата установки и размер APK"
-                    ) { showInstalledAppsTable() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+                    ) { showInstalledAppsTable() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_HIDDEN_APPS,
                         "Скрытые приложения",
                         "Восстановить приложения, скрытые из Dock и каталога"
-                    ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+                    ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                 }
                 SettingsNavigationSpec.Section.TV_MANAGER -> {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
                         "Данные о ТВ",
                         "Модель, прошивка, CPU, память, экран и приложения"
-                    ) { showTvDeviceInfo() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+                    ) { showTvDeviceInfo() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
                         "Настройки менеджера",
                         "Получить доступ, проверить журнал и восстановить приложения"
-                    ) { showTvManagerSettings() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+                    ) { showTvManagerSettings() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_CLEANUP,
                         "Автоматическая очистка",
                         "Проверенные приложения для этой прошивки"
-                    ) { showTvAutomaticCleanup() }, LinearLayout.LayoutParams(-1, dp(68)).apply { bottomMargin = dp(8) })
+                    ) { showTvAutomaticCleanup() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DISABLED,
                         "Ручная очистка",
                         "Все приложения, их назначение и доступные действия"
-                    ) { showTvManualCleanup() }, LinearLayout.LayoutParams(-1, dp(68)))
+                    ) { showTvManualCleanup() }, LinearLayout.LayoutParams(-1, -2))
                 }
                 SettingsNavigationSpec.Section.ABOUT -> addAboutSystemSettings(detail)
                 SettingsNavigationSpec.Section.SYSTEM -> addSystemSettings(detail)
@@ -4593,7 +4600,7 @@ class MainActivity : Activity() {
         cancelThumbnailTasks()
         body.addView(sectionLabel("РАЗМЕР ИНТЕРФЕЙСА · ${launcherScalePercent}%"))
         body.addView(TextView(this).apply {
-            text = "90% — компактнее · 100% — стандарт · 110% — крупнее"
+            text = "50% — компактно · 100% — стандарт · 125% — крупно"
             textSize = sp(12f)
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             includeFontPadding = false
@@ -4604,7 +4611,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             clipChildren = false
         }
-        listOf(90, 95, 100, 105, 110).forEach { percent ->
+        RftvDesignSystem.LAUNCHER_SCALE_OPTIONS.forEach { percent ->
             val selected = launcherScalePercent == percent
             val chip = TextView(this).apply {
                 text = if (selected) "✓ $percent%" else "$percent%"
@@ -4631,7 +4638,7 @@ class MainActivity : Activity() {
                 }
             }
             scaleRow.addView(chip, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                if (percent > 90) leftMargin = dp(6)
+                if (percent != RftvDesignSystem.LAUNCHER_SCALE_OPTIONS.first()) leftMargin = dp(6)
             })
         }
         body.addView(scaleRow, LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(12) })
@@ -4673,14 +4680,6 @@ class MainActivity : Activity() {
         }
         body.addView(themeRow, LinearLayout.LayoutParams(-1, dp(56)))
 
-        body.addView(sectionLabel("СВЕТЛЫЕ ОБОИ"))
-        body.addView(wallpaperCarouselHint(false))
-        body.addView(wallpaperPicker(false))
-
-        body.addView(sectionLabel("ТЁМНЫЕ ОБОИ"))
-        body.addView(wallpaperCarouselHint(true))
-        body.addView(wallpaperPicker(true))
-
         body.addView(sectionLabel("ИНТЕРВАЛ СМЕНЫ ОБОЕВ"))
         val intervalRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -4719,6 +4718,14 @@ class MainActivity : Activity() {
         }
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
 
+        body.addView(sectionLabel("СВЕТЛЫЕ ОБОИ"))
+        body.addView(wallpaperCarouselHint(false))
+        body.addView(wallpaperPicker(false))
+
+        body.addView(sectionLabel("ТЁМНЫЕ ОБОИ"))
+        body.addView(wallpaperCarouselHint(true))
+        body.addView(wallpaperPicker(true))
+
     }
 
     private fun addScreensaverSettings(body: LinearLayout) {
@@ -4737,14 +4744,14 @@ class MainActivity : Activity() {
         ) {
             selectScreensaverMode(ScreensaverDisplayPolicy.MODE_SYSTEM)
         }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_SYSTEM}" },
-            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         body.addView(controlTile(
             if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) "✓ Заставка RFTV" else "Заставка RFTV",
             if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) "Выбран экран ожидания RFTV" else "Использовать часы, погоду и новости RFTV"
         ) {
             selectScreensaverMode(ScreensaverDisplayPolicy.MODE_LAUNCHER)
         }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_LAUNCHER}" },
-            LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(8) })
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         body.addView(sectionLabel("ЗАПУСК ЗАСТАВКИ RFTV ЧЕРЕЗ"))
         body.addView(TextView(this).apply {
@@ -4886,15 +4893,19 @@ class MainActivity : Activity() {
                 }
             }
             val previewFrame = FrameLayout(this).apply {
+                tag = "wallpaper-preview-$theme-$index"
                 isFocusable = false
                 isClickable = false
-            }
-            val preview = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
+                // The parent owns the rounded outline; both the decoded photo and membership
+                // indicator remain inside it, including after the async bitmap is applied.
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
                     intArrayOf(colors[0], colors[1], colors[2])
                 ).apply { cornerRadius = dp(10).toFloat() }
+                clipToOutline = true
+            }
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
                 isFocusable = false
             }
             loadPhoto(index, dark, preview, thumbnail = true)
@@ -4985,7 +4996,7 @@ class MainActivity : Activity() {
                 if (activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
                     activePanelTitle != "Настройки менеджера" || screenGeneration != tvManagerInventoryGeneration
                 ) return@runOnUiThread
-                val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
                     .setTitle("Включить все отключённые пакеты")
                 if (plan == null) {
                     dialog.setMessage("Не удалось проверить список пакетов.").setPositiveButton("Закрыть", null)
@@ -5008,7 +5019,7 @@ class MainActivity : Activity() {
                                 ) {
                                     val message = if (results == null) "Список изменился. Проверь его ещё раз."
                                     else "Включено: ${results.count { it.success }} · ошибок: ${results.count { !it.success }}"
-                                    AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                                    RftvDialogThemePolicy.builder(this, isDarkTheme())
                                         .setMessage(message).setPositiveButton("Закрыть", null).show()
                                 }
                             }
@@ -5162,10 +5173,15 @@ class MainActivity : Activity() {
 
     internal fun confirmYellowPackageDisable(
         label: String, onCancel: () -> Unit, onConfirm: () -> Unit
+    ): AlertDialog = confirmYellowPackageDisable(label, null, onCancel, onConfirm)
+
+    private fun confirmYellowPackageDisable(
+        label: String, individualWarning: String?, onCancel: () -> Unit, onConfirm: () -> Unit
     ): AlertDialog =
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Отключить $label?")
-            .setMessage("Отключение проверяли на других ТВ, но не на этой прошивке. Приложение и связанные функции могут перестать работать.\n\nRFTV сохранит исходное состояние. Подробнее о проверках — в кнопке i.")
+            .setMessage("Отключение проверяли на других ТВ, но не на этой прошивке. Приложение и связанные функции могут перестать работать.\n\nRFTV сохранит исходное состояние. Подробнее о проверках — в кнопке i." +
+                (individualWarning?.let { "\n\n$it" } ?: ""))
             .setNegativeButton("Отмена") { _, _ -> onCancel() }
             .setPositiveButton("Отключить") { _, _ -> onConfirm() }
             .setOnCancelListener { onCancel() }
@@ -5316,7 +5332,9 @@ class MainActivity : Activity() {
             packagePreview.canEnablePreExisting -> "Можно включить" to
                 "Исходное отключённое состояние будет сохранено для отката."
             packagePreview.decision.allowed -> "Можно отключить" to
-                if (packagePreview.trafficLight == PackageTrafficLightPolicy.Status.YELLOW)
+                if (packagePreview.trafficLight == PackageTrafficLightPolicy.Status.YELLOW && packagePreview.requiresIndividualWarning)
+                    packagePreview.decision.reason
+                else if (packagePreview.trafficLight == PackageTrafficLightPolicy.Status.YELLOW)
                     "После предупреждения. Функции приложения могут стать недоступны."
                 else packagePreview.decision.reason
             else -> "Изменение заблокировано" to packagePreview.decision.reason
@@ -5553,7 +5571,7 @@ class MainActivity : Activity() {
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
         }
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Сопряжение ADB по Wi‑Fi")
             .setMessage("Открой на ТВ «Для разработчиков → Отладка по Wi‑Fi → Сопряжение с помощью кода». RFTV автоматически найдёт адрес и порт. Введи шестизначный код с экрана ТВ.")
             .setView(codeInput)
@@ -5621,7 +5639,7 @@ class MainActivity : Activity() {
                 if (candidates.isNotEmpty() && channelReady) {
                     resultContainer.addView(tvButton("Отключить безопасные пакеты") {
                         val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
-                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                        RftvDialogThemePolicy.builder(this, isDarkTheme())
                             .setTitle("Запустить автоматическую очистку?")
                             .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
                             .setNegativeButton("Отмена", null)
@@ -5721,13 +5739,13 @@ class MainActivity : Activity() {
                 // by the controller before every reversible state change.
                 val yellowCandidates = filtered.filter {
                     it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled &&
-                        it.snapshot == null && it.preview?.decision?.allowed == true
+                        it.snapshot == null && it.preview?.decision?.allowed == true && it.preview?.requiresIndividualWarning == false
                 }
                 if (!storeBlocked && channelReady && selectedTrafficFilter == "Жёлтые" && yellowCandidates.isNotEmpty()) {
                     list.addView(tvButton("Выбрать для отключения (${yellowCandidates.size})") {
                         val checked = BooleanArray(yellowCandidates.size)
-                        val theme = ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme()))
-                        AlertDialog.Builder(theme)
+                        val darkDialog = isDarkTheme()
+                        RftvDialogThemePolicy.builder(this, darkDialog)
                             .setTitle("Выбери пакеты вручную")
                             .setMultiChoiceItems(yellowCandidates.map { "${it.label} · ${it.app.packageName}" }.toTypedArray(), checked) {
                                 _, index, value -> checked[index] = value
@@ -5739,7 +5757,7 @@ class MainActivity : Activity() {
                                     Toast.makeText(this, "Не выбрано ни одного пакета.", Toast.LENGTH_SHORT).show()
                                 } else {
                                     val summary = selected.joinToString("\n") { "• ${it.label} — ${it.app.packageName}" }
-                                    AlertDialog.Builder(theme)
+                                    RftvDialogThemePolicy.builder(this, darkDialog)
                                         .setTitle("Отключить выбранные жёлтые?")
                                         .setMessage(
                                             "Отключение проверяли на других ТВ, но не на этой прошивке. " +
@@ -5763,7 +5781,7 @@ class MainActivity : Activity() {
                                                             activePanelTitle != "Ручная очистка") return@runOnUiThread
                                                         batchInFlight = false
                                                         val details = result.rollbackMessages.joinToString("\n")
-                                                        AlertDialog.Builder(theme)
+                                                        RftvDialogThemePolicy.builder(this, darkDialog)
                                                             .setTitle("Результат ручной операции")
                                                             .setMessage(result.message + if (details.isBlank()) "" else "\n$details")
                                                             .setPositiveButton("Закрыть") { _, _ -> showTvManualCleanup("Жёлтые") }
@@ -5888,7 +5906,8 @@ class MainActivity : Activity() {
                                     toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
                                         tvManagerController.restore(app.packageName)
                                     else -> tvManagerController.disable(
-                                        app.packageName, PackageOperationPolicy.Mode.MANUAL, confirmedWarning, trafficLight)
+                                        app.packageName, PackageOperationPolicy.Mode.MANUAL, confirmedWarning, trafficLight,
+                                        expectedIndividualWarning = preview?.requiresIndividualWarning)
                                 }
                                 runOnUiThread {
                                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing ||
@@ -5904,7 +5923,8 @@ class MainActivity : Activity() {
                                     trafficLight == PackageTrafficLightPolicy.Status.GREEN) -> applyChange(false)
                             toggleAction == ManualPackageTogglePolicy.Action.DISABLE &&
                                 trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> {
-                                confirmYellowPackageDisable(label, { resetToggle(button) }) { applyChange(true) }
+                                confirmYellowPackageDisable(label, preview?.takeIf { it.requiresIndividualWarning }?.decision?.reason,
+                                    { resetToggle(button) }) { applyChange(true) }
                             }
                             else -> resetToggle(button)
                         }
@@ -5928,7 +5948,7 @@ class MainActivity : Activity() {
                         preview?.dependenciesVerified == true && !protected && !toggleEnabled && channelReady
                     if (owned != null && (canReconcile || canRecover)) {
                         list.addView(glassButton(if (canReconcile) "Сверить журнал" else "Восстановить прежнюю операцию") {
-                            AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                            RftvDialogThemePolicy.builder(this, isDarkTheme())
                                 .setTitle(if (canReconcile) "Сверить журнал?" else "Восстановить прежнюю операцию?")
                                 .setMessage(if (canReconcile) "$label\nЕсли исходное состояние подтвердится, запись журнала закроется. Приложение на ТВ останется в текущем состоянии."
                                     else "$label\nRFTV проверит снимок и попытается вернуть исходное состояние.")
@@ -6608,6 +6628,7 @@ class MainActivity : Activity() {
             background = RftvDesignSystem.interactiveSurface(this@MainActivity, focused = false, RftvDesignSystem.Radius.CONTROL, isDarkTheme())
             isFocusable = true
             isFocusableInTouchMode = true
+            minimumHeight = dp(64)
             setPadding(dp(16), dp(9), dp(16), dp(9))
             setOnClickListener { action() }
             setOnFocusChangeListener { view, focused ->
@@ -6627,13 +6648,15 @@ class MainActivity : Activity() {
             textSize = sp(RftvDesignSystem.Size.CONTROL_TITLE_SP)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-            maxLines = 1
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
         })
         tile.addView(TextView(this).apply {
             text = subtitle
             textSize = sp(RftvDesignSystem.Size.CONTROL_SUBTITLE_SP)
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
-            maxLines = 1
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
         })
         return tile
     }

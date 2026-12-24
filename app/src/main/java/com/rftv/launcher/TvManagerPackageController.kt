@@ -79,7 +79,8 @@ internal class TvManagerPackageController(
         val colorReason: String,
         val rawPrimaryMatch: Boolean,
         val canRestoreOwned: Boolean,
-        val localTrafficLight: PackageTrafficLightPolicy.Status
+        val localTrafficLight: PackageTrafficLightPolicy.Status,
+        val requiresIndividualWarning: Boolean = false
     )
 
     data class OperationResult(
@@ -193,8 +194,18 @@ internal class TvManagerPackageController(
         }
     }
 
-    private fun readPermissionInventory(): List<PackageInfo> =
-        packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
+    private fun readPermissionInventory(): List<PackageInfo> {
+        val packages = packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
+        val applications = packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
+        val byName = applications.associateBy { it.packageName }
+        check(byName.size == applications.size && packages.map { it.packageName }.toSet() == byName.keys)
+        check(packages.all { item ->
+            val app = item.applicationInfo
+            val other = byName[item.packageName]
+            app != null && other != null && app.uid == other.uid && app.enabled == other.enabled
+        })
+        return packages
+    }
 
     private fun previewInternal(
         packageName: String,
@@ -264,16 +275,18 @@ internal class TvManagerPackageController(
         val needsCheck = observed || profileEntry?.verifiedOptional == true
         var checkedMetadata: PackageInfo? = null
         val dependencyCheck = if (needsCheck && !protectedByPlatform)
-            checkDependencies(packageName, app, permissionInventory) {
+            checkDependencies(packageName, app, roles, permissionInventory) {
                 dependencies().also { checkedMetadata = it.first }
-            } else DependencyCheck.UNKNOWN
-        val unavailable = !rolesKnown || (needsCheck && dependencyCheck == DependencyCheck.UNKNOWN)
+            } else LocalPackageComponents.UNKNOWN
+        val unavailable = !rolesKnown || (needsCheck && dependencyCheck.kind == LocalPackageComponents.Kind.UNKNOWN)
         val confidence = when {
             profileEntry?.confidenceHigh == true -> PackageOperationPolicy.Confidence.HIGH
             observed -> PackageOperationPolicy.Confidence.MEDIUM
             else -> PackageOperationPolicy.Confidence.LOW
         }
-        val checked = rolesKnown && dependencyCheck == DependencyCheck.CLEAR && (profileEntry?.dependenciesVerified == true || observed)
+        val individualWarning = observed && dependencyCheck.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING
+        val checked = rolesKnown && (dependencyCheck.kind == LocalPackageComponents.Kind.CLEAR || individualWarning) &&
+            (profileEntry?.dependenciesVerified == true || observed)
         val referenceEntry = referenceProfilesForPackage.firstOrNull()
             ?.packages?.firstOrNull { it.packageName == packageName }
         val facts = PackageTrafficLightPolicy.Facts(
@@ -299,7 +312,7 @@ internal class TvManagerPackageController(
             isPersistent = app.flags and ApplicationInfo.FLAG_PERSISTENT != 0,
             isActiveScreensaver = packageName in roles.dynamicProtectedPackages,
             isCriticalOemOrSoc = protectedByPlatform,
-            hardProtectedByPlatformPolicy = protectedByPlatform || dependencyCheck == DependencyCheck.PROTECTED,
+            hardProtectedByPlatformPolicy = protectedByPlatform || dependencyCheck.kind == LocalPackageComponents.Kind.HARD_BLOCK,
             // Green comes only from the strict RFTV firmware profile; imported
             // donor observations are descriptive, not a second authority.
             exactModelFirmwareProfileMatched = hasExactProfile,
@@ -334,7 +347,8 @@ internal class TvManagerPackageController(
             dependenciesChecked = checked,
             hasUnresolvedDependencies = !checked,
             currentlyEnabled = app.enabled && !disabled && !suspended,
-            hasOriginalState = state != null
+            hasOriginalState = state != null,
+            individualWarningOnly = individualWarning
         )
         val snapshot = try {
             if (hasActiveSnapshot == false) null else store.activeSnapshot(packageName)
@@ -357,8 +371,8 @@ internal class TvManagerPackageController(
         val canDisable = locallyEligible && !hasSnapshot && manualDecision.allowed
         val trafficLight = if (canEnable || canRestoreOwned || canDisable) localTrafficLight
             else PackageTrafficLightPolicy.Status.RED
-        val decision = if (dependencyCheck.blockedReason != null || evidence.conflict) {
-            PackageOperationPolicy.Decision(false, dependencyCheck.blockedReason
+        val decision = if ((dependencyCheck.kind in setOf(LocalPackageComponents.Kind.HARD_BLOCK, LocalPackageComponents.Kind.UNKNOWN) && dependencyCheck.reason != null) || evidence.conflict) {
+            PackageOperationPolicy.Decision(false, dependencyCheck.reason
                 ?: "Есть сведения о высоком риске отключения этого приложения.")
         } else if (unavailable && !protected) {
             PackageOperationPolicy.Decision(false, "Не удалось проверить подпись, дату установки, системные роли или зависимости на этом ТВ. Доступен только просмотр.")
@@ -378,7 +392,9 @@ internal class TvManagerPackageController(
         } else if ((disabled || !app.enabled) && !canEnable) {
             PackageOperationPolicy.Decision(false, "Текущее отключённое состояние нельзя безопасно изменить.")
         } else {
-            PackageOperationPolicy.canDisable(candidate, access, mode)
+            PackageOperationPolicy.canDisable(candidate, access, mode).let {
+                if (it.allowed && individualWarning) it.copy(reason = dependencyCheck.reason ?: it.reason) else it
+            }
         }
         return Preview(
             packageName = packageName,
@@ -401,9 +417,14 @@ internal class TvManagerPackageController(
             rawPrimaryMatch = referenceProfilesForPackage.any { packageName in it.primaryPackages },
             canRestoreOwned = canRestoreOwned,
             localTrafficLight = localTrafficLight,
+            requiresIndividualWarning = individualWarning,
             colorReason = when {
+                dependencyCheck.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING && !individualWarning ->
+                    "Для точного профиля требуется строгая проверка зависимостей без дополнительных предупреждений."
+                dependencyCheck.reason != null && !individualWarning -> dependencyCheck.reason
+                individualWarning && trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> dependencyCheck.reason.orEmpty()
                 app.uid !in android.os.Process.FIRST_APPLICATION_UID..android.os.Process.LAST_APPLICATION_UID ||
-                    packageInfo.sharedUserId != null || dependencyCheck == DependencyCheck.PROTECTED ->
+                    packageInfo.sharedUserId != null || dependencyCheck.kind == LocalPackageComponents.Kind.HARD_BLOCK ->
                     "Системный или общий UID либо защищённая роль."
                 protected -> "Системная защита пакета."
                 evidence.conflict -> "Есть сведения о высоком риске."
@@ -459,7 +480,7 @@ internal class TvManagerPackageController(
         refreshProtectionSnapshot()
         val candidates = confirmedPackageNames.mapNotNull { name ->
             previewWithVerifiedStore(name, PackageOperationPolicy.Mode.MANUAL)
-                ?.takeIf { it.trafficLight == PackageTrafficLightPolicy.Status.YELLOW && it.decision.allowed }
+                ?.takeIf { it.trafficLight == PackageTrafficLightPolicy.Status.YELLOW && it.decision.allowed && !it.requiresIndividualWarning }
         }
         if (!PackageOperationPolicy.matchesConfirmedBatch(confirmedPackageNames, candidates.map { it.packageName })) {
             return BatchResult(false, 0, "Выбранный список изменился. Ничего не отключено; проверь пакеты повторно.")
@@ -476,7 +497,7 @@ internal class TvManagerPackageController(
     ): BatchResult {
         val applied = mutableListOf<String>()
         for (candidate in candidates) {
-            val result = disable(candidate.packageName, mode, warningConfirmed, expectedTraffic)
+            val result = disable(candidate.packageName, mode, warningConfirmed, expectedTraffic, expectedIndividualWarning = false)
             if (!result.success) {
                 val rollbackTargets = buildList {
                     result.snapshot?.packageName
@@ -505,7 +526,8 @@ internal class TvManagerPackageController(
         packageName: String,
         mode: PackageOperationPolicy.Mode,
         warningConfirmed: Boolean,
-        expectedTraffic: PackageTrafficLightPolicy.Status? = null
+        expectedTraffic: PackageTrafficLightPolicy.Status? = null,
+        expectedIndividualWarning: Boolean? = null
     ): OperationResult {
         if (!store.integrityVerified()) {
             return OperationResult(
@@ -518,6 +540,10 @@ internal class TvManagerPackageController(
         val preview = previewWithVerifiedStore(packageName, mode)
             ?: return OperationResult(false, "Пакет не найден или его идентификатор недопустим.")
         if (!preview.decision.allowed) return OperationResult(false, preview.decision.reason)
+        if ((preview.requiresIndividualWarning && expectedIndividualWarning != true) ||
+            (expectedIndividualWarning != null && preview.requiresIndividualWarning != expectedIndividualWarning)) {
+            return OperationResult(false, "Проверка связанных функций изменилась. Требуется отдельное подтверждение.")
+        }
         if (expectedTraffic != null && preview.trafficLight != expectedTraffic) {
             return OperationResult(false, "Светофор пакета изменился. Операция отменена.")
         }
@@ -1008,43 +1034,42 @@ internal class TvManagerPackageController(
 
     // Only inspect detailed components for potential manual or exact candidates. Repeat
     // on the worker before writing a snapshot. Missing or ambiguous data fails closed.
-    private class DependencyCheck(val blockedReason: String? = null) {
-        companion object {
-            val CLEAR = DependencyCheck()
-            val PROTECTED = DependencyCheck()
-            val UNKNOWN = DependencyCheck()
-        }
-    }
-
     private fun checkDependencies(
         packageName: String,
         app: ApplicationInfo,
+        roles: ProtectionSnapshot,
         permissionInventory: () -> List<PackageInfo>,
         dependencies: () -> Pair<PackageInfo, Array<String>?>
-    ): DependencyCheck {
+    ): LocalPackageComponents.Assessment {
         return try {
             val (info, owners) = dependencies()
             if (info.packageName != packageName || info.applicationInfo?.uid != app.uid)
-                return DependencyCheck.UNKNOWN
+                return LocalPackageComponents.UNKNOWN
             if (info.sharedUserId != null || (owners != null && packageName in owners && owners.size > 1))
-                return DependencyCheck.PROTECTED
+                return LocalPackageComponents.HARD
             val policy = appContext.getSystemService(Context.DEVICE_POLICY_SERVICE)
-                as? android.app.admin.DevicePolicyManager ?: return DependencyCheck.UNKNOWN
+                as? android.app.admin.DevicePolicyManager ?: return LocalPackageComponents.UNKNOWN
             val accessibility = android.provider.Settings.Secure.getString(
                 appContext.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ).orEmpty().split(':')
             when {
                 policy.activeAdmins.orEmpty().any { it.packageName == packageName } ||
                     accessibility.any { android.content.ComponentName.unflattenFromString(it)?.packageName == packageName } ->
-                    DependencyCheck.PROTECTED
+                    LocalPackageComponents.HARD
                 owners?.singleOrNull() != packageName || info.firstInstallTime <= 0L ||
-                    packageSigningDigest(info) == null -> DependencyCheck.UNKNOWN
-                else -> LocalPackageComponents.blockedReason(info, permissionInventory) { permission ->
-                    packageManager.getPermissionInfo(permission, 0).packageName == "android"
-                }?.let(::DependencyCheck) ?: DependencyCheck.CLEAR
+                    packageSigningDigest(info) == null -> LocalPackageComponents.UNKNOWN
+                else -> LocalPackageComponents.assess(info, permissionInventory, { consumer ->
+                    val consumerApp = consumer.applicationInfo
+                    val id = consumer.packageName
+                    consumerApp == null || !roles.dynamicRolesKnown || roles.tvInputServicePackages == null ||
+                        isHardProtected(id, consumerApp, consumer, roles) || LocalAdbShellBridge.isHardProtectedPackage(id) ||
+                        policy.activeAdmins.orEmpty().any { it.packageName == id } ||
+                        accessibility.any { android.content.ComponentName.unflattenFromString(it)?.packageName == id } ||
+                        listOf("wifi", "connectivity", "networkstack", "bluetooth", "remote", "input", "irservice", "ime").any { id.contains(it, true) }
+                }) { permission -> packageManager.getPermissionInfo(permission, 0).packageName == "android" }
             }
         } catch (_: Exception) {
-            DependencyCheck.UNKNOWN
+            LocalPackageComponents.UNKNOWN
         }
     }
 
