@@ -1,9 +1,13 @@
-## Compatible primary observations after 0.9.54/66
+## Release candidate 0.9.55/67 (24 December 2026)
 
-- Base `7bb7e3e493e81a507c363441aa8fea1fd6f146b0` includes #180. This branch leaves versioning, the pinned catalogue, exact green, operation/restore rules and ADB protection unchanged. No physical device or release work.
+- Stable v0.9.54/66 remains published. [PR #181](https://github.com/gonscharovd/rftv-launcher/pull/181) passed [Android CI 51652861659](https://github.com/gonscharovd/rftv-launcher/actions/runs/51652861659) on `4fb7996f8b03f1630c8bc08d03a67595384a9019`, including the API 28 manual inventory switch and API 30 evidence tests. The version bump changes only Gradle version fields, release notes and this document.
+- Check the new PR head and attached Android CI before merge. Signed APK verification on main, stable publication and physical acceptance remain pending.
+
+### Compatible primary observations
+
+- Base `7bb7e3e493e81a507c363441aa8fea1fd6f146b0` includes #180. This branch leaves the pinned catalogue, exact green, operation/restore rules and ADB protection unchanged. No physical device or release work.
 - Only when existing compatibility finds no positive donor, require a primary reboot-confirmed ID with a numbered firmware and the same Android SDK. Accept matching manufacturer/model/device properties or matching maker plus two other reboot-confirmed OEM IDs. Conflicts and platform protection still veto. Additional observations cannot corroborate dependencies. Require strict local clearance, individual warning and verified access for a manual change. The trace records `SPARSE_PRIMARY` and `PRODUCT_REBOOT` or `OEM_REBOOT`.
 - Reproduce the source-only comparison by running `SparseCatalogueSampleTest` on an isolated emulator with this test also copied unchanged into the baseline. Use `gradle connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.SparseCatalogueSampleTest` and inspect `RFTV_SPARSE` in the emulator log. Equivalent local JVM sweep over the bundled data found 56 → 878 eligible observations in 988 synthetic profile/package cases. All 56 retained, 758 new maker matches, 64 new product matches, 110 still rejected. These deliberately sparse fixtures use packages selected from the source itself. They measure coverage of the compatibility gate, with no estimate of physical-device eligibility or safety.
-- Verify Android CI on the PR head, especially the API 28 manual inventory switch and API 30 local restrictions. The CI run and head are tracked on the PR. Physical acceptance remains outside this change.
 
 ## Release candidate 0.9.54/66 (24 December 2026)
 

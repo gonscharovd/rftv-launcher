@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.55 - TV Manager recommendations on compatible TVs (versionCode 67)
+
+- Manual cleanup can now show a yellow recommendation even when few installed apps match a known TV. The new check uses a confirmed disable after reboot on the same Android version and either matching product details or a matching maker with two other manufacturer apps.
+- Each new recommendation requires local safety checks, verified ADB access and an individual warning before disabling. Automatic cleanup still requires an exact verified model and firmware profile.
+- The offline report records which compatibility check matched. Connecting ADB affects the controls and leaves the recommendation color unchanged.
+
 ## 0.9.54 - authenticated settings recovery (versionCode 66)
 
 - Recover previously enabled packages from RFTV's authenticated, positively verified disable history even if catalogue evidence changes, only through the confirmed Settings recovery plan on the same firmware and installed package identity.
