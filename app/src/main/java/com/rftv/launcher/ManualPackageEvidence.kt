@@ -3,12 +3,14 @@ package com.rftv.launcher
 /** A report from another build is never an exact device profile or an automatic grant. */
 internal object ManualPackageEvidence {
     data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>, val installedPackages: Set<String> = emptySet(),
-                      val deviceCode: String = "", val sdk: Int = 0, val buildId: String = "", val incremental: String = "")
+                      val deviceCode: String = "", val sdk: Int = 0, val buildId: String = "", val incremental: String = "",
+                      val brand: String = "")
     data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true, val ownerRunConfirmed: Boolean = true)
     data class Assessment(
         val purpose: String? = null,
         val observations: List<Observation> = emptyList(),
-        val conflict: Boolean = false
+        val conflict: Boolean = false,
+        val exactConflict: Boolean = conflict
     ) {
         val eligible get() = !conflict && observations.isNotEmpty()
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
@@ -38,17 +40,36 @@ internal object ManualPackageEvidence {
     )
 
     private data class Nearby(val rank: Int, val reason: String)
-    private val commonNamespaces = setOf("com.android", "com.google", "android.ext", "com.mediatek",
-        "com.qualcomm", "org.chromium", "com.amazon", "com.netflix", "com.microsoft")
-    private fun family(id: String): String = id.split('.').take(2).joinToString(".")
+    // An ordinary Android/Google, SoC, or streaming app can be present on unrelated TVs.
+    // These packages contribute to total overlap, not to the evidence of a shared OEM.
+    private val genericPrefixes = listOf("android.", "com.android.", "com.google.", "fusion.android.",
+        "com.mediatek.", "com.mstar.", "com.mtk.", "mediatek.", "com.qualcomm.", "com.qti.",
+        "com.realtek.", "com.rtk.", "com.amlogic.", "com.droidlogic.", "com.meson.",
+        "org.chromium.", "com.amazon.", "com.netflix.", "com.disney.", "com.spotify.",
+        "com.apple.", "tv.pluto.", "com.tubitv.", "com.wbd.", "com.hbo.", "com.peacock.",
+        "com.fubo.", "com.hulu.", "com.tencent.", "com.iqiyi.", "com.facebook.",
+        "com.rakuten.", "com.plexapp.", "com.deezer.", "com.dazn.", "com.crunchyroll.",
+        "com.cbs.", "com.espn.", "org.videolan.", "org.smarttube.", "org.xbmc.",
+        "com.microsoft.", "com.yandex.")
+    private fun isGeneric(id: String): Boolean {
+        val normalized = id.lowercase(java.util.Locale.ROOT)
+        return normalized == "android" || genericPrefixes.any { normalized.startsWith(it) }
+    }
+    private fun family(id: String): String = id.lowercase(java.util.Locale.ROOT).split('.').take(2).joinToString(".")
     private fun comparable(a: String?, b: String): Boolean =
         !a.isNullOrBlank() && b.isNotBlank() && a.trim().equals(b.trim(), true)
+    private fun sameMaker(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Boolean =
+        comparable(profile.manufacturer, device.manufacturer) || comparable(profile.manufacturer, device.brand)
 
     private fun nearby(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Nearby? {
-        val primary = (profile.primaryPackages + profile.ownerListedPackages).ifEmpty { profile.rebootCheckedPackages + profile.ownerTestedPackages }
+        // Match the source list as a whole; additional variants are positive evidence
+        // but must not inflate or dilute the primary hardware footprint.
+        val primary = profile.primaryPackages.ifEmpty { profile.ownerListedPackages }
+            .ifEmpty { profile.rebootCheckedPackages + profile.ownerTestedPackages }
         if (primary.isEmpty() || device.installedPackages.isEmpty()) return null
         val overlap = primary.intersect(device.installedPackages)
-        val sameMaker = comparable(profile.manufacturer, device.manufacturer)
+        if (overlap.isEmpty()) return null
+        val maker = sameMaker(profile, device)
         val sameBoard = comparable(profile.board, device.board)
         val sameModel = comparable(profile.model, device.model) ||
             (device.model.length >= 5 && device.model.any { it.isDigit() } &&
@@ -57,21 +78,37 @@ internal object ManualPackageEvidence {
                         RegexOption.IGNORE_CASE).containsMatchIn(it)
                 } == true)
         val sameDevice = device.deviceCode.length >= 4 && comparable(profile.device, device.deviceCode)
-        if (sameMaker && (sameBoard || sameModel || sameDevice) && overlap.isNotEmpty())
-            return Nearby(10000 + overlap.size, "общий производитель и плата/модель; ${overlap.size}/${primary.size}")
-        // A generic OEM string from a SoC is common on rebranded TVs. Require a substantial
-        // exact package-family footprint, not a lone shared app or ordinary Android packages.
-        val dominant = primary.groupBy(::family).entries
-            .filter { (name, ids) -> name !in commonNamespaces && ids.size >= 3 && ids.size * 3 >= primary.size }
-            .mapNotNull { (name, ids) ->
-                val matches = ids.count { it in device.installedPackages }
-                if (matches >= 3 && matches * 2 >= ids.size) Triple(name, matches, ids.size) else null
-            }.maxByOrNull { it.second }
-        if (dominant != null) return Nearby(1000 + dominant.second * 10 + overlap.size,
-            "${dominant.first}: ${dominant.second}/${dominant.third}; ${overlap.size}/${primary.size}")
-        if (sameMaker && overlap.size >= 3 && overlap.size * 3 >= primary.size)
-            return Nearby(100 + overlap.size, "общий производитель; ${overlap.size}/${primary.size}")
-        return null
+        if (maker && (sameBoard || sameModel || sameDevice))
+            return Nearby(10000 + overlap.size, "совпадают производитель и плата/модель; ${overlap.size}/${primary.size}")
+
+        // Similarity follows the useful principle of TestOS: count actual vendor
+        // package IDs across the source list, not just model name or one namespace.
+        // Require independent evidence from related packages; never match a foreign
+        // TV from generic Android packages or one shared streaming application.
+        val specific = primary.filterNot(::isGeneric)
+        val specificMatches = specific.filter { it in device.installedPackages }
+        val families = specific.groupBy(::family)
+        val matchingFamilies = families.mapNotNull { (name, ids) ->
+            val count = ids.count { it in device.installedPackages }
+            if (count >= 2 && count * 2 >= ids.size) Triple(name, count, ids.size) else null
+        }
+        val familyMatchCount = matchingFamilies.sumOf { it.second }
+        val vendorCoverage = specificMatches.size * 100 / specific.size.coerceAtLeast(1)
+        val totalCoverage = overlap.size * 100 / primary.size
+        val strongSingleFamily = matchingFamilies.any { it.second >= 3 && it.third * 3 >= primary.size }
+        val strongCombined = specificMatches.size >= 4 && familyMatchCount >= 4 &&
+            vendorCoverage >= 40 && totalCoverage >= 25
+        val manufacturerWithFootprint = maker && specificMatches.size >= 2 &&
+            overlap.size >= 3 && totalCoverage >= 25
+        if (!strongSingleFamily && !strongCombined && !manufacturerWithFootprint) return null
+        val score = specificMatches.size * 85 + vendorCoverage * 2 +
+            (if (maker) 140 else 0) + totalCoverage / 2 -
+            (specific.size - specificMatches.size) * 12
+        val detail = matchingFamilies.sortedByDescending { it.second }.take(3)
+            .joinToString(", ") { "${it.first}: ${it.second}/${it.third}" }
+        return Nearby(1000 + score.coerceAtLeast(0),
+            "совпадают ${overlap.size}/${primary.size} пакетов, из них ${specificMatches.size} фирменных" +
+                if (detail.isEmpty()) "" else " ($detail)")
     }
     fun assess(
         packageId: String,
@@ -84,17 +121,25 @@ internal object ManualPackageEvidence {
         // HIGH/critical ratings come from curated records. Generated labels and
         // category guesses do not establish either a conflict or a safe purpose.
         val conflict = reports.any { it.second.observedRisk in setOf("Критический", "Высокий") } ||
-            profiles.any { packageId in it.keepPackages }
+            profiles.any { profile -> packageId in profile.keepPackages &&
+                // A related KEEP is negative evidence; an unrelated OEM preference
+                // does not veto an otherwise compatible owner observation. Unknown
+                // identity remains conservative, and explicit high risk always vetoes.
+                (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || nearby(profile, device) != null)
+            }
         val purpose = reviewedPurposes[packageId] ?: reports.firstOrNull {
             it.second.observedRisk == "Низкий" && it.second.description.isNotBlank()
         }?.second?.description
         val matching = reports.map { it.first }.filter { profile ->
-            !profile.manufacturer.isNullOrBlank() && !profile.model.isNullOrBlank() &&
+            packageId in device.installedPackages &&
                 (packageId in profile.ownerListedPackages || (!profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)))
         }.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } }
             .sortedByDescending { it.second.rank }
-            .distinctBy { (profile, _) -> listOf(profile.manufacturer, profile.model, profile.firmware).map { it?.trim()?.lowercase() } }
-        return Assessment(purpose, matching.map { (profile, match) -> Observation(profile.title, profile.firmware?.takeIf { it.any(Char::isDigit) } ?: "прошивка не уточнена", match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages, !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)) }, conflict)
+            .distinctBy { (profile, _) ->
+                if (profile.manufacturer.isNullOrBlank() || profile.model.isNullOrBlank() || profile.firmware.isNullOrBlank())
+                    listOf(profile.id) else listOf(profile.manufacturer, profile.model, profile.firmware).map { it?.trim()?.lowercase() }
+            }
+        return Assessment(purpose, matching.map { (profile, match) -> Observation(profile.title, profile.firmware?.takeIf { it.any(Char::isDigit) } ?: "прошивка не уточнена", match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages, !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)) }, conflict, conflict || profiles.any { packageId in it.keepPackages })
     }
 
     // Reviewed against both README and top-level debloat.txt in the pinned catalogue

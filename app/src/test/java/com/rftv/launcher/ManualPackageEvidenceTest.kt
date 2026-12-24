@@ -110,4 +110,45 @@ class ManualPackageEvidenceTest {
         assertFalse(owner("untested, debloat works"))
         assertFalse(owner("ordinary list of packages"))
     }
+
+    @Test fun packageSimilarityUsesMultipleVendorNamespacesEvenWhenMetadataIsIncomplete() {
+        val footprint = setOf("com.vendor.analytics", "com.vendor.promo",
+            "org.partner.widget", "org.partner.store", "com.android.one",
+            "com.android.two", "com.google.three", "com.google.four")
+        val candidate = "com.vendor.analytics"
+        val donor = report("B").copy(manufacturer = null, model = null, firmware = null,
+            packages = listOf(CleanYourTvReferenceDatabase.PackageReference(candidate, candidate, "", "", "Не оценён")),
+            primaryPackages = footprint, rebootCheckedPackages = emptySet(), ownerListedPackages = setOf(candidate))
+        val target = device.copy(manufacturer = "Another", installedPackages = footprint)
+        val evidence = ManualPackageEvidence.assess(candidate, listOf(donor), target)
+        assertTrue(evidence.eligible)
+        assertTrue(evidence.onlyOwnerRun)
+        assertTrue(evidence.examples.contains("4 фирменных"))
+        assertFalse(ManualPackageEvidence.assess(candidate, listOf(donor),
+            target.copy(installedPackages = footprint - setOf("com.vendor.promo", "org.partner.store"))).eligible)
+        assertFalse(ManualPackageEvidence.assess(candidate, listOf(donor), target.copy(installedPackages = footprint - candidate)).eligible)
+    }
+
+    @Test fun unrelatedKeepDoesNotVetoManualEvidenceButStillBlocksExact() {
+        val positive = report("B")
+        val unrelatedKeep = report("Other").copy(manufacturer = "Unrelated",
+            primaryPackages = setOf("com.android.one", "com.android.two", "com.google.three"),
+            packages = emptyList(), keepPackages = setOf(id), rebootCheckedPackages = emptySet())
+        val result = ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep), device)
+        assertTrue(result.eligible)
+        assertTrue(result.exactConflict)
+        assertTrue(ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep.copy(manufacturer = "Maker")), device).conflict)
+        assertTrue(ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep.copy(manufacturer = null)), device).conflict)
+        assertTrue(ManualPackageEvidence.assess(id, listOf(positive, report("D", "Высокий").copy(manufacturer = "Unrelated")), device).conflict)
+    }
+
+    @Test fun commonStreamingAndSocPackagesAreNotEvidenceOfRelatedModel() {
+        val footprint = setOf("com.netflix.tv", "com.spotify.tv", "org.videolan.vlc",
+            "com.mediatek.androidbox", "com.google.one", "com.google.two")
+        val candidate = "com.netflix.tv"
+        val donor = report("B").copy(manufacturer = "Other",
+            packages = listOf(CleanYourTvReferenceDatabase.PackageReference(candidate, candidate, "", "", "Не оценён")),
+            primaryPackages = footprint, rebootCheckedPackages = emptySet(), ownerListedPackages = setOf(candidate))
+        assertFalse(ManualPackageEvidence.assess(candidate, listOf(donor), device.copy(installedPackages = footprint)).eligible)
+    }
 }
