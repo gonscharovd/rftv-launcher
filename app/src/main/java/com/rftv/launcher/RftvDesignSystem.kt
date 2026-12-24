@@ -18,10 +18,13 @@ internal object RftvDesignSystem {
         const val TEXT_PRIMARY = -1
         // Light-theme palette: cool porcelain glass with ink typography.
         const val LIGHT_TEXT_PRIMARY = 0xFF182330.toInt()
-        const val LIGHT_TEXT_SECONDARY = 0xFF526171.toInt()
-        const val LIGHT_LABEL_ON_GLASS = 0xFF526171.toInt()
+        const val LIGHT_TEXT_SECONDARY = 0xFF344354.toInt()
+        const val LIGHT_LABEL_ON_GLASS = 0xFF344354.toInt()
         const val LIGHT_PANEL_GRADIENT_START = 0xE8EEF2F6.toInt()
         const val LIGHT_PANEL_SURFACE = 0xD8E5E9EE.toInt()
+        // Text-heavy light panels need a predictable minimum opacity over dark photographs.
+        // The remaining 22% transparency retains the blurred wallpaper through the panel.
+        const val LIGHT_READABLE_PANEL_ALPHA = 0xC8
         const val LIGHT_GLASS_STROKE = 0x8094A5B6.toInt()
         const val LIGHT_DOCK_SURFACE = 0xA8E5E9EE.toInt()
         const val LIGHT_DOCK_STROKE = 0x8094A5B6.toInt()
@@ -445,9 +448,10 @@ internal object RftvDesignSystem {
         colors: IntArray,
         radiusDp: Int,
         strokeColor: Int,
-        strokeWidthDp: Int = 1
+        strokeWidthDp: Int = 1,
+        minimumFillAlpha: Int = 0
     ): LayerDrawable {
-        val translucentColors = IntArray(colors.size) { index -> reduceAlpha(colors[index]) }
+        val translucentColors = IntArray(colors.size) { index -> glassFillColor(colors[index], minimumFillAlpha) }
         val translucentStroke = reduceAlpha(strokeColor, divisor = 2)
         val base = gradientSurface(context, translucentColors, radiusDp, translucentStroke, strokeWidthDp)
         if (colors.none { (it ushr 24 and 0xFF) > 0 }) {
@@ -505,7 +509,8 @@ internal object RftvDesignSystem {
         context,
         if (dark) intArrayOf(ColorTokens.SETTINGS_SHELL_START, ColorTokens.SETTINGS_SHELL_END) else intArrayOf(ColorTokens.LIGHT_SETTINGS_SHELL_START, ColorTokens.LIGHT_SETTINGS_SHELL_END),
         Radius.SETTINGS_SHELL,
-        if (dark) ColorTokens.CONTROL_CENTER_STROKE else ColorTokens.LIGHT_GLASS_STROKE
+        if (dark) ColorTokens.CONTROL_CENTER_STROKE else ColorTokens.LIGHT_GLASS_STROKE,
+        minimumFillAlpha = if (dark) 0 else ColorTokens.LIGHT_READABLE_PANEL_ALPHA
     )
 
     fun settingsSidebarSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
@@ -539,7 +544,8 @@ internal object RftvDesignSystem {
     }
 
     fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =
-        glassSurface(context, if (dark) intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE) else intArrayOf(ColorTokens.LIGHT_PANEL_SURFACE, ColorTokens.LIGHT_PANEL_SURFACE), Radius.DOCK, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE)
+        glassSurface(context, if (dark) intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE) else intArrayOf(ColorTokens.LIGHT_PANEL_SURFACE, ColorTokens.LIGHT_PANEL_SURFACE), Radius.DOCK, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE,
+            minimumFillAlpha = if (dark) 0 else ColorTokens.LIGHT_READABLE_PANEL_ALPHA)
 
     fun cardSurface(context: Context, dark: Boolean = true): LayerDrawable =
         glassSurface(context, if (dark) intArrayOf(ColorTokens.CARD_SURFACE_START, ColorTokens.CARD_SURFACE_END) else intArrayOf(ColorTokens.LIGHT_CARD_SURFACE_START, ColorTokens.LIGHT_CARD_SURFACE_END), Radius.CARD, if (dark) ColorTokens.CARD_SURFACE_STROKE else ColorTokens.LIGHT_CARD_SURFACE_STROKE)
@@ -549,6 +555,13 @@ internal object RftvDesignSystem {
             .scaleY(if (focused) scale else 1f)
             .setDuration(Motion.FOCUS_DURATION_MS)
             .start()
+    }
+
+    internal fun glassFillColor(color: Int, minimumFillAlpha: Int = 0): Int {
+        val reduced = reduceAlpha(color)
+        val originalAlpha = color ushr 24 and 0xFF
+        val alpha = maxOf(reduced ushr 24 and 0xFF, minimumFillAlpha.coerceIn(0, originalAlpha))
+        return (color and 0x00FFFFFF) or (alpha shl 24)
     }
 
     internal fun reduceAlpha(color: Int, divisor: Int = GlassAlpha.OPACITY_DIVISOR): Int {

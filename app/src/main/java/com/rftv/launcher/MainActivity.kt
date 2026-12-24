@@ -37,7 +37,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -2471,7 +2470,7 @@ class MainActivity : Activity() {
             "Скрыть приложение",
             "Настройки приложения"
         )
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle(app.label)
             .setItems(actions) { _, which ->
                 when (which) {
@@ -2553,7 +2552,7 @@ class MainActivity : Activity() {
                 setOnLongClickListener {
                     val nextPackage = hidden.getOrNull(index + 1)?.packageName
                         ?: hidden.getOrNull(index - 1)?.packageName
-                    AlertDialog.Builder(ContextThemeWrapper(this@MainActivity, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                    RftvDialogThemePolicy.builder(this@MainActivity, isDarkTheme())
                         .setTitle(app.label)
                         .setItems(arrayOf("Вернуть в общий список")) { _, _ ->
                             hiddenPackages.remove(app.packageName)
@@ -2948,7 +2947,7 @@ class MainActivity : Activity() {
             return
         }
         val sourceLabels = sources.map { it.title }.toTypedArray()
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Источник сигнала")
             .setItems(sourceLabels) { _, selectedIndex ->
                 val source = sources.getOrNull(selectedIndex) ?: return@setItems
@@ -3150,7 +3149,7 @@ class MainActivity : Activity() {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
         }
-        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Выбрать город")
             .setView(input)
             .setNegativeButton("Отмена", null)
@@ -3177,7 +3176,7 @@ class MainActivity : Activity() {
                             Toast.makeText(this, "Город не найден или нет подключения", Toast.LENGTH_LONG).show()
                             return@post
                         }
-                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                        RftvDialogThemePolicy.builder(this, isDarkTheme())
                             .setTitle("Выбери населённый пункт")
                             .setItems(results.map { it.name }.toTypedArray()) { _, index ->
                                 results.getOrNull(index)?.let { applyWeatherLocation(it) }
@@ -3371,7 +3370,7 @@ class MainActivity : Activity() {
             packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
                 ?.activityInfo?.packageName?.takeIf { it in installed }
         }.getOrNull()
-        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Выбор главного экрана")
             .setMessage(
                 "Прошивка не предоставила системный экран выбора лаунчера.\n\n" +
@@ -4985,7 +4984,7 @@ class MainActivity : Activity() {
                 if (activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
                     activePanelTitle != "Настройки менеджера" || screenGeneration != tvManagerInventoryGeneration
                 ) return@runOnUiThread
-                val dialog = AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
                     .setTitle("Включить все отключённые пакеты")
                 if (plan == null) {
                     dialog.setMessage("Не удалось проверить список пакетов.").setPositiveButton("Закрыть", null)
@@ -5008,7 +5007,7 @@ class MainActivity : Activity() {
                                 ) {
                                     val message = if (results == null) "Список изменился. Проверь его ещё раз."
                                     else "Включено: ${results.count { it.success }} · ошибок: ${results.count { !it.success }}"
-                                    AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                                    RftvDialogThemePolicy.builder(this, isDarkTheme())
                                         .setMessage(message).setPositiveButton("Закрыть", null).show()
                                 }
                             }
@@ -5163,7 +5162,7 @@ class MainActivity : Activity() {
     internal fun confirmYellowPackageDisable(
         label: String, onCancel: () -> Unit, onConfirm: () -> Unit
     ): AlertDialog =
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Отключить $label?")
             .setMessage("Отключение проверяли на других ТВ, но не на этой прошивке. Приложение и связанные функции могут перестать работать.\n\nRFTV сохранит исходное состояние. Подробнее о проверках — в кнопке i.")
             .setNegativeButton("Отмена") { _, _ -> onCancel() }
@@ -5553,7 +5552,7 @@ class MainActivity : Activity() {
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             setHintTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
         }
-        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Сопряжение ADB по Wi‑Fi")
             .setMessage("Открой на ТВ «Для разработчиков → Отладка по Wi‑Fi → Сопряжение с помощью кода». RFTV автоматически найдёт адрес и порт. Введи шестизначный код с экрана ТВ.")
             .setView(codeInput)
@@ -5621,7 +5620,7 @@ class MainActivity : Activity() {
                 if (candidates.isNotEmpty() && channelReady) {
                     resultContainer.addView(tvButton("Отключить безопасные пакеты") {
                         val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
-                        AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                        RftvDialogThemePolicy.builder(this, isDarkTheme())
                             .setTitle("Запустить автоматическую очистку?")
                             .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
                             .setNegativeButton("Отмена", null)
@@ -5726,8 +5725,8 @@ class MainActivity : Activity() {
                 if (!storeBlocked && channelReady && selectedTrafficFilter == "Жёлтые" && yellowCandidates.isNotEmpty()) {
                     list.addView(tvButton("Выбрать для отключения (${yellowCandidates.size})") {
                         val checked = BooleanArray(yellowCandidates.size)
-                        val theme = ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme()))
-                        AlertDialog.Builder(theme)
+                        val darkDialog = isDarkTheme()
+                        RftvDialogThemePolicy.builder(this, darkDialog)
                             .setTitle("Выбери пакеты вручную")
                             .setMultiChoiceItems(yellowCandidates.map { "${it.label} · ${it.app.packageName}" }.toTypedArray(), checked) {
                                 _, index, value -> checked[index] = value
@@ -5739,7 +5738,7 @@ class MainActivity : Activity() {
                                     Toast.makeText(this, "Не выбрано ни одного пакета.", Toast.LENGTH_SHORT).show()
                                 } else {
                                     val summary = selected.joinToString("\n") { "• ${it.label} — ${it.app.packageName}" }
-                                    AlertDialog.Builder(theme)
+                                    RftvDialogThemePolicy.builder(this, darkDialog)
                                         .setTitle("Отключить выбранные жёлтые?")
                                         .setMessage(
                                             "Отключение проверяли на других ТВ, но не на этой прошивке. " +
@@ -5763,7 +5762,7 @@ class MainActivity : Activity() {
                                                             activePanelTitle != "Ручная очистка") return@runOnUiThread
                                                         batchInFlight = false
                                                         val details = result.rollbackMessages.joinToString("\n")
-                                                        AlertDialog.Builder(theme)
+                                                        RftvDialogThemePolicy.builder(this, darkDialog)
                                                             .setTitle("Результат ручной операции")
                                                             .setMessage(result.message + if (details.isBlank()) "" else "\n$details")
                                                             .setPositiveButton("Закрыть") { _, _ -> showTvManualCleanup("Жёлтые") }
@@ -5928,7 +5927,7 @@ class MainActivity : Activity() {
                         preview?.dependenciesVerified == true && !protected && !toggleEnabled && channelReady
                     if (owned != null && (canReconcile || canRecover)) {
                         list.addView(glassButton(if (canReconcile) "Сверить журнал" else "Восстановить прежнюю операцию") {
-                            AlertDialog.Builder(ContextThemeWrapper(this, RftvDialogThemePolicy.styleFor(isDarkTheme())))
+                            RftvDialogThemePolicy.builder(this, isDarkTheme())
                                 .setTitle(if (canReconcile) "Сверить журнал?" else "Восстановить прежнюю операцию?")
                                 .setMessage(if (canReconcile) "$label\nЕсли исходное состояние подтвердится, запись журнала закроется. Приложение на ТВ останется в текущем состоянии."
                                     else "$label\nRFTV проверит снимок и попытается вернуть исходное состояние.")

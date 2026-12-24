@@ -32,6 +32,50 @@ class MainActivityRemoteInputSmokeTest {
         get() = InstrumentationRegistry.getInstrumentation()
 
     @Test
+    fun explicitNativeDialogThemesKeepMessageAndButtonsReadableInBothThemes() {
+        withMainActivity(themeMode = 0) { activity ->
+            instrumentation.runOnMainSync {
+                for (dark in listOf(false, true)) {
+                    val dialog = RftvDialogThemePolicy.builder(activity, dark)
+                        .setTitle("Проверка")
+                        .setMessage("Проверка читаемости")
+                        .setPositiveButton("Закрыть", null)
+                        .show()
+                    try {
+                        val value = android.util.TypedValue()
+                        assertTrue(dialog.context.theme.resolveAttribute(android.R.attr.colorBackgroundFloating, value, true))
+                        val background = if (value.resourceId != 0) dialog.context.getColor(value.resourceId) else value.data
+                        val backgroundLuminance = android.graphics.Color.luminance(background)
+                        if (dark) assertTrue("Dark native panel should stay dark", backgroundLuminance < 0.25f)
+                        else {
+                            assertEquals(dialog.context.getColor(R.color.rftv_dialog_light_surface), background)
+                            assertTrue("Light native panel must be porcelain", backgroundLuminance > 0.75f)
+                        }
+                        val message = dialog.findViewById<android.widget.TextView>(android.R.id.message)
+                        assertNotNull(message)
+                        fun checkText(text: Int) {
+                            fun component(shift: Int): Int {
+                                val alpha = (text ushr 24) and 0xFF
+                                return ((((text ushr shift) and 0xFF) * alpha +
+                                    ((background ushr shift) and 0xFF) * (255 - alpha) + 127) / 255)
+                            }
+                            val effective = android.graphics.Color.rgb(component(16), component(8), component(0))
+                            val l = android.graphics.Color.luminance(effective)
+                            val ratio = (maxOf(l, backgroundLuminance) + 0.05f) /
+                                (minOf(l, backgroundLuminance) + 0.05f)
+                            assertTrue("Native dialog contrast ($dark): $ratio", ratio >= 4.5f)
+                        }
+                        checkText(message!!.currentTextColor)
+                        checkText(dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).currentTextColor)
+                    } finally {
+                        dialog.dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
         withMainActivity { activity ->
             val decor = activity.window.decorView

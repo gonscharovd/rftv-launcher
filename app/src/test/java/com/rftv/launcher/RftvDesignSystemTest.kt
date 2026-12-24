@@ -245,10 +245,45 @@ class RftvDesignSystemTest {
     }
 
     @Test
+    fun readableLightTextPanelsRetainContrastOnEvenABlackWallpaper() {
+        fun channel(color: Int, shift: Int) = color ushr shift and 0xFF
+        fun relativeLuminance(color: Int): Double {
+            fun linear(value: Int): Double {
+                val srgb = value / 255.0
+                return if (srgb <= 0.04045) srgb / 12.92
+                    else Math.pow((srgb + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(channel(color, 16)) +
+                0.7152 * linear(channel(color, 8)) + 0.0722 * linear(channel(color, 0))
+        }
+        fun overBlack(color: Int): Int {
+            val a = channel(color, 24)
+            fun composite(shift: Int) = (channel(color, shift) * a + 127) / 255
+            return (0xFF shl 24) or (composite(16) shl 16) or (composite(8) shl 8) or composite(0)
+        }
+        val tokens = RftvDesignSystem.ColorTokens
+        val lightFills = listOf(tokens.LIGHT_SETTINGS_SHELL_START, tokens.LIGHT_SETTINGS_SHELL_END,
+            tokens.LIGHT_PANEL_SURFACE)
+        for (raw in lightFills) {
+            val fill = RftvDesignSystem.glassFillColor(raw, tokens.LIGHT_READABLE_PANEL_ALPHA)
+            assertTrue(channel(fill, 24) in 200..254)
+            for (text in listOf(RftvDesignSystem.primaryText(false), RftvDesignSystem.secondaryText(false))) {
+                val contrast = (relativeLuminance(overBlack(fill)) + 0.05) / (relativeLuminance(text) + 0.05)
+                assertTrue("Text-heavy light panel must retain at least 4.5:1 contrast over black: $contrast", contrast >= 4.5)
+            }
+        }
+        assertEquals(RftvDesignSystem.reduceAlpha(tokens.SETTINGS_SHELL_START),
+            RftvDesignSystem.glassFillColor(tokens.SETTINGS_SHELL_START))
+        assertEquals(RftvDesignSystem.reduceAlpha(tokens.LIGHT_DOCK_SURFACE),
+            RftvDesignSystem.glassFillColor(tokens.LIGHT_DOCK_SURFACE))
+        assertEquals(0, channel(RftvDesignSystem.glassFillColor(0, tokens.LIGHT_READABLE_PANEL_ALPHA), 24))
+    }
+
+    @Test
     fun lightPaletteProvidesInkTypographyAndPorcelainGlassSurfaces() {
         assertEquals(0xFF182330.toInt(), RftvDesignSystem.primaryText(false))
-        assertEquals(0xFF526171.toInt(), RftvDesignSystem.secondaryText(false))
-        assertEquals(0xFF526171.toInt(), RftvDesignSystem.labelOnGlass(false))
+        assertEquals(0xFF344354.toInt(), RftvDesignSystem.secondaryText(false))
+        assertEquals(0xFF344354.toInt(), RftvDesignSystem.labelOnGlass(false))
         assertNotEquals(RftvDesignSystem.ColorTokens.LIGHT_TEXT_PRIMARY, RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE)
         assertTrue((RftvDesignSystem.reduceAlpha(RftvDesignSystem.ColorTokens.LIGHT_PANEL_SURFACE) ushr 24 and 0xFF) in 52..56)
         assertTrue((RftvDesignSystem.ColorTokens.LIGHT_DOCK_SURFACE ushr 24 and 0xFF) >= 150)
