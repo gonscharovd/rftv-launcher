@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import import_cleanyourtv as importer
+from audit_tv_catalogue import compare
 
 
 class ImportCleanYourTvTests(unittest.TestCase):
@@ -144,6 +145,38 @@ com.vendor.unchecked # keep if used
         profile = importer.build_catalog(self.root)["profiles"][0]
         self.assertNotIn("primaryProductIdentity", profile)
         self.assertNotIn("primaryRebootObserved", profile)
+
+    def test_catalogue_audit_requires_the_pinned_revision_and_pairs_by_id(self):
+        old = {"sourceRevision": "abc", "profiles": [{"id": "B"}, {"id": "A", "board": "old"}]}
+        new = {"sourceRevision": "abc", "profiles": [{"id": "A", "board": "new"}, {"id": "B"}]}
+        self.assertEqual([("A", "board", "old", "new")], compare(old, new))
+        with self.assertRaises(ValueError):
+            compare(old, dict(new, sourceRevision="different"))
+
+    def test_reported_model_must_be_bound_to_the_first_fingerprint(self):
+        f = next(self.root.glob("examples/*/debloat.txt"))
+        fp = "TCL/C02_4K_US/BeyondTV:9/PPR1.180610.011/AP12:user/release-keys"
+        def evidence(description, suffix=""):
+            f.write_text(f"# {description}\n# Fingerprint: {fp}\n{suffix}com.test.app\n", encoding="utf-8")
+            return importer.primary_report_evidence(f)
+        text = 'Retail TV (reports as "Smart TV", device BeyondTV)'
+        self.assertEqual("Smart TV", evidence(text)["primaryAndroidModel"])
+        props = "ro.product.model=Screen 7  ro.product.device=BeyondTV  ro.product.manufacturer=Factory"
+        self.assertEqual("Screen 7", evidence(props)["primaryAndroidModel"])
+        for description in ("Retail TV", text.replace("BeyondTV", "OtherTV"), props.replace("BeyondTV", "OtherTV"),
+                            text + ' reports as "Other TV"', "Retail TV\n# Second unit: " + text):
+            self.assertNotIn("primaryAndroidModel", evidence(description))
+        self.assertNotIn("primaryAndroidModel", evidence("Retail TV", "# Second unit:\n# " + props + "\n"))
+        result = evidence(text, "# Batch 1: disable together\ncom.test.pair\n"
+                          "# Batch 2: optional promos\ncom.test.promos\n"
+                          "# Batch 3: owner choice\ncom.test.choice\n"
+                          "# Batch 4: after changing Home\n")
+        self.assertEqual(["com.test.app", "com.test.choice", "com.test.pair"], result["conditionalBatchPackages"])
+
+    def test_owner_choice_section_does_not_authorize_automatic_cleanup(self):
+        rows = ["# ---- 1. Telemetry ----", "com.acme.analytics", "# ---- 2. Off by choice: voice assistants not used ----",
+                "com.acme.voice", "# com.acme.keep", "com.acme.alexa", "# ---- 3. Promos ----", "com.acme.promo"]
+        self.assertEqual(["com.acme.alexa", "com.acme.voice"], importer.conditional_batches(rows))
 
     def test_primary_full_build_formats_and_conflicting_reports(self):
         for line in (

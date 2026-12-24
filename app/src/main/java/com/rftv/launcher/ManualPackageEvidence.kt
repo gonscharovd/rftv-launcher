@@ -4,7 +4,7 @@ package com.rftv.launcher
 internal object ManualPackageEvidence {
     data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>, val installedPackages: Set<String> = emptySet(),
                       val deviceCode: String = "", val sdk: Int = 0, val buildId: String = "", val incremental: String = "",
-                      val brand: String = "")
+                      val brand: String = "", val fingerprint: String = "")
     data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true, val ownerRunConfirmed: Boolean = true,
                            val profileId: String = "", val basis: DecisionTrace.MatchBasis = DecisionTrace.MatchBasis.UNSPECIFIED,
                            val overlap: Int = 0, val total: Int = 0, val vendorMatches: Int? = null)

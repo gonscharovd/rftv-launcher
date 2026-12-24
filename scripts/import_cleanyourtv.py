@@ -180,17 +180,19 @@ def primary_safety_notes(path: Path) -> dict[str, list[str]]:
     ) if ids}
 
 
-def primary_firmware_identity(header: list[str]) -> dict[str, str] | None:
-    """Extract a full Android build pair from the initial description of the primary unit.
-    Do not infer firmware from a neighboring set, date, SKU, or OS version.
-    A full fingerprint, when supplied, takes precedence over a display string.
-    """
+def primary_header(header: list[str]) -> list[str]:
+    """Only the description of the first unit may join its model to its build."""
     prefix = []
     for line in header[:8]:
         if re.match(r"^(?:Same\b|Second\b|Third\b|Another\b|Not (?:the )?same\b|Compared\b|Closest\b|Apply:|Undo:|Check:|STATUS:|Applied\b|Tested\b)", line, re.I):
             break
         prefix.append(line)
-    text = "\n".join(prefix)
+    return prefix
+
+
+def primary_firmware_identity(header: list[str]) -> dict[str, str] | None:
+    """Extract a full Android build pair from the initial description of the primary unit."""
+    text = "\n".join(primary_header(header))
     build = r"[A-Z][A-Z0-9]{2,9}\.\d{6}\.\d{3}(?:\.[A-Z0-9]+)*"
     incremental = r"(?=[A-Za-z0-9._-]*\d)[A-Za-z0-9](?:[A-Za-z0-9._-]{0,38}[A-Za-z0-9])?"
     fingerprint_pattern = rf"(?P<fingerprint>[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+:\d+(?:\.\d+){{0,2}}/(?P<build>{build})/(?P<incremental>{incremental}):(?:user|userdebug|eng)/(?:release-keys|test-keys|dev-keys))"
@@ -209,6 +211,46 @@ def primary_firmware_identity(header: list[str]) -> dict[str, str] | None:
     if fingerprints:
         result["fingerprint"] = next(iter(fingerprints))[2]
     return result
+
+
+def primary_model(header: list[str], identity: dict[str, str], fingerprint: str) -> str | None:
+    """A retail title, fingerprint brand and product name are never model evidence."""
+    first = "\n".join(primary_header(header))
+    device = fingerprint.split("/", 2)[-1].split(":", 1)[0]
+    reported = set(re.findall(r'\breports as "([^"\n]+)"', first, re.I))
+    if identity:
+        if len(identity) != 3 or device != identity["device"]:
+            return None
+        for key, value in identity.items():
+            if not re.search(rf'\bro\.product\.{key}\s*=\s*"?{re.escape(value)}"?(?=\s+ro\.|[,;()]|\n|$)', first):
+                return None
+        reported.add(identity["model"])
+    elif not re.search(rf'\bdevice\s+{re.escape(device)}(?=[,;)\s]|$)', first):
+        return None
+    if len(reported) != 1:
+        return None
+    model = next(iter(reported))
+    return model if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _./-]{1,79}", model) else None
+
+
+def conditional_batches(lines: list[str]) -> list[str]:
+    """Keep coupled, owner-specific and order-dependent batches out of automation."""
+    excluded = set()
+    conditional = False
+    for line in lines:
+        batch = re.match(r"^\s*#\s*Batch\s+\d+\s*:\s*(.*)", line, re.I)
+        # Some owner lists use numbered sections instead of Batch headings.
+        # An explicit "off by choice" section is not an automatic recommendation.
+        section = re.match(r"^\s*#\s*-{3,}\s*(.*?)\s*-{3,}\s*$", line)
+        heading = batch or section
+        if heading:
+            conditional = bool(re.search(
+                r"\b(?:together|owner|wizard|after|before|only if|requires?|depends?|unless|check each|off by choice|not used)\b",
+                heading[1], re.I))
+        package = line.partition("#")[0].strip()
+        if conditional and PACKAGE_RE.fullmatch(package):
+            excluded.add(package)
+    return sorted(excluded)
 
 
 def primary_report_evidence(path: Path) -> dict[str, Any]:
@@ -240,6 +282,13 @@ def primary_report_evidence(path: Path) -> dict[str, Any]:
     # Require the manufacturer's explicit Android product and codename together.
     if len(identity) == 3:
         result["primaryProductIdentity"] = identity
+    if firmware_identity and firmware_identity.get("fingerprint"):
+        model = primary_model(header, identity, firmware_identity["fingerprint"])
+        if model:
+            result["primaryAndroidModel"] = model
+            excluded = conditional_batches(path.read_text(encoding="utf-8-sig").splitlines())
+            if excluded:
+                result["conditionalBatchPackages"] = excluded
     # Positive observed result, not a generic "tested" header or an unapplied footnote.
     if (re.search(r"^STATUS:\s*applied\b", text, re.I | re.M)
             and re.search(r"\bevery package stayed disabled across a reboot\b", text, re.I)):

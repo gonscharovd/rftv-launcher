@@ -18,7 +18,7 @@ internal class PackageDecisionReport(
     companion object {
         const val FILE_NAME = "rftv-package-decisions-v1.jsonl"
         const val SCHEMA = 1
-        const val POLICY = "conditional-usage-v1"
+        const val POLICY = "primary-model-v1"
     }
 
     // Explicit allowlist. No app labels, system properties, exception text, raw UIDs or journal data.

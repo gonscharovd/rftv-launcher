@@ -41,7 +41,9 @@ internal object CleanYourTvReferenceDatabase {
         val primaryProductIdentity: ProductIdentity? = null,
         val primaryFirmwareIdentity: FirmwareIdentity? = null,
         // Subset of KEEP. Never a positive row, even in an otherwise verified list.
-        val keepIfUsedPackages: Set<String> = emptySet()
+        val keepIfUsedPackages: Set<String> = emptySet(),
+        val primaryAndroidModel: String? = null,
+        val conditionalBatchPackages: Set<String> = emptySet()
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -186,6 +188,9 @@ internal object CleanYourTvReferenceDatabase {
                                     id, source, kind, firmware, notes),
                                 primaryProductIdentity = productIdentity,
                                 primaryFirmwareIdentity = primaryFirmwareIdentity,
+                                primaryAndroidModel = if (primaryFirmwareIdentity?.fingerprint != null)
+                                    profile.optionalString("primaryAndroidModel") else null,
+                                conditionalBatchPackages = profile.packageIds("conditionalBatchPackages"),
                                 keepIfUsedPackages = if (revisioned && usage.isNotEmpty() &&
                                     ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved))
                                     usage - excluded - manualOnly else emptySet()
