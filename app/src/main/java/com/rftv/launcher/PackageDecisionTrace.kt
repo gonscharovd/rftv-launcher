@@ -13,7 +13,7 @@ internal enum class TraceSource(val stage: String) {
 internal enum class TraceCode(val source: TraceSource) {
     RAW_MATCH(TraceSource.ReferenceDatabase), NO_RAW_MATCH(TraceSource.ReferenceDatabase),
     HIGH_RISK(TraceSource.ReferenceDatabase), RELATED_KEEP(TraceSource.ReferenceDatabase),
-    EXACT_KEEP(TraceSource.ReferenceDatabase),
+    EXACT_KEEP(TraceSource.ReferenceDatabase), KEEP_IF_USED(TraceSource.ReferenceDatabase),
     SPARSE_PRIMARY(TraceSource.ManualPackageEvidence),
     DONOR_ELIGIBLE(TraceSource.ManualPackageEvidence), NO_COMPATIBLE_OBSERVATION(TraceSource.ManualPackageEvidence),
     OWNER_LIST_ONLY(TraceSource.ManualPackageEvidence), REBOOT_UNCONFIRMED(TraceSource.ManualPackageEvidence),

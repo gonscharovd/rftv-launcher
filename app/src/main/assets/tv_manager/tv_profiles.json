@@ -15594,6 +15594,9 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "keepPackages": [
         "com.sony.dtv.smarthelp"
+      ],
+      "keepIfUsedPackages": [
+        "com.sony.dtv.smarthelp"
       ]
     },
     {
@@ -26068,6 +26071,9 @@
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "keepPackages": [
+        "com.google.android.syncadapters.calendar"
+      ],
+      "keepIfUsedPackages": [
         "com.google.android.syncadapters.calendar"
       ]
     },

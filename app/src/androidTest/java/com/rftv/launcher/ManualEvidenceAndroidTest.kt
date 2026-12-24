@@ -22,7 +22,7 @@ class ManualEvidenceAndroidTest {
     // feeds each result to the actual inventory row and remote-focus control.
     internal fun checkSparsePreviews(launcher: MainActivity? = null) {
         val context = instrumentation.targetContext
-        val id = "com.google.android.feedback"
+        var id = "com.google.android.feedback"
         var connected = true
         var changes = 0
         val shell = object : ITvManagerShellService.Stub() {
@@ -59,11 +59,14 @@ class ManualEvidenceAndroidTest {
         val xiaomi = unit("Xiaomi", 30, "com.xiaomi.mitv.smartshare", "com.xiaomi.mitv.tvmanager")
         fun check(device: ManualPackageEvidence.Device, status: PackageTrafficLightPolicy.Status, allowed: Boolean,
                   automatic: Boolean = false, snapshot: TvManagerPackageController.ProtectionSnapshot = roles,
-                  owners: Array<String>? = arrayOf(id)): TvManagerPackageController.Preview {
+                  owners: Array<String>? = arrayOf(id), exact: Boolean = false,
+                  expectedSource: TraceCode = TraceCode.SPARSE_PRIMARY): TvManagerPackageController.Preview {
             var reads = 0
             val mode = if (automatic) PackageOperationPolicy.Mode.AUTOMATIC else PackageOperationPolicy.Mode.MANUAL
+            val entry = if (exact) TvManagerProfiles.PackageEntry(id, "Test", "optional", "Test",
+                verifiedOptional = true, confidenceHigh = true, dependenciesVerified = true) else null
             val preview = requireNotNull(controller.previewFromMetadata(app, info, 0, mode, false, device,
-                null, false, snapshot, { listOf(info) }) { reads++; info to owners })
+                entry, exact, snapshot, { listOf(info) }) { reads++; info to owners })
             val detail = "$device " + preview.trace.codes
             assertEquals(detail, status, preview.trafficLight)
             assertEquals(detail, allowed, preview.decision.allowed)
@@ -71,7 +74,7 @@ class ManualEvidenceAndroidTest {
             if (allowed) {
                 assertEquals(1, reads)
                 assertTrue(preview.requiresIndividualWarning)
-                assertTrue(TraceCode.SPARSE_PRIMARY in preview.trace.codes)
+                assertTrue(expectedSource in preview.trace.codes)
                 assertTrue(TraceCode.STRICT_CLEAR in preview.trace.codes)
                 assertTrue(preview.evidence.capabilityFirmwares.isEmpty())
             }
@@ -112,6 +115,74 @@ class ManualEvidenceAndroidTest {
         info.providers = null
         connected = false
         assertTrue(check(xiaomi, yellow, false).dependenciesVerified)
+
+        val catalogue = CleanYourTvReferenceDatabase.load(context).associateBy { it.id }
+        fun select(profileId: String, packageId: String, sdk: Int): ManualPackageEvidence.Device {
+            val source = catalogue.getValue(profileId)
+            id = packageId
+            app.packageName = id
+            info.packageName = id
+            return unit(requireNotNull(source.manufacturer), sdk).copy(model = source.model.orEmpty(),
+                deviceCode = source.device.orEmpty(), installedPackages = source.primaryPackages + id)
+        }
+        val sony = select("sony-kd-43x8000g", "com.sony.dtv.smarthelp", 28)
+        val offline = check(sony, yellow, false)
+        assertTrue(offline.dependenciesVerified)
+        connected = true
+        val verified = check(sony, yellow, true, expectedSource = TraceCode.KEEP_IF_USED)
+        assertEquals("sony-kdl-43w950d", verified.evidence.keepProfile)
+        assertTrue(verified.evidence.observations.any { it.profileId == "sony-kd-43x8000g" })
+        assertTrue(verified.evidence.observations.all { it.rebootChecked && it.profileId != verified.evidence.keepProfile })
+        assertTrue(verified.decision.reason.contains("если пользуетесь"))
+        check(sony, yellow, false, automatic = true, exact = true)
+        check(sony, red, false, snapshot = roles.copy(dynamicProtectedPackages = setOf(id)))
+        check(sony, red, false, owners = arrayOf(id, "other.owner"))
+        info.providers = arrayOf(android.content.pm.ProviderInfo().apply {
+            exported = true
+            packageName = id
+            name = "$id.ExternalProvider"
+            authority = "$id.provider"
+        })
+        check(sony, yellow, false)
+        info.providers = null
+        info.services = arrayOf(android.content.pm.ServiceInfo().apply {
+            exported = true
+            packageName = id
+            name = "$id.Companion"
+            permission = "android.permission.BIND_COMPANION_DEVICE_SERVICE"
+        })
+        check(sony, yellow, false)
+        info.services = null
+        // A weak same-brand list is insufficient. Accessibility and real
+        // dependency KEEP notes are unconditional, even with other donors.
+        val calendar = select("xiaomi-mitv-aesp0", "com.google.android.syncadapters.calendar", 28)
+        assertTrue(check(calendar, red, false).evidence.keepIfUsed)
+        val reader = select("philips-65oled706", "com.google.android.marvin.talkback", 30)
+        assertTrue(check(reader, red, false).evidence.conflict)
+        val hotel = select("sony-kd-43x8000g", "com.sony.dtv.b2b.hotelmode", 28)
+        assertTrue(check(hotel, red, false).evidence.conflict)
+
+        // Public catalogue ID, synthetic components. A second source cannot
+        // certify a privileged companion binding or an external provider.
+        val companion = select("sber-salute-tv-pb766", "com.salute.star", 30)
+        app.flags = 0
+        info.providers = arrayOf(android.content.pm.ProviderInfo().apply {
+            exported = true
+            packageName = id
+            name = "$id.ExternalProvider"
+            authority = "$id.provider"
+        })
+        info.services = arrayOf(android.content.pm.ServiceInfo().apply {
+            exported = true
+            packageName = id
+            name = "$id.Companion"
+            permission = "android.permission.BIND_COMPANION_DEVICE_SERVICE"
+        })
+        val locked = check(companion, yellow, false)
+        assertTrue(locked.evidence.eligible)
+        assertTrue(TraceCode.EXPORTED_PROVIDER in locked.trace.codes)
+        assertTrue(TraceCode.EXTERNAL_SERVICE in locked.trace.codes)
+        assertTrue(TraceCode.DEPENDENCY_UNKNOWN in locked.trace.codes)
         assertEquals(0, changes)
     }
 

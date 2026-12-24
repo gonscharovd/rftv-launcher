@@ -1,3 +1,10 @@
+## Conditional owner notes after v0.9.55/67
+
+- Stable main `2917b4b29800c013b4a548808d93d7c59052ab33` includes #181. No version change or release in this branch. Check the PR head for Android CI on API 28 and 30. Physical package metadata and functionality remain unverified.
+- At pinned upstream `2e51b2920d3c1162cdc1cbbcb760ff745a34e29a`, two active lines say to keep an app if used. Preserve KEEP and mark that subset in Sony KDL-43W950D and Xiaomi Projector L1 Pro. The line supplies no positive observation. Only an independent compatible primary reboot record from the same maker and Android version can support strict individual manual review. A real KEEP, a high-risk observation or an unresolved local contract still blocks operations. Automatic cleanup remains vetoed.
+- Source comparison on 556 profiles used each primary list as synthetic inventory, the recorded maker/model/board/device, a different build and SDK inferred from the profile. Of 12,403 profile/ID pairs, only Sony Smart Help changed eligibility in 23 synthetic inventories. This measures matching only. It predicts no physical-device count.
+- The two importer versions reproduce identical output apart from the new notes. The existing full regeneration differs from the shipped snapshot on 336 device fields, 187 board fields and three additional-list arrays. Keep those unrelated differences out of this change and verify them before a future catalogue refresh.
+
 ## Release candidate 0.9.55/67 (24 December 2026)
 
 - Stable v0.9.54/66 remains published. [PR #181](https://github.com/gonscharovd/rftv-launcher/pull/181) passed [Android CI 51652861659](https://github.com/gonscharovd/rftv-launcher/actions/runs/51652861659) on `4fb7996f8b03f1630c8bc08d03a67595384a9019`, including the API 28 manual inventory switch and API 30 evidence tests. The version bump changes only Gradle version fields, release notes and this document.

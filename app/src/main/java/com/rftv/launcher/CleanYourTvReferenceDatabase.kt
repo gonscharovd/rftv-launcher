@@ -39,7 +39,9 @@ internal object CleanYourTvReferenceDatabase {
         val ownerListedPackages: Set<String> = emptySet(),
         val exactOwnerProfile: Boolean = false,
         val primaryProductIdentity: ProductIdentity? = null,
-        val primaryFirmwareIdentity: FirmwareIdentity? = null
+        val primaryFirmwareIdentity: FirmwareIdentity? = null,
+        // Subset of KEEP. Never a positive row, even in an otherwise verified list.
+        val keepIfUsedPackages: Set<String> = emptySet()
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -102,6 +104,7 @@ internal object CleanYourTvReferenceDatabase {
                                 profile.packageIds("ownerChoiceKeepPackages")).intersect(primary)
                             val keep = profile.packageIds("keepPackages").toMutableSet()
                             val revisioned = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}"))
+                            val usage = profile.packageIds("keepIfUsedPackages").intersect(primary).intersect(keep).toMutableSet()
                             val primaryRebootObserved = revisioned && profile.optBoolean("primaryRebootObserved")
                             val product = if (revisioned) profile.optJSONObject("primaryProductIdentity") else null
                             val productIdentity = product?.let {
@@ -145,7 +148,9 @@ internal object CleanYourTvReferenceDatabase {
                                     if (variant.optString("id").equals("display-only", ignoreCase = true))
                                         conditionalOnly += variant.packageIds("packages") - primary
                                     excluded += variant.packageIds("nonPositivePrimaryPackages")
-                                    keep += variant.packageIds("keepPackages")
+                                    val variantKeep = variant.packageIds("keepPackages")
+                                    keep += variantKeep
+                                    usage.removeAll(variantKeep)
                                 }
                             }
                             val id = profile.optString("id")
@@ -180,7 +185,10 @@ internal object CleanYourTvReferenceDatabase {
                                 exactOwnerProfile = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}")) && ManualPackageEvidence.acceptsExactReport(
                                     id, source, kind, firmware, notes),
                                 primaryProductIdentity = productIdentity,
-                                primaryFirmwareIdentity = primaryFirmwareIdentity
+                                primaryFirmwareIdentity = primaryFirmwareIdentity,
+                                keepIfUsedPackages = if (revisioned && usage.isNotEmpty() &&
+                                    ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved))
+                                    usage - excluded - manualOnly else emptySet()
                             ))
                         }
                     }

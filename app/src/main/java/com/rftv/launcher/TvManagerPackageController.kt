@@ -386,7 +386,7 @@ internal class TvManagerPackageController(
         val metadata by lazy(LazyThreadSafetyMode.NONE) {
             runCatching { dependencies().also { checkedMetadata = it.first } }
         }
-        val runStrict = !protectedByPlatform && (exactCandidate || (observed && evidence.sparsePrimary))
+        val runStrict = !protectedByPlatform && (exactCandidate || (observed && evidence.strictManual))
         val strict = if (runStrict)
             checkDependencies(packageName, app, roles, currentInventory, emptySet(), trace, exactCapabilityGate = true) {
                 metadata.getOrThrow()
@@ -402,7 +402,7 @@ internal class TvManagerPackageController(
         val initialDependencyCheck = when {
             exactProfile || !observed || strict.kind == LocalPackageComponents.Kind.HARD_BLOCK -> strict
             // Additional source matches cannot corroborate a service, consumer, peripheral or reviewed exception.
-            evidence.sparsePrimary -> when {
+            evidence.strictManual -> when {
                 strict.kind != LocalPackageComponents.Kind.CLEAR -> strict
                 ReviewedOptionalDependencyPolicy.recordFor(packageName, ReviewedOptionalDependencies.platform()) != null ->
                     LocalPackageComponents.UNKNOWN
@@ -413,12 +413,14 @@ internal class TvManagerPackageController(
         }
         val dependencyCheck = when {
             exactProfile || !observed -> initialDependencyCheck
-            evidence.sparsePrimary && initialDependencyCheck.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING ->
+            evidence.strictManual && initialDependencyCheck.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING ->
                 LocalPackageComponents.Assessment(LocalPackageComponents.Kind.UNKNOWN,
                     "На этом ТВ найдены связи или системные полномочия, требующие отдельной проверки.")
-            evidence.sparsePrimary && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR ->
+            evidence.strictManual && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR ->
                 LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
-                    "На совместимом ТВ отключение проверили после перезагрузки. Точного подтверждения для этой прошивки нет. Только отдельное ручное отключение.")
+                    if (evidence.keepIfUsed)
+                        "Оставьте приложение включённым, если пользуетесь его функциями. На совместимом ТВ отключение проверили после перезагрузки. Только отдельное ручное отключение."
+                    else "На совместимом ТВ отключение проверили после перезагрузки. Точного подтверждения для этой прошивки нет. Только отдельное ручное отключение.")
             evidence.onlyOwnerRun && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR ->
                 LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
                     "На близких моделях отключение проверено владельцем, но перезагрузка не подтверждена. Только отдельное ручное отключение.")

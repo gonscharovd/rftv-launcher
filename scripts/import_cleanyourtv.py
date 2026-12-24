@@ -90,6 +90,10 @@ def parse_debloat(path: Path) -> list[dict[str, Any]]:
 
 # Preserve explicit operational notes before per-package descriptions are aggregated.
 KEEP_NOTE = re.compile(r"^\s*(?:keep|do not disable)\b", re.IGNORECASE)
+# A full-line usage caveat on an active ID is not an unconditional instruction.
+# Keep the original KEEP for old readers. Do not match safety, accessibility
+# or compound notes by looking only at the beginning of the comment.
+USAGE_CAVEAT = re.compile(r"keep (?:this one )?if (?:used|you use (?:the )?[\w -]+ card)\.?", re.I)
 NON_POSITIVE_NOTE = re.compile(
     r"\bre[ -]?enabled\b|\bre[ -]?installed (?:itself|during|after)\b|\buntested\b|\bnot tested\b",
     re.IGNORECASE,
@@ -143,11 +147,23 @@ def primary_safety_notes(path: Path) -> dict[str, list[str]]:
     if not path.is_file():
         return {}
     rows = parse_debloat(path)
-    keep = {row["packageName"] for row in rows if KEEP_NOTE.search(row["sourceComment"])}
+    keep, usage, adverse = set(), set(), set()
     lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
     checked_keep, choices = checked_keep_block(lines)
     keep.update(checked_keep)
     for line in lines:
+        active, _, note = line.partition("#")
+        package = active.split()[0] if active.strip() else ""
+        if not PACKAGE_RE.fullmatch(package):
+            package = ""
+        if package and NON_POSITIVE_NOTE.search(note):
+            adverse.add(package)
+        if package and KEEP_NOTE.search(note.strip()):
+            # Read every occurrence: a duplicate conditional line must never
+            # replace an earlier unconditional KEEP in the deduplicated rows.
+            conditional = (path.name == "debloat.txt" and active.strip() == package
+                           and USAGE_CAVEAT.fullmatch(note.strip()))
+            (usage if conditional else keep).add(package)
         match = re.match(r"^\s*#\s*(?:keep|do not disable):\s*(.*)$", line, flags=re.IGNORECASE)
         if match:
             keep.update(token for token in re.findall(r"[\w.]+", match[1]) if PACKAGE_RE.fullmatch(token))
@@ -158,8 +174,9 @@ def primary_safety_notes(path: Path) -> dict[str, list[str]]:
     return {key: ids for key, ids in (
         ("nonPositivePrimaryPackages", non_positive),
         ("manualOnlyPrimaryPackages", late),
-        ("keepPackages", sorted(keep)),
-        ("ownerChoiceKeepPackages", sorted(choices - keep)),
+        ("keepPackages", sorted(keep | usage)),
+        ("keepIfUsedPackages", sorted(usage - keep - adverse)),
+        ("ownerChoiceKeepPackages", sorted(choices - keep - usage)),
     ) if ids}
 
 
