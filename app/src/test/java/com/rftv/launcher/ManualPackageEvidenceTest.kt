@@ -38,6 +38,56 @@ class ManualPackageEvidenceTest {
         assertTrue(assess(donor, report("E").copy(packages = emptyList(), keepPackages = setOf(id))).conflict)
     }
 
+    @Test fun sparseEvidenceNeedsAnExplicitRebootAndTwoIndependentOemAnchorsOnTheSameAndroid() {
+        val pair = setOf("com.maker.one", "com.maker.two")
+        val full = pair + id + (1..20).map { "com.maker.app$it" }
+        val row = report("B").copy(primaryPackages = full, rebootCheckedPackages = full,
+            firmware = "Build 710", android = "Android TV 11")
+        val unit = device.copy(installedPackages = pair + id, sdk = 30)
+        fun assess(d: ManualPackageEvidence.Device = unit, r: CleanYourTvReferenceDatabase.ProfileReference = row) =
+            ManualPackageEvidence.assess(id, listOf(r), d)
+        val evidence = assess()
+        assertTrue(evidence.eligible && evidence.sparsePrimary)
+        assertEquals(DecisionTrace.MatchBasis.OEM_REBOOT, evidence.observations.single().basis)
+        assertTrue(evidence.capabilityFirmwares.isEmpty())
+        assertFalse(assess(unit.copy(manufacturer = "Other")).eligible)
+        assertFalse(assess(unit.copy(sdk = 0)).eligible)
+        assertFalse(assess(unit.copy(sdk = 28)).eligible)
+        assertFalse(assess(unit.copy(installedPackages = pair)).eligible)
+        assertFalse(assess(unit.copy(installedPackages = setOf(id, "com.maker.one"))).eligible)
+        assertFalse(assess(r = row.copy(android = "Android TV 10 and 11")).eligible)
+        assertFalse(assess(r = row.copy(firmware = "unknown")).eligible)
+        assertFalse(assess(r = row.copy(primaryPackages = full - id)).eligible)
+        assertFalse(assess(r = row.copy(rebootCheckedPackages = pair, ownerListedPackages = setOf(id))).eligible)
+        assertFalse(assess(r = row.copy(rebootCheckedPackages = setOf(id), ownerTestedPackages = pair)).eligible)
+        assertFalse(assess(r = row.copy(keepPackages = setOf(id))).eligible)
+        assertFalse(assess(r = row.copy(keepPackages = setOf("com.maker.one"))).eligible)
+        assertFalse(assess(r = row.copy(packages = report("B", "Высокий").packages)).eligible)
+        for (target in listOf("com.maker.one", "com.android.module", "com.mediatek.extra")) {
+            val source = row.copy(packages = listOf(row.packages.single().copy(packageName = target)),
+                primaryPackages = full + target, rebootCheckedPackages = full + target)
+            assertFalse(target, ManualPackageEvidence.assess(target, listOf(source),
+                unit.copy(installedPackages = pair + target)).eligible)
+        }
+    }
+
+    @Test fun sparseProductProofRejectsAnAliasMismatchAndAConflictingKeep() {
+        val product = CleanYourTvReferenceDatabase.ProductIdentity("ODM", "Model-TV42", "board123")
+        val row = report("B").copy(primaryProductIdentity = product, firmware = "Build 314", android = "Google TV 14")
+        val unit = device.copy(manufacturer = "ODM", model = product.model, deviceCode = product.device,
+            installedPackages = setOf(id), sdk = 34)
+        val evidence = ManualPackageEvidence.assess(id, listOf(row), unit)
+        assertTrue(evidence.sparsePrimary)
+        assertEquals(DecisionTrace.MatchBasis.PRODUCT_REBOOT, evidence.observations.single().basis)
+        for (wrong in listOf(unit.copy(deviceCode = "different"), unit.copy(sdk = 28),
+            unit.copy(model = "Model-TV420"), unit.copy(manufacturer = "Different"))) {
+            assertFalse(ManualPackageEvidence.assess(id, listOf(row), wrong).eligible)
+        }
+        val keep = row.copy(id = "negative", packages = emptyList(), keepPackages = setOf(id),
+            primaryPackages = emptySet(), rebootCheckedPackages = emptySet())
+        assertFalse(ManualPackageEvidence.assess(id, listOf(row, keep), unit).eligible)
+    }
+
     @Test fun explicitProductPropertiesMatchRetailAliasesOnlyWithFullIdentityAndFootprint() {
         val donor = report("Retail TV").copy(manufacturer = "Different retail brand",
             primaryProductIdentity = CleanYourTvReferenceDatabase.ProductIdentity("ODM", "Android TV", "board123"),

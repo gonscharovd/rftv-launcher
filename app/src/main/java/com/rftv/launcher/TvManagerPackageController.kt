@@ -381,12 +381,17 @@ internal class TvManagerPackageController(
             LocalAdbShellBridge.isHardProtectedPackage(packageName)
         val observed = evidence.eligible && !protectedByPlatform
         val needsCheck = observed || exactCandidate
+        // One coherent PM snapshot per preview, never reused by a later action.
         var checkedMetadata: PackageInfo? = null
-        val strict = if (exactCandidate && !protectedByPlatform)
+        val metadata by lazy(LazyThreadSafetyMode.NONE) {
+            runCatching { dependencies().also { checkedMetadata = it.first } }
+        }
+        val runStrict = !protectedByPlatform && (exactCandidate || (observed && evidence.sparsePrimary))
+        val strict = if (runStrict)
             checkDependencies(packageName, app, roles, currentInventory, emptySet(), trace, exactCapabilityGate = true) {
-                dependencies().also { checkedMetadata = it.first }
+                metadata.getOrThrow()
             } else LocalPackageComponents.UNKNOWN
-        if (exactCandidate && !protectedByPlatform) trace.note(when (strict.kind) {
+        if (runStrict) trace.note(when (strict.kind) {
             LocalPackageComponents.Kind.CLEAR -> TraceCode.STRICT_CLEAR
             LocalPackageComponents.Kind.HARD_BLOCK -> TraceCode.STRICT_HARD
             LocalPackageComponents.Kind.UNKNOWN -> TraceCode.STRICT_UNKNOWN
@@ -394,15 +399,31 @@ internal class TvManagerPackageController(
         })
         val exactProfile = exactCandidate && rolesKnown &&
             strict.kind == LocalPackageComponents.Kind.CLEAR && !evidence.exactConflict && !protectedByPlatform
-        val initialDependencyCheck = if (!exactProfile && observed && strict.kind != LocalPackageComponents.Kind.HARD_BLOCK)
-            checkDependencies(packageName, app, roles, currentInventory,
-                evidence.capabilityFirmwares, trace) {
-                dependencies().also { checkedMetadata = it.first }
-            } else strict
-        val dependencyCheck = if (!exactProfile && observed && evidence.onlyOwnerRun && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR)
-            LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
-                "На близких моделях отключение проверено владельцем, но перезагрузка не подтверждена. Только отдельное ручное отключение.")
-            else initialDependencyCheck
+        val initialDependencyCheck = when {
+            exactProfile || !observed || strict.kind == LocalPackageComponents.Kind.HARD_BLOCK -> strict
+            // Additional source matches cannot corroborate a service, consumer, peripheral or reviewed exception.
+            evidence.sparsePrimary -> when {
+                strict.kind != LocalPackageComponents.Kind.CLEAR -> strict
+                ReviewedOptionalDependencyPolicy.recordFor(packageName, ReviewedOptionalDependencies.platform()) != null ->
+                    LocalPackageComponents.UNKNOWN
+                else -> strict
+            }
+            else -> checkDependencies(packageName, app, roles, currentInventory,
+                evidence.capabilityFirmwares, trace) { metadata.getOrThrow() }
+        }
+        val dependencyCheck = when {
+            exactProfile || !observed -> initialDependencyCheck
+            evidence.sparsePrimary && initialDependencyCheck.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING ->
+                LocalPackageComponents.Assessment(LocalPackageComponents.Kind.UNKNOWN,
+                    "На этом ТВ найдены связи или системные полномочия, требующие отдельной проверки.")
+            evidence.sparsePrimary && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR ->
+                LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
+                    "На совместимом ТВ отключение проверили после перезагрузки. Точного подтверждения для этой прошивки нет. Только отдельное ручное отключение.")
+            evidence.onlyOwnerRun && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR ->
+                LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
+                    "На близких моделях отключение проверено владельцем, но перезагрузка не подтверждена. Только отдельное ручное отключение.")
+            else -> initialDependencyCheck
+        }
         val unavailable = !rolesKnown || (needsCheck && dependencyCheck.kind == LocalPackageComponents.Kind.UNKNOWN)
         val confidence = when {
             exactProfile -> PackageOperationPolicy.Confidence.HIGH

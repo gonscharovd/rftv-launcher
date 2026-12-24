@@ -21,7 +21,7 @@ internal object ExactCatalogueProfilePolicy {
             RegexOption.IGNORE_CASE).containsMatchIn(model)
     }
 
-    private fun androidMatches(label: String, sdk: Int): Boolean {
+    internal fun androidMatches(label: String, sdk: Int): Boolean {
         val versions = Regex("(?:Android(?:\\s+TV)?|Google\\s+TV)\\s+(\\d+)(?:\\.(\\d+))?",
             RegexOption.IGNORE_CASE).findAll(label).mapNotNull { m ->
             val major = m.groupValues[1].toIntOrNull() ?: return@mapNotNull null
