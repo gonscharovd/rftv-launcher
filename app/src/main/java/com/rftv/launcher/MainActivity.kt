@@ -5270,7 +5270,7 @@ class MainActivity : Activity() {
             contentDescription = "$label · ${if (disabled) "Отключено" else "Включено"} · Только просмотр"
         }
 
-    private fun showTvPackageDetails(app: ApplicationInfo) {
+    private fun showTvPackageDetails(app: ApplicationInfo, scan: DecisionTrace) {
         val generation = ++tvManagerInventoryGeneration
         showPanel("Пакет · ${app.packageName}") { body ->
             body.addView(infoCard("АНАЛИЗ ПАКЕТА", "Получаем сведения…",
@@ -5375,6 +5375,8 @@ class MainActivity : Activity() {
             val statusLabel = PackageTrafficLightPolicy.label(status)
             body.addView(infoCard("СВЕТОФОР · $statusLabel",
                 operationStatus.first, operationStatus.second))
+            body.addView(infoCard("ПРОВЕРКИ ПРИ СКАНИРОВАНИИ", scan.packageId,
+                scan.codes.joinToString(" · ") { it.name }))
             if (packagePreview != null && packagePreview.referenceModels.isNotEmpty()) {
                 body.addView(infoCard("СПРАВОЧНИК CLEANYOURTV",
                     if (packagePreview.profileMatched) "Пакет встречается и на других устройствах"
@@ -5382,7 +5384,7 @@ class MainActivity : Activity() {
                     if (packagePreview.evidence.conflict) {
                         "В справочнике есть предупреждение или указание оставить пакет включённым."
                     } else if (packagePreview.evidence.eligible) {
-                        "Отключали и проверяли после перезапуска:\n${packagePreview.evidence.examples}\nНа этой прошивке результат неизвестен. Связанные функции могут перестать работать."
+                        "Сведения владельцев:\n${packagePreview.evidence.examples}\nНа этой прошивке результат неизвестен. Связанные функции могут перестать работать."
                     } else "Упоминаний в профилях: ${packagePreview.referenceModels.size}. Одного совпадения названия недостаточно."))
             }
             body.addView(infoCard(
@@ -5716,7 +5718,8 @@ class MainActivity : Activity() {
             val preview: TvManagerPackageController.Preview?,
             val disabled: Boolean,
             val snapshot: TvManagerOperationStore.Snapshot?,
-            val status: PackageTrafficLightPolicy.Status
+            val status: PackageTrafficLightPolicy.Status,
+            val trace: DecisionTrace
         )
 
         val generation = ++tvManagerInventoryGeneration
@@ -5900,7 +5903,7 @@ class MainActivity : Activity() {
                         tvManagerFocusPackage = id
                         val viewport = body.parent as? ScrollView
                         val offset = viewport?.scrollY
-                        navigateToNestedPanel({ showTvManualCleanup(filter, id, offset) }) { showTvPackageDetails(app) }
+                        navigateToNestedPanel({ showTvManualCleanup(filter, id, offset) }) { showTvPackageDetails(app, item.trace) }
                     }
                     val titleView = tvNote(label).apply {
                         maxLines = 1
@@ -6039,6 +6042,16 @@ class MainActivity : Activity() {
                     rightMargin = dp(5)
                 })
             }
+            val report = tvButton("Отчёт") {
+                if (!scanObsolete() && inventoryLoaded && scanError == null && !batchInFlight && rows.isNotEmpty()) {
+                    showDecisionReport(PackageDecisionReport(rows.map { it.trace }, Build.VERSION.SDK_INT,
+                        tvManagerController.catalogueRevision, channelReady), generation)
+                }
+            }.apply {
+                tag = "manual-report"
+                isEnabled = false
+            }
+            filterRow.addView(report, LinearLayout.LayoutParams(0, -2, 1f))
             updateFilterLabels()
             filterRow.tag = "manual-package-filters"
             body.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
@@ -6053,21 +6066,24 @@ class MainActivity : Activity() {
                     val snapshots = if (integrityOk) tvManagerController.activeSnapshots().associateBy { it.packageName }
                         else emptyMap()
                     val loadedApps = packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
-                    val displayPreview = tvManagerController.newDisplayPreview(loadedApps.mapTo(mutableSetOf()) { it.packageName })
+                    val displayPreview = tvManagerController.newDisplayPreview(
+                        loadedApps.mapTo(mutableSetOf()) { it.packageName }, integrityOk)
                     val loadedRows = loadedApps.map { app ->
                         if (scanObsolete()) return@execute
                         val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
-                        val preview = if (integrityOk) displayPreview(app.packageName, app.packageName in snapshots)
-                        else null
-                        val setting = preview?.enabledSetting ?: try {
+                        val assessment = displayPreview(app, app.packageName in snapshots)
+                        val preview = assessment.preview
+                        val observedSetting = preview?.enabledSetting ?: try {
                             packageManager.getApplicationEnabledSetting(app.packageName)
-                        } catch (_: Exception) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
+                        } catch (_: Exception) { null }
+                        val setting = observedSetting ?: PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
                         val disabled = setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
                             setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
                             setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED ||
                             (setting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
                         PackageRow(app, label, preview, disabled, snapshots[app.packageName],
-                            inventoryStatus(app, preview))
+                            inventoryStatus(app, preview), if (preview == null)
+                                assessment.trace.copy(setting = observedSetting) else assessment.trace)
                     }.sortedWith(
                         compareBy<PackageRow> {
                             PackageTrafficLightPolicy.sortOrder(it.status)
@@ -6077,6 +6093,7 @@ class MainActivity : Activity() {
                         if (scanObsolete() || isFinishing || isDestroyed ||
                             page != "panel" || activePanelTitle != "Ручная очистка") return@runOnUiThread
                         rows = loadedRows
+                        report.isEnabled = loadedRows.isNotEmpty()
                         storeBlocked = !integrityOk
                         inventoryLoaded = true
                         render()
@@ -6093,6 +6110,36 @@ class MainActivity : Activity() {
             }
         }
         maybeReconnectTvManagerAdb()
+    }
+
+    private fun showDecisionReport(report: PackageDecisionReport, generation: Int) {
+        val rows = report.rows
+        val yellow = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW }
+        val eligible = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW &&
+            it.canDisable && report.channelReady }
+        val raw = rows.count { TraceCode.RAW_MATCH in it.codes }
+        val unknown = rows.count { TraceCode.NO_PREVIEW in it.codes }
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Отчёт о проверках")
+            .setMessage("Все пакеты · ${rows.size}   В основных списках · $raw\n" +
+                "Жёлтые · $yellow   Доступно из них · $eligible   Без оценки · $unknown\n\n" +
+                "Файл содержит идентификаторы всех приложений и причины решений. " +
+                "На старых версиях Android его могут читать другие приложения с доступом к памяти. " +
+                "Файл останется на ТВ и заменит предыдущий отчёт.\n\n${PackageDecisionReport.FILE_NAME}")
+            .setNegativeButton("Закрыть", null)
+            .setPositiveButton("Сохранить на ТВ") { _, _ ->
+                if (generation != tvManagerInventoryGeneration || activityDestroyed) return@setPositiveButton
+                tvManagerExecutor.execute {
+                    val saved = runCatching { report.save(applicationContext) }.isSuccess
+                    runOnUiThread {
+                        if (generation != tvManagerInventoryGeneration || activityDestroyed ||
+                            isFinishing || isDestroyed) return@runOnUiThread
+                        val message = if (saved) "Отчёт сохранён в Android/data/$packageName/files/"
+                            else "Не удалось записать отчёт в память ТВ."
+                        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.show()
     }
 
     private fun showTvOperationLog() {

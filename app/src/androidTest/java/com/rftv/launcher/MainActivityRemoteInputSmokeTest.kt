@@ -744,6 +744,12 @@ class MainActivityRemoteInputSmokeTest {
                     assertEquals(installed.getValue(row.tag.toString().substringAfterLast(':')).enabled, state.isChecked)
                 }
             }
+            val report = waitForView(decor, "manual-report")
+            focus(report)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Report opens without a package action") { !decor.hasWindowFocus() }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back returns to report button") { decor.hasWindowFocus() && focusedView(decor) === report }
             val yellowFilter = waitForView(decor, "manual-filter:Жёлтые")
             repeat(5) {
                 focus(yellowFilter)
@@ -1305,6 +1311,11 @@ class MainActivityRemoteInputSmokeTest {
                 val color = launcher.inventoryStatus(app, preview)
                 val expected = if (item.uid == 1000) PackageTrafficLightPolicy.Status.RED else PackageTrafficLightPolicy.Status.YELLOW
                 assertEquals(id, expected, color)
+                assertEquals(id, color, preview.trace.status)
+                assertEquals(id, item.uid == 1000, TraceCode.NON_APPLICATION_UID in preview.trace.codes)
+                assertTrue(preview.trace.codes.containsAll(listOf(TraceCode.DISABLED, TraceCode.ROLES_INCOMPLETE,
+                    TraceCode.TV_INPUT_QUERY_FAILED, TraceCode.ADB_UNAVAILABLE, TraceCode.DISABLE_DENIED)))
+                assertFalse(preview.trace.canDisable || preview.trace.canEnable || preview.trace.canRestore)
                 assertEquals(id, item.uid == 1000, preview.isProtected)
                 assertEquals(id, item.uid != 1000, PackageTrafficLightPolicy.matchesFilter(color, "Жёлтые"))
                 assertEquals(state, preview.enabledSetting)
@@ -1394,6 +1405,11 @@ class MainActivityRemoteInputSmokeTest {
             assertTrue(singleDonor.rawPrimaryMatch)
             assertEquals(PackageTrafficLightPolicy.Status.YELLOW, singleDonor.trafficLight)
             assertTrue(singleDonor.decision.allowed)
+            assertTrue(singleDonor.trace.codes.containsAll(listOf(TraceCode.ADB_VERIFIED,
+                TraceCode.MANUAL_ONLY, TraceCode.UID_SINGLE_OWNER, TraceCode.DISABLE_ALLOWED)))
+            assertTrue(singleDonor.trace.canDisable)
+            assertFalse(preview(subscriptions, enabled = true,
+                mode = PackageOperationPolicy.Mode.AUTOMATIC).trace.canDisable)
             assertFalse(preview(subscriptions, enabled = true, mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
             instrumentation.runOnMainSync {
                 assertTrue(launcher.manualSwitch(subscriptions.applicationInfo!!,
@@ -1406,6 +1422,9 @@ class MainActivityRemoteInputSmokeTest {
             val capabilityOnly = preview(subscriptions, enabled = true)
             assertEquals(PackageTrafficLightPolicy.Status.YELLOW, capabilityOnly.trafficLight)
             assertTrue(capabilityOnly.requiresIndividualWarning && capabilityOnly.decision.allowed)
+            assertTrue(TraceCode.ROLE_CAPABILITY in capabilityOnly.trace.codes)
+            assertEquals(listOf("WRITE_SECURE_SETTINGS"),
+                capabilityOnly.trace.platformPermissions[TraceCode.ROLE_CAPABILITY])
             assertFalse(preview(subscriptions, enabled = true,
                 mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
             subscriptions.requestedPermissions = null
@@ -1418,6 +1437,8 @@ class MainActivityRemoteInputSmokeTest {
             assertTrue(ordinaryService.evidence.eligible && ordinaryService.dependenciesVerified)
             assertTrue(ordinaryService.requiresIndividualWarning)
             assertTrue(ordinaryService.decision.allowed)
+            assertTrue(ordinaryService.trace.codes.containsAll(listOf(TraceCode.EXTERNAL_SERVICE,
+                TraceCode.NEARBY_WARNING, TraceCode.INDIVIDUAL_WARNING)))
             assertFalse(preview(subscriptions, enabled = true,
                 mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
             // A real platform binder contract remains protected, even with the same donor.
@@ -1427,6 +1448,9 @@ class MainActivityRemoteInputSmokeTest {
             assertEquals(PackageTrafficLightPolicy.Status.RED, platformService.trafficLight)
             assertTrue(platformService.evidence.eligible)
             assertFalse(platformService.decision.allowed)
+            assertEquals(listOf("BIND_TV_INPUT"), platformService.trace.platformPermissions[TraceCode.BINDER_ROLE])
+            assertTrue(platformService.trace.codes.containsAll(listOf(TraceCode.BINDER_ROLE,
+                TraceCode.DEPENDENCY_HARD, TraceCode.DISABLE_DENIED)))
 
             val beta = manifest("openbeta", 10047, "1.2.2")
             val promo = manifest("smarthome.promo", 10035, "1.6.0",

@@ -21,6 +21,8 @@ class ManualPackageEvidenceTest {
         assertTrue(observation.eligible)
         assertTrue(ManualPackageEvidence.assess(id, listOf(donor), device.copy(manufacturer = "Generic SoC")).eligible)
         assertEquals(1, observation.observations.size)
+        assertEquals("B", observation.observations.single().profileId)
+        assertEquals(DecisionTrace.MatchBasis.SINGLE_FAMILY, observation.observations.single().basis)
         assertNull(observation.purpose)
         assertFalse(assess().eligible)
         assertFalse(assess(donor.copy(primaryPackages = setOf(id))).eligible)
@@ -31,6 +33,7 @@ class ManualPackageEvidenceTest {
         assertFalse(ManualPackageEvidence.assess("$id.extra", listOf(donor), device).eligible)
         val conflict = assess(donor, report("D", "Высокий"))
         assertTrue(conflict.conflict)
+        assertEquals("D", conflict.riskProfile)
         assertFalse(conflict.eligible)
         assertTrue(assess(donor, report("E").copy(packages = emptyList(), keepPackages = setOf(id))).conflict)
     }
@@ -46,6 +49,7 @@ class ManualPackageEvidenceTest {
         assertEquals(setOf("RTM4.220307.164.9021", "RTM4.220307.164.8277"),
             evidence.observations.map { it.firmware }.toSet())
         assertFalse(evidence.onlyOwnerRun)
+        assertTrue(evidence.observations.all { it.basis == DecisionTrace.MatchBasis.IDENTITY })
         assertFalse(reports.any { it.matchesDevice(unit.manufacturer, unit.model, unit.board, unit.firmware) })
         assertEquals(23, known.size)
         assertTrue(known.all { ManualPackageEvidence.assess(it, reports, unit).eligible })
@@ -124,6 +128,7 @@ class ManualPackageEvidenceTest {
         assertTrue(evidence.eligible)
         assertTrue(evidence.onlyOwnerRun)
         assertTrue(evidence.examples.contains("4 фирменных"))
+        assertEquals(DecisionTrace.MatchBasis.COMBINED, evidence.observations.single().basis)
         assertFalse(ManualPackageEvidence.assess(candidate, listOf(donor),
             target.copy(installedPackages = footprint - setOf("com.vendor.promo", "org.partner.store"))).eligible)
         assertFalse(ManualPackageEvidence.assess(candidate, listOf(donor), target.copy(installedPackages = footprint - candidate)).eligible)
@@ -137,6 +142,7 @@ class ManualPackageEvidenceTest {
         val result = ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep), device)
         assertTrue(result.eligible)
         assertTrue(result.exactConflict)
+        assertEquals("Other", result.keepProfile)
         assertTrue(ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep.copy(manufacturer = "Maker")), device).conflict)
         assertTrue(ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep.copy(manufacturer = null)), device).conflict)
         assertTrue(ManualPackageEvidence.assess(id, listOf(positive, report("D", "Высокий").copy(manufacturer = "Unrelated")), device).conflict)

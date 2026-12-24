@@ -11,6 +11,54 @@ import org.junit.runner.RunWith
 class ManualEvidenceAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
+    @Test fun reportCoversWholeScanWithoutShellChangesOrFreeText() {
+        val context = instrumentation.targetContext
+        val changes = java.util.concurrent.atomic.AtomicInteger()
+        val service = object : ITvManagerShellService.Stub() {
+            override fun getUid() = 2000
+            override fun destroy() { changes.incrementAndGet() }
+            override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String {
+                changes.incrementAndGet()
+                return "unexpected command"
+            }
+        }
+        val controller = TvManagerPackageController(context, { service }, { 2000 },
+            { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+        controller.refreshProtectionSnapshot()
+        val apps = context.packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
+        val ids = apps.mapTo(mutableSetOf()) { it.packageName }
+        val scan = controller.newDisplayPreview(ids, true)
+        val rows = apps.map { app ->
+            val (preview, trace) = scan(app, false)
+            assertEquals(app.packageName, trace.packageId)
+            assertEquals(preview?.decision?.allowed == true, trace.canDisable)
+            assertEquals(preview?.canEnablePreExisting == true, trace.canEnable)
+            assertEquals(preview?.canRestoreOwned == true, trace.canRestore)
+            assertEquals(preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED, trace.status)
+            trace
+        }
+        assertTrue(TraceCode.OWN_PACKAGE in rows.single { it.packageId == context.packageName }.codes)
+        val failed = controller.newDisplayPreview(ids, false)(apps.first(), false)
+        assertNull(failed.preview)
+        assertTrue(TraceCode.STORE_UNVERIFIED in failed.trace.codes)
+        val report = PackageDecisionReport(rows, android.os.Build.VERSION.SDK_INT, controller.catalogueRevision, true)
+        val writer = java.io.StringWriter()
+        report.write(writer)
+        val lines = writer.toString().trimEnd().lines().map { org.json.JSONObject(it) }
+        assertEquals(1, lines.first().getInt("schema"))
+        assertEquals(ids.size, lines.first().getInt("count"))
+        assertEquals(ids.sorted(), lines.drop(1).map { it.getString("id") })
+        assertEquals(setOf("schema", "policy", "sdk", "catalogue", "channelReady", "count"),
+            lines.first().keys().asSequence().toSet())
+        for (row in lines.drop(1)) {
+            assertEquals(setOf("id", "setting", "mode", "status", "checked", "individualWarning",
+                "canDisable", "canEnable", "canRestore", "checks", "donors", "riskProfile",
+                "keepProfile", "reviewRequirements"), row.keys().asSequence().toSet())
+            assertTrue(row.getJSONArray("checks").length() > 0)
+        }
+        assertEquals(0, changes.get())
+    }
+
     @Test fun permissionInventoryReadsOncePerDisplayScanAndDoesNotReuseFailedData() {
         var count = 0
         fun read(): List<android.content.pm.PackageInfo> {
@@ -100,6 +148,24 @@ class ManualEvidenceAndroidTest {
         assertTrue(positive.toString(), positive.any { it.first == "com.xiaomi.statistic" })
         assertTrue(positive.toString(), positive.size >= 8)
         assertFalse(positive.any { it.first.startsWith("org.example.app") })
+        val app = android.content.pm.ApplicationInfo().apply {
+            packageName = "com.miui.tv.analytics"
+            uid = 12001
+            enabled = true
+        }
+        val info = android.content.pm.PackageInfo().also { it.packageName = app.packageName; it.applicationInfo = app }
+        val controller = TvManagerPackageController(instrumentation.targetContext, { null }, { -1 },
+            { PackageOperationPolicy.AccessMode.NONE })
+        val preview = requireNotNull(controller.previewFromMetadata(app, info, 0,
+            PackageOperationPolicy.Mode.MANUAL, false, device, null, false,
+            TvManagerPackageController.ProtectionSnapshot(emptySet(), true, emptySet())) {
+            info to arrayOf(app.packageName)
+        })
+        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, preview.trafficLight)
+        assertFalse(preview.decision.allowed)
+        assertTrue(preview.trace.codes.containsAll(listOf(TraceCode.DONOR_ELIGIBLE, TraceCode.NO_EXACT_CANDIDATE,
+            TraceCode.IDENTITY_UNVERIFIED, TraceCode.DEPENDENCY_UNKNOWN, TraceCode.ADB_UNAVAILABLE)))
+        assertTrue(preview.trace.donors.any { it.profile.startsWith("reviewed-xiaomi-") })
     }
 
 

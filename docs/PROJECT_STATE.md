@@ -1,3 +1,10 @@
+## TV Manager decision trace — review branch
+
+- Base 357d42d92a1eb4a1b826507d205e1158daa6951f, stable v0.9.51/63. [Base Android CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/51593144313) passed. No new release, merge or physical TV changes.
+- Branch `feat/tv-manager-decision-trace` adds opt-in local evidence export and offline replay. [PR and checks for this branch](https://github.com/gonscharovd/rftv-launcher/pulls?q=is%3Apr+head%3Afeat%2Ftv-manager-decision-trace). Verify the current head and its Android CI separately from base.
+- Local checks cover 70 selected JVM tests, 13 Python tests and a synthetic Kotlin → JSONL → Python round trip. Android emulator acceptance and physical measurements must be tracked independently.
+- [Report collection, privacy, replay and next-stage criteria](TV_MANAGER_DECISION_TRACE.md). Next step after review is comparison of read-only reports. No new authorization decisions in this stage.
+
 ## 0.9.50/62 candidate - 24 Dec 2026
 
 - 0.9.49/61 merged via PR #175, signed stable release published.

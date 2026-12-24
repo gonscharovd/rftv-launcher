@@ -59,7 +59,7 @@ internal object CleanYourTvReferenceDatabase {
         }
     }
 
-    fun load(context: Context): List<ProfileReference> {
+    fun load(context: Context, onRevision: (String) -> Unit = {}): List<ProfileReference> {
         return try {
             val assets = context.applicationContext.assets
             val names = assets.list("tv_manager")?.toSet().orEmpty()
@@ -151,6 +151,8 @@ internal object CleanYourTvReferenceDatabase {
                         }
                     }
                     catalogues += parsedProfiles
+                    if (schemaVersion == 2) root.optString("sourceRevision")
+                        .takeIf { it.matches(Regex("[a-f0-9]{40}")) }?.let(onRevision)
                 } catch (_: Exception) {
                     // One malformed reference asset must not hide the other catalogue.
                 }

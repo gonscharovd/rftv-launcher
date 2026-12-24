@@ -5,12 +5,16 @@ internal object ManualPackageEvidence {
     data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>, val installedPackages: Set<String> = emptySet(),
                       val deviceCode: String = "", val sdk: Int = 0, val buildId: String = "", val incremental: String = "",
                       val brand: String = "")
-    data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true, val ownerRunConfirmed: Boolean = true)
+    data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true, val ownerRunConfirmed: Boolean = true,
+                           val profileId: String = "", val basis: DecisionTrace.MatchBasis = DecisionTrace.MatchBasis.UNSPECIFIED,
+                           val overlap: Int = 0, val total: Int = 0, val vendorMatches: Int? = null)
     data class Assessment(
         val purpose: String? = null,
         val observations: List<Observation> = emptyList(),
         val conflict: Boolean = false,
-        val exactConflict: Boolean = conflict
+        val exactConflict: Boolean = conflict,
+        val riskProfile: String? = null,
+        val keepProfile: String? = null
     ) {
         val eligible get() = !conflict && observations.isNotEmpty()
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
@@ -39,7 +43,8 @@ internal object ManualPackageEvidence {
         "com.salute.star" to "Приложение умного дома Sber. Управление устройствами через него будет недоступно."
     )
 
-    private data class Nearby(val rank: Int, val reason: String)
+    private data class Nearby(val rank: Int, val reason: String, val basis: DecisionTrace.MatchBasis,
+                              val overlap: Int, val total: Int, val vendorMatches: Int? = null)
     // An ordinary Android/Google, SoC, or streaming app can be present on unrelated TVs.
     // These packages contribute to total overlap, not to the evidence of a shared OEM.
     private val genericPrefixes = listOf("android.", "com.android.", "com.google.", "fusion.android.",
@@ -79,7 +84,8 @@ internal object ManualPackageEvidence {
                 } == true)
         val sameDevice = device.deviceCode.length >= 4 && comparable(profile.device, device.deviceCode)
         if (maker && (sameBoard || sameModel || sameDevice))
-            return Nearby(10000 + overlap.size, "совпадают производитель и плата/модель; ${overlap.size}/${primary.size}")
+            return Nearby(10000 + overlap.size, "совпадают производитель и плата/модель; ${overlap.size}/${primary.size}",
+                DecisionTrace.MatchBasis.IDENTITY, overlap.size, primary.size)
 
         // Similarity follows the useful principle of TestOS: count actual vendor
         // package IDs across the source list, not just model name or one namespace.
@@ -108,7 +114,12 @@ internal object ManualPackageEvidence {
             .joinToString(", ") { "${it.first}: ${it.second}/${it.third}" }
         return Nearby(1000 + score.coerceAtLeast(0),
             "совпадают ${overlap.size}/${primary.size} пакетов, из них ${specificMatches.size} фирменных" +
-                if (detail.isEmpty()) "" else " ($detail)")
+                if (detail.isEmpty()) "" else " ($detail)",
+            when {
+                strongSingleFamily -> DecisionTrace.MatchBasis.SINGLE_FAMILY
+                strongCombined -> DecisionTrace.MatchBasis.COMBINED
+                else -> DecisionTrace.MatchBasis.MAKER_FOOTPRINT
+            }, overlap.size, primary.size, specificMatches.size)
     }
     fun assess(
         packageId: String,
@@ -120,13 +131,15 @@ internal object ManualPackageEvidence {
         }
         // HIGH/critical ratings come from curated records. Generated labels and
         // category guesses do not establish either a conflict or a safe purpose.
-        val conflict = reports.any { it.second.observedRisk in setOf("Критический", "Высокий") } ||
-            profiles.any { profile -> packageId in profile.keepPackages &&
+        val risk = reports.firstOrNull { it.second.observedRisk in setOf("Критический", "Высокий") }?.first
+        val relatedKeep = if (risk != null) null else profiles.firstOrNull { profile -> packageId in profile.keepPackages &&
                 // A related KEEP is negative evidence; an unrelated OEM preference
                 // does not veto an otherwise compatible owner observation. Unknown
                 // identity remains conservative, and explicit high risk always vetoes.
                 (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || nearby(profile, device) != null)
             }
+        val conflict = risk != null || relatedKeep != null
+        val keep = relatedKeep ?: if (conflict) null else profiles.firstOrNull { packageId in it.keepPackages }
         val purpose = reviewedPurposes[packageId] ?: reports.firstOrNull {
             it.second.observedRisk == "Низкий" && it.second.description.isNotBlank()
         }?.second?.description
@@ -139,7 +152,12 @@ internal object ManualPackageEvidence {
                 if (profile.manufacturer.isNullOrBlank() || profile.model.isNullOrBlank() || profile.firmware.isNullOrBlank())
                     listOf(profile.id) else listOf(profile.manufacturer, profile.model, profile.firmware).map { it?.trim()?.lowercase() }
             }
-        return Assessment(purpose, matching.map { (profile, match) -> Observation(profile.title, profile.firmware?.takeIf { it.any(Char::isDigit) } ?: "прошивка не уточнена", match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages, !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)) }, conflict, conflict || profiles.any { packageId in it.keepPackages })
+        return Assessment(purpose, matching.map { (profile, match) ->
+            Observation(profile.title, profile.firmware?.takeIf { it.any(Char::isDigit) } ?: "прошивка не уточнена",
+                match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages,
+                !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages),
+                profile.id, match.basis, match.overlap, match.total, match.vendorMatches)
+        }, conflict, conflict || keep != null, risk?.id, keep?.id)
     }
 
     // Reviewed against both README and top-level debloat.txt in the pinned catalogue

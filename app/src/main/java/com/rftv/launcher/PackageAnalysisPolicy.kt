@@ -151,6 +151,16 @@ internal object PackageAnalysisPolicy {
     fun isProtectedPackage(packageName: String): Boolean =
         isCriticalIdentity(packageName.lowercase())
 
+    /** Diagnostic refinement of the existing static predicate, with exact IDs taking precedence. */
+    internal fun identityReason(packageName: String): TraceCode? {
+        val id = packageName.lowercase()
+        return when {
+            id in criticalPackageIds || id in additionalProtectedPackageIds -> TraceCode.EXACT_PROTECTED_ID
+            criticalPackagePrefixes.any { id.startsWith(it) } -> TraceCode.PROTECTED_PREFIX
+            else -> null
+        }
+    }
+
     internal fun isHardProtectedMetadata(
         sharedUserId: String?,
         isPersistent: Boolean,
