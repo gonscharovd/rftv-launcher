@@ -1,3 +1,10 @@
+## Primary device provenance after #183
+
+- Base `e8dd4dab285614233fa315ea1fb951283286f17d`, stable v0.9.55. The 552-profile device metadata is regenerated from first-primary-record explicit device/codename fields, Android product properties, or full fingerprint, never later units or alternate lists. Conflicting declarations remain unset. No board/variant refresh in this patch.
+- Previously, the importer dropped 336 device fields relative to the bundle. This patch changes 56 bundled fields: 14 newly evidenced, nine corrected (Tornado SW4H rather than the second realme's SW4H_FF), 33 cleared because the original text was prose, a different unit or insufficient/conflicting evidence. Device-field drift is now zero against the pinned source. Board (187) and alternate lists (3) still require separate review.
+- On 9,697 primary profile/package cases with source device code and deliberately different retail model/board, 26 evidence-only manual candidates became eligible (14 Grundig, eight Master-G mountbaker, four Master-G martin), no lost eligibility or changed conflicts. Exact-profile matrix unchanged. These are catalogue simulations, not physical TV clearance or automatic authority; existing runtime role, dependency and UID checks are unchanged.
+- Python importer tests and Android 9/11 CI cover primary/secondary separation, ambiguous identity and the real catalogue Grundig donor. No version bump or physical device test yet.
+
 ## Exact Android identity audit after #182
 
 - Base `01680d4ac11b6e9a161e639657cfeaaf669d2ea5`, stable v0.9.55. No release or version changes. Check Android CI on the PR head for API 28 navigation and API 30 catalogue tests. Physical device acceptance remains unverified.

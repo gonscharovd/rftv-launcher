@@ -304,6 +304,40 @@ def first_match(patterns: tuple[str, ...], text: str) -> str:
     return ""
 
 
+# The retail label is not an Android identity. Extract hardware properties only
+# from the first primary device record, never another owner's variant or prose.
+HARDWARE_TOKEN = r"[A-Za-z0-9][A-Za-z0-9_.-]{1,39}"
+HARDWARE_BOUNDARY = re.compile(
+    r"(?:^|[.!?]\s+|\n)(?:Same\b|Second\b|Third\b|Another\b|Not (?:the )?same\b|Compared\b|Closest\b|"
+    r"Unit\s+[2-9]\b|Apply:|Undo:|Check:|STATUS:|Applied\b|Tested\b)", re.I)
+
+
+def primary_device_code(folder: Path, tv: dict[str, Any]) -> str | None:
+    path = folder / "debloat.txt"
+    lines = []
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines()[:8]:
+            if not line.strip():
+                continue
+            if not line.lstrip().startswith("#"):
+                break
+            lines.append(line.lstrip("# ").strip())
+    text = HARDWARE_BOUNDARY.split("\n".join(lines), maxsplit=1)[0]
+    token = HARDWARE_TOKEN
+    # An explicit property and a device field are independent observations. A
+    # conflict is uncertainty, not permission to pick whichever matches later.
+    devices = set(re.findall(rf'\bro\.product\.device[ \t]*=[ \t]*"?({token})"?(?=[ \t]+ro\.|[,;) \t]|$)', text, re.I | re.M))
+    devices.update(re.findall(rf'\bro\.product\.device[ \t]+"?({token})"?(?=[ \t]*[,;)])', text, re.I))
+    devices.update(re.findall(rf'\b[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/({token}):\d+(?:\.\d+)*/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+:(?:user|userdebug|eng)/', text))
+    devices.update(re.findall(rf'(?:^|[(,;:/])\s*(?:[A-Z0-9-]+[ \t]+)?(?:device|codename)[ \t]+"?({token})"?(?=[ \t]*[,;)/])', text, re.M))
+    devices.update(re.findall(rf'^(?:device|codename)[ \t]*:[ \t]*"?({token})"?[ \t]*$', text, re.M | re.I))
+    for key in ("device", "codename"):
+        value = tv.get(key)
+        if isinstance(value, str) and re.fullmatch(token, value.strip()):
+            devices.add(value.strip())
+    return next(iter(devices)) if len(devices) == 1 else None
+
+
 def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, Any]:
     debloat_files = sorted(folder.glob("debloat*.txt"))
     headers = "\n".join(
@@ -322,16 +356,14 @@ def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, A
         r"(?:CVTE\s+)?\bboard\s*[:=]\s*([A-Za-z0-9_.-]+)(?=\s|[,;)]|$)",
         r"\bboard\s+([A-Za-z0-9_.-]*[0-9][A-Za-z0-9_.-]*)(?=\s|[,;)]|$)",
     ), headers)).strip()
+    device = primary_device_code(folder, tv)
     firmware = str(tv.get("firmware") or tv.get("build") or first_match((
         r"(?:firmware|build(?:\s+fingerprint)?)\s*[:=]?\s*([^,;\n]+)",
     ), headers)).strip()
     if not firmware:
         vendor_os = re.search(r"(?:StarOS|Fire\s*OS)\s+[\w.\-/]+", os_label, re.IGNORECASE)
         firmware = vendor_os.group(0) if vendor_os else ""
-    device = str(tv.get("device") or tv.get("codename") or first_match((
-        r"\b(?:device|codename)\s*[:=]\s*([A-Za-z0-9_.-]+)",
-        r"\(\s*(?:device|codename)\s+([A-Za-z0-9_.-]+)(?=\s|[,;)])",
-    ), title + "\n" + headers)).strip()
+
     soc = first_match((
         r"\b(Amlogic\s+[A-Za-z0-9_-]+|MediaTek\s+[A-Za-z0-9_-]+|Realtek\s+[A-Za-z0-9_-]+|Allwinner\s+[A-Za-z0-9_-]+|Rockchip\s+[A-Za-z0-9_-]+)\b",
     ), title + "\n" + headers)

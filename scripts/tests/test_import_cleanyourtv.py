@@ -173,6 +173,39 @@ com.vendor.unchecked # keep if used
                           "# Batch 4: after changing Home\n")
         self.assertEqual(["com.test.app", "com.test.choice", "com.test.pair"], result["conditionalBatchPackages"])
 
+    def test_primary_device_provenance_never_uses_an_alternate_or_secondary_unit(self):
+        folder = next((self.root / "examples").iterdir())
+        primary = folder / "debloat.txt"
+        alternative = folder / "debloat-alt.txt"
+        alternative.write_text('# Another unit (device neighbour), Android 11\ncom.acme.other\n', encoding="utf-8")
+        primary.write_text('# TV (brand Acme, device osaka, product ACME)\n'
+                           '# Android 14. Same family as another unit (device redwood).\n'
+                           '# Unit 2: TV (device redwood)\ncom.acme.music\n', encoding="utf-8")
+        self.assertEqual("osaka", importer.build_catalog(self.root)["profiles"][0]["device"])
+        primary.write_text('# TV (no Android codename recorded)\n# Second unit (device redwood)\n'
+                           'com.acme.music\n', encoding="utf-8")
+        self.assertIsNone(importer.build_catalog(self.root)["profiles"][0]["device"])
+        primary.write_text('# TV uses this device for playback.\n# Device owner settings are unchanged.\n'
+                           'com.acme.music\n', encoding="utf-8")
+        self.assertIsNone(importer.build_catalog(self.root)["profiles"][0]["device"])
+        primary.unlink()
+        self.assertIsNone(importer.build_catalog(self.root)["profiles"][0]["device"])
+
+    def test_primary_device_requires_unambiguous_identity(self):
+        folder = next((self.root / "examples").iterdir())
+        primary = folder / "debloat.txt"
+        fingerprint = "Maker/TV/board123:11/RTM4.220307.164/7100:user/release-keys"
+        def device(header, tv=None):
+            primary.write_text(header + "com.acme.music\n", encoding="utf-8")
+            return importer.primary_device_code(folder, tv or {})
+        self.assertEqual("board123", device(f'# TV (device board123 / product TV)\n# Fingerprint: {fingerprint}\n'))
+        self.assertEqual("board123", device(f'# TV (device board123, model Acme)\n# ro.product.device\n# is the system codename\n'))
+        self.assertEqual("board123", device('# TV\n# Device: board123\n'))
+        self.assertEqual("board123", device('# TV\n# ro.product.device=board123\n'))
+        self.assertIsNone(device(f'# TV (device different, model Acme)\n# Fingerprint: {fingerprint}\n'))
+        self.assertIsNone(device('# TV (device board123, model Acme)\n', {"device": "other"}))
+        self.assertIsNone(device('# TV\n# Unit 2: (device other)\n'))
+
     def test_owner_choice_section_does_not_authorize_automatic_cleanup(self):
         rows = ["# ---- 1. Telemetry ----", "com.acme.analytics", "# ---- 2. Off by choice: voice assistants not used ----",
                 "com.acme.voice", "# com.acme.keep", "com.acme.alexa", "# ---- 3. Promos ----", "com.acme.promo"]
