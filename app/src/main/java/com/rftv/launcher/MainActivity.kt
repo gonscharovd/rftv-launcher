@@ -18,7 +18,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.Paint
@@ -383,9 +382,11 @@ class MainActivity : Activity() {
         override fun run() {
             if (page == "home" && ::clockText.isInitialized) {
                 val now = Date()
-                clockText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-                dateText.text = SimpleDateFormat("EEEE\nd MMMM", Locale.getDefault())
+                val clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+                val date = SimpleDateFormat("EEEE\nd MMMM", Locale.getDefault())
                     .format(now).replaceFirstChar { it.uppercase() }
+                if (clockText.text.toString() != clock) clockText.text = clock
+                if (dateText.text.toString() != date) dateText.text = date
                 refreshHomeThemeForClock()
             }
             handler.postDelayed(this, 30_000)
@@ -538,6 +539,21 @@ class MainActivity : Activity() {
         handler.removeCallbacks(carouselTask)
         handler.removeCallbacks(idleScreensaverTask)
         handler.removeCallbacks(homeWeatherTask)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            // Drop cached references only: attached icons may still use these bitmaps.
+            synchronized(appIconRequestLock) { appIconCache.evictAll() }
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        synchronized(appIconRequestLock) { appIconCache.evictAll() }
     }
 
     override fun onDestroy() {
@@ -1322,11 +1338,10 @@ class MainActivity : Activity() {
 
         fun decode(file: File, sampleSize: Int): Bitmap? {
             if (!file.exists() || file.length() <= 10_000L) return null
-            val options = BitmapFactory.Options().apply {
-                inPreferredConfig = Bitmap.Config.RGB_565
-                inSampleSize = sampleSize
-            }
-            return BitmapFactory.decodeFile(file.absolutePath, options)
+            // Picker requests are always capped to the small thumbnail profile.
+            val destination = if (thumbnail) WallpaperDecodePolicy.Target.THUMBNAIL
+                else WallpaperDecodePolicy.Target.FULL
+            return BoundedWallpaperDecoder.file(file, sampleSize, destination)
         }
 
         fun fetch(file: File, address: String, maxBytes: Long, sampleSize: Int): Bitmap? {
@@ -2646,7 +2661,8 @@ class MainActivity : Activity() {
                     RftvDesignSystem.ColorTokens.LIGHT_SETTINGS_SHELL_END),
                 RftvDesignSystem.Radius.CONTROL_CENTER_PANEL,
                 if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE
-                else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE
+                else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE,
+                minimumFillAlpha = if (darkTheme) 0 else RftvDesignSystem.ColorTokens.LIGHT_READABLE_PANEL_ALPHA
             )
             setPadding(0, 0, 0, 0)
             elevation = dp(RftvDesignSystem.Elevation.CONTROL_CENTER_DP).toFloat()
@@ -4005,17 +4021,20 @@ class MainActivity : Activity() {
             minimumHeight = dp(68)
         }
 
+        val navigationPaint = SettingsNavigationPaintCache()
         fun refreshNavigation() {
             navItems.forEachIndexed { index, item ->
                 val focused = item.hasFocus()
                 val selected = index == selectedIndex
-                item.background = RftvDesignSystem.settingsNavigationSurface(this, focused, selected, isDarkTheme())
+                val dark = isDarkTheme()
+                if (!navigationPaint.shouldPaint(index, focused, selected, dark, launcherScalePercent)) return@forEachIndexed
+                item.background = RftvDesignSystem.settingsNavigationSurface(this, focused, selected, dark)
                 val iconBox = item.getChildAt(0) as FrameLayout
                 val icon = iconBox.getChildAt(0) as RftvControlIconView
                 val label = item.getChildAt(1) as TextView
-                iconBox.background = RftvDesignSystem.settingsNavIconSurface(this, focused, isDarkTheme())
-                icon.setTint(RftvDesignSystem.settingsNavigationTextColor(isDarkTheme(), focused, selected, icon = true))
-                label.setTextColor(RftvDesignSystem.settingsNavigationTextColor(isDarkTheme(), focused, selected, icon = false))
+                iconBox.background = RftvDesignSystem.settingsNavIconSurface(this, focused, dark)
+                icon.setTint(RftvDesignSystem.settingsNavigationTextColor(dark, focused, selected, icon = true))
+                label.setTextColor(RftvDesignSystem.settingsNavigationTextColor(dark, focused, selected, icon = false))
             }
         }
         fun renderSection(index: Int) {

@@ -512,11 +512,19 @@ internal object RftvDesignSystem {
 
     fun dockSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
         context,
-        if (dark) intArrayOf(ColorTokens.DOCK_SURFACE, ColorTokens.DOCK_SURFACE)
-        else intArrayOf(ColorTokens.LIGHT_DOCK_SURFACE, ColorTokens.LIGHT_DOCK_SURFACE),
+        intArrayOf(readableDockFill(dark), readableDockFill(dark)),
         Radius.DOCK_SURFACE,
-        if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_DOCK_STROKE
+        if (dark) ColorTokens.DOCK_SURFACE_STROKE else ColorTokens.LIGHT_DOCK_STROKE,
+        minimumFillAlpha = dockReadableAlpha(dark)
     )
+
+    // The photograph can be arbitrarily dark or bright behind the glyph.
+    internal fun dockReadableAlpha(dark: Boolean): Int =
+        if (dark) ColorTokens.DOCK_SURFACE ushr 24 and 0xFF else ColorTokens.LIGHT_READABLE_PANEL_ALPHA
+
+    internal fun readableDockFill(dark: Boolean): Int =
+        if (dark) ColorTokens.DOCK_SURFACE
+        else (ColorTokens.LIGHT_DOCK_SURFACE and 0x00FFFFFF) or (dockReadableAlpha(false) shl 24)
 
     fun settingsShellSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
         context,

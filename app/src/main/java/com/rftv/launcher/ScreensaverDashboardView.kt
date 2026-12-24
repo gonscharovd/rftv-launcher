@@ -41,21 +41,34 @@ internal class ScreensaverDashboardView(private val context: Context) {
 
     fun updateClock() {
         val now = Date()
-        clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        val value = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        if (clock.text.toString() != value) clock.text = value
         updateCalendar()
-        // Small, slow offsets keep the clock inside its glass card's safe area.
-        val phase = (Calendar.getInstance().get(Calendar.MINUTE) / 15) % 4
-        if (phase != clockDriftPhase) {
-            clockDriftPhase = phase
-            val offsets = arrayOf(0 to 0, 5 to 0, 5 to 4, 0 to 4)
-            val (x, y) = offsets[phase]
-            clockDriftTarget.animate().cancel()
-            clockDriftTarget.animate()
-                .translationX(dp(x).toFloat())
-                .translationY(dp(y).toFloat())
-                .setDuration(60_000L)
-                .start()
+        val update = ScreensaverClockDriftPolicy.update(clockDriftPhase,
+            Calendar.getInstance().get(Calendar.MINUTE)) ?: return
+        clockDriftPhase = update.phase
+        clockDriftTarget.animate().cancel()
+        val x = dp(update.position.xDp).toFloat()
+        val y = dp(update.position.yDp).toFloat()
+        if (update.animate) {
+            clockDriftTarget.animate().translationX(x).translationY(y)
+                .setDuration(ScreensaverClockDriftPolicy.TRANSITION_MS).start()
+        } else {
+            // First presentation never starts an animation, even for offset (0, 0).
+            clockDriftTarget.translationX = x
+            clockDriftTarget.translationY = y
         }
+    }
+
+    /** Cancel before hiding the view; leave it at the intended burn-in position. */
+    fun stopAnimations() {
+        if (!::clockDriftTarget.isInitialized) return
+        clockDriftTarget.animate().cancel()
+        val position = ScreensaverClockDriftPolicy.position(clockDriftPhase)
+        clockDriftTarget.translationX = dp(position.xDp).toFloat()
+        clockDriftTarget.translationY = dp(position.yDp).toFloat()
+        // Re-entry simply snaps to the current quarter-hour without animating.
+        clockDriftPhase = -1
     }
 
     fun renderDashboard(data: ScreensaverDashboardRepository.Snapshot) {

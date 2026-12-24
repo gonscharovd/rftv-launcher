@@ -83,6 +83,7 @@ class ScreensaverActivity : Activity() {
     }
 
     override fun onPause() {
+        if (::dashboardView.isInitialized) dashboardView.stopAnimations()
         brightness.restore()
         alive = false
         dashboardRequestGeneration.invalidate()
@@ -107,6 +108,7 @@ class ScreensaverActivity : Activity() {
         wallpaperFuture?.cancel(true)
         drainPendingWallpaperBitmaps()
         if (::dashboardView.isInitialized) {
+            dashboardView.stopAnimations()
             dashboardView.wallpaper.setImageDrawable(null)
             dashboardView.root.removeAllViews()
         }
