@@ -44,3 +44,28 @@ python3 scripts/compare_tv_decisions.py before.jsonl after.jsonl
 4. Критерии для допуска к ревью — 100% уникальных строк, нулевые необъяснённые расхождения старой политики и воспроизведения, ноль вызовов изменения состояния в диагностике, ноль новых автоматических допусков без точного профиля, ноль ослаблений на обязательных и неизвестных ролях. Прогнать обычную и компактную раскладки на API 28 и тесты API 30. Сравнить на одинаковых образах p95 времени списка и память минимум по 20 прогретым сканированиям, проверить отсутствие дополнительных опросов PM и записи файлов до подтверждения. Цель для p95 — не хуже базы более чем на 5%. Любое превышение требует разбора до включения.
 
 Этап диагностики не задаёт целевое количество пакетов для отключения. Встроенный отчёт не загружается обратно в приложение и не заменяет свежие проверки перед действием.
+
+### Owner-list timing and peripheral stubs
+
+`manualOnlyPrimaryPackages` preserves an active owner-list entry that was newly
+installed during the observation. It is not equivalent to a package explicitly
+re-enabled or re-installed after the action, and it contributes neither reboot
+nor owner-run corroboration. Real re-enabled/reinstalled/untested entries remain
+excluded. These observations alone cannot authorize an automatic operation.
+
+`PERIPHERAL_STUB` requires a gamepad/joystick feature, a compatible owner list,
+a single application UID, verified current roles and capabilities, no declared
+services/activities/permissions, no exported provider, and only the known
+platform-DUMP-protected AndroidX profile installer receiver if present. It is
+manual, individually warned and never a green/automatic permission. Real input
+roles, shared UID, permissions and active services stay protected independently.
+`PERIPHERAL_UNVERIFIED` rejects a non-stub. A matching audit record with changed
+identity or dependency contract (`REVIEW_MISMATCH`) cannot fall back to a weaker
+heuristic.
+
+Explicit inspected KEEP sections are parsed as leading package identifiers,
+not arbitrary references in explanatory prose. Owner-choice rows are preserved
+separately and do not become cross-model role conflicts. The real Xiaomi A43
+9021 positive `com.xiaomi.tvqs.overseas` must conflict with the inspected KEEP
+reported for Redmi MOOQ3 / tarzan / 8237 and the reviewed Mi TV 4A / 9021. The
+9406 device simulation remains manual/non-exact; analytics are positive controls.

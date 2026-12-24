@@ -17,6 +17,42 @@ internal object LocalPackageComponents {
     val HARD = Assessment(Kind.HARD_BLOCK, "Системный или общий UID либо защищённая роль.")
     val UNKNOWN = Assessment(Kind.UNKNOWN)
 
+    /** A known audit describes a specific installed contract. A mismatch is not
+     * equivalent to having no audit: do not fall through to a weaker heuristic. */
+    fun resolveNearbyContract(ordinary: Assessment, hasReviewedRecord: Boolean,
+                              reviewed: () -> Assessment?, nearby: () -> Assessment?): Assessment {
+        if (ordinary.code in setOf(TraceCode.BINDER_ROLE, TraceCode.MARKER_CONSUMER)) return ordinary
+        if (hasReviewedRecord) return reviewed() ?: Assessment(Kind.UNKNOWN,
+            "Проверенная ранее версия пакета или её зависимости изменились. Нужно повторное подтверждение.",
+            TraceCode.REVIEW_MISMATCH)
+        return if (ordinary.kind == Kind.CLEAR || ordinary.kind == Kind.OPTIONAL_WARNING) ordinary
+        else nearby() ?: ordinary
+    }
+
+    /** A game-controller feature is not automatically an Android remote/input role.
+     * Only a component-inert stub, with external permissions/roles checked by the
+     * caller, may receive an individual manual warning from a compatible donor.
+     * An actual service, UI, exported provider or custom receiver is not a stub. */
+    fun isPeripheralFeature(packageName: String): Boolean =
+        packageName.lowercase(java.util.Locale.ROOT).split('.').any { it in setOf("gamepad", "joystick") }
+
+    fun assessPeripheralStub(info: PackageInfo, platformPermission: (String) -> Boolean): Assessment {
+        fun blocked() = Assessment(Kind.HARD_BLOCK,
+            "Не подтверждено, что это неактивная заглушка игрового контроллера. Пакет защищён.",
+            TraceCode.PERIPHERAL_UNVERIFIED)
+        if (!isPeripheralFeature(info.packageName) || info.sharedUserId != null ||
+            !info.services.isNullOrEmpty() || !info.activities.isNullOrEmpty() ||
+            !info.permissions.isNullOrEmpty() || info.providers.orEmpty().any { it.exported }) return blocked()
+        if (info.receivers.orEmpty().any { receiver ->
+                receiver.packageName != info.packageName ||
+                receiver.name != "androidx.profileinstaller.ProfileInstallReceiver" ||
+                receiver.permission != "android.permission.DUMP" || !platformPermission("android.permission.DUMP")
+            }) return blocked()
+        return Assessment(Kind.OPTIONAL_WARNING,
+            "В текущей версии нет службы игрового контроллера или других рабочих компонентов. На похожих моделях пакет отключали. Возможности игрового контроллера могут зависеть от прошивки; только ручное отключение.",
+            TraceCode.PERIPHERAL_STUB)
+    }
+
     // Retain compatibility for read-only component fixtures.
     fun blockedReason(
         info: PackageInfo, permissionInventory: () -> List<PackageInfo>, isPlatformPermission: (String) -> Boolean

@@ -108,7 +108,11 @@ class ManualEvidenceAndroidTest {
         assertTrue(subscriptions.examples, subscriptions.eligible)
         assertTrue(subscriptions.observations.count { it.rebootChecked } >= 1)
         assertNull(subscriptions.purpose)
-        assertFalse(assess("ru.sberdevices.startube").observations.any { it.rebootChecked })
+        val late = assess("ru.sberdevices.startube")
+        assertTrue("Active owner list must retain late-installed package as manual evidence", late.eligible)
+        assertFalse(late.observations.any { it.rebootChecked || it.ownerRunConfirmed })
+        assertEquals(setOf("owner-list-only"), late.capabilityFirmwares)
+        assertFalse("Late installation is never an automatic grant", "ru.sberdevices.startube" in profiles.single { it.id == "sber-salute-tv-at30a6" }.rebootCheckedPackages)
         assertFalse(assess("ru.sberdevices.starkidsroom.prod").observations.any { it.rebootChecked })
     }
 
@@ -168,6 +172,35 @@ class ManualEvidenceAndroidTest {
         assertFalse(conditional in sony.primaryPackages)
         assertFalse(conditional in sony.ownerListedPackages)
         assertFalse(conditional in sony.rebootCheckedPackages)
+    }
+
+    @Test fun conflictingRealTarzanDonorCanNeverGrantQuickSettingsRemoval() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val candidates = profiles.filter { it.id in setOf("xiaomi-tv-a43-2025", "redmi-mitv-mooq3",
+            "xiaomi-mitv-mooq2", "reviewed-xiaomi-mooq1-android11-9021", "reviewed-xiaomi-mooq1-android11-8277") }
+        val id = "com.xiaomi.tvqs.overseas"
+        val donor = candidates.single { it.id == "xiaomi-tv-a43-2025" }
+        val redmi = candidates.single { it.id == "redmi-mitv-mooq3" }
+        val reviewed = candidates.single { it.id == "reviewed-xiaomi-mooq1-android11-9021" }
+        assertTrue(id in donor.ownerListedPackages)
+        assertTrue(id in redmi.keepPackages)
+        assertTrue(id in reviewed.keepPackages)
+        assertFalse("An owner's choice is not a hard role conflict", "com.google.android.katniss" in redmi.keepPackages)
+        val installed = candidates.flatMap { it.primaryPackages }.toSet() + id
+        // Modeled from the recorded device identity, not a fresh live device scan.
+        val unit = ManualPackageEvidence.Device("Xiaomi", "MiTV-MOOQ1", "tarzan",
+            listOf("RTM4.220307.164.9406"), installed, "tarzan", 30,
+            "RTM4.220307.164", "9406")
+        val positiveOnly = ManualPackageEvidence.assess(id, listOf(donor), unit)
+        assertTrue("Actual A43 source is a compatible positive observation", positiveOnly.eligible)
+        val indexed = TvManagerReferenceIndex.profilesByPackage(candidates)
+        val conflict = ManualPackageEvidence.assess(id, indexed[id].orEmpty(), unit)
+        assertFalse(conflict.eligible)
+        assertTrue(conflict.conflict)
+        assertNotNull(conflict.keepProfile)
+        assertTrue(conflict.observations.any { it.profileId == donor.id })
+        assertTrue(ManualPackageEvidence.assess("com.miui.tv.analytics", indexed["com.miui.tv.analytics"].orEmpty(), unit).eligible)
+        assertTrue(ExactCatalogueProfilePolicy.trustedPackages(candidates, unit).isEmpty())
     }
 
     @Test fun realCatalogueHasFirmwareSpecificTarzanEvidence() {

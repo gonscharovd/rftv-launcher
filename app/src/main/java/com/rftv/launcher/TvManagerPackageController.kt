@@ -336,7 +336,8 @@ internal class TvManagerPackageController(
         return previewFromMetadata(app, packageInfo, enabledSetting, mode, hasActiveSnapshot,
             inventoryDevice ?: device.copy(installedPackages = installedIds()), profileEntries[packageName], hasExactCleanupProfile(),
             permissionInventory = permissionInventory) {
-            val reviewFlags = if (ReviewedOptionalDependencyPolicy.recordFor(packageName, ReviewedOptionalDependencies.platform()) != null)
+            val reviewFlags = if (LocalPackageComponents.isPeripheralFeature(packageName) ||
+                ReviewedOptionalDependencyPolicy.recordFor(packageName, ReviewedOptionalDependencies.platform()) != null)
                 PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS else 0
             val components = packageManager.getPackageInfo(packageName,
                 PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or reviewFlags or
@@ -1224,7 +1225,21 @@ internal class TvManagerPackageController(
                     // Exact profiles keep strict behavior. Every nearby candidate must
                     // additionally pass the capability gate, even with ordinary CLEAR.
                     if (!roles.dynamicRolesKnown || roles.tvInputServicePackages == null) LocalPackageComponents.UNKNOWN
-                    else if (exactCapabilityGate) {
+                    else if (LocalPackageComponents.isPeripheralFeature(packageName)) {
+                        val capability = capability(LocalPackageComponents.assessNearbyCapabilities(info, essentialRolesKnown = true))
+                        // A peripheral stub is no automatic grant, even on an exact
+                        // model. Require real donor evidence, complete local role and
+                        // UID checks, and an inert manifest on every fresh preview.
+                        if (ordinary.kind != LocalPackageComponents.Kind.CLEAR) ordinary
+                        else if (capability.kind != LocalPackageComponents.Kind.CLEAR) capability
+                        else {
+                            val stub = LocalPackageComponents.assessPeripheralStub(info, platformPermission)
+                            trace.noteAssessment(stub)
+                            if (stub.kind == LocalPackageComponents.Kind.HARD_BLOCK) stub
+                            else if (exactCapabilityGate || donorFirmwares.isEmpty()) LocalPackageComponents.UNKNOWN
+                            else stub
+                        }
+                    } else if (exactCapabilityGate) {
                         val capability = capability(LocalPackageComponents.assessNearbyCapabilities(info, essentialRolesKnown = true))
                         if (capability.kind == LocalPackageComponents.Kind.CLEAR) ordinary else capability
                     } else if (donorFirmwares.isEmpty()) ordinary
@@ -1234,23 +1249,26 @@ internal class TvManagerPackageController(
                         if (capability.kind == LocalPackageComponents.Kind.UNKNOWN ||
                             capability.kind == LocalPackageComponents.Kind.HARD_BLOCK) capability
                         else {
-                            val local = if (ordinary.kind == LocalPackageComponents.Kind.CLEAR ||
-                                ordinary.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING) ordinary
-                            else ReviewedOptionalDependencies.assess(info, permissionInventory, donorFirmwares, consumerProtected, { name ->
-                                packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS or
-                                    PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
-                            }, platformPermission)?.also { trace.note(TraceCode.REVIEW_MATCHED) }
-                                ?: LocalPackageComponents.assessNearby(
-                                info, permissionInventory, consumerProtected, platformPermission,
-                                corroboratedFeatureLinks = donorFirmwares.size >= 2,
-                                essentialRolesKnown = true,
-                                uidOwners = packageManager::getPackagesForUid,
-                                declaredPermissionOwner = { permission -> packageManager.getPermissionInfo(permission, 0).packageName },
-                                isEssentialConsumer = { consumer ->
-                                    consumer.packageName in roles.tvInputServicePackages.orEmpty() ||
-                                        PackageAnalysisPolicy.isTvInputIdentity(consumer.packageName)
-                                }, trace = trace
-                            )?.also { trace.note(TraceCode.NEARBY_WARNING) } ?: ordinary
+                            val hasReview = ReviewedOptionalDependencyPolicy.recordFor(packageName,
+                                ReviewedOptionalDependencies.platform()) != null
+                            val local = LocalPackageComponents.resolveNearbyContract(ordinary, hasReview, {
+                                ReviewedOptionalDependencies.assess(info, permissionInventory, donorFirmwares, consumerProtected, { name ->
+                                    packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS or
+                                        PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
+                                }, platformPermission)?.also { trace.note(TraceCode.REVIEW_MATCHED) }
+                            }, {
+                                LocalPackageComponents.assessNearby(
+                                    info, permissionInventory, consumerProtected, platformPermission,
+                                    corroboratedFeatureLinks = donorFirmwares.size >= 2,
+                                    essentialRolesKnown = true,
+                                    uidOwners = packageManager::getPackagesForUid,
+                                    declaredPermissionOwner = { permission -> packageManager.getPermissionInfo(permission, 0).packageName },
+                                    isEssentialConsumer = { consumer ->
+                                        consumer.packageName in roles.tvInputServicePackages.orEmpty() ||
+                                            PackageAnalysisPolicy.isTvInputIdentity(consumer.packageName)
+                                    }, trace = trace
+                                )?.also { trace.note(TraceCode.NEARBY_WARNING) }
+                            }).also { if (it.code == TraceCode.REVIEW_MISMATCH) trace.noteAssessment(it) }
                             if (capability.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING &&
                                 local.kind in setOf(LocalPackageComponents.Kind.CLEAR, LocalPackageComponents.Kind.OPTIONAL_WARNING))
                                 LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,

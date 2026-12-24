@@ -29,6 +29,29 @@ class LocalDependencyEvidenceAndroidTest {
     private fun evaluate(info: PackageInfo, vararg clients: PackageInfo, critical: Boolean = false) =
         LocalPackageComponents.assess(info, { listOf(info) + clients }, { critical }, { true }).kind
 
+    @Test fun peripheralStubRequiresInertManifestAcrossVendors() {
+        for (packageId in listOf("ru.sberdevices.gamepad.service", "org.another.joystick.helper")) {
+            val info = PackageInfo().apply {
+                packageName = packageId
+                applicationInfo = ApplicationInfo().apply { packageName = packageId; uid = 12001 }
+                receivers = arrayOf(android.content.pm.ActivityInfo().apply {
+                    packageName = packageId; this.name = "androidx.profileinstaller.ProfileInstallReceiver"
+                    permission = "android.permission.DUMP"; exported = true
+                })
+            }
+            assertEquals(false, PackageAnalysisPolicy.isProtectedPackage(packageId))
+            assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, LocalPackageComponents.assessPeripheralStub(info) { true }.kind)
+            assertEquals(LocalPackageComponents.Kind.HARD_BLOCK, LocalPackageComponents.assessPeripheralStub(info) { false }.kind)
+            info.services = arrayOf(ServiceInfo().apply { packageName = packageId; this.name = "$packageId.InputService" })
+            assertEquals(LocalPackageComponents.Kind.HARD_BLOCK, LocalPackageComponents.assessPeripheralStub(info) { true }.kind)
+            info.services = null
+            info.providers = arrayOf(ProviderInfo().apply { packageName = packageId; exported = true })
+            assertEquals(LocalPackageComponents.Kind.HARD_BLOCK, LocalPackageComponents.assessPeripheralStub(info) { true }.kind)
+        }
+        assertEquals(true, PackageAnalysisPolicy.isProtectedPackage("com.android.inputdevices"))
+        assertEquals(true, PackageAnalysisPolicy.isProtectedPackage("com.google.android.tv.remote.service"))
+    }
+
     @Test fun permitsOnlyIndividualWarningForSignatureDeclarationWithoutActiveAuthorizedClient() {
         val info = candidate()
         assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, evaluate(info))
