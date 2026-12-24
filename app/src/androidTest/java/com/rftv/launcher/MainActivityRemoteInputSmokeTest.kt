@@ -1366,8 +1366,23 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(launcher.manualSwitch(subscriptions.applicationInfo!!,
                     "Подписки", singleDonor, true, false, false).isEnabled)
             }
+            // One compatible tested donor plus an ordinary exported feature service
+            // supports an individual warning, never an automatic or batch operation.
             subscriptions.services = arrayOf(component(subscriptions, "com.example.ExternalService", null))
-            assertEquals(PackageTrafficLightPolicy.Status.RED, preview(subscriptions, enabled = true).trafficLight)
+            val ordinaryService = preview(subscriptions, enabled = true)
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW, ordinaryService.trafficLight)
+            assertTrue(ordinaryService.evidence.eligible && ordinaryService.dependenciesVerified)
+            assertTrue(ordinaryService.requiresIndividualWarning)
+            assertTrue(ordinaryService.decision.allowed)
+            assertFalse(preview(subscriptions, enabled = true,
+                mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
+            // A real platform binder contract remains protected, even with the same donor.
+            subscriptions.services = arrayOf(component(subscriptions, "com.example.ExternalService",
+                "android.permission.BIND_TV_INPUT"))
+            val platformService = preview(subscriptions, enabled = true)
+            assertEquals(PackageTrafficLightPolicy.Status.RED, platformService.trafficLight)
+            assertTrue(platformService.evidence.eligible)
+            assertFalse(platformService.decision.allowed)
 
             val beta = manifest("openbeta", 10047, "1.2.2")
             val promo = manifest("smarthome.promo", 10035, "1.6.0",
