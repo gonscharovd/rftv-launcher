@@ -75,4 +75,107 @@ class LocalDependencyEvidenceAndroidTest {
         declared.name = "com.example.CUSTOM"
         assertEquals(LocalPackageComponents.Kind.UNKNOWN, evaluate(info))
     }
+
+    @Test fun nearbyDonorSupportsOrdinaryFeatureWarningButNeverCoreInterfaces() {
+        val info = candidate()
+        val declaration = requireNotNull(info.permissions)[0]
+        declaration.protectionLevel = PermissionInfo.PROTECTION_NORMAL
+        val client = consumer(true, true)
+        fun nearby(vararg apps: PackageInfo, critical: Boolean = false) =
+            LocalPackageComponents.assessNearby(info, { listOf(info) + apps }, { critical }, { true })
+        assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, nearby(client)?.kind)
+        assertEquals(null, nearby(client, critical = true))
+        assertEquals(null, nearby(consumer(true, true, false)))
+        info.providers = arrayOf(ProviderInfo().apply {
+            packageName = id; name = "$id.Provider"; authority = "$id.provider"; exported = true
+            readPermission = permission
+        })
+        assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, nearby(client)?.kind)
+        info.services = arrayOf(ServiceInfo().apply {
+            packageName = id; name = "$id.CoreService"; exported = true
+            permission = "android.permission.BIND_TV_INPUT"
+        })
+        assertEquals(null, nearby(client))
+        info.services = null
+        info.requestedPermissions = arrayOf("android.permission.WRITE_SECURE_SETTINGS")
+        info.requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
+        assertEquals(null, nearby(client))
+    }
+
+    @Test fun corroboratedVendorFeatureToProtectedClientIsWarningOnlyWithCompleteUidIdentity() {
+        val info = candidate()
+        val client = consumer(true, true).apply { applicationInfo!!.uid = 1000 }
+        val sibling = PackageInfo().apply {
+            packageName = "org.example.platform"; applicationInfo = ApplicationInfo().apply {
+                packageName = "org.example.platform"; uid = 1000; enabled = true
+            }
+        }
+        fun assess(corroborated: Boolean = true, roles: Boolean = true,
+                   owners: Array<String>? = arrayOf(client.packageName, sibling.packageName)) =
+            LocalPackageComponents.assessNearby(info, { listOf(info, client, sibling) }, { true }, { true },
+                corroboratedFeatureLinks = corroborated, essentialRolesKnown = roles, uidOwners = { owners })
+        val warning = assess()
+        assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, warning?.kind)
+        org.junit.Assert.assertTrue(warning?.reason.orEmpty().contains(client.packageName))
+        assertEquals(null, assess(corroborated = false))
+        assertEquals(null, assess(roles = false))
+        assertEquals(null, assess(owners = null))
+        assertEquals(null, assess(owners = arrayOf(client.packageName)))
+        info.services = arrayOf(ServiceInfo().apply {
+            packageName = id; name = "$id.PlatformService"; exported = true
+            permission = "android.permission.BIND_TV_INPUT"
+        })
+        assertEquals(null, assess())
+    }
+
+    @Test fun privilegedCapabilityAloneIsNotMandatoryRoleButCoreControlRemainsBlocked() {
+        val info = candidate()
+        fun assess(roles: Boolean = true) =
+            LocalPackageComponents.assessNearby(info, { listOf(info) }, { false }, { true },
+                corroboratedFeatureLinks = true, essentialRolesKnown = roles)
+        info.requestedPermissions = arrayOf("android.permission.INSTALL_PACKAGES",
+            "android.permission.WRITE_SECURE_SETTINGS")
+        info.requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED,
+            PackageInfo.REQUESTED_PERMISSION_GRANTED)
+        assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, assess()?.kind)
+        assertEquals(null, assess(roles = false))
+        info.requestedPermissions = arrayOf("android.permission.TV_INPUT_HARDWARE")
+        info.requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
+        assertEquals(null, assess())
+    }
+
+    @Test fun sharedVendorPermissionRequiresAuthoritativeOwnershipAndCorroboration() {
+        val info = candidate()
+        val declaration = requireNotNull(info.permissions)[0]
+        declaration.name = "org.example.permission.FEATURE"
+        declaration.protectionLevel = PermissionInfo.PROTECTION_DANGEROUS
+        val client = consumer(true, true).apply { requestedPermissions = arrayOf(declaration.name) }
+        fun assess(owner: String? = id, corroborated: Boolean = true) =
+            LocalPackageComponents.assessNearby(info, { listOf(info, client) }, { false }, { true },
+                corroboratedFeatureLinks = corroborated, essentialRolesKnown = true,
+                declaredPermissionOwner = { owner })
+        assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, assess()?.kind)
+        assertEquals(null, assess(owner = null))
+        assertEquals(null, assess(owner = "org.example.other"))
+        assertEquals(null, assess(corroborated = false))
+        declaration.name = "com.unrelated.permission.FEATURE"
+        assertEquals(null, assess())
+    }
+
+    @Test fun nearbyCapabilityGateAppliesEvenToOrdinaryClearManifest() {
+        val info = candidate().apply { permissions = null }
+        assertEquals(LocalPackageComponents.Kind.CLEAR, evaluate(info))
+        assertEquals(LocalPackageComponents.Kind.CLEAR,
+            LocalPackageComponents.assessNearbyCapabilities(info, false, true).kind)
+        info.requestedPermissions = arrayOf("android.permission.TV_INPUT_HARDWARE")
+        info.requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
+        assertEquals(LocalPackageComponents.Kind.CLEAR, evaluate(info))
+        assertEquals(LocalPackageComponents.Kind.HARD_BLOCK,
+            LocalPackageComponents.assessNearbyCapabilities(info, true, true).kind)
+        info.requestedPermissions = arrayOf("android.permission.WRITE_SECURE_SETTINGS")
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN,
+            LocalPackageComponents.assessNearbyCapabilities(info, false, true).kind)
+        assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING,
+            LocalPackageComponents.assessNearbyCapabilities(info, true, true).kind)
+    }
 }
