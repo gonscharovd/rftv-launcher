@@ -36,8 +36,7 @@ internal object LocalPackageComponents {
         val protectedBindingRoles = setOf("android.permission.BIND_TV_INPUT",
             "android.permission.BIND_INPUT_METHOD", "android.permission.BIND_ACCESSIBILITY_SERVICE",
             "android.permission.BIND_VPN_SERVICE", "android.permission.BIND_DEVICE_ADMIN")
-        if (info.services.orEmpty().any { it.permission in protectedBindingRoles ||
-                it.packageName != id })
+        if (info.services.orEmpty().any { it.permission in protectedBindingRoles })
             return Assessment(Kind.HARD_BLOCK, "Пакет объявляет защищённую системную службу.")
         // Android 9 service manager returns the same result for absent and hidden services.
         if (id == "com.android.printspooler")
