@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.49 - firmware-specific donor records (versionCode 61)
+
+- Preserve two documented Android 11 Xiaomi MiTV-MOOQ1 owner observations missing from the primary Android 10 list.
+- Match model IDs inside marketing names and device codenames.
+- Exact upstream owner reports stay manual when no independently validated RFTV profile exists.
+- Keep hard protections, dependency and access checks unchanged. Add synthetic build 9406 regression tests.
+
+
 ## 0.9.48 — scale and focus polish (versionCode 60)
 
 - Settings sidebar chrome is width-capped at 125%, while text retains the requested scale.

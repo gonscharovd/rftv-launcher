@@ -62,6 +62,24 @@ class ManualEvidenceAndroidTest {
         assertFalse(assess("ru.sberdevices.starkidsroom.prod").eligible)
     }
 
+    @Test fun realCatalogueHasFirmwareSpecificTarzanEvidence() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val reviewed = profiles.filter { it.id.startsWith("reviewed-xiaomi-mooq1-android11-") }
+        assertEquals(2, reviewed.size)
+        val installed = reviewed.flatMap { it.primaryPackages }.toSet() +
+            (1..100).map { "org.example.app$it" }
+        val device = ManualPackageEvidence.Device("Xiaomi", "MiTV-MOOQ1", "tarzan",
+            listOf("RTM4.220307.164.9406"), installed, "tarzan")
+        val index = TvManagerReferenceIndex.profilesByPackage(profiles)
+        val assessed = installed.map { id -> id to ManualPackageEvidence.assess(id, index[id].orEmpty(), device) }
+        val positive = assessed.filter { it.second.eligible }
+        assertTrue(positive.toString(), positive.any { it.first == "com.miui.tv.analytics" })
+        assertTrue(positive.toString(), positive.any { it.first == "com.xiaomi.statistic" })
+        assertTrue(positive.toString(), positive.size >= 8)
+        assertFalse(positive.any { it.first.startsWith("org.example.app") })
+    }
+
+
     @Test fun manualBatchRejectsUnconfirmedDuplicateUnknownAndProtectedSelections() {
         val service = object : ITvManagerShellService.Stub() {
             override fun getUid() = 2000

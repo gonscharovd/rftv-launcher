@@ -25,7 +25,7 @@ class ManualPackageEvidenceTest {
         assertFalse(assess().eligible)
         assertFalse(assess(donor.copy(primaryPackages = setOf(id))).eligible)
         assertFalse(ManualPackageEvidence.assess(id, listOf(donor), device.copy(installedPackages = emptySet())).eligible)
-        assertFalse(assess(report("A")).eligible)
+        assertTrue(assess(report("A")).eligible) // Exact upstream evidence is manual unless independently certified.
         assertFalse(assess(donor.copy(rebootCheckedPackages = emptySet())).eligible)
         assertFalse(assess(donor.copy(firmware = null)).eligible)
         assertFalse(ManualPackageEvidence.assess("$id.extra", listOf(donor), device).eligible)
@@ -33,6 +33,36 @@ class ManualPackageEvidenceTest {
         assertTrue(conflict.conflict)
         assertFalse(conflict.eligible)
         assertTrue(assess(donor, report("E").copy(packages = emptyList(), keepPackages = setOf(id))).conflict)
+    }
+
+    @Test fun tarzanFirmwareVariantsAreManualEvidenceNotAnAutomaticProfile() {
+        val reports = ReviewedVendorObservations.profiles()
+        val known = reports.flatMap { it.primaryPackages }.toSet()
+        val unit = ManualPackageEvidence.Device("Xiaomi", "MiTV-MOOQ1", "tarzan",
+            listOf("RTM4.220307.164.9406 release-keys", "Xiaomi/tarzan/tarzan:11/RTM4.220307.164/9406:user/release-keys"),
+            known + (1..100).map { "org.example.app$it" }, "tarzan")
+        val evidence = ManualPackageEvidence.assess("com.miui.tv.analytics", reports, unit)
+        assertTrue(evidence.eligible)
+        assertEquals(setOf("RTM4.220307.164.9021", "RTM4.220307.164.8277"),
+            evidence.observations.map { it.firmware }.toSet())
+        assertFalse(evidence.onlyOwnerRun)
+        assertFalse(reports.any { it.matchesDevice(unit.manufacturer, unit.model, unit.board, unit.firmware) })
+        assertEquals(23, known.size)
+        assertTrue(known.all { ManualPackageEvidence.assess(it, reports, unit).eligible })
+        assertFalse(ManualPackageEvidence.assess("com.xiaomi.mitv.updateservice", reports, unit).eligible)
+        assertFalse(ManualPackageEvidence.assess("com.google.android.apps.mediashell", reports, unit).eligible)
+        assertFalse(ManualPackageEvidence.assess("com.android.systemui", reports, unit).eligible)
+        val sameFirmware = unit.copy(firmware = listOf("RTM4.220307.164.9021"))
+        assertTrue(ManualPackageEvidence.assess("com.miui.tv.analytics", reports, sameFirmware).eligible)
+    }
+
+    @Test fun codenameAndExactModelTokenMatchWithoutMatchingMarketingTitle() {
+        val donor = report("Model (ABC-1234)").copy(manufacturer = "Maker", device = "device123")
+        val target = device.copy(model = "ABC-1234", installedPackages = setOf(id))
+        assertTrue(ManualPackageEvidence.assess(id, listOf(donor), target).eligible)
+        assertFalse(ManualPackageEvidence.assess(id, listOf(donor), target.copy(model = "ABC-123")).eligible)
+        assertTrue(ManualPackageEvidence.assess(id, listOf(donor), target.copy(model = "Another", deviceCode = "device123")).eligible)
+        assertFalse(ManualPackageEvidence.assess(id, listOf(donor), target.copy(manufacturer = "Other", deviceCode = "device123")).eligible)
     }
 
     @Test fun reviewedPb766ReportExcludesReEnabledAndSessionInstalledPackages() {

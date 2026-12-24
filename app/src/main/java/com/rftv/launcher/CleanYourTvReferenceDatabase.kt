@@ -28,7 +28,8 @@ internal object CleanYourTvReferenceDatabase {
         val rebootCheckedPackages: Set<String> = emptySet(),
         val primaryPackages: Set<String> = emptySet(),
         val keepPackages: Set<String> = emptySet(),
-        val ownerTestedPackages: Set<String> = emptySet()
+        val ownerTestedPackages: Set<String> = emptySet(),
+        val provisional: Boolean = false
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -136,7 +137,7 @@ internal object CleanYourTvReferenceDatabase {
                     // One malformed reference asset must not hide the other catalogue.
                 }
             }
-            mergeProfiles(catalogues)
+            mergeProfiles(catalogues + listOf(ReviewedVendorObservations.profiles()))
         } catch (_: Exception) {
             emptyList()
         }
