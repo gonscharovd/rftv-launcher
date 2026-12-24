@@ -1,3 +1,8 @@
+## Release candidate 0.9.52/64 (24 December 2026)
+
+- PR #178: source tests, Android 9 and Android 11 instrumentation passed on c433776bd92451164cbc05dabfb50ad062482125 ([CI 51617263886](https://github.com/gonscharovd/rftv-launcher/actions/runs/51617263886)). This version bump changes metadata and the diagnostic policy label, not any package gate. Recheck CI on the exact new head before merge.
+- Stable main is still 0.9.51/63. No actual package was disabled or new Sber count claimed. Signed build, release checksum, version and certificate require independent verification before physical acceptance.
+
 ## Current candidate — full primary Android firmware identity (24 December 2026)
 
 - Catalogue-provenance Android CI [51613864063](https://github.com/gonscharovd/rftv-launcher/actions/runs/51613864063) passed source tests and both API 28/30 instrumentation on head cf06caf6deb209dc70b559a1ad967934915f329e. Stable main remains v0.9.51/63; nothing installed or disabled.

@@ -1,4 +1,4 @@
-"""Offline replay of the final gates in TV Manager policy 0.9.51/63. No ADB or network."""
+"""Offline replay of the final gates in TV Manager policies 0.9.51/63 and 0.9.52/64. No ADB or network."""
 import argparse
 from collections import Counter
 import json
@@ -49,7 +49,7 @@ def read_report(path):
                 raise ValueError("Duplicate ID, empty ID or unexpected scan mode")
             if not row["checks"] or any(not x["stage"] or not x["source"] for x in row["checks"]):
                 raise ValueError(f"{name}: missing evidence source")
-            if header["policy"] in {"0.9.51-63", "0.9.51-63-catalogue-context", "0.9.51-63-primary-build"}:
+            if header["policy"] in {"0.9.51-63", "0.9.51-63-catalogue-context", "0.9.51-63-primary-build", "0.9.52-64"}:
                 expected = replay(row)
                 observed = (row["status"], row["checked"], row["canDisable"], row["canEnable"], row["canRestore"])
                 if expected != observed:
@@ -75,7 +75,7 @@ def summary(header, rows):
             reasons.update(facts - {"DISABLE_DENIED"})
         if row["reviewRequirements"]:
             review[name] = row["reviewRequirements"]
-    return dict(header=header, replayed=header["policy"] in {"0.9.51-63", "0.9.51-63-catalogue-context", "0.9.51-63-primary-build"},
+    return dict(header=header, replayed=header["policy"] in {"0.9.51-63", "0.9.51-63-catalogue-context", "0.9.51-63-primary-build", "0.9.52-64"},
                 counts=dict(counts), factsOnDisableDenied=dict(reasons), review=review)
 
 
