@@ -1067,8 +1067,9 @@ class MainActivityRemoteInputSmokeTest {
     fun preinstalledSurveyPreviewReachesRealSwitchOnlyWithIndependentChecks() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
+            var liveUid = 2000
             val shell = object : ITvManagerShellService.Stub() {
-                override fun getUid() = 2000
+                override fun getUid() = liveUid
                 override fun destroy() = Unit
                 override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String =
                     error("Read-only fixture")
@@ -1192,9 +1193,15 @@ class MainActivityRemoteInputSmokeTest {
             checkPreview(PackageTrafficLightPolicy.Status.GREEN, true, automatic = true, verified = true)
             app.flags = ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
             checkPreview(yellow, true)
+            // Service object and cached UID still exist, but live transport is lost.
+            liveUid = -1
+            checkPreview(yellow, false)
+            liveUid = 2000
             connected = false
-            checkPreview(red, false)
+            checkPreview(yellow, false)
+            checkPreview(PackageTrafficLightPolicy.Status.GREEN, false, automatic = true, verified = true)
             connected = true
+            checkPreview(yellow, true)
             info.firstInstallTime = 0
             checkPreview(red, false)
             info.firstInstallTime = installed.firstInstallTime
@@ -1408,9 +1415,12 @@ class MainActivityRemoteInputSmokeTest {
             for (info in listOf(beta, promo)) {
                 access = false
                 val offline = preview(info)
-                assertEquals(PackageTrafficLightPolicy.Status.RED, offline.trafficLight)
+                assertEquals(PackageTrafficLightPolicy.Status.YELLOW, offline.trafficLight)
                 assertTrue(offline.evidence.eligible && offline.colorReason.contains("ADB"))
-                assertTrue(offline.dependenciesVerified && !offline.canEnablePreExisting)
+                assertTrue(offline.dependenciesVerified && !offline.canEnablePreExisting && !offline.decision.allowed)
+                instrumentation.runOnMainSync {
+                    assertTrue(!launcher.manualSwitch(info.applicationInfo!!, info.packageName, offline, false, true, false).isEnabled)
+                }
                 access = true
                 val now = preview(info)
                 assertEquals(info.packageName, PackageTrafficLightPolicy.Status.YELLOW, now.trafficLight)

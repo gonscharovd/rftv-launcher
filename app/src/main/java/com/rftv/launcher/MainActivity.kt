@@ -130,6 +130,8 @@ class MainActivity : Activity() {
     @Volatile private var tvManagerShellUid: Int = -1
     @Volatile private var tvManagerAccessMode = PackageOperationPolicy.AccessMode.NONE
     private var tvManagerFocusPackage: String? = null
+    private var tvManagerManualFilter = "Все"
+    private val tvManagerReconnect = TvManagerReconnectPolicy()
     @Volatile private var tvManagerInventoryGeneration: Int = 0
     private var tvManagerAdbInFlight = false
 
@@ -5069,6 +5071,7 @@ class MainActivity : Activity() {
                 "Он содержит опыт других устройств, не разрешения на отключение. " +
                 "Обновление справочника выполняется с обновлением лаунчера."))
         }
+        maybeReconnectTvManagerAdb()
     }
 
     private fun showTvDeviceInfo() {
@@ -5441,7 +5444,7 @@ class MainActivity : Activity() {
         if (page != "panel") return
         when {
             activePanelTitle == "Настройки менеджера" -> showTvManagerSettings()
-            activePanelTitle.startsWith("Ручная очистка") -> showTvManualCleanup()
+            activePanelTitle.startsWith("Ручная очистка") -> showTvManualCleanup(tvManagerManualFilter)
             activePanelTitle == "Автоматическая очистка" -> showTvAutomaticCleanup()
             activePanelTitle == "Журнал операций" -> showTvOperationLog()
         }
@@ -5469,14 +5472,14 @@ class MainActivity : Activity() {
 
     private fun adbLabel() = when {
         tvManagerAdbInFlight -> "Получаем доступ…"
-        tvManagerShellService != null -> "Проверить доступ"
+        verifiedAdbAccessReady() -> "Проверить доступ"
         adbFeedback.isNotEmpty() && !settingsUnavailable -> "Настройки ТВ"
         else -> "Получить доступ"
     }
 
     private fun adbStatus() = when {
         tvManagerAdbInFlight -> "Подключаем ADB… Подтверди отладку, если ТВ попросит."
-        tvManagerShellService != null -> "Доступ получен"
+        verifiedAdbAccessReady() -> "Доступ получен"
         adbFeedback.isNotEmpty() -> adbFeedback +
             if (activePanelTitle == "Настройки менеджера" && !settingsUnavailable) " OK — настройки ТВ." else ""
         else -> "Только просмотр. Для изменений нужен доступ."
@@ -5495,7 +5498,7 @@ class MainActivity : Activity() {
             else LinearLayout.LayoutParams(0, -2, 1f))
         addView(tvButton(adbLabel()) {
             if (!tvManagerAdbInFlight) {
-                if (adbFeedback.isNotEmpty() && tvManagerShellService == null && !settingsUnavailable) openAdbSettings()
+                if (adbFeedback.isNotEmpty() && !verifiedAdbAccessReady() && !settingsUnavailable) openAdbSettings()
                 else connectTvManagerAdb()
             }
         }.apply { tag = "tv-adb-connect" }, LinearLayout.LayoutParams(if (managerSettings) -1 else -2, -2))
@@ -5516,8 +5519,22 @@ class MainActivity : Activity() {
         updateAdbButton()
     }
 
+    private fun maybeReconnectTvManagerAdb() {
+        if (activityDestroyed || isFinishing || isDestroyed) return
+        if (!tvManagerReconnect.claim(prefs.getBoolean("tv_manager_adb_previously_authorized", false),
+                localAdbShellBridge.hasPersistentIdentity(), verifiedAdbAccessReady(), tvManagerAdbInFlight)) return
+        // Only on manager entry, never on app startup. Never request a new pairing code automatically.
+        if (Build.VERSION.SDK_INT < 30) startAdbAttempt(connect = legacyAdbConnect)
+        else startAdbAttempt { localAdbShellBridge.connectPaired() }
+    }
+
+    private fun verifiedAdbAccessReady(): Boolean =
+        tvManagerShellUid in listOf(0, 2000) && localAdbShellBridge.isConnected &&
+            runCatching { tvManagerShellService?.uid == tvManagerShellUid }.getOrDefault(false)
+
     private fun connectTvManagerAdb() {
         if (tvManagerAdbInFlight || activityDestroyed || isFinishing || isDestroyed) return
+        tvManagerReconnect.markExplicitAttempt()
         when {
             Build.VERSION.SDK_INT < 30 -> startAdbAttempt(connect = legacyAdbConnect)
             !localAdbShellBridge.hasPersistentIdentity() -> showTvManagerAdbPairingDialog()
@@ -5567,6 +5584,7 @@ class MainActivity : Activity() {
                     tvManagerAccessMode = if (tvManagerShellUid == 0) PackageOperationPolicy.AccessMode.LOCAL_ADB_ROOT
                         else PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL
                     tvManagerShellService = localAdbShellBridge.binderService
+                    prefs.edit().putBoolean("tv_manager_adb_previously_authorized", true).apply()
                 }
                 updateAdbButton()
                 val promptForCode = !ready && repairOnFailure && page == "panel" && root === requestingRoot.get() && hasWindowFocus()
@@ -5616,7 +5634,7 @@ class MainActivity : Activity() {
 
     private fun showTvAutomaticCleanup() {
         val generation = ++tvManagerInventoryGeneration
-        val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
+        val channelReady = verifiedAdbAccessReady()
         val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         resultContainer.addView(tvNote("Проверяем приложения…"))
         showPanel("Автоматическая очистка", fullScreen = true, compactHeader = true) { body ->
@@ -5687,6 +5705,7 @@ class MainActivity : Activity() {
                 if (currentFocus == null || currentFocus is ScrollView) requestFirstFocusable(resultContainer)
             }
         }
+        maybeReconnectTvManagerAdb()
     }
     private fun showTvManualCleanup(initialFilter: String = "Все", returnInfo: String? = null, scrollY: Int? = null) {
         data class PackageRow(
@@ -5699,9 +5718,13 @@ class MainActivity : Activity() {
         )
 
         val generation = ++tvManagerInventoryGeneration
-        val channelReady = tvManagerShellService != null && (tvManagerShellUid == 0 || tvManagerShellUid == 2000)
+        tvManagerManualFilter = initialFilter
+        val channelReady = verifiedAdbAccessReady()
         showPanel("Ручная очистка", fullScreen = true, compactHeader = true) { body ->
-            if (!channelReady) body.addView(adbButton())
+            if (!channelReady) {
+                body.addView(tvNote("Цвет показывает проверенную совместимость пакета. Для изменений подключите ADB; переключатели пока недоступны."))
+                body.addView(adbButton())
+            }
             val list = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 tag = "manual-packages"
@@ -5746,6 +5769,9 @@ class MainActivity : Activity() {
                     PackageTrafficLightPolicy.matchesFilter(status, selectedTrafficFilter)
                 }
                 val yellowFound = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW }
+                val unresolved = rows.count { it.preview?.evidence?.eligible == true &&
+                    it.preview.dependenciesVerified == false && !it.preview.isProtected }
+                if (unresolved > 0) list.addView(tvNote("Не удалось завершить локальные проверки для $unresolved подтверждённых пакетов. Они заблокированы; подробности — в кнопке i."))
                 val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
                 val yellowAvailable = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled && it.snapshot == null && it.preview?.decision?.allowed == true && channelReady && !storeBlocked }
@@ -6002,6 +6028,7 @@ class MainActivity : Activity() {
             listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
                 val button = tvButton(filter) {
                     selectedTrafficFilter = filter
+                    tvManagerManualFilter = filter
                     updateFilterLabels()
                     render()
                 }.apply { tag = "manual-filter:$filter" }
@@ -6063,6 +6090,7 @@ class MainActivity : Activity() {
                 }
             }
         }
+        maybeReconnectTvManagerAdb()
     }
 
     private fun showTvOperationLog() {
