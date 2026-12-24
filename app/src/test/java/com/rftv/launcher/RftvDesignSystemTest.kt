@@ -280,7 +280,7 @@ class RftvDesignSystemTest {
         }
         val tokens = RftvDesignSystem.ColorTokens
         val lightFills = listOf(tokens.LIGHT_SETTINGS_SHELL_START, tokens.LIGHT_SETTINGS_SHELL_END,
-            tokens.LIGHT_PANEL_SURFACE)
+            tokens.LIGHT_PANEL_SURFACE, RftvDesignSystem.readableDockFill(false), tokens.LIGHT_PANEL_GRADIENT_START)
         for (raw in lightFills) {
             val fill = RftvDesignSystem.glassFillColor(raw, tokens.LIGHT_READABLE_PANEL_ALPHA)
             assertTrue(channel(fill, 24) in 200..254)
@@ -293,6 +293,9 @@ class RftvDesignSystemTest {
             RftvDesignSystem.glassFillColor(tokens.SETTINGS_SHELL_START))
         assertEquals(RftvDesignSystem.reduceAlpha(tokens.LIGHT_DOCK_SURFACE),
             RftvDesignSystem.glassFillColor(tokens.LIGHT_DOCK_SURFACE))
+        val dock = RftvDesignSystem.glassFillColor(RftvDesignSystem.readableDockFill(false), RftvDesignSystem.dockReadableAlpha(false))
+        assertTrue(channel(dock, 24) >= 200)
+        assertEquals(0xAA, RftvDesignSystem.dockReadableAlpha(true))
         assertEquals(0, channel(RftvDesignSystem.glassFillColor(0, tokens.LIGHT_READABLE_PANEL_ALPHA), 24))
     }
 

@@ -122,6 +122,7 @@ class RftvDreamService : DreamService() {
      */
     private fun releaseScreenResources() {
         dashboardView?.let { dashboard ->
+            dashboard.stopAnimations()
             dashboard.wallpaper.setImageDrawable(null)
             dashboard.root.removeAllViews()
         }
