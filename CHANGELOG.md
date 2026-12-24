@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.53 - TV Manager runtime roles and conflicting owner evidence (versionCode 65)
+
+- Classify component-inert game-controller stubs from current local roles and manifest evidence, with compatible owner reports and individual manual warning only. Actual remote/input services stay protected.
+- Distinguish newly installed active entries from re-enabled, reinstalled or untested reports; late installation is manual-only evidence.
+- Preserve inspected KEEP blocks and distinguish owner preference. Real Xiaomi/Redmi MOOQ-family reports disagree on the quick-settings package, so the positive list alone is not sufficient.
+- A changed previously reviewed local contract cannot fall back to weaker heuristics.
+
+
 ## 0.9.52 - TV Manager evidence and exact firmware (versionCode 64)
 
 - Preserve complete primary Android firmware identity (139 profiles, including 93 recorded fingerprints); match both build ID and incremental, and the full fingerprint when available.

@@ -1,3 +1,8 @@
+## Release candidate 0.9.53/65 (24 December 2026)
+
+- Stable v0.9.52 installed; PR #179 first head 052d0e5e8ffc14582b93cc5854fc683cb3d73aaa passed [Android CI 51631285068](https://github.com/gonscharovd/rftv-launcher/actions/runs/51631285068) and its verified debug APK was physically previewed on Android 9. 10 yellow candidates (9 local checks passed, debug ADB not connected), versus 9 yellow/8 eligible on stable. The real game-controller stub now has individual warning; no package disabled. Debug removed, stable HOME restored, same 92 installed packages, 0 disabled, brightness unchanged.
+- Additional real catalogue conflict regression: Xiaomi A43 9021 versus Redmi MOOQ3 8237 and the reviewed Mi TV 4A 9021 explicit quick-settings KEEP; simulated 9406 stays non-exact. Owner preference is not a hard KEEP. 57 JVM and 11 Python tests passed before candidate version bump; final Android API 28/30 and signed release are pending. No claim about actual second-TV state or final actionable count until verified.
+
 ## Release candidate 0.9.52/64 (24 December 2026)
 
 - PR #178: source tests, Android 9 and Android 11 instrumentation passed on c433776bd92451164cbc05dabfb50ad062482125 ([CI 51617263886](https://github.com/gonscharovd/rftv-launcher/actions/runs/51617263886)). This version bump changes metadata and the diagnostic policy label, not any package gate. Recheck CI on the exact new head before merge.
