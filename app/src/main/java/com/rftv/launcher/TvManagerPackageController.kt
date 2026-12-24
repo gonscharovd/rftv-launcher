@@ -102,7 +102,7 @@ internal class TvManagerPackageController(
     }
     private val device by lazy {
         ManualPackageEvidence.Device(Build.MANUFACTURER, Build.MODEL, Build.BOARD,
-            listOf(Build.DISPLAY, Build.FINGERPRINT, Build.VERSION.INCREMENTAL))
+            listOf(Build.DISPLAY, Build.FINGERPRINT, Build.VERSION.INCREMENTAL), deviceCode = Build.DEVICE)
     }
     private val profileEntries by lazy {
         matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }

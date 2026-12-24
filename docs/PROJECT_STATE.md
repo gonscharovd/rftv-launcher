@@ -1,3 +1,10 @@
+## 0.9.49/61 candidate - 24 Dec 2026
+
+- 0.9.48/60 published and physical Sber scale audit completed (50/75/100/125%, no package mutations).
+- Second TV report: Xiaomi MiTV-MOOQ1, tarzan, Android 11 SDK30, RTM4.220307.164/9406, 123 installed/7 disabled; no actual package inventory or remote connection available.
+- CleanYourTV pinned README describes identical model/codename builds 9021 and 8277 with individual lists, applied and reboot-checked in single sessions. Build 9406 is not certified. Preserve positive manual observations; do not activate automatic cleanup for this build.
+- Regression tests cover synthetic inventory and real bundled catalogue. Pending CI and feedback from the second TV.
+
 ## 0.9.48/60 candidate - 24 Dec 2026
 
 - Verified published base 0.9.47/59 main 279671c9ee64295443bc18f55f683d630beb066f, PR #173 CI 51558984071, Publisher 51561540356. On physical Sber, 8 yellow packages stayed visible offline; reconnect restored 8 available, zero packages disabled.

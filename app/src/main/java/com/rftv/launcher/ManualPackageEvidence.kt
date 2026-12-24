@@ -2,7 +2,8 @@ package com.rftv.launcher
 
 /** A report from another build is never an exact device profile or an automatic grant. */
 internal object ManualPackageEvidence {
-    data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>, val installedPackages: Set<String> = emptySet())
+    data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>, val installedPackages: Set<String> = emptySet(),
+                      val deviceCode: String = "")
     data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true)
     data class Assessment(
         val purpose: String? = null,
@@ -45,8 +46,14 @@ internal object ManualPackageEvidence {
         val overlap = primary.intersect(device.installedPackages)
         val sameMaker = comparable(profile.manufacturer, device.manufacturer)
         val sameBoard = comparable(profile.board, device.board)
-        val sameModel = comparable(profile.model, device.model)
-        if (sameMaker && (sameBoard || sameModel) && overlap.isNotEmpty())
+        val sameModel = comparable(profile.model, device.model) ||
+            (device.model.length >= 5 && device.model.any { it.isDigit() } &&
+                profile.model?.let {
+                    Regex("(?<![A-Za-z0-9_-])${Regex.escape(device.model.trim())}(?![A-Za-z0-9_-])",
+                        RegexOption.IGNORE_CASE).containsMatchIn(it)
+                } == true)
+        val sameDevice = device.deviceCode.length >= 4 && comparable(profile.device, device.deviceCode)
+        if (sameMaker && (sameBoard || sameModel || sameDevice) && overlap.isNotEmpty())
             return Nearby(10000 + overlap.size, "общий производитель и плата/модель; ${overlap.size}/${primary.size}")
         // A generic OEM string from a SoC is common on rebranded TVs. Require a substantial
         // exact package-family footprint, not a lone shared app or ordinary Android packages.
@@ -79,8 +86,7 @@ internal object ManualPackageEvidence {
         }?.second?.description
         val matching = reports.map { it.first }.filter { profile ->
             !profile.manufacturer.isNullOrBlank() && !profile.model.isNullOrBlank() &&
-                !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages) &&
-                !profile.matchesDevice(device.manufacturer, device.model, device.board, device.firmware)
+                !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)
         }.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } }
             .sortedByDescending { it.second.rank }
             .distinctBy { (profile, _) -> listOf(profile.manufacturer, profile.model, profile.firmware).map { it?.trim()?.lowercase() } }
