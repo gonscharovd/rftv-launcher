@@ -37,8 +37,12 @@ class HomeWeatherPillThemeTest {
             assertTrue(colors.focusedStrokeAlpha in 0..255)
 
             backdrops.forEach { backdrop ->
-                assertContrast(colors.restingText, composite(colors.restingFill, backdrop), dark, "resting")
-                assertContrast(colors.focusedText, composite(colors.focusedFill, backdrop), dark, "focused")
+                // Audit the actual glass layer, not the unreduced token. The home widget
+                // uses this minimum because it sits directly on unrestricted photography.
+                val resting = RftvDesignSystem.glassFillColor(colors.restingFill, alpha(colors.restingFill))
+                val focused = RftvDesignSystem.glassFillColor(colors.focusedFill, alpha(colors.focusedFill))
+                assertContrast(colors.restingText, composite(resting, backdrop), dark, "resting")
+                assertContrast(colors.focusedText, composite(focused, backdrop), dark, "focused")
             }
         }
     }

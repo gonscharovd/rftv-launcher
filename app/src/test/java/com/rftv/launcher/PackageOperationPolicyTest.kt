@@ -276,4 +276,19 @@ class PackageOperationPolicyTest {
         }
     }
 
+
+    @Test
+    fun individualOptionalFeatureNeverAllowsAutomaticOrExactProfile() {
+        val donor = safeCandidate.copy(
+            exactDeviceProfileMatch = false, explicitlyVerifiedOptional = false,
+            confidence = PackageOperationPolicy.Confidence.MEDIUM,
+            corroboratedManualObservation = true, individualWarningOnly = true
+        )
+        assertTrue(PackageOperationPolicy.canDisable(donor, adbAccess, PackageOperationPolicy.Mode.MANUAL).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(donor, adbAccess, PackageOperationPolicy.Mode.AUTOMATIC).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(donor.copy(isProtected = true), adbAccess, PackageOperationPolicy.Mode.MANUAL).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(donor.copy(hasUnresolvedDependencies = true), adbAccess, PackageOperationPolicy.Mode.MANUAL).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(safeCandidate.copy(individualWarningOnly = true), adbAccess, PackageOperationPolicy.Mode.AUTOMATIC).allowed)
+        assertFalse(PackageOperationPolicy.canDisable(safeCandidate.copy(individualWarningOnly = true), adbAccess, PackageOperationPolicy.Mode.MANUAL).allowed)
+    }
 }

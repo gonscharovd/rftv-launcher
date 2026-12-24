@@ -109,13 +109,14 @@ internal object RftvDesignSystem {
         const val SETTINGS_NAV_SELECTED_TEXT = 0xFFFFFFFF.toInt()
         const val SETTINGS_NAV_ICON_RESTING_TEXT = 0xD9FFFFFF.toInt()
         const val SETTINGS_NAV_LABEL_RESTING_TEXT = 0xC2FFFFFF.toInt()
-        const val HOME_EDGE_GRADIENT_TOP = 0x32000000
+        const val HOME_EDGE_GRADIENT_TOP = 0x48000000
         const val HOME_EDGE_GRADIENT_UPPER_MID = 0x08000000
         const val HOME_EDGE_GRADIENT_LOWER_MID = 0x14000000
         const val HOME_EDGE_GRADIENT_BOTTOM = 0x78000000
         const val HOME_WEATHER_SHADOW = 0x66000000
         const val HOME_DATE_TEXT = 0xE8FFFFFF.toInt()
-        const val HOME_DATE_SHADOW = 0x99000000.toInt()
+        const val HOME_DATE_SHADOW = 0xB0000000.toInt()
+        const val HOME_CLOCK_SHADOW = 0xB0000000.toInt()
         const val PANEL_BACKDROP_TINT = 0x38050B16
         const val OVERLAY_BACKDROP_TINT = 0x48050B16
         const val PANEL_BACKDROP_GRADIENT_START = 0x2008101E
@@ -179,7 +180,10 @@ internal object RftvDesignSystem {
             intArrayOf(fill, fill),
             Radius.BUTTON,
             stroke,
-            if (focused) Size.FOCUS_OUTLINE_STROKE else 1
+            if (focused) Size.FOCUS_OUTLINE_STROKE else 1,
+            // Use the same measured photo-overlay opacity in both normal and focused states.
+            // Unlike a blurred panel, these controls sit directly on unbounded photography.
+            minimumFillAlpha = fill ushr 24 and 0xFF
         )
     }
 
@@ -364,16 +368,25 @@ internal object RftvDesignSystem {
         return (height / designScalePx(context)).roundToInt()
     }
 
+    val LAUNCHER_SCALE_OPTIONS = listOf(50, 75, 100, 125)
     @Volatile private var launcherScalePercent: Int = 100
 
+    /** Old 90–110 values and any invalid value migrate once to the nearest supported size. */
+    fun normalizeLauncherScalePercent(percent: Int): Int =
+        LAUNCHER_SCALE_OPTIONS.minByOrNull { kotlin.math.abs(it.toLong() - percent.toLong()) } ?: 100
+
     fun setLauncherScalePercent(percent: Int) {
-        launcherScalePercent = percent.coerceIn(90, 110)
+        launcherScalePercent = normalizeLauncherScalePercent(percent)
     }
 
     fun launcherScalePercent(): Int = launcherScalePercent
 
     fun launcherScaleFactor(percent: Int): Float =
-        percent.coerceIn(90, 110) / 100f
+        normalizeLauncherScalePercent(percent) / 100f
+
+    /** Layout width caps must account for the selected size before converting back to pixels. */
+    fun scaledScreenWidthUnits(widthPx: Int, heightPx: Int, percent: Int): Int =
+        (designScreenWidthUnits(widthPx, heightPx) / launcherScaleFactor(percent)).toInt().coerceAtLeast(1)
 
     fun scaledSp(value: Float, scalePx: Float, density: Float): Float =
         value * scalePx / density.coerceAtLeast(0.1f)

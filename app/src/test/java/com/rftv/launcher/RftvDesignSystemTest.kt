@@ -231,17 +231,34 @@ class RftvDesignSystemTest {
 
     @Test
     fun launcherScaleIsBoundedAndUsesPercentageSteps() {
-        assertEquals(0.9f, RftvDesignSystem.launcherScaleFactor(90), 0.001f)
-        assertEquals(1f, RftvDesignSystem.launcherScaleFactor(100), 0.001f)
-        assertEquals(1.1f, RftvDesignSystem.launcherScaleFactor(110), 0.001f)
-        assertEquals(0.9f, RftvDesignSystem.launcherScaleFactor(0), 0.001f)
-        assertEquals(1.1f, RftvDesignSystem.launcherScaleFactor(200), 0.001f)
-
+        assertEquals(listOf(50, 75, 100, 125), RftvDesignSystem.LAUNCHER_SCALE_OPTIONS)
+        for (percent in RftvDesignSystem.LAUNCHER_SCALE_OPTIONS) {
+            assertEquals(percent / 100f, RftvDesignSystem.launcherScaleFactor(percent), 0.001f)
+        }
+        for (legacy in listOf(90, 95, 100, 105, 110)) {
+            assertEquals(100, RftvDesignSystem.normalizeLauncherScalePercent(legacy))
+        }
+        assertEquals(75, RftvDesignSystem.normalizeLauncherScalePercent(80))
+        assertEquals(50, RftvDesignSystem.normalizeLauncherScalePercent(Int.MIN_VALUE))
+        assertEquals(125, RftvDesignSystem.normalizeLauncherScalePercent(Int.MAX_VALUE))
         RftvDesignSystem.setLauncherScalePercent(200)
-        assertEquals(110, RftvDesignSystem.launcherScalePercent())
+        assertEquals(125, RftvDesignSystem.launcherScalePercent())
         RftvDesignSystem.setLauncherScalePercent(0)
-        assertEquals(90, RftvDesignSystem.launcherScalePercent())
+        assertEquals(50, RftvDesignSystem.launcherScalePercent())
         RftvDesignSystem.setLauncherScalePercent(100)
+    }
+
+    @Test
+    fun scaledDockWidthCannotOverflowAt125PercentEvenWithManyFavorites() {
+        for ((width, height) in listOf(1920 to 1080, 1280 to 720)) {
+            for (percent in RftvDesignSystem.LAUNCHER_SCALE_OPTIONS) {
+                val available = RftvDesignSystem.scaledScreenWidthUnits(width, height, percent)
+                val dockWidth = DockWidthPolicy.widthDp(50, available, 100)
+                val actual = dockWidth * RftvDesignSystem.designScalePx(width, height) *
+                    RftvDesignSystem.launcherScaleFactor(percent)
+                assertTrue("Dock width $actual must fit in $width at $percent%", actual < width)
+            }
+        }
     }
 
     @Test
