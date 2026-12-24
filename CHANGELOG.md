@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.56 - source-backed model and firmware recognition (versionCode 68)
+
+- Recognize recorded Android model strings independently of retail model names, requiring an unambiguous exact fingerprint, actual device properties and verified owner evidence. Refuse ambiguous shared firmware and require real board codes, not prose.
+- Correct 56 source device-code fields, keep ambiguous or missing data unset, and prevent alternate units from contaminating the primary device record.
+- Distinguish conditional keep advice from unconditional contraindications. Preserve owner-choice and dependent batches for manual review only. The same runtime role, UID, dependency, access and rollback protections still apply.
+- Verified source-derived test fixtures now recognize specific Philips, TCL and Next exact builds and additional compatible Grundig/Master-G evidence. These tests are not physical TV clearance or a universal package count.
+
 ## 0.9.55 - TV Manager recommendations on compatible TVs (versionCode 67)
 
 - Manual cleanup can now show a yellow recommendation even when few installed apps match a known TV. The new check uses a confirmed disable after reboot on the same Android version and either matching product details or a matching maker with two other manufacturer apps.

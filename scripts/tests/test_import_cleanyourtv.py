@@ -211,6 +211,29 @@ com.vendor.unchecked # keep if used
                 "com.acme.voice", "# com.acme.keep", "com.acme.alexa", "# ---- 3. Promos ----", "com.acme.promo"]
         self.assertEqual(["com.acme.alexa", "com.acme.voice"], importer.conditional_batches(rows))
 
+    def test_tagged_android_model_requires_same_primary_product(self):
+        path = next(self.root.glob("examples/*/debloat.txt"))
+        fp = "Maker/TVPROD/device123:11/RTM4.220307.164/7100:user/release-keys"
+        def evidence(header):
+            path.write_text(f"# {header}\n# Fingerprint: {fp}\ncom.acme.music\n", encoding="utf-8")
+            return importer.primary_report_evidence(path)
+        self.assertEqual("Android TV", evidence('Retail TV (model string "Android TV", product TVPROD)')["primaryAndroidModel"])
+        self.assertEqual("Android_TV", evidence('Retail TV (product TVPROD, device device123, model Android_TV)')["primaryAndroidModel"])
+        self.assertEqual("Android TV", evidence('Retail TV (device device123, product TVPROD, model "Android TV")')["primaryAndroidModel"])
+        for header in ['Retail TV (model string "Android TV", product OTHER)',
+                       'Retail TV (model "Retail TV", product TVPROD)',
+                       'Retail TV (model string "Android TV", product TVPROD, device different)',
+                       'Retail TV (model string "Android TV", product TVPROD / OTHER)',
+                       'Retail TV\n# Second unit (model string "Android TV", product TVPROD)']:
+            self.assertNotIn("primaryAndroidModel", evidence(header), header)
+
+    def test_unnumbered_owner_choice_and_explicit_row_conditions_are_not_automatic(self):
+        rows = ["# Promo apps", "com.acme.promo", "", "# Google apps, off by the owner's choice",
+                "com.acme.voice", "com.acme.games", "", "# Diagnostics", "com.acme.feedback",
+                "com.acme.serial # re-enable if used by your setup", "com.acme.region # not present in the tested region"]
+        self.assertEqual(["com.acme.games", "com.acme.region", "com.acme.serial", "com.acme.voice"],
+                         importer.conditional_batches(rows))
+
     def test_primary_full_build_formats_and_conflicting_reports(self):
         for line in (
             "Android TV 9 (SDK 28), build PPR1.180610.011 / incremental AP12.",
