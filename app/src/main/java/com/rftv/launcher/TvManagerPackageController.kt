@@ -236,8 +236,10 @@ internal class TvManagerPackageController(
         return previewFromMetadata(app, packageInfo, enabledSetting, mode, hasActiveSnapshot,
             device, profileEntries[packageName], matchingProfiles.isNotEmpty(),
             permissionInventory = permissionInventory) {
+            val reviewFlags = if (ReviewedOptionalDependencyPolicy.recordFor(packageName, ReviewedOptionalDependencies.platform()) != null)
+                PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS else 0
             val components = packageManager.getPackageInfo(packageName,
-                PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or
+                PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or reviewFlags or
                     PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
             components to packageManager.getPackagesForUid(app.uid)
         }
@@ -275,7 +277,8 @@ internal class TvManagerPackageController(
         val needsCheck = observed || profileEntry?.verifiedOptional == true
         var checkedMetadata: PackageInfo? = null
         val dependencyCheck = if (needsCheck && !protectedByPlatform)
-            checkDependencies(packageName, app, roles, permissionInventory) {
+            checkDependencies(packageName, app, roles, permissionInventory,
+                if (observed) evidence.observations.map { it.firmware }.toSet() else emptySet()) {
                 dependencies().also { checkedMetadata = it.first }
             } else LocalPackageComponents.UNKNOWN
         val unavailable = !rolesKnown || (needsCheck && dependencyCheck.kind == LocalPackageComponents.Kind.UNKNOWN)
@@ -1039,6 +1042,7 @@ internal class TvManagerPackageController(
         app: ApplicationInfo,
         roles: ProtectionSnapshot,
         permissionInventory: () -> List<PackageInfo>,
+        donorFirmwares: Set<String>,
         dependencies: () -> Pair<PackageInfo, Array<String>?>
     ): LocalPackageComponents.Assessment {
         return try {
@@ -1058,7 +1062,8 @@ internal class TvManagerPackageController(
                     LocalPackageComponents.HARD
                 owners?.singleOrNull() != packageName || info.firstInstallTime <= 0L ||
                     packageSigningDigest(info) == null -> LocalPackageComponents.UNKNOWN
-                else -> LocalPackageComponents.assess(info, permissionInventory, { consumer ->
+                else -> {
+                    val consumerProtected: (PackageInfo) -> Boolean = { consumer ->
                     val consumerApp = consumer.applicationInfo
                     val id = consumer.packageName
                     consumerApp == null || !roles.dynamicRolesKnown || roles.tvInputServicePackages == null ||
@@ -1066,7 +1071,20 @@ internal class TvManagerPackageController(
                         policy.activeAdmins.orEmpty().any { it.packageName == id } ||
                         accessibility.any { android.content.ComponentName.unflattenFromString(it)?.packageName == id } ||
                         listOf("wifi", "connectivity", "networkstack", "bluetooth", "remote", "input", "irservice", "ime").any { id.contains(it, true) }
-                }) { permission -> packageManager.getPermissionInfo(permission, 0).packageName == "android" }
+                    }
+                    val platformPermission: (String) -> Boolean = { permission ->
+                        packageManager.getPermissionInfo(permission, 0).packageName == "android"
+                    }
+                    val ordinary = LocalPackageComponents.assess(info, permissionInventory, consumerProtected, platformPermission)
+                    // The reviewed exception can only address the exact optional feature
+                    // contract; candidate hard role/UID/identity guards above still apply.
+                    if (!roles.dynamicRolesKnown || roles.tvInputServicePackages == null || donorFirmwares.isEmpty() ||
+                        ordinary.kind == LocalPackageComponents.Kind.CLEAR || ordinary.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING) ordinary
+                    else ReviewedOptionalDependencies.assess(info, permissionInventory, donorFirmwares, consumerProtected, { name ->
+                        packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS or
+                            PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
+                    }, platformPermission) ?: ordinary
+                }
             }
         } catch (_: Exception) {
             LocalPackageComponents.UNKNOWN
