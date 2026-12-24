@@ -2,7 +2,17 @@ package com.rftv.launcher
 
 /** Shared settings navigation model; prevents section/icon index drift. */
 internal object SettingsNavigationSpec {
-    val SECTION_ICONS = listOf("theme", "apps", "tv", "info", "settings")
+    enum class Section(val title: String, val icon: String) {
+        APPEARANCE("Внешний вид", "theme"),
+        SCREENSAVER_WEATHER("Заставка и погода", "clock"),
+        APPLICATIONS("Приложения", "apps"),
+        TV_MANAGER("TV Manager", "tv"),
+        ABOUT("О лаунчере", "info"),
+        SYSTEM("Система", "settings")
+    }
+
+    val sections = Section.entries.toList()
+    val SECTION_ICONS = sections.map { it.icon }
 
     const val RETURN_APP_CATALOG = "settings:return:app-catalog"
     const val RETURN_HIDDEN_APPS = "settings:return:hidden-apps"
