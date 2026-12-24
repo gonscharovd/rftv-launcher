@@ -14,16 +14,18 @@ internal object ManualPackageEvidence {
         val conflict: Boolean = false,
         val exactConflict: Boolean = conflict,
         val riskProfile: String? = null,
-        val keepProfile: String? = null
+        val keepProfile: String? = null,
+        val keepIfUsed: Boolean = false
     ) {
         val eligible get() = !conflict && observations.isNotEmpty()
         val sparsePrimary get() = observations.any {
             it.basis == DecisionTrace.MatchBasis.PRODUCT_REBOOT || it.basis == DecisionTrace.MatchBasis.OEM_REBOOT
         }
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
+        val strictManual get() = sparsePrimary || keepIfUsed
         // Unqualified list entries do NOT provide independent corroboration for
         // dependencies on protected consumers, even if hundreds of lists mention them.
-        val capabilityFirmwares get() = if (sparsePrimary) emptySet() else observations.filter { it.ownerRunConfirmed || it.rebootChecked }
+        val capabilityFirmwares get() = if (strictManual) emptySet() else observations.filter { it.ownerRunConfirmed || it.rebootChecked }
             .map { it.firmware }.toSet().ifEmpty { if (eligible) setOf("owner-list-only") else emptySet() }
         val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware} (${it.compatibility}; ${if (it.rebootChecked) "с перезагрузкой" else if (it.ownerRunConfirmed) "проверка владельцем" else "список владельца"})" }
     }
@@ -182,19 +184,29 @@ internal object ManualPackageEvidence {
         // HIGH/critical ratings come from curated records. Generated labels and
         // category guesses do not establish either a conflict or a safe purpose.
         val risk = reports.firstOrNull { it.second.observedRisk in setOf("Критический", "Высокий") }?.first
-        val relatedKeep = if (risk != null) null else profiles.firstOrNull { profile -> packageId in profile.keepPackages &&
+        val relatedKeeps = if (risk != null) emptyList() else profiles.filter { profile -> packageId in profile.keepPackages &&
                 // A related KEEP is negative evidence; an unrelated OEM preference
                 // does not veto an otherwise compatible owner observation. Unknown
                 // identity remains conservative, and explicit high risk always vetoes.
                 (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) || nearby(profile, device) != null)
             }
-        val conflict = risk != null || relatedKeep != null
-        val keep = relatedKeep ?: if (conflict) null else profiles.firstOrNull { packageId in it.keepPackages }
+        // An unconditional KEEP wins regardless of source order. A usage caveat
+        // still vetoes automatic cleanup and cannot supply positive evidence.
+        val hardKeep = relatedKeeps.firstOrNull { packageId !in it.keepIfUsedPackages }
+        val conflict = risk != null || hardKeep != null
+        val usage = !conflict && relatedKeeps.isNotEmpty()
+        val keep = hardKeep ?: relatedKeeps.firstOrNull() ?: if (conflict) null else profiles.firstOrNull { packageId in it.keepPackages }
         val purpose = reviewedPurposes[packageId] ?: reports.firstOrNull {
             it.second.observedRisk == "Низкий" && it.second.description.isNotBlank()
         }?.second?.description
         val positives = reports.map { it.first }.filter { profile ->
-            packageId in device.installedPackages &&
+            // A separate same-maker, same-Android reboot report is mandatory
+            // when the owner explicitly says to keep the feature if used.
+            packageId in device.installedPackages && packageId !in profile.keepPackages &&
+                (!usage || (sameMaker(profile, device) && relatedKeeps.none { it.id == profile.id } &&
+                    packageId in profile.primaryPackages &&
+                    packageId in profile.rebootCheckedPackages && profile.firmware?.any(Char::isDigit) == true &&
+                    ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk))) &&
                 (packageId in profile.ownerListedPackages || (!profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)))
         }
         val matching = positives.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } }
@@ -213,7 +225,7 @@ internal object ManualPackageEvidence {
                 match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages,
                 !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages),
                 profile.id, match.basis, match.overlap, match.total, match.vendorMatches)
-        }, conflict, conflict || keep != null, risk?.id, keep?.id)
+        }, conflict, conflict || keep != null, risk?.id, keep?.id, usage)
     }
 
     // Reviewed against both README and top-level debloat.txt in the pinned catalogue

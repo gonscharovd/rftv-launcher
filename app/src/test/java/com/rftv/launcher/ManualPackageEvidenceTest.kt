@@ -13,6 +13,34 @@ class ManualPackageEvidenceTest {
                 CleanYourTvReferenceDatabase.PackageReference(id, "Survey", "Feedback", "Опросы", risk)
             ), rebootCheckedPackages = setOf(id), primaryPackages = footprint)
 
+    @Test fun usageCaveatNeedsASeparateRebootAndAlwaysVetoesAutomation() {
+        val d = device.copy(sdk = 30)
+        val note = report("C").copy(keepPackages = setOf(id), keepIfUsedPackages = setOf(id),
+            android = "Android TV 11", firmware = "Build 123")
+        val donor = report("B").copy(android = "Android TV 11", firmware = "Build 456")
+        fun check(vararg rows: CleanYourTvReferenceDatabase.ProfileReference) =
+            ManualPackageEvidence.assess(id, rows.toList(), d)
+        val matched = check(note, donor)
+        assertTrue(matched.eligible && matched.keepIfUsed && matched.strictManual && matched.exactConflict)
+        assertEquals("C", matched.keepProfile)
+        assertEquals("B", matched.observations.single().profileId)
+        assertTrue(matched.capabilityFirmwares.isEmpty())
+        assertFalse(check(note).eligible)
+        assertFalse(check(note, donor.copy(id = note.id)).eligible)
+        assertFalse(check(note, donor.copy(manufacturer = "Elsewhere")).eligible)
+        assertFalse(check(note, donor.copy(android = "Android TV 9")).eligible)
+        assertFalse(check(note, donor.copy(firmware = null)).eligible)
+        assertFalse(check(note, donor.copy(primaryPackages = footprint - id)).eligible)
+        assertFalse(check(note, donor.copy(rebootCheckedPackages = emptySet(),
+            ownerListedPackages = setOf(id), ownerTestedPackages = setOf(id))).eligible)
+        assertFalse(check(note, donor, report("risk", "Высокий")).eligible)
+        val hard = note.copy(id = "hard", keepIfUsedPackages = emptySet())
+        for (result in listOf(check(note, hard, donor), check(hard, note, donor))) {
+            assertTrue(result.conflict && !result.eligible && !result.keepIfUsed)
+            assertEquals("hard", result.keepProfile)
+        }
+    }
+
     @Test fun oneRebootCheckedDonorFromAnotherModelIsEnoughWithoutReviewedPurpose() {
         val donor = report("B", "Не оценён").copy(manufacturer = "Other")
         fun assess(vararg rows: CleanYourTvReferenceDatabase.ProfileReference) =

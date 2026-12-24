@@ -60,6 +60,27 @@ class ImportCleanYourTvTests(unittest.TestCase):
             package for variant in profile["additionalLists"] for package in variant["packages"]
         })
 
+    def test_only_standalone_active_usage_caveats_are_conditional(self):
+        path = next(self.root.glob("examples/*/debloat.txt"))
+        path.write_text("""com.vendor.help # keep if used
+com.vendor.sync # keep this one if you use the Calendar card
+com.vendor.reader # keep if anyone needs the screen reader
+com.vendor.input # keep if used, required for TV
+com.vendor.core # keep if used
+# Keep: com.vendor.core
+com.vendor.admin # do not disable
+com.vendor.admin # keep if used
+com.vendor.unchecked # untested
+com.vendor.unchecked # keep if used
+# com.vendor.disabled # keep if used
+""", encoding="utf-8")
+        notes = importer.primary_safety_notes(path)
+        self.assertEqual(["com.vendor.help", "com.vendor.sync"], notes["keepIfUsedPackages"])
+        self.assertEqual(7, len(notes["keepPackages"]))
+        alt = path.with_name("debloat-alt.txt")
+        alt.write_text("com.vendor.help # keep if used\n", encoding="utf-8")
+        self.assertEqual({"keepPackages": ["com.vendor.help"]}, importer.primary_safety_notes(alt))
+
     def test_primary_notes_preserve_explicit_keep_and_reinstallation(self):
         primary = next(self.root.glob("examples/*/debloat.txt"))
         with primary.open("a", encoding="utf-8") as source:
