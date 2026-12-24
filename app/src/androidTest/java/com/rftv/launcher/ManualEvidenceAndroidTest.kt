@@ -34,7 +34,7 @@ class ManualEvidenceAndroidTest {
     @Test fun realAssetsSeparateVerifiedObservationsFromNamesAndConflicts() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val index = TvManagerReferenceIndex.profilesByPackage(profiles)
-        val device = ManualPackageEvidence.Device("unknown OEM", "SaluteTV", "m7332_eu", emptyList(), setOf("ru.sberdevices.survey", "ru.sberdevices.bugreporter", "ru.sberdevices.starcleaner", "ru.sberdevices.openbeta", "ru.sberdevices.smarthome.promo", "ru.sberdevices.music", "ru.sberdevices.videos", "ru.sberdevices.sberplay", "ru.sberdevices.starbrowser", "ru.sberdevices.starlivetv", "ru.sberdevices.starprofile", "ru.sberdevices.starscreensaver", "ru.sberdevices.subscriptions", "ru.sberdevices.huaweicast"))
+        val device = ManualPackageEvidence.Device("unknown OEM", "SaluteTV", "m7332_eu", emptyList(), setOf("ru.sberdevices.survey", "ru.sberdevices.bugreporter", "ru.sberdevices.starcleaner", "ru.sberdevices.openbeta", "ru.sberdevices.smarthome.promo", "ru.sberdevices.music", "ru.sberdevices.videos", "ru.sberdevices.sberplay", "ru.sberdevices.starbrowser", "ru.sberdevices.starlivetv", "ru.sberdevices.starprofile", "ru.sberdevices.starscreensaver", "ru.sberdevices.subscriptions", "ru.sberdevices.huaweicast", "com.salute.star", "ru.sberdevices.starlauncher", "ru.sberdevices.parentcontrol", "ru.sberdevices.startube", "ru.sberdevices.starkidsroom.prod"))
         fun assess(id: String) = ManualPackageEvidence.assess(id, index[id].orEmpty(), device)
         val result = assess("ru.sberdevices.survey")
         assertTrue(result.examples, result.eligible)
@@ -52,7 +52,9 @@ class ManualEvidenceAndroidTest {
         listOf("music", "videos", "sberplay", "starbrowser", "starlivetv").forEach {
             assertTrue(it, assess("ru.sberdevices.$it").eligible)
         }
-        assertTrue(assess("com.salute.star").eligible)
+        assertTrue("Installed smart-home app should have compatible owner evidence", assess("com.salute.star").eligible)
+        assertFalse("Absent app must not become a cleanup candidate", ManualPackageEvidence.assess("com.salute.star",
+            index["com.salute.star"].orEmpty(), device.copy(installedPackages = device.installedPackages - "com.salute.star")).eligible)
         assertTrue(assess("ru.sberdevices.parentcontrol").conflict)
         val subscriptions = assess("ru.sberdevices.subscriptions")
         assertTrue(subscriptions.examples, subscriptions.eligible)
