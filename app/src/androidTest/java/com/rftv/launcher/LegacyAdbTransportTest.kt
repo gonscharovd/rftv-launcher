@@ -21,6 +21,14 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LegacyAdbTransportTest {
+    @Test fun transportChoiceDoesNotRequirePairingOnEveryAndroid11Tv() {
+        assertFalse(LocalAdbShellBridge.canUsePairedFallback(28, false, false))
+        assertTrue(LocalAdbShellBridge.canUsePairedFallback(30, false, false))
+        assertFalse(LocalAdbShellBridge.canUsePairedFallback(30, true, false))
+        assertFalse(LocalAdbShellBridge.canUsePairedFallback(30, false, true))
+        assertTrue(LocalAdbShellBridge.canUsePairedFallback(34, false, false))
+    }
+
     @Test fun sendsTerminatedPublicKeyThenWaitsForConsentAndVerifiesShell() = exercise(grant = true)
     @Test fun unansweredConsentHasSpecificTimeoutAndNoAccess() = exercise(grant = false)
 

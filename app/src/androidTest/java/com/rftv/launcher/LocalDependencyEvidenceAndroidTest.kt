@@ -41,6 +41,21 @@ class LocalDependencyEvidenceAndroidTest {
         assertEquals(LocalPackageComponents.Kind.UNKNOWN, LocalPackageComponents.assess(info, { emptyList() }, { false }, { true }).kind)
     }
 
+    @Test fun essentialBinderRoleIsHardBlockNotJustUnknownEvidence() {
+        val info = candidate()
+        for (binding in listOf("BIND_TV_INPUT", "BIND_INPUT_METHOD", "BIND_ACCESSIBILITY_SERVICE", "BIND_VPN_SERVICE", "BIND_DEVICE_ADMIN")) {
+            info.services = arrayOf(ServiceInfo().apply {
+                packageName = id; name = "$id.Essential"; exported = true
+                permission = "android.permission.$binding"
+            })
+            assertEquals(binding, LocalPackageComponents.Kind.HARD_BLOCK, evaluate(info))
+            assertEquals(null, LocalPackageComponents.assessNearby(info, { listOf(info) }, { false }, { true }))
+        }
+        // Ordinary unverified services still fail closed but are not called an essential role.
+        info.services = arrayOf(ServiceInfo().apply { packageName = id; name = "$id.Ordinary"; exported = true })
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, evaluate(info))
+    }
+
     @Test fun retainsManifestPublicAndPrivilegedBlocks() {
         val info = candidate()
         requireNotNull(info.permissions)[0].protectionLevel = PermissionInfo.PROTECTION_NORMAL

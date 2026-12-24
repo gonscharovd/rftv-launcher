@@ -5528,7 +5528,7 @@ class MainActivity : Activity() {
                 localAdbShellBridge.hasPersistentIdentity(), verifiedAdbAccessReady(), tvManagerAdbInFlight)) return
         // Only on manager entry, never on app startup. Never request a new pairing code automatically.
         if (Build.VERSION.SDK_INT < 30) startAdbAttempt(connect = legacyAdbConnect)
-        else startAdbAttempt { localAdbShellBridge.connectPaired() }
+        else startAdbAttempt { localAdbShellBridge.connectAvailable() }
     }
 
     private fun verifiedAdbAccessReady(): Boolean =
@@ -5540,8 +5540,7 @@ class MainActivity : Activity() {
         tvManagerReconnect.markExplicitAttempt()
         when {
             Build.VERSION.SDK_INT < 30 -> startAdbAttempt(connect = legacyAdbConnect)
-            !localAdbShellBridge.hasPersistentIdentity() -> showTvManagerAdbPairingDialog()
-            else -> startAdbAttempt(repairOnFailure = true) { localAdbShellBridge.connectPaired() }
+            else -> startAdbAttempt(repairOnFailure = true) { localAdbShellBridge.connectAvailable() }
         }
     }
 
@@ -5590,7 +5589,7 @@ class MainActivity : Activity() {
                     prefs.edit().putBoolean("tv_manager_adb_previously_authorized", true).apply()
                 }
                 updateAdbButton()
-                val promptForCode = !ready && repairOnFailure && page == "panel" && root === requestingRoot.get() && hasWindowFocus()
+                val promptForCode = !ready && repairOnFailure && localAdbShellBridge.shouldOfferPairing() && page == "panel" && root === requestingRoot.get() && hasWindowFocus()
                 if (ready || reconnect) refreshTvManagerScreen()
                 if (promptForCode) {
                     showTvManagerAdbPairingDialog()
@@ -5652,7 +5651,7 @@ class MainActivity : Activity() {
                     "Хранилище snapshot/journal не прошло проверку целостности. Автоматическая очистка заблокирована; открой «Журнал операций» для диагностики."
                 ))
             }
-            val profileSupported = TvManagerProfiles.matchingProfiles().isNotEmpty()
+            val profileSupported = tvManagerController.hasExactCleanupProfile()
             val candidates = scanResult.getOrDefault(emptyList())
             val scanError = scanResult.exceptionOrNull()?.message
             runOnUiThread {
@@ -5725,7 +5724,7 @@ class MainActivity : Activity() {
         val channelReady = verifiedAdbAccessReady()
         showPanel("Ручная очистка", fullScreen = true, compactHeader = true) { body ->
             if (!channelReady) {
-                body.addView(tvNote("Цвет показывает проверенную совместимость пакета. Для изменений подключите ADB; переключатели пока недоступны."))
+                body.addView(tvNote("Цвет показывает данные базы. Изменения доступны после проверки безопасности и подключения ADB."))
                 body.addView(adbButton())
             }
             val list = LinearLayout(this).apply {
@@ -5779,7 +5778,7 @@ class MainActivity : Activity() {
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
                 val yellowAvailable = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled && it.snapshot == null && it.preview?.decision?.allowed == true && channelReady && !storeBlocked }
                 val description = if (selectedTrafficFilter == "Жёлтые")
-                    "\nСовпало с базой: $rawMatches · с подтверждением: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
+                    "\nСовпало с базой: $rawMatches · из списков владельцев: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
                 else ""
                 list.addView(tvNote("Пакеты · ${filtered.size} из ${rows.size}$description").apply { tag = "manual-package-count" })
                 // This action is intentionally only on the Manual/YELLOW filter.
@@ -6054,7 +6053,7 @@ class MainActivity : Activity() {
                     val snapshots = if (integrityOk) tvManagerController.activeSnapshots().associateBy { it.packageName }
                         else emptyMap()
                     val loadedApps = packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
-                    val displayPreview = tvManagerController.newDisplayPreview()
+                    val displayPreview = tvManagerController.newDisplayPreview(loadedApps.mapTo(mutableSetOf()) { it.packageName })
                     val loadedRows = loadedApps.map { app ->
                         if (scanObsolete()) return@execute
                         val label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }

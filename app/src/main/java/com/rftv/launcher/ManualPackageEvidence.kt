@@ -3,8 +3,8 @@ package com.rftv.launcher
 /** A report from another build is never an exact device profile or an automatic grant. */
 internal object ManualPackageEvidence {
     data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>, val installedPackages: Set<String> = emptySet(),
-                      val deviceCode: String = "")
-    data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true)
+                      val deviceCode: String = "", val sdk: Int = 0, val buildId: String = "", val incremental: String = "")
+    data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true, val ownerRunConfirmed: Boolean = true)
     data class Assessment(
         val purpose: String? = null,
         val observations: List<Observation> = emptyList(),
@@ -12,7 +12,11 @@ internal object ManualPackageEvidence {
     ) {
         val eligible get() = !conflict && observations.isNotEmpty()
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
-        val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware} (${it.compatibility}; ${if (it.rebootChecked) "с перезагрузкой" else "проверка владельцем"})" }
+        // Unqualified list entries do NOT provide independent corroboration for
+        // dependencies on protected consumers, even if hundreds of lists mention them.
+        val capabilityFirmwares get() = observations.filter { it.ownerRunConfirmed || it.rebootChecked }
+            .map { it.firmware }.toSet().ifEmpty { if (eligible) setOf("owner-list-only") else emptySet() }
+        val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware} (${it.compatibility}; ${if (it.rebootChecked) "с перезагрузкой" else if (it.ownerRunConfirmed) "проверка владельцем" else "список владельца"})" }
     }
 
     // Importer-generated category hints can come solely from a substring of an ID.
@@ -41,7 +45,7 @@ internal object ManualPackageEvidence {
         !a.isNullOrBlank() && b.isNotBlank() && a.trim().equals(b.trim(), true)
 
     private fun nearby(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Nearby? {
-        val primary = profile.primaryPackages.ifEmpty { profile.rebootCheckedPackages + profile.ownerTestedPackages }
+        val primary = (profile.primaryPackages + profile.ownerListedPackages).ifEmpty { profile.rebootCheckedPackages + profile.ownerTestedPackages }
         if (primary.isEmpty() || device.installedPackages.isEmpty()) return null
         val overlap = primary.intersect(device.installedPackages)
         val sameMaker = comparable(profile.manufacturer, device.manufacturer)
@@ -86,11 +90,11 @@ internal object ManualPackageEvidence {
         }?.second?.description
         val matching = reports.map { it.first }.filter { profile ->
             !profile.manufacturer.isNullOrBlank() && !profile.model.isNullOrBlank() &&
-                !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)
+                (packageId in profile.ownerListedPackages || (!profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)))
         }.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } }
             .sortedByDescending { it.second.rank }
             .distinctBy { (profile, _) -> listOf(profile.manufacturer, profile.model, profile.firmware).map { it?.trim()?.lowercase() } }
-        return Assessment(purpose, matching.map { (profile, match) -> Observation(profile.title, profile.firmware.orEmpty(), match.reason, packageId in profile.rebootCheckedPackages) }, conflict)
+        return Assessment(purpose, matching.map { (profile, match) -> Observation(profile.title, profile.firmware?.takeIf { it.any(Char::isDigit) } ?: "прошивка не уточнена", match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages, !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)) }, conflict)
     }
 
     // Reviewed against both README and top-level debloat.txt in the pinned catalogue
@@ -112,6 +116,21 @@ internal object ManualPackageEvidence {
     private val checked = Regex("(^|[;,.]\\s*)reboot-checked([;,.]|$)", RegexOption.IGNORE_CASE)
     private val positiveOwnerRun = Regex("\\b(?:tested the day of the debloat|tested after debloat|tested and working|debloat (?:works|working|was tested)|debloat and (?:the )?launcher work|confirmed working after debloat)\\b", RegexOption.IGNORE_CASE)
     private val adverse = Regex("untested|not tested|re-enabled|bootloop|boot loop|breaks? |failed|unsafe|do not disable", RegexOption.IGNORE_CASE)
+
+    // The pinned upstream examples README defines active debloat lines as an owner's
+    // tested list. Missing "reboot-checked" prose is not proof of no evidence.
+    // These records stay individual/manual unless stronger exact evidence exists.
+    fun acceptsOwnerList(id: String, source: String, type: String, notes: String): Boolean =
+        id.matches(Regex("[a-zA-Z0-9_-]+")) &&
+            source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
+            type == "upstream_owner_debloat_record" &&
+            !Regex("\\b(?:untested list|not tested on (?:this|the) (?:tv|device)|proposed list|not applied)\\b",
+                RegexOption.IGNORE_CASE).containsMatchIn(notes)
+
+    fun acceptsExactReport(id: String, source: String, type: String, firmware: String?, notes: String): Boolean =
+        acceptsReport(id, source, type, firmware, notes) &&
+            !Regex("\\b(?:provisional|one.session|single.session|one day|two hours|not.*soak|by choice|owner.s choice)\\b",
+                RegexOption.IGNORE_CASE).containsMatchIn(notes)
 
     fun acceptsReport(id: String, source: String, type: String, firmware: String?, notes: String): Boolean =
         id.matches(Regex("[a-zA-Z0-9_-]+")) &&

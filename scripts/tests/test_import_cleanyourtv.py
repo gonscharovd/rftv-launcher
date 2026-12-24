@@ -70,6 +70,20 @@ class ImportCleanYourTvTests(unittest.TestCase):
         self.assertEqual(["com.acme.restored"], profile["nonPositivePrimaryPackages"])
         self.assertEqual(["com.acme.protected"], profile["keepPackages"])
 
+    def test_alternate_adverse_notes_and_prose_board_are_not_lost(self):
+        folder = next((self.root / "examples").iterdir())
+        (folder / "debloat-alt.txt").write_text(
+            "# the board appears in search fields\n"
+            "com.acme.browser # re-enabled at reboot\n"
+            "# Keep: com.acme.cast\n", encoding="utf-8")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        variant = profile["additionalLists"][0]
+        self.assertIn("com.acme.browser", variant["nonPositivePrimaryPackages"])
+        self.assertIn("com.acme.cast", variant["keepPackages"])
+        (folder / "debloat.txt").write_text("# board appears in search fields\ncom.acme.music\n", encoding="utf-8")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        self.assertIsNone(profile["board"])
+
     def test_rejects_empty_source_tree(self):
         empty = self.root / "empty"
         empty.mkdir()

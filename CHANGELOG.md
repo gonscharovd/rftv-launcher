@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.50 - universal TV Manager evidence and ADB (versionCode 62)
+
+- Recognize owner-tested active debloat lists as manual evidence even without a reboot phrase. Keep alternate list safety notes.
+- Exact validated firmware profiles support automatic cleanup only after strict local checks and user confirmation.
+- Preserve evidence color separately from operation access, installed state, and pending local checks.
+- Android 11 OEM legacy local ADB transport supported alongside Wi-Fi pairing. Add Android 11 CI.
+
+
 ## 0.9.49 - firmware-specific donor records (versionCode 61)
 
 - Preserve two documented Android 11 Xiaomi MiTV-MOOQ1 owner observations missing from the primary Android 10 list.

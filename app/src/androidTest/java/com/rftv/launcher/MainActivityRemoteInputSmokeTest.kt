@@ -1224,11 +1224,14 @@ class MainActivityRemoteInputSmokeTest {
             checkPreview(PackageTrafficLightPolicy.Status.GREEN, false, automatic = true, verified = true)
             connected = true
             checkPreview(yellow, true)
+            // Evidence persists even if install/signature/UID verification cannot complete.
+            // Neither case may permit a toggle or automatic operation.
             info.firstInstallTime = 0
-            checkPreview(red, false)
+            checkPreview(yellow, false)
+            checkPreview(yellow, false, automatic = true, verified = true)
             info.firstInstallTime = installed.firstInstallTime
             owners = null
-            checkPreview(red, false)
+            checkPreview(yellow, false)
             owners = arrayOf(app.packageName, "org.example.other")
             checkPreview(red, false)
             checkPreview(red, false, automatic = true, verified = true)
@@ -1300,9 +1303,10 @@ class MainActivityRemoteInputSmokeTest {
                 ) { info to arrayOf(id) })
                 assertTrue("$id must have evidence from the shipped catalogue", preview.evidence.eligible)
                 val color = launcher.inventoryStatus(app, preview)
-                assertEquals(id, PackageTrafficLightPolicy.Status.RED, color)
+                val expected = if (item.uid == 1000) PackageTrafficLightPolicy.Status.RED else PackageTrafficLightPolicy.Status.YELLOW
+                assertEquals(id, expected, color)
                 assertEquals(id, item.uid == 1000, preview.isProtected)
-                assertFalse(id, PackageTrafficLightPolicy.matchesFilter(color, "Жёлтые"))
+                assertEquals(id, item.uid != 1000, PackageTrafficLightPolicy.matchesFilter(color, "Жёлтые"))
                 assertEquals(state, preview.enabledSetting)
                 assertTrue(!preview.decision.allowed && !preview.canEnablePreExisting && !preview.dependenciesVerified)
                 assertTrue(preview.colorReason, preview.colorReason.contains(
@@ -1385,7 +1389,7 @@ class MainActivityRemoteInputSmokeTest {
             }
             val subscriptions = manifest("subscriptions", 10065, "fixture")
             val singleDonor = preview(subscriptions, enabled = true)
-            assertEquals(1, singleDonor.evidence.observations.size)
+            assertTrue(singleDonor.evidence.observations.count { it.rebootChecked } >= 1)
             assertNull(singleDonor.evidence.purpose)
             assertTrue(singleDonor.rawPrimaryMatch)
             assertEquals(PackageTrafficLightPolicy.Status.YELLOW, singleDonor.trafficLight)
@@ -1454,7 +1458,7 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(!preview(info, enabled = true, mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
             }
             val conflict = preview(beta, enabled = true, hasActiveSnapshot = true)
-            assertEquals(PackageTrafficLightPolicy.Status.RED, conflict.trafficLight)
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW, conflict.trafficLight)
             assertTrue(conflict.evidence.eligible && !conflict.decision.allowed && !conflict.canRestoreOwned)
             assertTrue(conflict.colorReason.contains("сохранённая операция"))
             instrumentation.runOnMainSync {
@@ -1476,7 +1480,7 @@ class MainActivityRemoteInputSmokeTest {
                 requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
             }
             val linked = preview(survey, external = live)
-            assertEquals(PackageTrafficLightPolicy.Status.RED, linked.trafficLight)
+            assertTrue(linked.trafficLight != PackageTrafficLightPolicy.Status.GREEN)
             assertTrue(linked.evidence.eligible)
             assertTrue(!linked.dependenciesVerified && !linked.canEnablePreExisting)
             assertTrue(linked.colorReason.contains(live.packageName))
