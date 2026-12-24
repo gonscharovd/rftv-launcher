@@ -57,4 +57,22 @@ class LocalDependencyEvidenceAndroidTest {
         info.packageName = "com.android.printspooler"
         assertEquals(LocalPackageComponents.Kind.UNKNOWN, evaluate(info))
     }
+
+    @Test fun preservesStrictGeneratedMarkerAndNamedExternalBlocker() {
+        val info = candidate()
+        val declared = requireNotNull(info.permissions)[0]
+        val live = consumer(false, true)
+        declared.protectionLevel = PermissionInfo.PROTECTION_NORMAL
+        val normal = LocalPackageComponents.assess(info, { listOf(info, live) }, { false }, { true })
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, normal.kind)
+        org.junit.Assert.assertTrue(normal.reason.orEmpty().contains(live.packageName))
+        declared.protectionLevel = PermissionInfo.PROTECTION_SIGNATURE
+        declared.name = "$id.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        info.requestedPermissions = arrayOf(declared.name)
+        assertEquals(LocalPackageComponents.Kind.CLEAR, evaluate(info))
+        live.requestedPermissions = info.requestedPermissions
+        assertEquals(LocalPackageComponents.Kind.HARD_BLOCK, evaluate(info, live))
+        declared.name = "com.example.CUSTOM"
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, evaluate(info))
+    }
 }

@@ -49,12 +49,21 @@ internal object LocalPackageComponents {
                 val markerOnly = permission.packageName == id && permission.name == marker &&
                     permission.protectionLevel == PermissionInfo.PROTECTION_SIGNATURE &&
                     marker in info.requestedPermissions.orEmpty()
-                if (markerOnly && consumers.isEmpty()) continue
-                // Only plain, candidate-owned signature permissions can exclude
-                // untrusted/public potential clients. Normal, dangerous and
-                // signature|privileged declarations are never relaxed here.
-                if (permission.packageName != id || permission.protectionLevel != PermissionInfo.PROTECTION_SIGNATURE)
-                    return Assessment(Kind.UNKNOWN, "Пакет объявляет собственное разрешение, назначение которого не подтверждено.")
+                if (permission.name == marker) {
+                    if (consumers.isNotEmpty())
+                        return Assessment(Kind.HARD_BLOCK, "Другое приложение (${consumers.first().packageName}) запрашивает доступ, объявленный этим пакетом.")
+                    if (markerOnly) continue
+                    return Assessment(Kind.UNKNOWN, "Собственное разрешение стандартного приёмника не подтверждено.")
+                }
+                // Only plain, candidate-owned signature permissions in the
+                // candidate's own namespace can exclude public potential clients.
+                if (permission.packageName != id || !permission.name.startsWith("$id.") ||
+                    permission.protectionLevel != PermissionInfo.PROTECTION_SIGNATURE) {
+                    val consumer = consumers.firstOrNull()
+                    return Assessment(Kind.UNKNOWN, if (consumer != null)
+                        "Другое приложение (${consumer.packageName}) запрашивает доступ, объявленный этим пакетом."
+                    else "Пакет объявляет собственное разрешение, назначение которого не подтверждено.")
+                }
                 for (consumer in consumers) {
                     if (isProtectedConsumer(consumer))
                         return Assessment(Kind.HARD_BLOCK, "Защищённое приложение (${consumer.packageName}) запрашивает доступ этого пакета.")
