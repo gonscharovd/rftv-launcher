@@ -5027,10 +5027,13 @@ class MainActivity : Activity() {
                 } else {
                     dialog.setMessage(
                         "Можно включить: ${plan.ready.size}\n" +
+                        "Вернуть состояние до RFTV: ${plan.ready.values.count { it.operationId != null }}\n" +
+                        "Включить ранее отключённые: ${plan.ready.values.count { it.operationId == null }}\n" +
                         "Заблокировано: ${plan.blocked.values.sum()}\n" +
                         plan.blocked.entries.joinToString("") { (reason, count) -> "$reason: $count\n" } +
                         "Состояние не прочитано: ${plan.unreadable}\n\n" +
-                        "Проверенные пакеты будут включены. Для пакетов, отключённых через RFTV, вернётся сохранённое состояние."
+                        "Для пакетов, отключённых через RFTV, вернётся подтверждённое исходное состояние. " +
+                        "Красный переключатель в ручной очистке останется заблокирован."
                     )
                     if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
                     else dialog.setNegativeButton("Отмена", null).setPositiveButton("Включить") { _, _ ->

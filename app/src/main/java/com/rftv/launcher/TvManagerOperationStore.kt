@@ -168,6 +168,24 @@ internal class TvManagerOperationStore(context: Context) {
         }
     }
 
+    /** A settings-only recovery exception needs affirmative, authenticated disable evidence. */
+    @Synchronized
+    fun hasVerifiedDisableEvidence(snapshot: Snapshot): Boolean = try {
+        integrityStatus() == IntegrityStatus.VERIFIED &&
+            activeSnapshot(snapshot.packageName) == snapshot &&
+            !snapshot.enableRollback &&
+            journal().firstOrNull {
+                it.operationId == snapshot.operationId && it.packageName == snapshot.packageName &&
+                    it.action in setOf("DISABLED", "RESTORED", "ROLLBACK_RESTORED", "ENABLE_ROLLED_BACK")
+            }?.let {
+                it.action == "DISABLED" && it.beforeState == snapshot.originalEnabledSetting &&
+                    it.afterState == PackageOperationPolicy.EnabledSetting.DISABLED_USER.value &&
+                    it.provider == snapshot.provider && it.timestamp >= snapshot.createdAt
+            } == true
+    } catch (_: Exception) {
+        false
+    }
+
     @Synchronized
     fun hasLegacyActiveSnapshots(): Boolean =
         integrityStatus() == IntegrityStatus.LEGACY_RESTORE_ONLY &&

@@ -1,3 +1,8 @@
+## Release candidate 0.9.54/66 (24 December 2026)
+
+- Stable 0.9.53/65 published after exact PR #179 and main CI. On the physical Android 9 test TV, 92 installed packages, 10 yellow/9 available, 0 disabled and HOME/brightness unchanged. No physical second-device claim.
+- Correct the settings-only restore deadlock when newer catalogue checks reject a formerly eligible package. A MAC-verified active snapshot and matching positive DISABLED journal entry, unchanged firmware/install/signing identity, user 0, formerly enabled state, current DISABLED_USER, single UID owner, known unprotected live roles and verified ADB are required. No manual-red switch unlock, no new disable permission. Restored state must be read back. 22 targeted JVM tests passed; Android instrumentation/CI pending.
+
 ## Release candidate 0.9.53/65 (24 December 2026)
 
 - Stable v0.9.52 installed; PR #179 first head 052d0e5e8ffc14582b93cc5854fc683cb3d73aaa passed [Android CI 51631285068](https://github.com/gonscharovd/rftv-launcher/actions/runs/51631285068) and its verified debug APK was physically previewed on Android 9. 10 yellow candidates (9 local checks passed, debug ADB not connected), versus 9 yellow/8 eligible on stable. The real game-controller stub now has individual warning; no package disabled. Debug removed, stable HOME restored, same 92 installed packages, 0 disabled, brightness unchanged.

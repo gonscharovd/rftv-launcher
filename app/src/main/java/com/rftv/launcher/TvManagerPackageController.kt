@@ -816,7 +816,11 @@ internal class TvManagerPackageController(
         else OperationResult(false, "Состояние, подпись или запись изменились. Журнал оставлен без изменений.")
     }
 
-    private fun restoreInternal(packageName: String, previewOnly: Boolean): OperationResult {
+    private fun restoreInternal(
+        packageName: String,
+        previewOnly: Boolean,
+        allowCatalogueIndependentRestore: Boolean = false
+    ): OperationResult {
         val integrityStatus = store.integrityStatus()
         if (integrityStatus == TvManagerOperationStore.IntegrityStatus.INVALID) {
             return OperationResult(
@@ -880,6 +884,11 @@ internal class TvManagerPackageController(
         }
         if (observedState == snapshot.originalEnabledSetting) {
             if (previewOnly) return OperationResult(false, "Пакет уже восстановлен.", snapshot)
+            if (integrityStatus == TvManagerOperationStore.IntegrityStatus.VERIFIED &&
+                (currentPackageInfo(packageName)?.applicationInfo?.enabled != snapshot.applicationEnabled ||
+                    snapshot.deviceFingerprint != Build.FINGERPRINT)) {
+                return OperationResult(false, "Исходное состояние не подтверждено полностью. Запись сохранена.", snapshot)
+            }
             val closed = runCatching {
                 store.recordRestored(snapshot, snapshot.originalEnabledSetting, true)
             }.getOrDefault(false)
@@ -901,8 +910,15 @@ internal class TvManagerPackageController(
             return OperationResult(false, "Системная роль пакета защищена или не подтверждена. Состояние не изменено.", snapshot)
         }
         val preview = previewWithVerifiedStore(packageName, PackageOperationPolicy.Mode.MANUAL, true)
-        if (preview == null || preview.localTrafficLight == PackageTrafficLightPolicy.Status.RED ||
-            !preview.dependenciesVerified || preview.isSuspended || !snapshot.applicationEnabled ||
+        // The red switch remains inactive. Only the settings recovery plan can undo an
+        // authenticated, verified disable when catalogue evidence subsequently disappears.
+        val catalogueIndependent = allowCatalogueIndependentRestore &&
+            integrityStatus == TvManagerOperationStore.IntegrityStatus.VERIFIED &&
+            preview != null && !preview.isProtected &&
+            canRestoreAfterCatalogueChange(snapshot, liveInfo, observedState)
+        if (preview == null || preview.isProtected || preview.isSuspended ||
+            (!catalogueIndependent && (preview.localTrafficLight == PackageTrafficLightPolicy.Status.RED ||
+                !preview.dependenciesVerified)) || !snapshot.applicationEnabled ||
             snapshot.originalEnabledSetting !in 0..1) {
             return OperationResult(false, "Безопасное включение пакета не подтверждено.", snapshot)
         }
@@ -934,8 +950,15 @@ internal class TvManagerPackageController(
         )
         if (!decision.allowed) return OperationResult(false, decision.reason, snapshot)
         if (previewOnly) return OperationResult(true, decision.reason, snapshot)
+        if (catalogueIndependent &&
+            !canRestoreAfterCatalogueChange(snapshot, currentPackageInfo(packageName), currentState(packageName))) {
+            return OperationResult(false, "Состояние пакета или подтверждение операции изменилось.", snapshot)
+        }
         val result = restoreState(service, snapshot)
-        val verified = result && verifyState(packageName, snapshot.originalEnabledSetting)
+        val verified = result && verifyState(packageName, snapshot.originalEnabledSetting) &&
+            (!catalogueIndependent || currentPackageInfo(packageName)?.applicationInfo?.let {
+                it.enabled && it.flags and ApplicationInfo.FLAG_SUSPENDED == 0
+            } == true)
         if (!verified) {
             runCatching { store.recordRestored(snapshot, currentState(packageName), false) }
             return OperationResult(false, "Исходное состояние не подтверждено. Запись сохранена для повторной попытки.", snapshot)
@@ -950,6 +973,51 @@ internal class TvManagerPackageController(
             )
         }
         return OperationResult(true, "Исходное состояние пакета восстановлено и проверено.")
+    }
+
+    private fun canRestoreAfterCatalogueChange(
+        snapshot: TvManagerOperationStore.Snapshot,
+        info: PackageInfo?,
+        state: Int
+    ): Boolean = try {
+        val app = info?.applicationInfo
+        if (info == null || app == null || info.packageName != snapshot.packageName ||
+            app.packageName != snapshot.packageName) false
+        else {
+            val roles = protectionSnapshot()
+            val digest = packageSigningDigest(info)
+            val admins = (appContext.getSystemService(Context.DEVICE_POLICY_SERVICE)
+                as? android.app.admin.DevicePolicyManager)
+            val accessibility = android.provider.Settings.Secure.getString(
+                appContext.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ).orEmpty().split(':')
+            val protectedRole = !roles.dynamicRolesKnown || roles.tvInputServicePackages == null ||
+                admins == null || admins.activeAdmins.orEmpty().any { it.packageName == snapshot.packageName } ||
+                accessibility.any { android.content.ComponentName.unflattenFromString(it)?.packageName == snapshot.packageName } ||
+                isHardProtected(snapshot.packageName, app, info, roles) ||
+                LocalAdbShellBridge.isHardProtectedPackage(snapshot.packageName)
+            TvManagerPackageIdentityPolicy.canRestoreAfterCatalogueChange(
+                TvManagerPackageIdentityPolicy.OwnedRestoreProof(
+                    authenticatedDisable = store.hasVerifiedDisableEvidence(snapshot),
+                    sameFirmware = snapshot.deviceFingerprint.isNotBlank() && snapshot.deviceFingerprint == Build.FINGERPRINT,
+                    identityMatches = digest != null && TvManagerPackageIdentityPolicy.matches(
+                        snapshot.firstInstallTime, snapshot.signingCertificateSha256, info.firstInstallTime, digest),
+                    primaryUser = snapshot.userId == 0 && android.os.Process.myUid() / 100000 == 0 &&
+                        app.uid / 100000 == 0,
+                    originalEnabledSetting = snapshot.originalEnabledSetting,
+                    originallyEnabled = snapshot.applicationEnabled,
+                    originallyHidden = snapshot.originalHidden,
+                    enableRollback = snapshot.enableRollback,
+                    currentEnabledSetting = state,
+                    currentlyEnabled = app.enabled,
+                    suspended = app.flags and ApplicationInfo.FLAG_SUSPENDED != 0,
+                    protectedOrUnverifiedRole = protectedRole,
+                    soleUidOwner = packageManager.getPackagesForUid(app.uid)?.singleOrNull() == snapshot.packageName
+                )
+            )
+        }
+    } catch (_: Exception) {
+        false
     }
 
     fun integrityVerified(): Boolean = store.integrityVerified()
@@ -1006,14 +1074,14 @@ internal class TvManagerPackageController(
                 preview == null -> { block("Пакет не проверен"); false }
                 snapshot?.enableRollback == true -> { block("Требуется завершить откат"); false }
                 preview.isProtected -> { block("Защита системы"); false }
-                preview.trafficLight == PackageTrafficLightPolicy.Status.RED -> { block("Недостаточно подтверждений"); false }
                 preview.isSuspended || !PackageOperationPolicy.canEnableState(preview.enabledSetting) -> {
                     block("Неподдерживаемое состояние"); false
                 }
-                snapshot != null -> restoreInternal(id, previewOnly = true).let {
+                snapshot != null -> restoreInternal(id, previewOnly = true, allowCatalogueIndependentRestore = true).let {
                     if (!it.success) block("Восстановление снимка недоступно")
                     it.success
                 }
+                preview.trafficLight == PackageTrafficLightPolicy.Status.RED -> { block("Недостаточно подтверждений"); false }
                 !preview.canEnablePreExisting -> { block("Доступ или локальная проверка не подтверждены"); false }
                 else -> true
             }
@@ -1031,7 +1099,7 @@ internal class TvManagerPackageController(
         return plan.ready.map { (id, target) ->
             if (target.operationId == null) enablePreExisting(id, target)
             else if (runCatching { store.activeSnapshot(id)?.operationId == target.operationId }.getOrDefault(false))
-                restore(id)
+                restoreInternal(id, previewOnly = false, allowCatalogueIndependentRestore = true)
             else OperationResult(false, "Запись о состоянии пакета изменилась.")
         }
     }
