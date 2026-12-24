@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.54 - authenticated settings recovery (versionCode 66)
+
+- Recover previously enabled packages from RFTV's authenticated, positively verified disable history even if catalogue evidence changes, only through the confirmed Settings recovery plan on the same firmware and installed package identity.
+- Keep red manual switches locked, live role/UID and access safeguards intact; never use the recovery exception for a new disable or unrelated disabled package.
+- Separate counts of owned restores and other eligible enables in the confirmation.
+
 ## 0.9.53 - TV Manager runtime roles and conflicting owner evidence (versionCode 65)
 
 - Classify component-inert game-controller stubs from current local roles and manifest evidence, with compatible owner reports and individual manual warning only. Actual remote/input services stay protected.

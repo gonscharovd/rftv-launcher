@@ -29,5 +29,30 @@ internal object TvManagerPackageIdentityPolicy {
     ): Boolean =
         snapshotWasRecorded && currentEnabledSetting == originalEnabledSetting
 
+    /** Settings-only recovery of a previously enabled package, not permission to disable it. */
+    data class OwnedRestoreProof(
+        val authenticatedDisable: Boolean,
+        val sameFirmware: Boolean,
+        val identityMatches: Boolean,
+        val primaryUser: Boolean,
+        val originalEnabledSetting: Int,
+        val originallyEnabled: Boolean,
+        val originallyHidden: Boolean,
+        val enableRollback: Boolean,
+        val currentEnabledSetting: Int,
+        val currentlyEnabled: Boolean,
+        val suspended: Boolean,
+        val protectedOrUnverifiedRole: Boolean,
+        val soleUidOwner: Boolean
+    )
+
+    fun canRestoreAfterCatalogueChange(proof: OwnedRestoreProof): Boolean =
+        proof.authenticatedDisable && proof.sameFirmware && proof.identityMatches &&
+            proof.primaryUser && proof.originalEnabledSetting in 0..1 &&
+            proof.originallyEnabled && !proof.originallyHidden && !proof.enableRollback &&
+            proof.currentEnabledSetting == PackageOperationPolicy.EnabledSetting.DISABLED_USER.value &&
+            !proof.currentlyEnabled && !proof.suspended && !proof.protectedOrUnverifiedRole &&
+            proof.soleUidOwner
+
     private val DIGEST = Regex("[0-9a-f]{64}")
 }
