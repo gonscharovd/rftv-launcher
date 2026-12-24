@@ -29,7 +29,9 @@ internal object CleanYourTvReferenceDatabase {
         val primaryPackages: Set<String> = emptySet(),
         val keepPackages: Set<String> = emptySet(),
         val ownerTestedPackages: Set<String> = emptySet(),
-        val provisional: Boolean = false
+        val provisional: Boolean = false,
+        val ownerListedPackages: Set<String> = emptySet(),
+        val exactOwnerProfile: Boolean = false
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -87,8 +89,8 @@ internal object CleanYourTvReferenceDatabase {
                             val entries = mutableListOf<PackageReference>()
                             appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
                             val primary = entries.mapTo(mutableSetOf()) { it.packageName }
-                            val excluded = profile.packageIds("nonPositivePrimaryPackages")
-                            val keep = profile.packageIds("keepPackages")
+                            val excluded = profile.packageIds("nonPositivePrimaryPackages").toMutableSet()
+                            val keep = profile.packageIds("keepPackages").toMutableSet()
                             // Additional lists are not the primary configuration the author tested.
                             val checked = if (schemaVersion == 2) {
                                 val id = profile.optString("id")
@@ -110,8 +112,21 @@ internal object CleanYourTvReferenceDatabase {
                                 for (variantIndex in 0 until (variants?.length() ?: 0)) {
                                     val variant = variants?.optJSONObject(variantIndex) ?: continue
                                     appendPackages(variant.optJSONArray("packages"), entries, commonPackages)
+                                    excluded += variant.packageIds("nonPositivePrimaryPackages")
+                                    keep += variant.packageIds("keepPackages")
                                 }
                             }
+                            val id = profile.optString("id")
+                            val source = profile.optString("source")
+                            val kind = profile.optString("evidenceType")
+                            val firmware = profile.optionalString("firmware")
+                            val notes = profile.optString("notes")
+                            val listed = if (schemaVersion == 2 &&
+                                ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes)) {
+                                // Primary and explicit alternate lists are owner runs.
+                                // Exclude per-package adverse/KEEP observations; never auto from variants.
+                                entries.mapTo(mutableSetOf()) { it.packageName } - excluded - keep
+                            } else emptySet()
                             add(ProfileReference(
                                 id = profile.optString("id"),
                                 title = profile.optString("title"),
@@ -128,7 +143,10 @@ internal object CleanYourTvReferenceDatabase {
                                 keepPackages = keep,
                                 ownerTestedPackages = if (schemaVersion == 2 && ManualPackageEvidence.acceptsOwnerRun(
                                     profile.optString("id"), profile.optString("source"), profile.optString("evidenceType"),
-                                    profile.optionalString("firmware"), profile.optString("notes"))) primary - excluded - keep else emptySet()
+                                    profile.optionalString("firmware"), profile.optString("notes"))) primary - excluded - keep else emptySet(),
+                                ownerListedPackages = listed,
+                                exactOwnerProfile = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}")) && ManualPackageEvidence.acceptsExactReport(
+                                    id, source, kind, firmware, notes)
                             ))
                         }
                     }

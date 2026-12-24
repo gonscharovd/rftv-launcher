@@ -131,12 +131,12 @@ def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, A
     manufacturer = str(tv.get("manufacturer") or tv.get("brand") or "").strip()
     if not manufacturer:
         manufacturer = re.split(r"\s+", title, maxsplit=1)[0].strip("(\"' ")
-    model = re.sub(rf"^{re.escape(manufacturer)}\s+", "", title, flags=re.IGNORECASE).strip() or title
+    model = str(tv.get("model") or re.sub(rf"^{re.escape(manufacturer)}\s+", "", title, flags=re.IGNORECASE).strip() or title)
     os_label = str(tv.get("os") or "").strip()
     android = first_match((r"(Android\s*(?:TV\s*)?\d+(?:\.\d+)?)",), os_label + "\n" + headers)
     board = str(tv.get("board") or first_match((
-        r"(?:CVTE\s+)?board\s*[:=]?\s*([^,;\)\n]+)",
-        r"\bboard\s+([A-Za-z0-9_.-]+)",
+        r"(?:CVTE\s+)?\bboard\s*[:=]\s*([A-Za-z0-9_.-]+)(?=\s|[,;)]|$)",
+        r"\bboard\s+([A-Za-z0-9_.-]*[0-9][A-Za-z0-9_.-]*)(?=\s|[,;)]|$)",
     ), headers)).strip()
     firmware = str(tv.get("firmware") or tv.get("build") or first_match((
         r"(?:firmware|build(?:\s+fingerprint)?)\s*[:=]?\s*([^,;\n]+)",
@@ -144,7 +144,10 @@ def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, A
     if not firmware:
         vendor_os = re.search(r"(?:StarOS|Fire\s*OS)\s+[\w.\-/]+", os_label, re.IGNORECASE)
         firmware = vendor_os.group(0) if vendor_os else ""
-    device = first_match((r"\b(?:device|codename)\s*[:=]?\s*([A-Za-z0-9_.-]+)",), headers)
+    device = str(tv.get("device") or tv.get("codename") or first_match((
+        r"\b(?:device|codename)\s*[:=]\s*([A-Za-z0-9_.-]+)",
+        r"\(\s*(?:device|codename)\s+([A-Za-z0-9_.-]+)(?=\s|[,;)])",
+    ), title + "\n" + headers)).strip()
     soc = first_match((
         r"\b(Amlogic\s+[A-Za-z0-9_-]+|MediaTek\s+[A-Za-z0-9_-]+|Realtek\s+[A-Za-z0-9_-]+|Allwinner\s+[A-Za-z0-9_-]+|Rockchip\s+[A-Za-z0-9_-]+)\b",
     ), title + "\n" + headers)
@@ -187,6 +190,7 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
                 "id": variant,
                 "sourceFile": list_path.name,
                 "packages": [item["packageName"] for item in packages],
+                **primary_safety_notes(list_path),
             })
             for item in packages:
                 aggregate = observations[item["packageName"]]

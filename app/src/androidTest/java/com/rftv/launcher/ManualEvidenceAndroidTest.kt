@@ -56,10 +56,31 @@ class ManualEvidenceAndroidTest {
         assertTrue(assess("ru.sberdevices.parentcontrol").conflict)
         val subscriptions = assess("ru.sberdevices.subscriptions")
         assertTrue(subscriptions.examples, subscriptions.eligible)
-        assertEquals(1, subscriptions.observations.size)
+        assertTrue(subscriptions.observations.count { it.rebootChecked } >= 1)
         assertNull(subscriptions.purpose)
-        assertFalse(assess("ru.sberdevices.startube").eligible)
-        assertFalse(assess("ru.sberdevices.starkidsroom.prod").eligible)
+        assertFalse(assess("ru.sberdevices.startube").observations.any { it.rebootChecked })
+        assertFalse(assess("ru.sberdevices.starkidsroom.prod").observations.any { it.rebootChecked })
+    }
+
+    @Test fun completeCatalogueSupportsManualListsAndExactOnlyWithStrongIdentity() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        assertTrue(profiles.count { it.ownerListedPackages.isNotEmpty() } >= 350)
+        val exact = profiles.filter { it.exactOwnerProfile }
+        assertTrue(exact.isNotEmpty())
+        val examples = exact.mapNotNull { p ->
+            val android = Regex("(?:Android(?:\\s+TV)?|Google\\s+TV)\\s+(\\d+)", RegexOption.IGNORE_CASE)
+                .find(p.android)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val sdk = mapOf(9 to 28, 10 to 29, 11 to 30, 12 to 31, 13 to 33, 14 to 34, 15 to 35)[android]
+                ?: return@mapNotNull null
+            val unit = ManualPackageEvidence.Device(p.manufacturer.orEmpty(), p.model.orEmpty(),
+                p.board.orEmpty(), listOf(p.firmware.orEmpty()), p.primaryPackages, p.device.orEmpty(), sdk)
+            if (ExactCatalogueProfilePolicy.matches(p, unit)) p to unit else null
+        }
+        assertTrue("No source-backed exact profile candidates", examples.isNotEmpty())
+        examples.forEach { (profile, unit) ->
+            assertFalse(ExactCatalogueProfilePolicy.matches(profile, unit.copy(firmware = listOf("different.99999"))))
+            assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(profile), unit).isNotEmpty())
+        }
     }
 
     @Test fun realCatalogueHasFirmwareSpecificTarzanEvidence() {

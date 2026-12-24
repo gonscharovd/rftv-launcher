@@ -1,3 +1,11 @@
+## 0.9.50/62 candidate - 24 Dec 2026
+
+- 0.9.49/61 merged via PR #175, signed stable release published.
+- Xiaomi friend's second screen: 72 raw matches, 0 donor-confirmed, 0 yellow and ADB pairing unavailable. No further access/screens from friend; no claim of physical validation.
+- Systemic audit: 552 catalogues, 1966 unique IDs, 118 prior accepted notes. Source declares all active lists owner run records. Separate weaker manual evidence, exact reboot-checked profile, actual local safety/permissions and action availability.
+- Candidate has a real strict exact-profile route, individual warning fallback, protected-role metadata checks, local ADB legacy-first fallback on API30+, and dedicated API30 CI. Physical Sber remains the available device for non-mutating acceptance.
+- 38 targeted local JUnit tests, 67 local Kotlin source symbols and generated Java interfaces checked; complete Gradle CI and physical acceptance required.
+
 ## 0.9.49/61 candidate - 24 Dec 2026
 
 - 0.9.48/60 published and physical Sber scale audit completed (50/75/100/125%, no package mutations).

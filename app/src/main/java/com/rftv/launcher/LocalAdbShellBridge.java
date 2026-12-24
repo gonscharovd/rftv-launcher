@@ -54,6 +54,10 @@ public final class LocalAdbShellBridge {
     private volatile boolean connected;
     private volatile int connectedUid = -1;
     private volatile int connectedPort = -1;
+    private volatile boolean legacyListenerReached;
+    private volatile boolean pairingMayBeNeeded;
+
+    public boolean shouldOfferPairing() { return pairingMayBeNeeded; }
     private final ITvManagerShellService.Stub binder = new ITvManagerShellService.Stub() {
         @Override public void destroy() { disconnect(); }
         @Override public int getUid() { return isConnected() ? connectedUid : -1; }
@@ -85,10 +89,7 @@ public final class LocalAdbShellBridge {
     public boolean connectLegacy() {
         // The UI can request an explicit reconnect while an older transport is still cached.
         disconnectClient();
-        if (Build.VERSION.SDK_INT >= 30) {
-            status = "На Android 11+ требуется сопряжение через «Отладку по Wi‑Fi».";
-            return false;
-        }
+        legacyListenerReached = false;
         try {
             // A vendor may bind adbd only to the TV's own LAN interface, not loopback.
             // Never scan the LAN or accept a remote device; only addresses assigned to this TV.
@@ -107,6 +108,7 @@ public final class LocalAdbShellBridge {
                     continue;
                 }
                 try {
+                    legacyListenerReached = true;
                     connectLegacySocket(socket, 4000, 25000);
                     status = "Доступ получен";
                     // The installed transport now owns the connected socket.
@@ -155,6 +157,25 @@ public final class LocalAdbShellBridge {
                 if (pendingLegacySocket == socket) pendingLegacySocket = null;
             }
         }
+    }
+
+    /**
+     * OEM TVs on Android 11+ may still use ordinary TCP/5555 and never
+     * advertise wireless-debug pairing. Try only this device's own addresses.
+     * An actual RSA refusal/timeout stays visible; do not silently try to
+     * bypass it. If no legacy listener exists, try the paired TLS path.
+     */
+    public boolean connectAvailable() {
+        pairingMayBeNeeded = false;
+        if (connectLegacy()) return true;
+        if (!canUsePairedFallback(Build.VERSION.SDK_INT, legacyListenerReached, Thread.currentThread().isInterrupted())) return false;
+        if (connectPaired()) return true;
+        pairingMayBeNeeded = !Thread.currentThread().isInterrupted();
+        return false;
+    }
+
+    static boolean canUsePairedFallback(int sdk, boolean listenerReached, boolean interrupted) {
+        return sdk >= 30 && !listenerReached && !interrupted;
     }
 
     /** Reconnect after a previous successful pairing without asking for the code again. */

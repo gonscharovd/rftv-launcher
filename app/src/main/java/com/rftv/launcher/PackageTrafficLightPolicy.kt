@@ -78,10 +78,10 @@ internal object PackageTrafficLightPolicy {
             facts.isCriticalOemOrSoc ||
             facts.hardProtectedByPlatformPolicy
 
-    /** An absent execution channel is not a higher package risk. Local checks must still pass. */
+    /** Evidence color does not grant an operation. Unknown local checks lock actions separately. */
+    @Suppress("UNUSED_PARAMETER")
     fun displayStatus(local: Status, locallyEligible: Boolean, accessVerified: Boolean,
-                      canChange: Boolean): Status =
-        if (locallyEligible && (!accessVerified || canChange)) local else Status.RED
+                      canChange: Boolean): Status = local
 
     // Missing evidence never means verified or protected. Known platform flags
     // and the launcher itself remain authoritative even when the store fails.
