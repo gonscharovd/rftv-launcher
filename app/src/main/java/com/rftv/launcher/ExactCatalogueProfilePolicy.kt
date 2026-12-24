@@ -59,8 +59,11 @@ internal object ExactCatalogueProfilePolicy {
             if (!equal(profile.manufacturer, device.manufacturer) ||
                 !equal(parts.first(), device.manufacturer)) return false
         }
+        // Preserve a real board constraint, not legacy prose such as
+        // ".platform merak". The full fingerprint and actual device code are still mandatory.
+        val board = profile.board?.takeIf { codenameToken.matches(it) }
         return (profile.device.isNullOrBlank() || equal(profile.device, device.deviceCode)) &&
-            (profile.board.isNullOrBlank() || equal(profile.board, device.board))
+            (board == null || equal(board, device.board))
     }
 
     fun matches(profile: CleanYourTvReferenceDatabase.ProfileReference,

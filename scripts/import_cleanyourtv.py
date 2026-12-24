@@ -213,6 +213,25 @@ def primary_firmware_identity(header: list[str]) -> dict[str, str] | None:
     return result
 
 
+def primary_tagged_model(first: str, fingerprint: str) -> str | None:
+    """An actual model string, bound to the product/device in the first report."""
+    first = HARDWARE_BOUNDARY.split(first, maxsplit=1)[0]
+    parts = fingerprint.split("/")
+    product, device = parts[1], parts[2].split(":", 1)[0]
+    token = HARDWARE_TOKEN
+    products = set(re.findall(rf'(?:^|[(,;:/])\s*product[ \t]+"?({token})"?(?=[ \t]*[,;)\n]|$)', first, re.M | re.I))
+    products.update(re.findall(rf'\bro\.product\.name[ \t]*=[ \t]*"?({token})"?(?=[ \t]+ro\.|[,;) \t]|$)', first, re.I | re.M))
+    if products != {product}:
+        return None
+    models = set(re.findall(r'\bmodel string[ \t]+"([^"\n]+)"', first, re.I))
+    # Plain model labels can be retail descriptions, so require a separately
+    # labelled device code in addition to the product and complete fingerprint.
+    if re.search(rf'\bdevice[ \t]+"?{re.escape(device)}"?(?=[ \t]*[,;)/])', first, re.I):
+        models.update(re.findall(r'(?:^|[(,;:/])\s*model[ \t]+"([^"\n]+)"(?=[ \t]*[,;)\n.]|$)', first, re.M | re.I))
+        models.update(re.findall(rf'(?:^|[(,;:/])\s*model[ \t]+({token})(?=[ \t]*[,;)\n]|$)', first, re.M | re.I))
+    return next(iter(models)) if len(models) == 1 else None
+
+
 def primary_model(header: list[str], identity: dict[str, str], fingerprint: str) -> str | None:
     """A retail title, fingerprint brand and product name are never model evidence."""
     first = "\n".join(primary_header(header))
@@ -225,8 +244,14 @@ def primary_model(header: list[str], identity: dict[str, str], fingerprint: str)
             if not re.search(rf'\bro\.product\.{key}\s*=\s*"?{re.escape(value)}"?(?=\s+ro\.|[,;()]|\n|$)', first):
                 return None
         reported.add(identity["model"])
-    elif not re.search(rf'\bdevice\s+{re.escape(device)}(?=[,;)\s]|$)', first):
-        return None
+    else:
+        # A reported Android model is not necessarily the retail SKU. Additional
+        # source formats are accepted only with the same explicitly labelled product.
+        tagged = primary_tagged_model(first, fingerprint)
+        if tagged:
+            reported.add(tagged)
+        elif not re.search(rf'\bdevice\s+{re.escape(device)}(?=[,;)\s]|$)', first):
+            return None
     if len(reported) != 1:
         return None
     model = next(iter(reported))
@@ -237,6 +262,9 @@ def conditional_batches(lines: list[str]) -> list[str]:
     """Keep coupled, owner-specific and order-dependent batches out of automation."""
     excluded = set()
     conditional = False
+    unnumbered_choice = False
+    seen_package = False
+    blank = True
     for line in lines:
         batch = re.match(r"^\s*#\s*Batch\s+\d+\s*:\s*(.*)", line, re.I)
         # Some owner lists use numbered sections instead of Batch headings.
@@ -247,9 +275,22 @@ def conditional_batches(lines: list[str]) -> list[str]:
             conditional = bool(re.search(
                 r"\b(?:together|owner|wizard|after|before|only if|requires?|depends?|unless|check each|off by choice|not used)\b",
                 heading[1], re.I))
-        package = line.partition("#")[0].strip()
-        if conditional and PACKAGE_RE.fullmatch(package):
-            excluded.add(package)
+            unnumbered_choice = False
+        elif blank and line.lstrip().startswith("#"):
+            # Unnumbered sections with explicit owner choices, scoped until the
+            # next heading after a package block. Do not treat general prose as permission.
+            if seen_package:
+                unnumbered_choice = False
+            if re.search(r"\b(?:off by (?:the )?owner(?:'s|’s) choice|off by choice|install a replacement launcher first)\b", line, re.I):
+                unnumbered_choice = True
+            seen_package = False
+        package, _, comment = line.partition("#")
+        package = package.strip()
+        if PACKAGE_RE.fullmatch(package):
+            seen_package = True
+            if conditional or unnumbered_choice or re.search(r"\b(?:re-enable if|keep if|not present|off by choice)\b", comment, re.I):
+                excluded.add(package)
+        blank = not line.strip()
     return sorted(excluded)
 
 
@@ -284,7 +325,8 @@ def primary_report_evidence(path: Path) -> dict[str, Any]:
         result["primaryProductIdentity"] = identity
     if firmware_identity and firmware_identity.get("fingerprint"):
         model = primary_model(header, identity, firmware_identity["fingerprint"])
-        if model:
+        fingerprint_device = firmware_identity["fingerprint"].split("/", 2)[-1].split(":", 1)[0]
+        if model and primary_device_code(path.parent, {}) == fingerprint_device:
             result["primaryAndroidModel"] = model
             excluded = conditional_batches(path.read_text(encoding="utf-8-sig").splitlines())
             if excluded:

@@ -414,12 +414,36 @@ class ManualEvidenceAndroidTest {
                 assertTrue(profile.id, policy.trustedPackages(profiles, bad).isEmpty())
             }
         }
-        assertEquals(setOf("philips-65oled807", "philips-77oled810", "tcl-43s434"), matches)
-        assertEquals(setOf("philips-77oled810", "tcl-43s434"), trusted)
+        assertEquals(setOf("philips-65oled807", "philips-77oled810", "tcl-43s434",
+            "next-start-pro-4k", "sony-kd-55xf8096", "tcl-55q6cx1"), matches)
+        assertEquals(setOf("philips-77oled810", "tcl-43s434", "next-start-pro-4k", "tcl-55q6cx1"), trusted)
         // No inferred board, fingerprint or installed inventory for the reported Xiaomi build.
         val tarzan = ManualPackageEvidence.Device("Xiaomi", "MiTV-MOOQ1", "", emptyList(),
             deviceCode = "tarzan", sdk = 30, buildId = "RTM4.220307.164", incremental = "9406")
         assertTrue(policy.trustedPackages(profiles, tarzan).isEmpty())
+    }
+
+    @Test fun sourceTaggedModelUsesActualFullFingerprintAndPreservesOwnerChoices() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val policy = ExactCatalogueProfilePolicy
+        val next = profiles.single { it.id == "next-start-pro-4k" }
+        val fingerprint = "Next/HPR314-Next/RMQ:14/UTT1.250214.001/C1.0.8_20260520:user/release-keys"
+        val unit = ManualPackageEvidence.Device("Next", "UHD_Google_TV_STB", "unknown",
+            listOf(fingerprint), next.primaryPackages, "RMQ", 34, "UTT1.250214.001", "C1.0.8_20260520", fingerprint = fingerprint)
+        val selected = policy.trustedPackages(profiles, unit)
+        assertEquals(17, selected.size)
+        assertFalse("com.google.android.apps.tv.launcherx" in selected)
+        assertFalse("com.google.android.marvin.talkback" in selected)
+        assertFalse("com.google.android.youtube.tvmusic" in selected)
+        assertTrue(policy.trustedPackages(profiles, unit.copy(model = "Next Start Pro 4K TV Box")).isEmpty())
+        assertTrue(policy.trustedPackages(profiles, unit.copy(fingerprint = "")).isEmpty())
+        val tcl = profiles.single { it.id == "tcl-55q6cx1" }
+        val tclFp = "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS35:user/release-keys"
+        val tclUnit = ManualPackageEvidence.Device("TCL", "Smart TV Pro", "actual-board",
+            listOf(tclFp), tcl.primaryPackages, "G08", 31, "STT2.221228.001", "AS35", fingerprint = tclFp)
+        assertEquals(17, policy.trustedPackages(profiles, tclUnit).size)
+        assertFalse(policy.matches(tcl.copy(board = "realBoard42"), tclUnit))
+        assertTrue(policy.trustedPackages(profiles, tclUnit.copy(incremental = "AS36")).isEmpty())
     }
 
     @Test fun importedPrimaryDeviceCodeRestoresManualEvidenceWithoutGuessingAnotherUnit() {

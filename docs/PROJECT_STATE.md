@@ -1,3 +1,14 @@
+## v0.9.56 release preparation (versionCode 68)
+
+- Package the reviewed conditional-owner-note, exact fingerprint/model and primary-device provenance improvements together. Stable release was v0.9.55 at preparation time. Publish only after PR and main CI, signed artifact and release publisher succeed. Physical Sber and other real TV acceptance pending; do not imply a package count improvement on Sber. No device action overnight.
+
+## Reported Android model formats (follow-up to primary device provenance)
+
+- Source model records also use `model string` and `model` fields. Accept only the primary recorded product matching its complete fingerprint; plain `model` additionally requires the separately labelled device code. Reject conflicting device data. A real board token still constrains exact matching; legacy prose is not a board ID and cannot be required as one.
+- Seven added reported-model fields (15 total). With the source-recorded Android models and complete fingerprint, Next Start Pro 4K and TCL 55Q6CX1 move from zero to 17 candidate entries each before local checks; unresolved Sony 55XF8096/55XF7596 sharing the same fingerprint no longer grants 31 auto candidates. Philips 65OLED807 remains ambiguous. Four unambiguous reported-model profiles yield 58 entries (4, 20, 17, 17) before local safety checks, not physical eligibility.
+- Explicit owner-choice unnumbered sections, prerequisite sections and individual conditions are excluded from automation; for Next, seven packages including launcher/setup and accessibility/owner-choice apps are withheld. All existing role, UID, dependency, access and rollback gates remain unchanged.
+- 24 Python tests, direct Kotlin real-catalogue differential, negative model/build/maker checks. API 28/30 CI and physical acceptance remain separate.
+
 ## Primary device provenance after #183
 
 - Base `e8dd4dab285614233fa315ea1fb951283286f17d`, stable v0.9.55. The 552-profile device metadata is regenerated from first-primary-record explicit device/codename fields, Android product properties, or full fingerprint, never later units or alternate lists. Conflicting declarations remain unset. No board/variant refresh in this patch.

@@ -2587,7 +2587,17 @@
         "buildId": "RTM8.240401.011",
         "incremental": "11688178",
         "fingerprint": "Dangbei/Dangbei_DBOD02/himalaya:11/RTM8.240401.011/11688178:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "DBOD02",
+      "conditionalBatchPackages": [
+        "com.dangbei.lerad.videoposter",
+        "com.dangs.factorytest",
+        "com.google.android.apps.mediashell",
+        "com.google.android.katniss",
+        "com.google.android.tts",
+        "com.mediatek.tv.freeviewplay",
+        "com.sdmc.bluetoothspeaker"
+      ]
     },
     {
       "id": "dcolor-gd2",
@@ -7921,7 +7931,17 @@
         "buildId": "UTT1.250214.001",
         "incremental": "C1.0.8_20260520",
         "fingerprint": "Next/HPR314-Next/RMQ:14/UTT1.250214.001/C1.0.8_20260520:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "UHD_Google_TV_STB",
+      "conditionalBatchPackages": [
+        "com.google.android.apps.tv.dreamx",
+        "com.google.android.apps.tv.launcherx",
+        "com.google.android.marvin.talkback",
+        "com.google.android.play.games",
+        "com.google.android.tts",
+        "com.google.android.tungsten.setupwraith",
+        "com.google.android.youtube.tvmusic"
+      ]
     },
     {
       "id": "noblex-db58x7550",
@@ -9827,7 +9847,11 @@
         "incremental": "20803",
         "fingerprint": "Philips/PH1M_WW_9972/PH1M_WW_9972:12/STT2.230831.001/20803:user/release-keys"
       },
-      "primaryAndroidModel": "Philips Google TV TA1"
+      "primaryAndroidModel": "Philips Google TV TA1",
+      "conditionalBatchPackages": [
+        "org.droidtv.astrahdplus",
+        "org.droidtv.m7opapp"
+      ]
     },
     {
       "id": "philips-55oled820",
@@ -15178,7 +15202,11 @@
         "buildId": "PTT1.190515.001.S52",
         "incremental": "672101",
         "fingerprint": "Sony/BRAVIA_ATV2_EU/BRAVIA_ATV2:9/PTT1.190515.001.S52/672101:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "BRAVIA 4K GB",
+      "conditionalBatchPackages": [
+        "com.sony.dtv.b2b.rs232csupport"
+      ]
     },
     {
       "id": "sony-kd-55xf7596",
@@ -15243,7 +15271,22 @@
         "buildId": "PTT1.190515.001.S54",
         "incremental": "672201",
         "fingerprint": "Sony/BRAVIA_ATV3_4K_EU/BRAVIA_ATV3_4K:9/PTT1.190515.001.S54/672201:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "BRAVIA 4K GB ATV3",
+      "conditionalBatchPackages": [
+        "com.google.android.backdrop",
+        "com.google.android.inputmethod.japanese",
+        "com.google.android.katniss",
+        "com.google.android.music",
+        "com.google.android.play.games",
+        "com.google.android.speech.pumpkin",
+        "com.google.android.videos",
+        "com.google.android.youtube.tvmusic",
+        "com.sony.dtv.b2b.rs232csupport",
+        "com.sony.dtv.osat.music",
+        "com.sony.dtv.smarthomesettings",
+        "com.sony.dtv.smartmediaapp"
+      ]
     },
     {
       "id": "sony-kd-55xf8096",
@@ -15301,7 +15344,12 @@
         "buildId": "PTT1.190515.001.S54",
         "incremental": "672201",
         "fingerprint": "Sony/BRAVIA_ATV3_4K_EU/BRAVIA_ATV3_4K:9/PTT1.190515.001.S54/672201:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "BRAVIA 4K GB ATV3",
+      "conditionalBatchPackages": [
+        "com.sony.dtv.b2b.rs232csupport",
+        "com.sony.dtv.youview"
+      ]
     },
     {
       "id": "sony-kd-65x80j",
@@ -17655,7 +17703,12 @@
         "incremental": "AR10",
         "fingerprint": "TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys"
       },
-      "primaryAndroidModel": "Smart TV Pro"
+      "primaryAndroidModel": "Smart TV Pro",
+      "conditionalBatchPackages": [
+        "com.google.android.katniss",
+        "com.google.android.marvin.talkback",
+        "com.netflix.ninja"
+      ]
     },
     {
       "id": "tcl-50dp660",
@@ -18729,7 +18782,8 @@
         "buildId": "STT2.221228.001",
         "incremental": "AS35",
         "fingerprint": "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS35:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Smart TV Pro"
     },
     {
       "id": "tcl-55q7d-pro-google-tv",
@@ -19961,7 +20015,28 @@
         "buildId": "STT2.221228.001",
         "incremental": "AS19",
         "fingerprint": "TCL/G08_4K_GB_NF/G08:12/STT2.221228.001/AS19:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Smart TV",
+      "conditionalBatchPackages": [
+        "com.amazon.amazonvideo.livingroom",
+        "com.google.android.apps.mediashell",
+        "com.google.android.apps.tv.dreamx",
+        "com.google.android.inputmethod.latin",
+        "com.google.android.katniss",
+        "com.google.android.marvin.talkback",
+        "com.google.android.play.games",
+        "com.google.android.tts",
+        "com.google.android.tv.remote.service",
+        "com.google.android.videos",
+        "com.google.android.youtube.tvmusic",
+        "com.tcl.gamebar",
+        "com.tcl.hearaid",
+        "com.tcl.magiconnectfree",
+        "com.tcl.miracast",
+        "com.tcl.smartalexa",
+        "com.tcl.t_solo",
+        "tv.mopa.ginga"
+      ]
     },
     {
       "id": "tcl-75p635",
