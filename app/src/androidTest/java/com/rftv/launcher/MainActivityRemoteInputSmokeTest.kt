@@ -1366,6 +1366,17 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(launcher.manualSwitch(subscriptions.applicationInfo!!,
                     "Подписки", singleDonor, true, false, false).isEnabled)
             }
+            // A single compatible donor is sufficient for ordinary capability
+            // when actual mandatory roles are independently known.
+            subscriptions.requestedPermissions = arrayOf("android.permission.WRITE_SECURE_SETTINGS")
+            subscriptions.requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
+            val capabilityOnly = preview(subscriptions, enabled = true)
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW, capabilityOnly.trafficLight)
+            assertTrue(capabilityOnly.requiresIndividualWarning && capabilityOnly.decision.allowed)
+            assertFalse(preview(subscriptions, enabled = true,
+                mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
+            subscriptions.requestedPermissions = null
+            subscriptions.requestedPermissionsFlags = null
             // One compatible tested donor plus an ordinary exported feature service
             // supports an individual warning, never an automatic or batch operation.
             subscriptions.services = arrayOf(component(subscriptions, "com.example.ExternalService", null))

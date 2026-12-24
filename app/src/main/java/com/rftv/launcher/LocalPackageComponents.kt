@@ -102,7 +102,7 @@ internal object LocalPackageComponents {
      * Ordinary vendor contracts are not proof that an essential system service relies on them.
      */
     @Suppress("DEPRECATION")
-    fun assessNearbyCapabilities(info: PackageInfo, corroboratedFeatureLinks: Boolean,
+    fun assessNearbyCapabilities(info: PackageInfo,
                                  essentialRolesKnown: Boolean): Assessment {
         val requests = info.requestedPermissions.orEmpty()
         val flags = info.requestedPermissionsFlags ?: if (requests.isEmpty()) intArrayOf() else return UNKNOWN
@@ -112,13 +112,14 @@ internal object LocalPackageComponents {
             requests[index].startsWith("android.permission.") && requests[index].substringAfterLast('.') in roleRelatedCapabilities &&
                 flags[index] and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
         }.map { requests[it].substringAfterLast('.') }
-        if (usedRoleCapabilities.isNotEmpty() && (!corroboratedFeatureLinks || !essentialRolesKnown)) return Assessment(Kind.UNKNOWN, "Не подтверждено, что системные возможности пакета необязательны.")
+        if (usedRoleCapabilities.isNotEmpty() && !essentialRolesKnown) return Assessment(Kind.UNKNOWN, "Не подтверждено, что системные возможности пакета необязательны.")
         val coreCapabilities = setOf(
             "MANAGE_USERS", "INTERACT_ACROSS_USERS", "INTERACT_ACROSS_USERS_FULL",
             "MODIFY_PHONE_STATE", "MANAGE_DEVICE_ADMINS", "MANAGE_FINGERPRINT",
             "NETWORK_SETTINGS", "NETWORK_STACK", "MANAGE_NETWORK_POLICY", "CHANGE_COMPONENT_ENABLED_STATE",
             "REBOOT", "SHUTDOWN", "MASTER_CLEAR", "MANAGE_APP_OPS_MODES", "MANAGE_APP_OPS_RESTRICTIONS",
-            "SET_KEYBOARD_LAYOUT", "INJECT_EVENTS", "MANAGE_INPUT_DEVICES", "TV_INPUT_HARDWARE")
+            "SET_KEYBOARD_LAYOUT", "INJECT_EVENTS", "MANAGE_INPUT_DEVICES", "TV_INPUT_HARDWARE",
+            "DVB_DEVICE", "HDMI_CEC", "CONNECTIVITY_INTERNAL")
         if (requests.indices.any { index ->
             val name = requests[index]
             name.startsWith("android.permission.") && name.substringAfterLast('.') in coreCapabilities &&
@@ -136,7 +137,8 @@ internal object LocalPackageComponents {
         corroboratedFeatureLinks: Boolean = false,
         essentialRolesKnown: Boolean = false,
         uidOwners: (Int) -> Array<String>? = { null },
-        declaredPermissionOwner: (String) -> String? = { null }
+        declaredPermissionOwner: (String) -> String? = { null },
+        isEssentialConsumer: (PackageInfo) -> Boolean = { false }
     ): Assessment? {
         val id = info.packageName
         if (id == "com.android.printspooler") return null
@@ -147,7 +149,7 @@ internal object LocalPackageComponents {
         val requests = info.requestedPermissions.orEmpty()
         val flags = info.requestedPermissionsFlags ?: if (requests.isEmpty()) intArrayOf() else return null
         if (requests.size != flags.size) return null
-        val capabilityCheck = assessNearbyCapabilities(info, corroboratedFeatureLinks, essentialRolesKnown)
+        val capabilityCheck = assessNearbyCapabilities(info, essentialRolesKnown)
         if (capabilityCheck.kind == Kind.UNKNOWN || capabilityCheck.kind == Kind.HARD_BLOCK) return null
         val ownDeclarations = info.permissions.orEmpty().associateBy { it.name }
         if (ownDeclarations.size != info.permissions.orEmpty().size) return null
@@ -174,6 +176,8 @@ internal object LocalPackageComponents {
                 val names = consumer.requestedPermissions ?: return null
                 val grants = consumer.requestedPermissionsFlags ?: return null
                 if (names.size != grants.size || names.count { it == permission.name } != 1) return null
+                if (isEssentialConsumer(consumer) &&
+                    grants[names.indexOf(permission.name)] and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0) return null
                 if (isProtectedConsumer(consumer)) {
                     if (!corroboratedFeatureLinks || !essentialRolesKnown) return null
                     val client = consumer.applicationInfo ?: return null

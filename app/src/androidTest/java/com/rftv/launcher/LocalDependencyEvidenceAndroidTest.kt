@@ -111,9 +111,10 @@ class LocalDependencyEvidenceAndroidTest {
             }
         }
         fun assess(corroborated: Boolean = true, roles: Boolean = true,
-                   owners: Array<String>? = arrayOf(client.packageName, sibling.packageName)) =
+                   owners: Array<String>? = arrayOf(client.packageName, sibling.packageName),
+                   essential: Boolean = false) =
             LocalPackageComponents.assessNearby(info, { listOf(info, client, sibling) }, { true }, { true },
-                corroboratedFeatureLinks = corroborated, essentialRolesKnown = roles, uidOwners = { owners })
+                corroboratedFeatureLinks = corroborated, essentialRolesKnown = roles, uidOwners = { owners }, isEssentialConsumer = { essential })
         val warning = assess()
         assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, warning?.kind)
         org.junit.Assert.assertTrue(warning?.reason.orEmpty().contains(client.packageName))
@@ -121,6 +122,7 @@ class LocalDependencyEvidenceAndroidTest {
         assertEquals(null, assess(roles = false))
         assertEquals(null, assess(owners = null))
         assertEquals(null, assess(owners = arrayOf(client.packageName)))
+        assertEquals(null, assess(essential = true))
         info.services = arrayOf(ServiceInfo().apply {
             packageName = id; name = "$id.PlatformService"; exported = true
             permission = "android.permission.BIND_TV_INPUT"
@@ -166,16 +168,16 @@ class LocalDependencyEvidenceAndroidTest {
         val info = candidate().apply { permissions = null }
         assertEquals(LocalPackageComponents.Kind.CLEAR, evaluate(info))
         assertEquals(LocalPackageComponents.Kind.CLEAR,
-            LocalPackageComponents.assessNearbyCapabilities(info, false, true).kind)
+            LocalPackageComponents.assessNearbyCapabilities(info, true).kind)
         info.requestedPermissions = arrayOf("android.permission.TV_INPUT_HARDWARE")
         info.requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
         assertEquals(LocalPackageComponents.Kind.CLEAR, evaluate(info))
         assertEquals(LocalPackageComponents.Kind.HARD_BLOCK,
-            LocalPackageComponents.assessNearbyCapabilities(info, true, true).kind)
+            LocalPackageComponents.assessNearbyCapabilities(info, true).kind)
         info.requestedPermissions = arrayOf("android.permission.WRITE_SECURE_SETTINGS")
         assertEquals(LocalPackageComponents.Kind.UNKNOWN,
-            LocalPackageComponents.assessNearbyCapabilities(info, false, true).kind)
+            LocalPackageComponents.assessNearbyCapabilities(info, false).kind)
         assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING,
-            LocalPackageComponents.assessNearbyCapabilities(info, true, true).kind)
+            LocalPackageComponents.assessNearbyCapabilities(info, true).kind)
     }
 }
