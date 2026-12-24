@@ -32,8 +32,8 @@ android {
         applicationId = "com.rftv.launcher"
         minSdk = 24
         targetSdk = 28
-        versionCode = 62
-        versionName = "0.9.50"
+        versionCode = 63
+        versionName = "0.9.51"
         manifestPlaceholders["appLabel"] = "RFTV Launcher"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

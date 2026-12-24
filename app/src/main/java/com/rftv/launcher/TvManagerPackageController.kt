@@ -104,7 +104,7 @@ internal class TvManagerPackageController(
         ManualPackageEvidence.Device(Build.MANUFACTURER, Build.MODEL, Build.BOARD,
             listOf(Build.DISPLAY, Build.FINGERPRINT, Build.VERSION.INCREMENTAL,
                 Build.ID + "." + Build.VERSION.INCREMENTAL, Build.ID + "/" + Build.VERSION.INCREMENTAL),
-            deviceCode = Build.DEVICE, sdk = Build.VERSION.SDK_INT, buildId = Build.ID, incremental = Build.VERSION.INCREMENTAL)
+            deviceCode = Build.DEVICE, sdk = Build.VERSION.SDK_INT, buildId = Build.ID, incremental = Build.VERSION.INCREMENTAL, brand = Build.BRAND)
     }
     private val profileEntries by lazy {
         val builtIn = matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
@@ -358,7 +358,7 @@ internal class TvManagerPackageController(
                 dependencies().also { checkedMetadata = it.first }
             } else LocalPackageComponents.UNKNOWN
         val exactProfile = exactCandidate && rolesKnown &&
-            strict.kind == LocalPackageComponents.Kind.CLEAR && !evidence.conflict && !protectedByPlatform
+            strict.kind == LocalPackageComponents.Kind.CLEAR && !evidence.exactConflict && !protectedByPlatform
         val initialDependencyCheck = if (!exactProfile && observed && strict.kind != LocalPackageComponents.Kind.HARD_BLOCK)
             checkDependencies(packageName, app, roles, currentInventory,
                 evidence.capabilityFirmwares) {

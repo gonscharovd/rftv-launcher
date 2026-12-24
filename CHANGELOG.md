@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.51 - package footprint matching (versionCode 63)
+
+- Rank nearby models using actual OEM package overlap across multiple vendor namespaces, rather than a single dominant namespace or model name.
+- Include compatible owner lists with incomplete model metadata for manual review only. Common Android, chipset and streaming apps do not establish device similarity.
+- Keep explicit high-risk, related KEEP, hardware roles, UID, dependency and operation safeguards; an unrelated OEM KEEP is not a manual veto but still prevents automatic cleanup.
+- Add regression tests for mixed vendor namespaces, incomplete metadata, generic matches and conflicting evidence.
+
 ## 0.9.50 - universal TV Manager evidence and ADB (versionCode 62)
 
 - Recognize owner-tested active debloat lists as manual evidence even without a reboot phrase. Keep alternate list safety notes.
