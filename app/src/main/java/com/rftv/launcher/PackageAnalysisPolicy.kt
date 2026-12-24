@@ -141,6 +141,12 @@ internal object PackageAnalysisPolicy {
         "com.mediatek.androidbox"
     )
 
+    /** Explicit vendor TV-input families already protected by the platform deny-list. */
+    fun isTvInputIdentity(packageName: String): Boolean = packageName.lowercase().let {
+        it == "ru.sberdevices.tvinputs" || it.startsWith("ru.sberdevices.tvinputs.") ||
+            it == "com.mediatek.tis"
+    }
+
     /** Hard deny-list shared by the UI and operation controller. */
     fun isProtectedPackage(packageName: String): Boolean =
         isCriticalIdentity(packageName.lowercase())

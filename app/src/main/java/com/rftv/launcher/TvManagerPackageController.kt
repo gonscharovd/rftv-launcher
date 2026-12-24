@@ -1113,7 +1113,7 @@ internal class TvManagerPackageController(
                     if (!roles.dynamicRolesKnown || roles.tvInputServicePackages == null || donorFirmwares.isEmpty()) ordinary
                     else {
                         val capability = LocalPackageComponents.assessNearbyCapabilities(
-                            info, corroboratedFeatureLinks = donorFirmwares.size >= 2, essentialRolesKnown = true)
+                            info, essentialRolesKnown = true)
                         if (capability.kind == LocalPackageComponents.Kind.UNKNOWN ||
                             capability.kind == LocalPackageComponents.Kind.HARD_BLOCK) capability
                         else {
@@ -1127,7 +1127,11 @@ internal class TvManagerPackageController(
                                 corroboratedFeatureLinks = donorFirmwares.size >= 2,
                                 essentialRolesKnown = true,
                                 uidOwners = packageManager::getPackagesForUid,
-                                declaredPermissionOwner = { permission -> packageManager.getPermissionInfo(permission, 0).packageName }
+                                declaredPermissionOwner = { permission -> packageManager.getPermissionInfo(permission, 0).packageName },
+                                isEssentialConsumer = { consumer ->
+                                    consumer.packageName in roles.tvInputServicePackages.orEmpty() ||
+                                        PackageAnalysisPolicy.isTvInputIdentity(consumer.packageName)
+                                }
                             ) ?: ordinary
                             if (capability.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING &&
                                 local.kind in setOf(LocalPackageComponents.Kind.CLEAR, LocalPackageComponents.Kind.OPTIONAL_WARNING))
