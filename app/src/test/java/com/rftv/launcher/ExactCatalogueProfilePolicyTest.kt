@@ -62,6 +62,30 @@ class ExactCatalogueProfilePolicyTest {
         assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(report, other.copy(keepPackages = setOf(id))), device).isEmpty())
     }
 
+    @Test fun androidIdentityRequiresTheActualFingerprintAndUnambiguousSource() {
+        val fp = "Retail/product/device123:11/RTM4.220307.164/7100:user/release-keys"
+        val unit = device.copy(manufacturer = "Factory", model = "Android Model", firmware = listOf(fp),
+            buildId = "RTM4.220307.164", incremental = "7100", fingerprint = fp)
+        val profile = report.copy(primaryAndroidModel = unit.model,
+            primaryProductIdentity = CleanYourTvReferenceDatabase.ProductIdentity("Factory", unit.model, "device123"),
+            primaryFirmwareIdentity = CleanYourTvReferenceDatabase.FirmwareIdentity(unit.buildId, unit.incremental, fp),
+            conditionalBatchPackages = setOf("com.example.demo"))
+        val policy = ExactCatalogueProfilePolicy
+        assertEquals(setOf(id), policy.trustedPackages(listOf(profile), unit))
+        for (wrong in listOf(unit.copy(manufacturer = "Other"), unit.copy(manufacturer = "Maker", model = "MODEL-123"),
+            unit.copy(model = "Android"), unit.copy(board = "other"), unit.copy(deviceCode = "other"),
+            unit.copy(sdk = 31), unit.copy(incremental = "7101"), unit.copy(buildId = "RTM4.220307.165"),
+            unit.copy(fingerprint = ""), unit.copy(fingerprint = fp.replace("product", "other")))) {
+            assertFalse(wrong.toString(), policy.matches(profile, wrong))
+        }
+        assertFalse(policy.matches(profile.copy(provisional = true), unit))
+        assertFalse(policy.matches(profile.copy(exactOwnerProfile = false), unit))
+        assertFalse(policy.matches(profile.copy(primaryFirmwareIdentity = null), unit))
+        val sibling = profile.copy(id = "other", primaryAndroidModel = null, exactOwnerProfile = false)
+        assertTrue(policy.trustedPackages(listOf(profile, sibling), unit).isEmpty())
+        assertTrue(policy.trustedPackages(listOf(profile, profile.copy(id = "negative", keepPackages = setOf(id))), unit).isEmpty())
+    }
+
     @Test fun ownerListWithoutRebootCanNeverBecomeAutoEvidence() {
         val source = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/fixture"
         assertTrue(ManualPackageEvidence.acceptsOwnerList("fixture", source, "upstream_owner_debloat_record", "owner configuration"))

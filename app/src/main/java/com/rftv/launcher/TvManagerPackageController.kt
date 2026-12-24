@@ -109,19 +109,23 @@ internal class TvManagerPackageController(
         ManualPackageEvidence.Device(Build.MANUFACTURER, Build.MODEL, Build.BOARD,
             listOf(Build.DISPLAY, Build.FINGERPRINT, Build.VERSION.INCREMENTAL,
                 Build.ID + "." + Build.VERSION.INCREMENTAL, Build.ID + "/" + Build.VERSION.INCREMENTAL),
-            deviceCode = Build.DEVICE, sdk = Build.VERSION.SDK_INT, buildId = Build.ID, incremental = Build.VERSION.INCREMENTAL, brand = Build.BRAND)
+            deviceCode = Build.DEVICE, sdk = Build.VERSION.SDK_INT, buildId = Build.ID, incremental = Build.VERSION.INCREMENTAL, brand = Build.BRAND,
+            fingerprint = Build.FINGERPRINT)
     }
     private val profileEntries by lazy {
         val builtIn = matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
-        val exact = ExactCatalogueProfilePolicy.trustedPackages(referenceProfiles, device)
-        val imported = exact.associateWith { id ->
+        catalogueEntries(device) + builtIn
+    }
+
+    internal fun catalogueEntries(unit: ManualPackageEvidence.Device): Map<String, TvManagerProfiles.PackageEntry> {
+        val exact = ExactCatalogueProfilePolicy.trustedPackages(referenceProfiles, unit)
+        return exact.associateWith { id ->
             val entry = referenceProfilesByPackage[id].orEmpty()
                 .flatMap { it.packages }.firstOrNull { it.packageName == id }
             TvManagerProfiles.PackageEntry(id, entry?.label ?: id, entry?.group.orEmpty(),
                 "Подтверждённый список именно этой модели и прошивки; проверяется локально.",
                 verifiedOptional = true, confidenceHigh = true, dependenciesVerified = true)
         }
-        imported + builtIn
     }
     fun hasExactCleanupProfile(): Boolean = profileEntries.values.any {
         it.verifiedOptional && it.confidenceHigh && it.dependenciesVerified

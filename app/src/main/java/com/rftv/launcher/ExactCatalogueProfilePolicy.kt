@@ -37,11 +37,39 @@ internal object ExactCatalogueProfilePolicy {
         return versions == setOf(sdk)
     }
 
+    // A primary report can name the actual Android model separately from
+    // the retail SKU. Never accept an alias from DISPLAY or a donor list.
+    private fun reportedIdentity(profile: CleanYourTvReferenceDatabase.ProfileReference,
+                                 device: ManualPackageEvidence.Device): Boolean {
+        val model = profile.primaryAndroidModel ?: return false
+        val firmware = profile.primaryFirmwareIdentity ?: return false
+        val fingerprint = firmware.fingerprint ?: return false
+        if (model != device.model || fingerprint != device.fingerprint ||
+            firmware.buildId != device.buildId || firmware.incremental != device.incremental ||
+            device.deviceCode.isBlank() || device.buildId.isBlank() || device.incremental.isBlank()) return false
+        val parts = fingerprint.split('/')
+        if (parts.size != 6 || parts[2].substringBefore(':') != device.deviceCode ||
+            parts[3] != device.buildId || parts[4].substringBefore(':') != device.incremental) return false
+        val product = profile.primaryProductIdentity
+        if (product != null) {
+            if (product.model != model || product.device != device.deviceCode ||
+                !equal(product.manufacturer, device.manufacturer)) return false
+        } else {
+            // "reports as" supplies a model, never a manufacturer override.
+            if (!equal(profile.manufacturer, device.manufacturer) ||
+                !equal(parts.first(), device.manufacturer)) return false
+        }
+        return (profile.device.isNullOrBlank() || equal(profile.device, device.deviceCode)) &&
+            (profile.board.isNullOrBlank() || equal(profile.board, device.board))
+    }
+
     fun matches(profile: CleanYourTvReferenceDatabase.ProfileReference,
                 device: ManualPackageEvidence.Device): Boolean {
         if (!profile.exactOwnerProfile || profile.provisional || profile.rebootCheckedPackages.isEmpty()) return false
-        if (!equal(profile.manufacturer, device.manufacturer) || !sameModel(profile.model, device.model)) return false
         if (!androidMatches(profile.android, device.sdk)) return false
+        if (profile.primaryAndroidModel != null)
+            return reportedIdentity(profile, device)
+        if (!equal(profile.manufacturer, device.manufacturer) || !sameModel(profile.model, device.model)) return false
         val codename = profile.device?.takeIf { codenameToken.matches(it) }
         val board = profile.board?.takeIf { codenameToken.matches(it) }
         // A model token plus full build alone is insufficient without a second hardware identity.
@@ -79,6 +107,13 @@ internal object ExactCatalogueProfilePolicy {
                         device: ManualPackageEvidence.Device): Set<String> {
         val exact = profiles.filter { matches(it, device) }
         if (exact.isEmpty()) return emptySet()
-        return exact.map { it.rebootCheckedPackages - it.keepPackages }.reduce { a, b -> a intersect b }
+        // Multiple retail SKUs can expose the very same Android model, device
+        // and full fingerprint. Unresolved siblings (even uncertified ones)
+        // prevent a single list from becoming the automatic profile.
+        if (exact.any { it.primaryAndroidModel != null } && profiles.any {
+                it.primaryFirmwareIdentity?.fingerprint == device.fingerprint && it !in exact
+            }) return emptySet()
+        return exact.map { it.rebootCheckedPackages - it.keepPackages - it.conditionalBatchPackages }
+            .reduce { a, b -> a intersect b }
     }
 }

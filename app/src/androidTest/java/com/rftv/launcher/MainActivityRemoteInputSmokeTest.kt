@@ -665,6 +665,7 @@ class MainActivityRemoteInputSmokeTest {
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitForText("Нет разрешённых кандидатов")
+            waitForText("Для этой прошивки нет проверенного списка. Открой ручную очистку.")
             waitUntilTrue("Automatic cleanup must focus its first available action after scan") {
                 (focusedView(decor) as? android.widget.TextView)?.text == "Посмотреть приложения"
             }

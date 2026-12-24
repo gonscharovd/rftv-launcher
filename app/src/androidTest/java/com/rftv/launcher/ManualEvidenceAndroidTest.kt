@@ -318,13 +318,108 @@ class ManualEvidenceAndroidTest {
         val firmware = requireNotNull(tcl.primaryFirmwareIdentity)
         assertEquals("PPR1.180610.011", firmware.buildId)
         assertEquals("AP12", firmware.incremental)
-        val actual = ManualPackageEvidence.Device("TCL", "43S434", "unknown",
-            listOf(requireNotNull(firmware.fingerprint)), tcl.primaryPackages, "BeyondTV", 28,
-            firmware.buildId, firmware.incremental)
+        // The primary header reports "Smart TV" on Android. 43S434 is a retail SKU.
+        val fp = "TCL/C02_4K_US/BeyondTV:9/PPR1.180610.011/AP12:user/release-keys"
+        val actual = ManualPackageEvidence.Device("TCL", "Smart TV", "",
+            listOf(fp), tcl.primaryPackages, "BeyondTV", 28, "PPR1.180610.011", "AP12", fingerprint = fp)
+        assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(model = "43S434")))
+        assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(manufacturer = "Other")))
         assertTrue(ExactCatalogueProfilePolicy.matches(tcl, actual))
-        assertTrue("com.google.android.feedback" in ExactCatalogueProfilePolicy.trustedPackages(listOf(tcl), actual))
+        val trustedTcl = ExactCatalogueProfilePolicy.trustedPackages(profiles, actual)
+        assertEquals(20, trustedTcl.size)
+        assertTrue("com.google.android.feedback" in trustedTcl)
+        assertFalse(trustedTcl.any { it in setOf("com.google.android.katniss", "com.tcl.assistant", "com.tcl.smartalexa") })
         assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(incremental = "AP13")))
-        assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(firmware = listOf("PPR1.180610.011/AP12"))))
+        assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(fingerprint = "", firmware = listOf("PPR1.180610.011/AP12"))))
+    }
+
+    @Test fun systemProductIdentityFeedsTheAutomaticPreviewOnlyWithAnUnambiguousBuild() {
+        val context = instrumentation.targetContext
+        val profiles = CleanYourTvReferenceDatabase.load(context)
+        val fp = "Philips/PH1M_WW_9972_20/PH1M_WW_9972:14/UKN2.241117.001/3000428:user/release-keys"
+        val id = "com.tpv.nftgallery"
+        val unit = ManualPackageEvidence.Device("TPV", "Philips Google TV TA5", "PH1M_WW_9972",
+            listOf(fp), setOf(id), "PH1M_WW_9972", 34, "UKN2.241117.001", "3000428", fingerprint = fp)
+        val service = object : ITvManagerShellService.Stub() {
+            override fun getUid() = 2000
+            override fun destroy() = Unit
+            override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String =
+                error("Read-only fixture")
+        }
+        val controller = TvManagerPackageController(context, { service }, { 2000 },
+            { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+        val entries = controller.catalogueEntries(unit)
+        assertEquals(setOf(id, "com.google.android.partnersetup", "com.google.android.onetimeinitializer",
+            "com.google.android.play.games"), entries.keys)
+        assertFalse("com.google.android.tungsten.setupwraith" in entries)
+        assertFalse("org.droidtv.oemtabprovider" in entries)
+        val other = fp.replace("3000428", "3000518")
+        for (wrong in listOf(unit.copy(manufacturer = "Philips"), unit.copy(deviceCode = "other"),
+            unit.copy(fingerprint = ""), unit.copy(sdk = 31), unit.copy(incremental = "3000518"),
+            unit.copy(incremental = "3000518", firmware = listOf(other), fingerprint = other))) {
+            assertTrue(controller.catalogueEntries(wrong).isEmpty())
+        }
+        // One fingerprint is shared by five retail SKUs, including unverified lists.
+        val shared = "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
+        val ambiguous = ManualPackageEvidence.Device("TPV", "2021/22 Philips UHD Android TV", "PH1M_EA_9970A",
+            listOf(shared), emptySet(), "PH1M_EA_9970A", 30, "RTT2.211108.001", "21029", fingerprint = shared)
+        assertTrue(ExactCatalogueProfilePolicy.matches(profiles.single { it.id == "philips-65oled807" }, ambiguous))
+        assertTrue(controller.catalogueEntries(ambiguous).isEmpty())
+        val app = ApplicationInfo().apply { packageName = id; uid = 12888; enabled = true }
+        val signer = context.packageManager.getPackageInfo(context.packageName,
+            if (android.os.Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES)
+        val info = PackageInfo().apply {
+            packageName = id
+            applicationInfo = app
+            firstInstallTime = signer.firstInstallTime
+            if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = signer.signingInfo else signatures = signer.signatures
+        }
+        fun preview(d: ManualPackageEvidence.Device, roles: Set<String> = emptySet()) =
+            controller.catalogueEntries(d).let { matched ->
+                requireNotNull(controller.previewFromMetadata(app, info, 0, PackageOperationPolicy.Mode.AUTOMATIC,
+                    false, d, matched[id], matched.isNotEmpty(),
+                    TvManagerPackageController.ProtectionSnapshot(roles, true, emptySet()),
+                    { listOf(info) }) { info to arrayOf(id) })
+            }
+        val exact = preview(unit)
+        assertEquals(PackageTrafficLightPolicy.Status.GREEN, exact.trafficLight)
+        assertTrue(exact.decision.allowed)
+        assertFalse(preview(unit, setOf(id)).decision.allowed)
+        val nearby = preview(unit.copy(incremental = "3000429", fingerprint = "", firmware = emptyList()))
+        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, nearby.trafficLight)
+        assertFalse(nearby.decision.allowed)
+    }
+
+    @Test fun reportedModelMatrixKeepsUncertifiedAndNeighbouringBuildsClosed() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val policy = ExactCatalogueProfilePolicy
+        val matches = mutableSetOf<String>()
+        val trusted = mutableSetOf<String>()
+        for (profile in profiles.filter { it.primaryAndroidModel != null }) {
+            val fw = requireNotNull(profile.primaryFirmwareIdentity)
+            val fp = requireNotNull(fw.fingerprint)
+            val product = profile.primaryProductIdentity
+            val sdk = (24..36).single { policy.androidMatches(profile.android, it) }
+            val d = ManualPackageEvidence.Device(product?.manufacturer ?: requireNotNull(profile.manufacturer),
+                requireNotNull(profile.primaryAndroidModel), profile.board.orEmpty(), listOf(fp),
+                profile.primaryPackages, fp.split('/')[2].substringBefore(':'), sdk,
+                fw.buildId, fw.incremental, fingerprint = fp)
+            if (policy.matches(profile, d)) matches.add(profile.id)
+            if (policy.trustedPackages(profiles, d).isNotEmpty()) trusted.add(profile.id)
+            val next = fw.incremental + "1"
+            val changed = fp.replace("/" + fw.incremental + ":", "/$next:")
+            for (bad in listOf(d.copy(manufacturer = "Other"), d.copy(model = "Wrong model"),
+                d.copy(deviceCode = "other"), d.copy(incremental = next),
+                d.copy(incremental = next, firmware = listOf(changed), fingerprint = changed))) {
+                assertTrue(profile.id, policy.trustedPackages(profiles, bad).isEmpty())
+            }
+        }
+        assertEquals(setOf("philips-65oled807", "philips-77oled810", "tcl-43s434"), matches)
+        assertEquals(setOf("philips-77oled810", "tcl-43s434"), trusted)
+        // No inferred board, fingerprint or installed inventory for the reported Xiaomi build.
+        val tarzan = ManualPackageEvidence.Device("Xiaomi", "MiTV-MOOQ1", "", emptyList(),
+            deviceCode = "tarzan", sdk = 30, buildId = "RTM4.220307.164", incremental = "9406")
+        assertTrue(policy.trustedPackages(profiles, tarzan).isEmpty())
     }
 
     @Test fun primaryProductAndConditionalListProvenanceSurviveRealCatalogueLoad() {

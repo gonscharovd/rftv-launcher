@@ -9826,7 +9826,8 @@
         "buildId": "STT2.230831.001",
         "incremental": "20803",
         "fingerprint": "Philips/PH1M_WW_9972/PH1M_WW_9972:12/STT2.230831.001/20803:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Philips Google TV TA1"
     },
     {
       "id": "philips-55oled820",
@@ -9874,7 +9875,8 @@
         "buildId": "UKN2.241117.001",
         "incremental": "3000518",
         "fingerprint": "Philips/PH1M_WW_9972/PH1M_WW_9972:14/UKN2.241117.001/3000518:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Philips_Google_TV_TA5"
     },
     {
       "id": "philips-55pos9002",
@@ -10091,7 +10093,8 @@
         "buildId": "RTT2.211108.001",
         "incremental": "21029",
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "2021/22 Philips UHD Android TV"
     },
     {
       "id": "philips-65oled907",
@@ -10571,7 +10574,30 @@
         "buildId": "UKN2.241117.001",
         "incremental": "3000428",
         "fingerprint": "Philips/PH1M_WW_9972_20/PH1M_WW_9972:14/UKN2.241117.001/3000428:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Philips Google TV TA5",
+      "conditionalBatchPackages": [
+        "com.google.android.feedback",
+        "com.google.android.syncadapters.calendar",
+        "com.google.android.tungsten.setupwraith",
+        "com.phorus.playfi.softap",
+        "com.phorus.playfi.tv",
+        "io.mimi.sdk.service",
+        "org.droidtv.amazonalexa",
+        "org.droidtv.astrahdplus",
+        "org.droidtv.candeebug",
+        "org.droidtv.control4UcService",
+        "org.droidtv.control4adapterservice",
+        "org.droidtv.control4app",
+        "org.droidtv.control4sddp",
+        "org.droidtv.gel",
+        "org.droidtv.ipcontrol",
+        "org.droidtv.m7opapp",
+        "org.droidtv.matter",
+        "org.droidtv.oemtabprovider",
+        "org.droidtv.tv.frameworklogger",
+        "tv.samba.ssm"
+      ]
     },
     {
       "id": "philips-google-tv-ta1",
@@ -17310,7 +17336,8 @@
         "buildId": "RP1A.200622.001",
         "incremental": "AR10",
         "fingerprint": "TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Smart TV Pro"
     },
     {
       "id": "tcl-43p7l",
@@ -17412,7 +17439,13 @@
         "buildId": "PPR1.180610.011",
         "incremental": "AP12",
         "fingerprint": "TCL/C02_4K_US/BeyondTV:9/PPR1.180610.011/AP12:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Smart TV",
+      "conditionalBatchPackages": [
+        "com.google.android.katniss",
+        "com.tcl.assistant",
+        "com.tcl.smartalexa"
+      ]
     },
     {
       "id": "tcl-43s450f-ca",
@@ -17621,7 +17654,8 @@
         "buildId": "RP1A.200622.001",
         "incremental": "AR10",
         "fingerprint": "TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Smart TV Pro"
     },
     {
       "id": "tcl-50dp660",
@@ -18013,7 +18047,15 @@
         "buildId": "RP1A.200622.001",
         "incremental": "AR02",
         "fingerprint": "TCL/C03_4K_NA/BeyondTV4:11/RP1A.200622.001/AR02:user/release-keys"
-      }
+      },
+      "primaryAndroidModel": "Smart TV",
+      "conditionalBatchPackages": [
+        "com.google.android.katniss",
+        "com.google.android.tungsten.setupwraith",
+        "com.google.android.tv.assistant",
+        "com.tcl.assistant",
+        "com.tcl.smartalexa"
+      ]
     },
     {
       "id": "tcl-55a300w",
