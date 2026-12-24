@@ -112,6 +112,39 @@ def primary_safety_notes(path: Path) -> dict[str, list[str]]:
     ) if ids}
 
 
+def primary_report_evidence(path: Path) -> dict[str, Any]:
+    """Only explicit primary-list headers, never notes inherited from alternatives."""
+    if not path.is_file():
+        return {}
+    header = []
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        # Stop at the first package: later comments may describe an unapplied block.
+        if line.strip() and not line.lstrip().startswith("#"):
+            break
+        header.append(line.lstrip("# ").strip())
+    text = "\n".join(header[:80])
+    result = {}
+    identity = {}
+    for key in ("manufacturer", "model", "device"):
+        # Values can contain blanks, but must end before a new property or prose separator.
+        pattern = rf"\bro\.product\.{key}\s*=\s*(?:\"([^\"]+)\"|([^\n,;()]+?))(?=\s+ro\.|[,;()]|\n|$)"
+        values = {next(x for x in m.groups() if x is not None).strip().rstrip(".")
+                  for m in re.finditer(pattern, text, re.IGNORECASE)}
+        # Do not combine conflicting identities from discussions of multiple units.
+        if len(values) == 1:
+            val = next(iter(values))
+            if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _./-]{0,79}", val):
+                identity[key] = val
+    # Require the manufacturer's explicit Android product and codename together.
+    if len(identity) == 3:
+        result["primaryProductIdentity"] = identity
+    # Positive observed result, not a generic "tested" header or an unapplied footnote.
+    if (re.search(r"^STATUS:\s*applied\b", text, re.I | re.M)
+            and re.search(r"\bevery package stayed disabled across a reboot\b", text, re.I)):
+        result["primaryRebootObserved"] = True
+    return result
+
+
 def first_match(patterns: tuple[str, ...], text: str) -> str:
     for pattern in patterns:
         match = re.search(pattern, text, flags=re.IGNORECASE | re.MULTILINE)
@@ -203,6 +236,7 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
         primary = next((entry for entry in lists if entry["id"] == "primary"), None)
         profile["packages"] = primary["packages"] if primary else []
         profile.update(primary_safety_notes(folder / "debloat.txt"))
+        profile.update(primary_report_evidence(folder / "debloat.txt"))
         profile["additionalLists"] = [entry for entry in lists if entry["id"] != "primary"]
         profile["packageListFiles"] = [entry["sourceFile"] for entry in lists]
         profile["evidenceType"] = "upstream_owner_debloat_record"

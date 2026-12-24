@@ -1,3 +1,11 @@
+## Current candidate — catalogue provenance (24 December 2026)
+
+- Continues PR #178, previous diagnostic head d5dfa02eff9c87d82ad893443a62a6aa58a5b17d. Stable main remains v0.9.51/63; no new release or TV modifications.
+- Actual primary source properties recovered for seven profiles of Panavox, Philips and RCA; matching an explicit manufacturer, Android model and device codename additionally requires significant installed-package overlap. This introduces manual evidence only, not automatic cleanup.
+- Philips 55OLED820: source explicitly applied the primary 15-package list and verified persistence across a reboot. The "not applied" note refers to a different commented-out group. Its active observations are retained. The source does not establish a new exact automatic profile.
+- Sony display-only variants remain visible in the reference index but cannot independently grant ordinary manual evidence for variant-only entries. The old primary lists and package protections are unchanged.
+- Replay policy identifier 0.9.51-63-catalogue-context distinguishes changed donor provenance; final gates and previous report replay stay unchanged. Local checks passed: 49 JVM and 9 Python importer/replay tests; 5 unrelated release-verification tests require Bash unavailable on Windows. Android CI must verify the exact head, then real-device acceptance. No claim of more available Sber candidates before measurement.
+
 ## TV Manager decision trace — review branch
 
 - Base 357d42d92a1eb4a1b826507d205e1158daa6951f, stable v0.9.51/63. [Base Android CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/51593144313) passed. No new release, merge or physical TV changes.

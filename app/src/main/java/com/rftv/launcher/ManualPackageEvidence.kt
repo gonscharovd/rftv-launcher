@@ -75,6 +75,15 @@ internal object ManualPackageEvidence {
         val overlap = primary.intersect(device.installedPackages)
         if (overlap.isEmpty()) return null
         val maker = sameMaker(profile, device)
+        // Android product properties can differ from the marketing name and OEM label.
+        // Match all three, and require a meaningful actual footprint: no single generic
+        // model string or shared SoC is sufficient. This remains manual evidence only.
+        val reported = profile.primaryProductIdentity
+        if (reported != null && comparable(reported.manufacturer, device.manufacturer) &&
+            comparable(reported.model, device.model) && comparable(reported.device, device.deviceCode) &&
+            overlap.size >= 2 && overlap.size * 4 >= primary.size)
+            return Nearby(11000 + overlap.size, "совпадают системные данные модели и устройства; ${overlap.size}/${primary.size}",
+                DecisionTrace.MatchBasis.IDENTITY, overlap.size, primary.size)
         val sameBoard = comparable(profile.board, device.board)
         val sameModel = comparable(profile.model, device.model) ||
             (device.model.length >= 5 && device.model.any { it.isDigit() } &&
@@ -183,12 +192,20 @@ internal object ManualPackageEvidence {
     // The pinned upstream examples README defines active debloat lines as an owner's
     // tested list. Missing "reboot-checked" prose is not proof of no evidence.
     // These records stay individual/manual unless stronger exact evidence exists.
-    fun acceptsOwnerList(id: String, source: String, type: String, notes: String): Boolean =
-        id.matches(Regex("[a-zA-Z0-9_-]+")) &&
+    fun acceptsOwnerList(id: String, source: String, type: String, notes: String,
+                         primaryRebootObserved: Boolean = false): Boolean {
+        // A primary report explicitly applied and checked after reboot can contain
+        // a separate unapplied block of comments; this is not a negative observation
+        // about the active list. No exact/automatic authority is created by this rule.
+        val scopedNotes = if (primaryRebootObserved)
+            notes.replace(Regex("\\blisted as comments, not applied\\b", RegexOption.IGNORE_CASE), "listed as comments")
+            else notes
+        return id.matches(Regex("[a-zA-Z0-9_-]+")) &&
             source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
             type == "upstream_owner_debloat_record" &&
             !Regex("\\b(?:untested list|not tested on (?:this|the) (?:tv|device)|proposed list|not applied)\\b",
-                RegexOption.IGNORE_CASE).containsMatchIn(notes)
+                RegexOption.IGNORE_CASE).containsMatchIn(scopedNotes)
+    }
 
     fun acceptsExactReport(id: String, source: String, type: String, firmware: String?, notes: String): Boolean =
         acceptsReport(id, source, type, firmware, notes) &&

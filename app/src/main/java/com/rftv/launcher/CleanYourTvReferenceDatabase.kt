@@ -14,6 +14,9 @@ internal object CleanYourTvReferenceDatabase {
         val observedRisk: String
     )
 
+    /** Android properties explicitly recorded in the primary owner list, not retail model guesses. */
+    data class ProductIdentity(val manufacturer: String, val model: String, val device: String)
+
     data class ProfileReference(
         val id: String,
         val title: String,
@@ -31,7 +34,8 @@ internal object CleanYourTvReferenceDatabase {
         val ownerTestedPackages: Set<String> = emptySet(),
         val provisional: Boolean = false,
         val ownerListedPackages: Set<String> = emptySet(),
-        val exactOwnerProfile: Boolean = false
+        val exactOwnerProfile: Boolean = false,
+        val primaryProductIdentity: ProductIdentity? = null
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -91,6 +95,17 @@ internal object CleanYourTvReferenceDatabase {
                             val primary = entries.mapTo(mutableSetOf()) { it.packageName }
                             val excluded = profile.packageIds("nonPositivePrimaryPackages").toMutableSet()
                             val keep = profile.packageIds("keepPackages").toMutableSet()
+                            val revisioned = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}"))
+                            val primaryRebootObserved = revisioned && profile.optBoolean("primaryRebootObserved")
+                            val product = if (revisioned) profile.optJSONObject("primaryProductIdentity") else null
+                            val productIdentity = product?.let {
+                                val manufacturer = it.optionalString("manufacturer")
+                                val model = it.optionalString("model")
+                                val device = it.optionalString("device")
+                                if (manufacturer == null || model == null || device == null) null
+                                else ProductIdentity(manufacturer, model, device)
+                            }
+                            val conditionalOnly = mutableSetOf<String>()
                             // Additional lists are not the primary configuration the author tested.
                             val checked = if (schemaVersion == 2) {
                                 val id = profile.optString("id")
@@ -100,6 +115,7 @@ internal object CleanYourTvReferenceDatabase {
                                 val notes = profile.optString("notes")
                                 when {
                                     ManualPackageEvidence.acceptsReport(id, source, kind, firmware, notes) -> primary
+                                    primaryRebootObserved && ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved = true) -> primary
                                     source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
                                         kind == "upstream_owner_debloat_record" &&
                                         root.optString("sourceRevision") == "2e51b2920d3c1162cdc1cbbcb760ff745a34e29a" ->
@@ -112,6 +128,10 @@ internal object CleanYourTvReferenceDatabase {
                                 for (variantIndex in 0 until (variants?.length() ?: 0)) {
                                     val variant = variants?.optJSONObject(variantIndex) ?: continue
                                     appendPackages(variant.optJSONArray("packages"), entries, commonPackages)
+                                    // A display-only HDMI configuration intentionally removes casting, voice,
+                                    // streaming and USB functions. It is not generic manual evidence.
+                                    if (variant.optString("id").equals("display-only", ignoreCase = true))
+                                        conditionalOnly += variant.packageIds("packages") - primary
                                     excluded += variant.packageIds("nonPositivePrimaryPackages")
                                     keep += variant.packageIds("keepPackages")
                                 }
@@ -122,10 +142,10 @@ internal object CleanYourTvReferenceDatabase {
                             val firmware = profile.optionalString("firmware")
                             val notes = profile.optString("notes")
                             val listed = if (schemaVersion == 2 &&
-                                ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes)) {
+                                ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved)) {
                                 // Primary and explicit alternate lists are owner runs.
                                 // Exclude per-package adverse/KEEP observations; never auto from variants.
-                                entries.mapTo(mutableSetOf()) { it.packageName } - excluded - keep
+                                entries.mapTo(mutableSetOf()) { it.packageName } - excluded - keep - conditionalOnly
                             } else emptySet()
                             add(ProfileReference(
                                 id = profile.optString("id"),
@@ -146,7 +166,8 @@ internal object CleanYourTvReferenceDatabase {
                                     profile.optionalString("firmware"), profile.optString("notes"))) primary - excluded - keep else emptySet(),
                                 ownerListedPackages = listed,
                                 exactOwnerProfile = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}")) && ManualPackageEvidence.acceptsExactReport(
-                                    id, source, kind, firmware, notes)
+                                    id, source, kind, firmware, notes),
+                                primaryProductIdentity = productIdentity
                             ))
                         }
                     }

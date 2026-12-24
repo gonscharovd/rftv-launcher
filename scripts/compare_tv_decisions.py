@@ -49,7 +49,7 @@ def read_report(path):
                 raise ValueError("Duplicate ID, empty ID or unexpected scan mode")
             if not row["checks"] or any(not x["stage"] or not x["source"] for x in row["checks"]):
                 raise ValueError(f"{name}: missing evidence source")
-            if header["policy"] == "0.9.51-63":
+            if header["policy"] in {"0.9.51-63", "0.9.51-63-catalogue-context"}:
                 expected = replay(row)
                 observed = (row["status"], row["checked"], row["canDisable"], row["canEnable"], row["canRestore"])
                 if expected != observed:
@@ -75,7 +75,7 @@ def summary(header, rows):
             reasons.update(facts - {"DISABLE_DENIED"})
         if row["reviewRequirements"]:
             review[name] = row["reviewRequirements"]
-    return dict(header=header, replayed=header["policy"] == "0.9.51-63",
+    return dict(header=header, replayed=header["policy"] in {"0.9.51-63", "0.9.51-63-catalogue-context"},
                 counts=dict(counts), factsOnDisableDenied=dict(reasons), review=review)
 
 

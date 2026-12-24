@@ -133,6 +133,28 @@ class ManualEvidenceAndroidTest {
         }
     }
 
+    @Test fun primaryProductAndConditionalListProvenanceSurviveRealCatalogueLoad() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val philips = profiles.single { it.id == "philips-55oled820" }
+        val product = requireNotNull(philips.primaryProductIdentity)
+        assertEquals("TPV", product.manufacturer)
+        assertEquals("Philips_Google_TV_TA5", product.model)
+        assertEquals("PH1M_WW_9972", product.device)
+        val id = "tv.samba.ssm"
+        assertTrue(id in philips.ownerListedPackages)
+        assertTrue(id in philips.rebootCheckedPackages)
+        val actual = ManualPackageEvidence.Device(product.manufacturer, product.model, "another-board",
+            listOf("UKN2.241117.001/3000518"), philips.primaryPackages, product.device, 34)
+        assertTrue(ManualPackageEvidence.assess(id, listOf(philips), actual).eligible)
+        assertFalse(ExactCatalogueProfilePolicy.matches(philips, actual))
+        val sony = profiles.single { it.id == "sony-bravia-4k-ur3" }
+        val conditional = "com.sony.dtv.videoframeserver"
+        assertTrue(sony.packages.any { it.packageName == conditional })
+        assertFalse(conditional in sony.primaryPackages)
+        assertFalse(conditional in sony.ownerListedPackages)
+        assertFalse(conditional in sony.rebootCheckedPackages)
+    }
+
     @Test fun realCatalogueHasFirmwareSpecificTarzanEvidence() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val reviewed = profiles.filter { it.id.startsWith("reviewed-xiaomi-mooq1-android11-") }

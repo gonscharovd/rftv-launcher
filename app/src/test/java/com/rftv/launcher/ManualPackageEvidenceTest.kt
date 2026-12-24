@@ -38,6 +38,29 @@ class ManualPackageEvidenceTest {
         assertTrue(assess(donor, report("E").copy(packages = emptyList(), keepPackages = setOf(id))).conflict)
     }
 
+    @Test fun explicitProductPropertiesMatchRetailAliasesOnlyWithFullIdentityAndFootprint() {
+        val donor = report("Retail TV").copy(manufacturer = "Different retail brand",
+            primaryProductIdentity = CleanYourTvReferenceDatabase.ProductIdentity("ODM", "Android TV", "board123"),
+            primaryPackages = setOf(id, "com.android.feedback", "com.google.android.feedback", "com.android.videos"))
+        val target = device.copy(manufacturer = "ODM", model = "Android TV", deviceCode = "board123",
+            installedPackages = setOf(id, "com.android.feedback"))
+        assertTrue(ManualPackageEvidence.assess(id, listOf(donor), target).eligible)
+        assertFalse(ManualPackageEvidence.assess(id, listOf(donor), target.copy(deviceCode = "other")).eligible)
+        assertFalse(ManualPackageEvidence.assess(id, listOf(donor), target.copy(installedPackages = setOf(id))).eligible)
+        assertFalse(ExactCatalogueProfilePolicy.matches(donor, target))
+    }
+
+    @Test fun scopedUnappliedCommentsDoNotInvalidateExplicitlyAppliedPrimaryList() {
+        val source = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/fixture"
+        val kind = "upstream_owner_debloat_record"
+        val notes = "items listed as comments, not applied"
+        assertFalse(ManualPackageEvidence.acceptsOwnerList("fixture", source, kind, notes))
+        assertTrue(ManualPackageEvidence.acceptsOwnerList("fixture", source, kind, notes, primaryRebootObserved = true))
+        assertFalse(ManualPackageEvidence.acceptsOwnerList("fixture", source, kind,
+            "proposed list; $notes", primaryRebootObserved = true))
+        assertFalse(ManualPackageEvidence.acceptsExactReport("fixture", source, kind, "ABC.1234", notes))
+    }
+
     @Test fun tarzanFirmwareVariantsAreManualEvidenceNotAnAutomaticProfile() {
         val reports = ReviewedVendorObservations.profiles()
         val known = reports.flatMap { it.primaryPackages }.toSet()
