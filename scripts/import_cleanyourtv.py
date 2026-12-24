@@ -112,6 +112,73 @@ def primary_safety_notes(path: Path) -> dict[str, list[str]]:
     ) if ids}
 
 
+def primary_firmware_identity(header: list[str]) -> dict[str, str] | None:
+    """Extract a full Android build pair from the initial description of the primary unit.
+    Do not infer firmware from a neighboring set, date, SKU, or OS version.
+    A full fingerprint, when supplied, takes precedence over a display string.
+    """
+    prefix = []
+    for line in header[:8]:
+        if re.match(r"^(?:Same\b|Second\b|Third\b|Another\b|Not (?:the )?same\b|Compared\b|Closest\b|Apply:|Undo:|Check:|STATUS:|Applied\b|Tested\b)", line, re.I):
+            break
+        prefix.append(line)
+    text = "\n".join(prefix)
+    build = r"[A-Z][A-Z0-9]{2,9}\.\d{6}\.\d{3}(?:\.[A-Z0-9]+)*"
+    incremental = r"(?=[A-Za-z0-9._-]*\d)[A-Za-z0-9](?:[A-Za-z0-9._-]{0,38}[A-Za-z0-9])?"
+    fingerprint_pattern = rf"(?P<fingerprint>[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+:\d+(?:\.\d+){{0,2}}/(?P<build>{build})/(?P<incremental>{incremental}):(?:user|userdebug|eng)/(?:release-keys|test-keys|dev-keys))"
+    fingerprints = {(m["build"], m["incremental"], m["fingerprint"])
+                    for m in re.finditer(fingerprint_pattern, text)}
+    # The label and build-ID grammar exclude generic Android release numbers and
+    # vendor dates. Allow explicit "build", "incremental", or the recorded pair.
+    pair_pattern = rf"\b(?:firmware|build)\s*[:=]?\s*(?P<build>{build})\s+(?:(?:build|/\s*incremental|\(incremental)\s+)?(?P<incremental>{incremental})(?=\s|[,.);]|$)"
+    pairs = {(m["build"], m["incremental"]) for m in re.finditer(pair_pattern, text, re.I)}
+    # Case-sensitive build tokens are preserved; alternative builds cannot be collapsed.
+    pairs.update((b, i) for b, i, _ in fingerprints)
+    if len(pairs) != 1 or len(fingerprints) > 1:
+        return None
+    b, i = next(iter(pairs))
+    result = {"buildId": b, "incremental": i}
+    if fingerprints:
+        result["fingerprint"] = next(iter(fingerprints))[2]
+    return result
+
+
+def primary_report_evidence(path: Path) -> dict[str, Any]:
+    """Only explicit primary-list headers, never notes inherited from alternatives."""
+    if not path.is_file():
+        return {}
+    header = []
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        # Stop at the first package: later comments may describe an unapplied block.
+        if line.strip() and not line.lstrip().startswith("#"):
+            break
+        header.append(line.lstrip("# ").strip())
+    text = "\n".join(header[:80])
+    result = {}
+    firmware_identity = primary_firmware_identity(header)
+    if firmware_identity:
+        result["primaryFirmwareIdentity"] = firmware_identity
+    identity = {}
+    for key in ("manufacturer", "model", "device"):
+        # Values can contain blanks, but must end before a new property or prose separator.
+        pattern = rf"\bro\.product\.{key}\s*=\s*(?:\"([^\"]+)\"|([^\n,;()]+?))(?=\s+ro\.|[,;()]|\n|$)"
+        values = {next(x for x in m.groups() if x is not None).strip().rstrip(".")
+                  for m in re.finditer(pattern, text, re.IGNORECASE)}
+        # Do not combine conflicting identities from discussions of multiple units.
+        if len(values) == 1:
+            val = next(iter(values))
+            if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _./-]{0,79}", val):
+                identity[key] = val
+    # Require the manufacturer's explicit Android product and codename together.
+    if len(identity) == 3:
+        result["primaryProductIdentity"] = identity
+    # Positive observed result, not a generic "tested" header or an unapplied footnote.
+    if (re.search(r"^STATUS:\s*applied\b", text, re.I | re.M)
+            and re.search(r"\bevery package stayed disabled across a reboot\b", text, re.I)):
+        result["primaryRebootObserved"] = True
+    return result
+
+
 def first_match(patterns: tuple[str, ...], text: str) -> str:
     for pattern in patterns:
         match = re.search(pattern, text, flags=re.IGNORECASE | re.MULTILINE)
@@ -203,6 +270,7 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
         primary = next((entry for entry in lists if entry["id"] == "primary"), None)
         profile["packages"] = primary["packages"] if primary else []
         profile.update(primary_safety_notes(folder / "debloat.txt"))
+        profile.update(primary_report_evidence(folder / "debloat.txt"))
         profile["additionalLists"] = [entry for entry in lists if entry["id"] != "primary"]
         profile["packageListFiles"] = [entry["sourceFile"] for entry in lists]
         profile["evidenceType"] = "upstream_owner_debloat_record"

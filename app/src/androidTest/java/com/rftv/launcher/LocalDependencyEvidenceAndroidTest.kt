@@ -127,9 +127,9 @@ class LocalDependencyEvidenceAndroidTest {
         }
         fun assess(corroborated: Boolean = true, roles: Boolean = true,
                    owners: Array<String>? = arrayOf(client.packageName, sibling.packageName),
-                   essential: Boolean = false) =
+                   essential: Boolean = false, trace: TraceRecorder? = null) =
             LocalPackageComponents.assessNearby(info, { listOf(info, client, sibling) }, { true }, { true },
-                corroboratedFeatureLinks = corroborated, essentialRolesKnown = roles, uidOwners = { owners }, isEssentialConsumer = { essential })
+                corroboratedFeatureLinks = corroborated, essentialRolesKnown = roles, uidOwners = { owners }, isEssentialConsumer = { essential }, trace = trace)
         val warning = assess()
         assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, warning?.kind)
         org.junit.Assert.assertTrue(warning?.reason.orEmpty().contains(client.packageName))
@@ -137,7 +137,12 @@ class LocalDependencyEvidenceAndroidTest {
         assertEquals(null, assess(roles = false))
         assertEquals(null, assess(owners = null))
         assertEquals(null, assess(owners = arrayOf(client.packageName)))
-        assertEquals(null, assess(essential = true))
+        val blocked = TraceRecorder()
+        assertEquals(null, assess(essential = true, trace = blocked))
+        assertEquals(setOf(client.packageName), blocked.clients()[TraceCode.ESSENTIAL_CONSUMER])
+        val incomplete = TraceRecorder()
+        assertEquals(null, assess(owners = null, trace = incomplete))
+        assertEquals(setOf(client.packageName), incomplete.clients()[TraceCode.CONSUMER_UID_UNKNOWN])
         info.services = arrayOf(ServiceInfo().apply {
             packageName = id; name = "$id.PlatformService"; exported = true
             permission = "android.permission.BIND_TV_INPUT"

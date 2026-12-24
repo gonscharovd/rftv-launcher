@@ -80,6 +80,7 @@ internal class TvManagerPackageController(
         val rawPrimaryMatch: Boolean,
         val canRestoreOwned: Boolean,
         val localTrafficLight: PackageTrafficLightPolicy.Status,
+        val trace: DecisionTrace,
         val requiresIndividualWarning: Boolean = false
     )
 
@@ -95,7 +96,11 @@ internal class TvManagerPackageController(
     private val matchingProfiles by lazy {
         TvManagerProfiles.matchingProfiles()
     }
-    private val referenceProfiles by lazy { CleanYourTvReferenceDatabase.load(appContext) }
+    @Volatile internal var catalogueRevision: String? = null
+        private set
+    private val referenceProfiles by lazy {
+        CleanYourTvReferenceDatabase.load(appContext) { catalogueRevision = it }
+    }
     // Build indexes once; manual inventory preview runs for every installed package.
     private val referenceProfilesByPackage by lazy {
         TvManagerReferenceIndex.profilesByPackage(referenceProfiles)
@@ -130,7 +135,8 @@ internal class TvManagerPackageController(
     internal data class ProtectionSnapshot(
         val dynamicProtectedPackages: Set<String>,
         val dynamicRolesKnown: Boolean,
-        val tvInputServicePackages: Set<String>?
+        val tvInputServicePackages: Set<String>?,
+        val roleEvidence: Map<String, Set<TraceCode>> = emptyMap()
     )
 
     private val protectionSnapshotLock = Any()
@@ -155,12 +161,17 @@ internal class TvManagerPackageController(
 
     private fun queryProtectionSnapshot(): ProtectionSnapshot {
         val known = mutableSetOf<String>()
+        val evidence = mutableMapOf<String, MutableSet<TraceCode>>()
+        fun remember(code: TraceCode, ids: List<String>) {
+            known.addAll(ids)
+            ids.forEach { evidence.getOrPut(it) { linkedSetOf() }.add(code) }
+        }
         val homeKnown = runCatching {
             val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
                 .addCategory(android.content.Intent.CATEGORY_HOME)
             val packages = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
                 .mapNotNull { it.activityInfo?.packageName }
-            known.addAll(packages)
+            remember(TraceCode.HOME, packages)
             packages.isNotEmpty()
         }.getOrDefault(false)
         val settingsKnown = runCatching {
@@ -168,13 +179,13 @@ internal class TvManagerPackageController(
                 android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
                 PackageManager.MATCH_DEFAULT_ONLY
             )?.activityInfo?.packageName
-            if (name != null) known.add(name)
+            if (name != null) remember(TraceCode.SETTINGS, listOf(name))
             // Some Android TV OEMs have no ACTION_SETTINGS default resolver.
             // Their installed platform Settings package is still a known protected role.
             val vendorSettings = listOf("com.android.tv.settings", "com.android.settings").filter { id ->
                 runCatching { packageManager.getApplicationInfo(id, PackageManager.MATCH_DISABLED_COMPONENTS) }.isSuccess
             }
-            known.addAll(vendorSettings)
+            remember(TraceCode.SETTINGS, vendorSettings)
             name != null || vendorSettings.isNotEmpty()
         }.getOrDefault(false)
         val secureKnown = listOf(
@@ -186,7 +197,7 @@ internal class TvManagerPackageController(
                 android.provider.Settings.Secure.getString(appContext.contentResolver, key)
                     ?.split(':')
                     ?.mapNotNull { android.content.ComponentName.unflattenFromString(it)?.packageName }
-                    ?.let(known::addAll)
+                    ?.let { remember(if (key == "screensaver_components") TraceCode.SCREENSAVER else TraceCode.IME, it) }
             }.isSuccess
         }.all { it }
         val tvInputs = runCatching {
@@ -205,29 +216,29 @@ internal class TvManagerPackageController(
                 .setDataAndType(android.net.Uri.parse("content://rftv.role-check/package.apk"),
                     "application/vnd.android.package-archive")
             for (intent in listOf(installer, install)) {
-                known.addAll(packageManager.queryIntentActivities(intent, PackageManager.MATCH_DISABLED_COMPONENTS)
+                remember(TraceCode.INSTALLER, packageManager.queryIntentActivities(intent, PackageManager.MATCH_DISABLED_COMPONENTS)
                     .mapNotNull { it.activityInfo?.packageName })
             }
-            known.addAll(packageManager.queryBroadcastReceivers(
+            remember(TraceCode.VERIFIER, packageManager.queryBroadcastReceivers(
                 android.content.Intent("android.intent.action.PACKAGE_NEEDS_VERIFICATION"),
                 PackageManager.MATCH_DISABLED_COMPONENTS).mapNotNull { it.activityInfo?.packageName })
             val authenticators = runCatching {
                 android.accounts.AccountManager.get(appContext).authenticatorTypes.map { it.packageName }
             }
-            authenticators.getOrNull()?.let(known::addAll)
+            authenticators.getOrNull()?.let { remember(TraceCode.AUTHENTICATOR, it) }
             val authenticatorServices = runCatching {
                 packageManager.queryIntentServices(android.content.Intent("android.accounts.AccountAuthenticator"),
                     PackageManager.MATCH_DISABLED_COMPONENTS).mapNotNull { it.serviceInfo?.packageName }
             }
-            authenticatorServices.getOrNull()?.let(known::addAll)
+            authenticatorServices.getOrNull()?.let { remember(TraceCode.AUTHENTICATOR, it) }
             check(authenticators.isSuccess || authenticatorServices.isSuccess)
-            known.addAll(packageManager.queryIntentServices(android.content.Intent("android.net.VpnService"),
+            remember(TraceCode.VPN, packageManager.queryIntentServices(android.content.Intent("android.net.VpnService"),
                 PackageManager.MATCH_DISABLED_COMPONENTS).mapNotNull { it.serviceInfo?.packageName })
-            known.addAll(packageManager.queryIntentServices(android.content.Intent("android.view.InputMethod"),
+            remember(TraceCode.IME, packageManager.queryIntentServices(android.content.Intent("android.view.InputMethod"),
                 PackageManager.MATCH_DISABLED_COMPONENTS).mapNotNull { it.serviceInfo?.packageName })
             true
         }.getOrDefault(false)
-        return ProtectionSnapshot(known.toSet(), homeKnown && settingsKnown && secureKnown && additionalRolesKnown, tvInputs)
+        return ProtectionSnapshot(known.toSet(), homeKnown && settingsKnown && secureKnown && additionalRolesKnown, tvInputs, evidence)
     }
 
     fun preview(
@@ -245,12 +256,20 @@ internal class TvManagerPackageController(
         hasActiveSnapshot: Boolean? = null
     ): Preview? = previewInternal(packageName, mode, hasActiveSnapshot, storeIntegrityVerified = true)
 
-    internal fun newDisplayPreview(installedPackages: Set<String> = installedIds()): (String, Boolean) -> Preview? {
+    internal data class DisplayAssessment(val preview: Preview?, val trace: DecisionTrace)
+
+    internal fun newDisplayPreview(installedPackages: Set<String>, storeVerified: Boolean):
+        (ApplicationInfo, Boolean) -> DisplayAssessment {
         val scanDevice = device.copy(installedPackages = installedPackages)
         val permissions = displayPermissionInventory(::readPermissionInventory)
-        return { name, hasSnapshot ->
-            previewInternal(name, PackageOperationPolicy.Mode.MANUAL, hasSnapshot,
-                storeIntegrityVerified = true, permissionInventory = permissions, inventoryDevice = scanDevice)
+        return { app, hasSnapshot ->
+            val name = app.packageName
+            var failure = TraceCode.NO_PREVIEW
+            val preview = previewInternal(name, PackageOperationPolicy.Mode.MANUAL, hasSnapshot,
+                storeIntegrityVerified = storeVerified, permissionInventory = permissions,
+                inventoryDevice = scanDevice, unavailable = { failure = it })
+            DisplayAssessment(preview, preview?.trace ?: DecisionTrace.unavailable(name, null, failure,
+                installedTraceFacts(app)))
         }
     }
 
@@ -285,27 +304,35 @@ internal class TvManagerPackageController(
         hasActiveSnapshot: Boolean?,
         storeIntegrityVerified: Boolean,
         permissionInventory: () -> List<PackageInfo> = ::readPermissionInventory,
-        inventoryDevice: ManualPackageEvidence.Device? = null
+        inventoryDevice: ManualPackageEvidence.Device? = null,
+        unavailable: (TraceCode) -> Unit = {}
     ): Preview? {
+        fun missing(code: TraceCode): Preview? {
+            unavailable(code)
+            return null
+        }
         // The shell bridge intentionally targets only Android's primary user.
-        if (android.os.Process.myUid() / 100000 != 0) return null
-        if (!storeIntegrityVerified) return null
-        if (!PACKAGE_NAME.matches(packageName) || packageName == appContext.packageName) return null
+        if (android.os.Process.myUid() / 100000 != 0) return missing(TraceCode.UNSUPPORTED_USER)
+        if (!storeIntegrityVerified) return missing(TraceCode.STORE_UNVERIFIED)
+        if (!PACKAGE_NAME.matches(packageName)) return missing(TraceCode.INVALID_ID)
+        if (packageName == appContext.packageName) return missing(TraceCode.OWN_PACKAGE)
         val app = try {
             packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS)
         } catch (_: Exception) {
-            return null
+            return missing(TraceCode.APP_UNREADABLE)
         }
         val enabledSetting = try {
             packageManager.getApplicationEnabledSetting(packageName)
         } catch (_: Exception) {
-            return null
+            return missing(TraceCode.STATE_UNREADABLE)
         }
         val packageInfo = try {
             packageManager.getPackageInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS)
         } catch (_: Exception) {
-            return null
+            return missing(TraceCode.PACKAGE_UNREADABLE)
         }
+        if (packageInfo.packageName != app.packageName || packageInfo.applicationInfo?.uid != app.uid)
+            return missing(TraceCode.METADATA_MISMATCH)
         return previewFromMetadata(app, packageInfo, enabledSetting, mode, hasActiveSnapshot,
             inventoryDevice ?: device.copy(installedPackages = installedIds()), profileEntries[packageName], hasExactCleanupProfile(),
             permissionInventory = permissionInventory) {
@@ -315,7 +342,7 @@ internal class TvManagerPackageController(
                 PackageManager.GET_PROVIDERS or PackageManager.GET_SERVICES or reviewFlags or
                     PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
             components to packageManager.getPackagesForUid(app.uid)
-        }
+        } ?: missing(TraceCode.SNAPSHOT_UNREADABLE)
     }
 
     /** Read-only preview. Mutation always reloads PackageManager and the verified profile. */
@@ -333,6 +360,7 @@ internal class TvManagerPackageController(
         dependencies: () -> Pair<PackageInfo, Array<String>?>
     ): Preview? {
         val packageName = app.packageName
+        val trace = TraceRecorder()
         if (packageInfo.packageName != packageName || packageInfo.applicationInfo?.uid != app.uid) return null
         val exactCandidate = hasExactProfile && profileEntry?.verifiedOptional == true &&
             profileEntry.confidenceHigh && profileEntry.dependenciesVerified
@@ -354,14 +382,20 @@ internal class TvManagerPackageController(
         val needsCheck = observed || exactCandidate
         var checkedMetadata: PackageInfo? = null
         val strict = if (exactCandidate && !protectedByPlatform)
-            checkDependencies(packageName, app, roles, currentInventory, emptySet(), exactCapabilityGate = true) {
+            checkDependencies(packageName, app, roles, currentInventory, emptySet(), trace, exactCapabilityGate = true) {
                 dependencies().also { checkedMetadata = it.first }
             } else LocalPackageComponents.UNKNOWN
+        if (exactCandidate && !protectedByPlatform) trace.note(when (strict.kind) {
+            LocalPackageComponents.Kind.CLEAR -> TraceCode.STRICT_CLEAR
+            LocalPackageComponents.Kind.HARD_BLOCK -> TraceCode.STRICT_HARD
+            LocalPackageComponents.Kind.UNKNOWN -> TraceCode.STRICT_UNKNOWN
+            LocalPackageComponents.Kind.OPTIONAL_WARNING -> TraceCode.STRICT_WARNING
+        })
         val exactProfile = exactCandidate && rolesKnown &&
             strict.kind == LocalPackageComponents.Kind.CLEAR && !evidence.exactConflict && !protectedByPlatform
         val initialDependencyCheck = if (!exactProfile && observed && strict.kind != LocalPackageComponents.Kind.HARD_BLOCK)
             checkDependencies(packageName, app, roles, currentInventory,
-                evidence.capabilityFirmwares) {
+                evidence.capabilityFirmwares, trace) {
                 dependencies().also { checkedMetadata = it.first }
             } else strict
         val dependencyCheck = if (!exactProfile && observed && evidence.onlyOwnerRun && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR)
@@ -455,8 +489,10 @@ internal class TvManagerPackageController(
             snapshot != null && !snapshot.enableRollback && snapshot.applicationEnabled &&
             snapshot.originalEnabledSetting in 0..1 && checkedMetadata?.let { info ->
                 val digest = packageSigningDigest(info)
-                digest != null && TvManagerPackageIdentityPolicy.matches(snapshot.firstInstallTime,
+                val matches = digest != null && TvManagerPackageIdentityPolicy.matches(snapshot.firstInstallTime,
                     snapshot.signingCertificateSha256, info.firstInstallTime, digest)
+                trace.note(if (matches) TraceCode.RESTORE_ORIGIN_MATCH else TraceCode.RESTORE_ORIGIN_MISMATCH)
+                matches
             } == true
         val manualDecision = PackageOperationPolicy.canDisable(candidate, access, PackageOperationPolicy.Mode.MANUAL)
         val canDisable = locallyEligible && !hasSnapshot && manualDecision.allowed
@@ -487,6 +523,7 @@ internal class TvManagerPackageController(
                 if (it.allowed && individualWarning) it.copy(reason = dependencyCheck.reason ?: it.reason) else it
             }
         }
+        val rawMatch = referenceProfilesForPackage.any { packageName in it.primaryPackages || packageName in it.ownerListedPackages }
         return Preview(
             packageName = packageName,
             label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { packageName },
@@ -505,7 +542,11 @@ internal class TvManagerPackageController(
             dependenciesVerified = checked,
             decision = decision,
             canEnablePreExisting = canEnable,
-            rawPrimaryMatch = referenceProfilesForPackage.any { packageName in (it.primaryPackages + it.ownerListedPackages) },
+            rawPrimaryMatch = rawMatch,
+            trace = trace.finishPreview(app, packageInfo, enabledSetting, disabled, suspended, roles,
+                mode, evidence, rawMatch, exactCandidate, exactProfile, facts, protected, needsCheck, initialDependencyCheck.kind,
+                checked, individualWarning, accessVerified, accessMode, hasSnapshot, trafficLight,
+                decision.allowed, canEnable, canRestoreOwned),
             canRestoreOwned = canRestoreOwned,
             localTrafficLight = localTrafficLight,
             requiresIndividualWarning = individualWarning,
@@ -1132,27 +1173,40 @@ internal class TvManagerPackageController(
         app: ApplicationInfo,
         roles: ProtectionSnapshot,
         permissionInventory: () -> List<PackageInfo>,
-        donorFirmwares: Set<String>, exactCapabilityGate: Boolean = false,
+        donorFirmwares: Set<String>, trace: TraceRecorder, exactCapabilityGate: Boolean = false,
         dependencies: () -> Pair<PackageInfo, Array<String>?>
     ): LocalPackageComponents.Assessment {
+        fun observed(code: TraceCode, result: LocalPackageComponents.Assessment): LocalPackageComponents.Assessment {
+            trace.note(code)
+            return result
+        }
+        fun capability(result: LocalPackageComponents.Assessment): LocalPackageComponents.Assessment {
+            if (result.kind == LocalPackageComponents.Kind.CLEAR) trace.note(TraceCode.CAPABILITIES_CLEAR)
+            else trace.noteAssessment(result)
+            return result
+        }
         return try {
             val (info, owners) = dependencies()
             if (info.packageName != packageName || info.applicationInfo?.uid != app.uid)
-                return LocalPackageComponents.UNKNOWN
+                return observed(TraceCode.METADATA_MISMATCH, LocalPackageComponents.UNKNOWN)
             if (info.sharedUserId != null || (owners != null && packageName in owners && owners.size > 1))
-                return LocalPackageComponents.HARD
+                return observed(if (info.sharedUserId != null) TraceCode.SHARED_USER_ID else TraceCode.UID_MULTIPLE_OWNERS,
+                    LocalPackageComponents.HARD)
             val policy = appContext.getSystemService(Context.DEVICE_POLICY_SERVICE)
-                as? android.app.admin.DevicePolicyManager ?: return LocalPackageComponents.UNKNOWN
+                as? android.app.admin.DevicePolicyManager ?: return observed(TraceCode.ADMIN_QUERY_UNAVAILABLE, LocalPackageComponents.UNKNOWN)
             val accessibility = android.provider.Settings.Secure.getString(
                 appContext.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ).orEmpty().split(':')
             when {
-                policy.activeAdmins.orEmpty().any { it.packageName == packageName } ||
-                    accessibility.any { android.content.ComponentName.unflattenFromString(it)?.packageName == packageName } ->
-                    LocalPackageComponents.HARD
-                owners?.singleOrNull() != packageName || info.firstInstallTime <= 0L ||
-                    packageSigningDigest(info) == null -> LocalPackageComponents.UNKNOWN
+                policy.activeAdmins.orEmpty().any { it.packageName == packageName } ->
+                    observed(TraceCode.ACTIVE_ADMIN, LocalPackageComponents.HARD)
+                accessibility.any { android.content.ComponentName.unflattenFromString(it)?.packageName == packageName } ->
+                    observed(TraceCode.ACCESSIBILITY, LocalPackageComponents.HARD)
+                owners?.singleOrNull() != packageName -> observed(TraceCode.UID_OWNERS_UNKNOWN, LocalPackageComponents.UNKNOWN)
+                info.firstInstallTime <= 0L ||
+                    packageSigningDigest(info) == null -> observed(TraceCode.IDENTITY_UNVERIFIED, LocalPackageComponents.UNKNOWN)
                 else -> {
+                    trace.note(TraceCode.UID_SINGLE_OWNER)
                     val consumerProtected: (PackageInfo) -> Boolean = { consumer ->
                     val consumerApp = consumer.applicationInfo
                     val id = consumer.packageName
@@ -1166,16 +1220,17 @@ internal class TvManagerPackageController(
                         packageManager.getPermissionInfo(permission, 0).packageName == "android"
                     }
                     val ordinary = LocalPackageComponents.assess(info, permissionInventory, consumerProtected, platformPermission)
+                    trace.noteAssessment(ordinary)
                     // Exact profiles keep strict behavior. Every nearby candidate must
                     // additionally pass the capability gate, even with ordinary CLEAR.
                     if (!roles.dynamicRolesKnown || roles.tvInputServicePackages == null) LocalPackageComponents.UNKNOWN
                     else if (exactCapabilityGate) {
-                        val capability = LocalPackageComponents.assessNearbyCapabilities(info, essentialRolesKnown = true)
+                        val capability = capability(LocalPackageComponents.assessNearbyCapabilities(info, essentialRolesKnown = true))
                         if (capability.kind == LocalPackageComponents.Kind.CLEAR) ordinary else capability
                     } else if (donorFirmwares.isEmpty()) ordinary
                     else {
-                        val capability = LocalPackageComponents.assessNearbyCapabilities(
-                            info, essentialRolesKnown = true)
+                        val capability = capability(LocalPackageComponents.assessNearbyCapabilities(
+                            info, essentialRolesKnown = true))
                         if (capability.kind == LocalPackageComponents.Kind.UNKNOWN ||
                             capability.kind == LocalPackageComponents.Kind.HARD_BLOCK) capability
                         else {
@@ -1184,7 +1239,8 @@ internal class TvManagerPackageController(
                             else ReviewedOptionalDependencies.assess(info, permissionInventory, donorFirmwares, consumerProtected, { name ->
                                 packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS or
                                     PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
-                            }, platformPermission) ?: LocalPackageComponents.assessNearby(
+                            }, platformPermission)?.also { trace.note(TraceCode.REVIEW_MATCHED) }
+                                ?: LocalPackageComponents.assessNearby(
                                 info, permissionInventory, consumerProtected, platformPermission,
                                 corroboratedFeatureLinks = donorFirmwares.size >= 2,
                                 essentialRolesKnown = true,
@@ -1193,8 +1249,8 @@ internal class TvManagerPackageController(
                                 isEssentialConsumer = { consumer ->
                                     consumer.packageName in roles.tvInputServicePackages.orEmpty() ||
                                         PackageAnalysisPolicy.isTvInputIdentity(consumer.packageName)
-                                }
-                            ) ?: ordinary
+                                }, trace = trace
+                            )?.also { trace.note(TraceCode.NEARBY_WARNING) } ?: ordinary
                             if (capability.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING &&
                                 local.kind in setOf(LocalPackageComponents.Kind.CLEAR, LocalPackageComponents.Kind.OPTIONAL_WARNING))
                                 LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
@@ -1205,7 +1261,7 @@ internal class TvManagerPackageController(
                 }
             }
         } catch (_: Exception) {
-            LocalPackageComponents.UNKNOWN
+            observed(TraceCode.DEPENDENCY_QUERY_FAILED, LocalPackageComponents.UNKNOWN)
         }
     }
 

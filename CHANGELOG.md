@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.52 - TV Manager evidence and exact firmware (versionCode 64)
+
+- Preserve complete primary Android firmware identity (139 profiles, including 93 recorded fingerprints); match both build ID and incremental, and the full fingerprint when available.
+- Recognize explicitly recorded Android model, manufacturer and device values for compatible owner-list review. Preserve applied primary-list observations without treating conditional display-only variants as general evidence.
+- Add local package-decision explanations and opt-in JSONL diagnostics; no automatic upload or state change.
+- Retain protection, access, dependency, conflict and rollback checks. An exact owner profile alone is not permission to disable a package. No universal guarantee of a particular package count.
+
 ## 0.9.51 - package footprint matching (versionCode 63)
 
 - Rank nearby models using actual OEM package overlap across multiple vendor namespaces, rather than a single dominant namespace or model name.

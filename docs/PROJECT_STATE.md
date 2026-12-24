@@ -1,3 +1,30 @@
+## Release candidate 0.9.52/64 (24 December 2026)
+
+- PR #178: source tests, Android 9 and Android 11 instrumentation passed on c433776bd92451164cbc05dabfb50ad062482125 ([CI 51617263886](https://github.com/gonscharovd/rftv-launcher/actions/runs/51617263886)). This version bump changes metadata and the diagnostic policy label, not any package gate. Recheck CI on the exact new head before merge.
+- Stable main is still 0.9.51/63. No actual package was disabled or new Sber count claimed. Signed build, release checksum, version and certificate require independent verification before physical acceptance.
+
+## Current candidate — full primary Android firmware identity (24 December 2026)
+
+- Catalogue-provenance Android CI [51613864063](https://github.com/gonscharovd/rftv-launcher/actions/runs/51613864063) passed source tests and both API 28/30 instrumentation on head cf06caf6deb209dc70b559a1ad967934915f329e. Stable main remains v0.9.51/63; nothing installed or disabled.
+- Parse complete build ID and incremental only from the first primary-device description, preserving full fingerprint when explicitly supplied. Multiple conflicting builds fail closed. 139 profiles now have structured primary firmware; 93 include full fingerprints. No packet lists changed. E.g. real TCL 43S434 AP12 used to be rejected by the display-string grammar, now matches only AP12 and the exact fingerprint, never AP13.
+- Exact-owner certification, Android SDK, manufacturer, model, board/codename, conflicts, UID, local dependencies and existing operation/rollback checks stay in place. Structured identity never promotes a provisional report by itself.
+- Added real catalogue API 28/30 test and independent JVM/Python regression controls (50 JVM, 10 Python importer/replay tests passed). Policy marker 0.9.51-63-primary-build; no claim of actual green count or Sber improvement until real-device verification.
+
+## Current candidate — catalogue provenance (24 December 2026)
+
+- Continues PR #178, previous diagnostic head d5dfa02eff9c87d82ad893443a62a6aa58a5b17d. Stable main remains v0.9.51/63; no new release or TV modifications.
+- Actual primary source properties recovered for seven profiles of Panavox, Philips and RCA; matching an explicit manufacturer, Android model and device codename additionally requires significant installed-package overlap. This introduces manual evidence only, not automatic cleanup.
+- Philips 55OLED820: source explicitly applied the primary 15-package list and verified persistence across a reboot. The "not applied" note refers to a different commented-out group. Its active observations are retained. The source does not establish a new exact automatic profile.
+- Sony display-only variants remain visible in the reference index but cannot independently grant ordinary manual evidence for variant-only entries. The old primary lists and package protections are unchanged.
+- Replay policy identifier 0.9.51-63-catalogue-context distinguishes changed donor provenance; final gates and previous report replay stay unchanged. Local checks passed: 49 JVM and 9 Python importer/replay tests; 5 unrelated release-verification tests require Bash unavailable on Windows. Android CI must verify the exact head, then real-device acceptance. No claim of more available Sber candidates before measurement.
+
+## TV Manager decision trace — review branch
+
+- Base 357d42d92a1eb4a1b826507d205e1158daa6951f, stable v0.9.51/63. [Base Android CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/51593144313) passed. No new release, merge or physical TV changes.
+- Branch `feat/tv-manager-decision-trace` adds opt-in local evidence export and offline replay. [PR and checks for this branch](https://github.com/gonscharovd/rftv-launcher/pulls?q=is%3Apr+head%3Afeat%2Ftv-manager-decision-trace). Verify the current head and its Android CI separately from base.
+- Local checks cover 70 selected JVM tests, 13 Python tests and a synthetic Kotlin → JSONL → Python round trip. Android emulator acceptance and physical measurements must be tracked independently.
+- [Report collection, privacy, replay and next-stage criteria](TV_MANAGER_DECISION_TRACE.md). Next step after review is comparison of read-only reports. No new authorization decisions in this stage.
+
 ## 0.9.50/62 candidate - 24 Dec 2026
 
 - 0.9.49/61 merged via PR #175, signed stable release published.

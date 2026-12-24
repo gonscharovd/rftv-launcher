@@ -21,6 +21,8 @@ class ManualPackageEvidenceTest {
         assertTrue(observation.eligible)
         assertTrue(ManualPackageEvidence.assess(id, listOf(donor), device.copy(manufacturer = "Generic SoC")).eligible)
         assertEquals(1, observation.observations.size)
+        assertEquals("B", observation.observations.single().profileId)
+        assertEquals(DecisionTrace.MatchBasis.SINGLE_FAMILY, observation.observations.single().basis)
         assertNull(observation.purpose)
         assertFalse(assess().eligible)
         assertFalse(assess(donor.copy(primaryPackages = setOf(id))).eligible)
@@ -31,8 +33,32 @@ class ManualPackageEvidenceTest {
         assertFalse(ManualPackageEvidence.assess("$id.extra", listOf(donor), device).eligible)
         val conflict = assess(donor, report("D", "Высокий"))
         assertTrue(conflict.conflict)
+        assertEquals("D", conflict.riskProfile)
         assertFalse(conflict.eligible)
         assertTrue(assess(donor, report("E").copy(packages = emptyList(), keepPackages = setOf(id))).conflict)
+    }
+
+    @Test fun explicitProductPropertiesMatchRetailAliasesOnlyWithFullIdentityAndFootprint() {
+        val donor = report("Retail TV").copy(manufacturer = "Different retail brand",
+            primaryProductIdentity = CleanYourTvReferenceDatabase.ProductIdentity("ODM", "Android TV", "board123"),
+            primaryPackages = setOf(id, "com.android.feedback", "com.google.android.feedback", "com.android.videos"))
+        val target = device.copy(manufacturer = "ODM", model = "Android TV", deviceCode = "board123",
+            installedPackages = setOf(id, "com.android.feedback"))
+        assertTrue(ManualPackageEvidence.assess(id, listOf(donor), target).eligible)
+        assertFalse(ManualPackageEvidence.assess(id, listOf(donor), target.copy(deviceCode = "other")).eligible)
+        assertFalse(ManualPackageEvidence.assess(id, listOf(donor), target.copy(installedPackages = setOf(id))).eligible)
+        assertFalse(ExactCatalogueProfilePolicy.matches(donor, target))
+    }
+
+    @Test fun scopedUnappliedCommentsDoNotInvalidateExplicitlyAppliedPrimaryList() {
+        val source = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/fixture"
+        val kind = "upstream_owner_debloat_record"
+        val notes = "items listed as comments, not applied"
+        assertFalse(ManualPackageEvidence.acceptsOwnerList("fixture", source, kind, notes))
+        assertTrue(ManualPackageEvidence.acceptsOwnerList("fixture", source, kind, notes, primaryRebootObserved = true))
+        assertFalse(ManualPackageEvidence.acceptsOwnerList("fixture", source, kind,
+            "proposed list; $notes", primaryRebootObserved = true))
+        assertFalse(ManualPackageEvidence.acceptsExactReport("fixture", source, kind, "ABC.1234", notes))
     }
 
     @Test fun tarzanFirmwareVariantsAreManualEvidenceNotAnAutomaticProfile() {
@@ -46,6 +72,7 @@ class ManualPackageEvidenceTest {
         assertEquals(setOf("RTM4.220307.164.9021", "RTM4.220307.164.8277"),
             evidence.observations.map { it.firmware }.toSet())
         assertFalse(evidence.onlyOwnerRun)
+        assertTrue(evidence.observations.all { it.basis == DecisionTrace.MatchBasis.IDENTITY })
         assertFalse(reports.any { it.matchesDevice(unit.manufacturer, unit.model, unit.board, unit.firmware) })
         assertEquals(23, known.size)
         assertTrue(known.all { ManualPackageEvidence.assess(it, reports, unit).eligible })
@@ -124,6 +151,7 @@ class ManualPackageEvidenceTest {
         assertTrue(evidence.eligible)
         assertTrue(evidence.onlyOwnerRun)
         assertTrue(evidence.examples.contains("4 фирменных"))
+        assertEquals(DecisionTrace.MatchBasis.COMBINED, evidence.observations.single().basis)
         assertFalse(ManualPackageEvidence.assess(candidate, listOf(donor),
             target.copy(installedPackages = footprint - setOf("com.vendor.promo", "org.partner.store"))).eligible)
         assertFalse(ManualPackageEvidence.assess(candidate, listOf(donor), target.copy(installedPackages = footprint - candidate)).eligible)
@@ -137,6 +165,7 @@ class ManualPackageEvidenceTest {
         val result = ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep), device)
         assertTrue(result.eligible)
         assertTrue(result.exactConflict)
+        assertEquals("Other", result.keepProfile)
         assertTrue(ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep.copy(manufacturer = "Maker")), device).conflict)
         assertTrue(ManualPackageEvidence.assess(id, listOf(positive, unrelatedKeep.copy(manufacturer = null)), device).conflict)
         assertTrue(ManualPackageEvidence.assess(id, listOf(positive, report("D", "Высокий").copy(manufacturer = "Unrelated")), device).conflict)

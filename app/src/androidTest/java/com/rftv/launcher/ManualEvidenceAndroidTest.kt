@@ -11,6 +11,54 @@ import org.junit.runner.RunWith
 class ManualEvidenceAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
+    @Test fun reportCoversWholeScanWithoutShellChangesOrFreeText() {
+        val context = instrumentation.targetContext
+        val changes = java.util.concurrent.atomic.AtomicInteger()
+        val service = object : ITvManagerShellService.Stub() {
+            override fun getUid() = 2000
+            override fun destroy() { changes.incrementAndGet() }
+            override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String {
+                changes.incrementAndGet()
+                return "unexpected command"
+            }
+        }
+        val controller = TvManagerPackageController(context, { service }, { 2000 },
+            { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+        controller.refreshProtectionSnapshot()
+        val apps = context.packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
+        val ids = apps.mapTo(mutableSetOf()) { it.packageName }
+        val scan = controller.newDisplayPreview(ids, true)
+        val rows = apps.map { app ->
+            val (preview, trace) = scan(app, false)
+            assertEquals(app.packageName, trace.packageId)
+            assertEquals(preview?.decision?.allowed == true, trace.canDisable)
+            assertEquals(preview?.canEnablePreExisting == true, trace.canEnable)
+            assertEquals(preview?.canRestoreOwned == true, trace.canRestore)
+            assertEquals(preview?.trafficLight ?: PackageTrafficLightPolicy.Status.RED, trace.status)
+            trace
+        }
+        assertTrue(TraceCode.OWN_PACKAGE in rows.single { it.packageId == context.packageName }.codes)
+        val failed = controller.newDisplayPreview(ids, false)(apps.first(), false)
+        assertNull(failed.preview)
+        assertTrue(TraceCode.STORE_UNVERIFIED in failed.trace.codes)
+        val report = PackageDecisionReport(rows, android.os.Build.VERSION.SDK_INT, controller.catalogueRevision, true)
+        val writer = java.io.StringWriter()
+        report.write(writer)
+        val lines = writer.toString().trimEnd().lines().map { org.json.JSONObject(it) }
+        assertEquals(1, lines.first().getInt("schema"))
+        assertEquals(ids.size, lines.first().getInt("count"))
+        assertEquals(ids.sorted(), lines.drop(1).map { it.getString("id") })
+        assertEquals(setOf("schema", "policy", "sdk", "catalogue", "channelReady", "count"),
+            lines.first().keys().asSequence().toSet())
+        for (row in lines.drop(1)) {
+            assertEquals(setOf("id", "setting", "mode", "status", "checked", "individualWarning",
+                "canDisable", "canEnable", "canRestore", "checks", "donors", "riskProfile",
+                "keepProfile", "reviewRequirements"), row.keys().asSequence().toSet())
+            assertTrue(row.getJSONArray("checks").length() > 0)
+        }
+        assertEquals(0, changes.get())
+    }
+
     @Test fun permissionInventoryReadsOncePerDisplayScanAndDoesNotReuseFailedData() {
         var count = 0
         fun read(): List<android.content.pm.PackageInfo> {
@@ -85,6 +133,43 @@ class ManualEvidenceAndroidTest {
         }
     }
 
+    @Test fun primaryExactBuildMatchesTclAp12ButNotNeighbouringAp13() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val tcl = profiles.single { it.id == "tcl-43s434" }
+        val firmware = requireNotNull(tcl.primaryFirmwareIdentity)
+        assertEquals("PPR1.180610.011", firmware.buildId)
+        assertEquals("AP12", firmware.incremental)
+        val actual = ManualPackageEvidence.Device("TCL", "43S434", "unknown",
+            listOf(requireNotNull(firmware.fingerprint)), tcl.primaryPackages, "BeyondTV", 28,
+            firmware.buildId, firmware.incremental)
+        assertTrue(ExactCatalogueProfilePolicy.matches(tcl, actual))
+        assertTrue("com.google.android.feedback" in ExactCatalogueProfilePolicy.trustedPackages(listOf(tcl), actual))
+        assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(incremental = "AP13")))
+        assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(firmware = listOf("PPR1.180610.011/AP12"))))
+    }
+
+    @Test fun primaryProductAndConditionalListProvenanceSurviveRealCatalogueLoad() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val philips = profiles.single { it.id == "philips-55oled820" }
+        val product = requireNotNull(philips.primaryProductIdentity)
+        assertEquals("TPV", product.manufacturer)
+        assertEquals("Philips_Google_TV_TA5", product.model)
+        assertEquals("PH1M_WW_9972", product.device)
+        val id = "tv.samba.ssm"
+        assertTrue(id in philips.ownerListedPackages)
+        assertTrue(id in philips.rebootCheckedPackages)
+        val actual = ManualPackageEvidence.Device(product.manufacturer, product.model, "another-board",
+            listOf("UKN2.241117.001/3000518"), philips.primaryPackages, product.device, 34)
+        assertTrue(ManualPackageEvidence.assess(id, listOf(philips), actual).eligible)
+        assertFalse(ExactCatalogueProfilePolicy.matches(philips, actual))
+        val sony = profiles.single { it.id == "sony-bravia-4k-ur3" }
+        val conditional = "com.sony.dtv.videoframeserver"
+        assertTrue(sony.packages.any { it.packageName == conditional })
+        assertFalse(conditional in sony.primaryPackages)
+        assertFalse(conditional in sony.ownerListedPackages)
+        assertFalse(conditional in sony.rebootCheckedPackages)
+    }
+
     @Test fun realCatalogueHasFirmwareSpecificTarzanEvidence() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val reviewed = profiles.filter { it.id.startsWith("reviewed-xiaomi-mooq1-android11-") }
@@ -100,6 +185,24 @@ class ManualEvidenceAndroidTest {
         assertTrue(positive.toString(), positive.any { it.first == "com.xiaomi.statistic" })
         assertTrue(positive.toString(), positive.size >= 8)
         assertFalse(positive.any { it.first.startsWith("org.example.app") })
+        val app = android.content.pm.ApplicationInfo().apply {
+            packageName = "com.miui.tv.analytics"
+            uid = 12001
+            enabled = true
+        }
+        val info = android.content.pm.PackageInfo().also { it.packageName = app.packageName; it.applicationInfo = app }
+        val controller = TvManagerPackageController(instrumentation.targetContext, { null }, { -1 },
+            { PackageOperationPolicy.AccessMode.NONE })
+        val preview = requireNotNull(controller.previewFromMetadata(app, info, 0,
+            PackageOperationPolicy.Mode.MANUAL, false, device, null, false,
+            TvManagerPackageController.ProtectionSnapshot(emptySet(), true, emptySet())) {
+            info to arrayOf(app.packageName)
+        })
+        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, preview.trafficLight)
+        assertFalse(preview.decision.allowed)
+        assertTrue(preview.trace.codes.containsAll(listOf(TraceCode.DONOR_ELIGIBLE, TraceCode.NO_EXACT_CANDIDATE,
+            TraceCode.IDENTITY_UNVERIFIED, TraceCode.DEPENDENCY_UNKNOWN, TraceCode.ADB_UNAVAILABLE)))
+        assertTrue(preview.trace.donors.any { it.profile.startsWith("reviewed-xiaomi-") })
     }
 
 

@@ -1,0 +1,73 @@
+package com.rftv.launcher
+
+import android.content.Context
+import android.os.Environment
+import android.system.Os
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.Writer
+
+/** A snapshot of the completed manual scan, never an input to an operation. */
+internal class PackageDecisionReport(
+    val rows: List<DecisionTrace>,
+    private val sdk: Int,
+    private val catalogueRevision: String?,
+    val channelReady: Boolean
+) {
+    companion object {
+        const val FILE_NAME = "rftv-package-decisions-v1.jsonl"
+        const val SCHEMA = 1
+        const val POLICY = "0.9.52-64"
+    }
+
+    // Explicit allowlist. No app labels, system properties, exception text, raw UIDs or journal data.
+    fun write(out: Writer) {
+        val ids = rows.mapTo(hashSetOf()) { it.packageId }
+        require(ids.size == rows.size)
+        out.append(JSONObject()
+            .put("schema", SCHEMA).put("policy", POLICY).put("sdk", sdk)
+            .put("catalogue", catalogueRevision ?: JSONObject.NULL)
+            .put("channelReady", channelReady).put("count", rows.size).toString()).append('\n')
+        for (row in rows.sortedBy { it.packageId }) {
+            val checks = JSONArray()
+            for (code in row.codes) {
+                val entry = JSONObject().put("stage", code.source.stage)
+                    .put("source", code.source.name).put("code", code.name)
+                val clients = row.clients[code]?.filter { it in ids }?.sorted()
+                if (!clients.isNullOrEmpty()) entry.put("clients", JSONArray(clients))
+                row.platformPermissions[code]?.let { entry.put("platformPermissions", JSONArray(it.sorted())) }
+                checks.put(entry)
+            }
+            val donors = JSONArray()
+            for (donor in row.donors) {
+                donors.put(JSONObject().put("profile", donor.profile)
+                    .put("basis", donor.basis.name).put("strength", donor.strength.name)
+                    .put("overlap", donor.overlap).put("total", donor.total)
+                    .put("vendorMatches", donor.vendorMatches ?: JSONObject.NULL))
+            }
+            out.append(JSONObject()
+                .put("id", row.packageId).put("mode", row.mode.name)
+                .put("setting", row.setting ?: JSONObject.NULL).put("status", row.status.name)
+                .put("checked", row.checked).put("individualWarning", row.individualWarning)
+                .put("canDisable", row.canDisable).put("canEnable", row.canEnable)
+                .put("canRestore", row.canRestore).put("checks", checks).put("donors", donors)
+                .put("riskProfile", row.riskProfile ?: JSONObject.NULL)
+                .put("keepProfile", row.keepProfile ?: JSONObject.NULL)
+                .put("reviewRequirements", JSONArray(row.reviewRequirements())).toString()).append('\n')
+        }
+    }
+
+    /** Called on the serial TV Manager worker after explicit consent. No external intents. */
+    fun save(context: Context) {
+        val dir = checkNotNull(context.getExternalFilesDir(null))
+        check(Environment.isExternalStorageEmulated(dir))
+        val tmp = File.createTempFile("rftv-report-", ".tmp", dir)
+        try {
+            tmp.bufferedWriter(Charsets.UTF_8).use { write(it) }
+            Os.rename(tmp.absolutePath, File(dir, FILE_NAME).absolutePath)
+        } finally {
+            tmp.delete()
+        }
+    }
+}

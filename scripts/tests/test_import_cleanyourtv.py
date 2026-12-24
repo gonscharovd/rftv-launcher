@@ -84,6 +84,46 @@ class ImportCleanYourTvTests(unittest.TestCase):
         profile = importer.build_catalog(self.root)["profiles"][0]
         self.assertIsNone(profile["board"])
 
+    def test_primary_android_identity_and_applied_reboot_evidence(self):
+        folder = next((self.root / "examples").iterdir())
+        p = folder / "debloat.txt"
+        p.write_text(
+            '# ro.product.model="Retail model from OS"  ro.product.device=board123  ro.product.manufacturer=OtherOEM\n'
+            '# STATUS: applied today\n'
+            "# Checked: every package stayed disabled across a reboot\n"
+            "com.acme.analytics # telemetry\n"
+            "# ro.product.model=DifferentDevice\n", encoding="utf-8")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        self.assertEqual({"model":"Retail model from OS","device":"board123","manufacturer":"OtherOEM"},
+                         profile["primaryProductIdentity"])
+        self.assertTrue(profile["primaryRebootObserved"])
+        p.write_text('# ro.product.model=DeviceA  ro.product.device=board123  ro.product.manufacturer=OtherOEM\n'
+                     '# ro.product.model=DeviceB\n# STATUS: proposed\n'
+                     '# every package stayed disabled across a reboot on another unit\n'
+                     'com.acme.analytics\n', encoding="utf-8")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        self.assertNotIn("primaryProductIdentity", profile)
+        self.assertNotIn("primaryRebootObserved", profile)
+
+    def test_primary_full_build_formats_and_conflicting_reports(self):
+        for line in (
+            "Android TV 9 (SDK 28), build PPR1.180610.011 / incremental AP12.",
+            "Android TV 9, firmware PPR1.180610.011 build AP12",
+            "Android TV 9, firmware PPR1.180610.011 AP12, security patch 2020-01-01",
+            "Android TV 9, firmware PPR1.180610.011 (incremental AP12).",
+        ):
+            self.assertEqual({"buildId": "PPR1.180610.011", "incremental": "AP12"},
+                             importer.primary_firmware_identity([line]))
+        fp = "TCL/C02_4K_US/BeyondTV:9/PPR1.180610.011/AP12:user/release-keys"
+        self.assertEqual({"buildId": "PPR1.180610.011", "incremental": "AP12", "fingerprint": fp},
+                         importer.primary_firmware_identity(["Fingerprint: " + fp]))
+        self.assertIsNone(importer.primary_firmware_identity(["firmware PPR1.180610.011 (2026-02-15)"]))
+        self.assertIsNone(importer.primary_firmware_identity(["firmware PPR1.180610.011 release-keys"]))
+        self.assertIsNone(importer.primary_firmware_identity(["firmware PPR1.180610.011 AP12", "firmware PPR1.180610.011 AP13"]))
+        self.assertIsNone(importer.primary_firmware_identity(["Same board as another unit: firmware PPR1.180610.011 AP12"]))
+        self.assertEqual({"buildId": "PPR1.180610.011", "incremental": "AP12"},
+                         importer.primary_firmware_identity(["firmware PPR1.180610.011 AP12", "Second unit: firmware PPR1.180610.011 AP13"]))
+
     def test_rejects_empty_source_tree(self):
         empty = self.root / "empty"
         empty.mkdir()
