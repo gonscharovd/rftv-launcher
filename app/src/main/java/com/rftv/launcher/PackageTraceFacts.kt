@@ -48,6 +48,7 @@ internal fun TraceRecorder.finishPreview(
     if (evidence.riskProfile != null) note(TraceCode.HIGH_RISK)
     if (evidence.keepProfile != null) note(if (evidence.conflict) TraceCode.RELATED_KEEP else TraceCode.EXACT_KEEP)
     if (evidence.eligible) note(TraceCode.DONOR_ELIGIBLE)
+    if (evidence.sparsePrimary) note(TraceCode.SPARSE_PRIMARY)
     if (evidence.observations.isEmpty()) note(TraceCode.NO_COMPATIBLE_OBSERVATION)
     if (evidence.onlyOwnerRun) note(TraceCode.REBOOT_UNCONFIRMED)
     if (evidence.onlyOwnerRun && evidence.observations.none { it.ownerRunConfirmed }) note(TraceCode.OWNER_LIST_ONLY)

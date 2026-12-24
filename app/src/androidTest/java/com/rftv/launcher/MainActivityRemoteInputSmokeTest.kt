@@ -1092,6 +1092,11 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun compatiblePrimaryEvidenceReachesManualInventorySwitch() {
+        withMainActivity { ManualEvidenceAndroidTest().checkSparsePreviews(it as MainActivity) }
+    }
+
+    @Test
     fun preinstalledSurveyPreviewReachesRealSwitchOnlyWithIndependentChecks() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity

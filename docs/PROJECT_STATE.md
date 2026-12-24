@@ -1,3 +1,10 @@
+## Compatible primary observations after 0.9.54/66
+
+- Base `7bb7e3e493e81a507c363441aa8fea1fd6f146b0` includes #180. This branch leaves versioning, the pinned catalogue, exact green, operation/restore rules and ADB protection unchanged. No physical device or release work.
+- Only when existing compatibility finds no positive donor, require a primary reboot-confirmed ID with a numbered firmware and the same Android SDK. Accept matching manufacturer/model/device properties or matching maker plus two other reboot-confirmed OEM IDs. Conflicts and platform protection still veto. Additional observations cannot corroborate dependencies. Require strict local clearance, individual warning and verified access for a manual change. The trace records `SPARSE_PRIMARY` and `PRODUCT_REBOOT` or `OEM_REBOOT`.
+- Reproduce the source-only comparison by running `SparseCatalogueSampleTest` on an isolated emulator with this test also copied unchanged into the baseline. Use `gradle connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.SparseCatalogueSampleTest` and inspect `RFTV_SPARSE` in the emulator log. Equivalent local JVM sweep over the bundled data found 56 → 878 eligible observations in 988 synthetic profile/package cases. All 56 retained, 758 new maker matches, 64 new product matches, 110 still rejected. These deliberately sparse fixtures use packages selected from the source itself. They measure coverage of the compatibility gate, with no estimate of physical-device eligibility or safety.
+- Verify Android CI on the PR head, especially the API 28 manual inventory switch and API 30 local restrictions. The CI run and head are tracked on the PR. Physical acceptance remains outside this change.
+
 ## Release candidate 0.9.54/66 (24 December 2026)
 
 - Stable 0.9.53/65 published after exact PR #179 and main CI. On the physical Android 9 test TV, 92 installed packages, 10 yellow/9 available, 0 disabled and HOME/brightness unchanged. No physical second-device claim.

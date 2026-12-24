@@ -1,5 +1,8 @@
 package com.rftv.launcher
 
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.widget.Switch
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnit4
@@ -10,6 +13,107 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ManualEvidenceAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+
+    @Test fun sparsePrimarySourcesRequireClearLocalFactsAndVerifiedAccess() {
+        checkSparsePreviews()
+    }
+
+    // Real indexed catalogue, synthetic local apps. The API 28 smoke test also
+    // feeds each result to the actual inventory row and remote-focus control.
+    internal fun checkSparsePreviews(launcher: MainActivity? = null) {
+        val context = instrumentation.targetContext
+        val id = "com.google.android.feedback"
+        var connected = true
+        var changes = 0
+        val shell = object : ITvManagerShellService.Stub() {
+            override fun getUid() = 2000
+            override fun destroy() = Unit
+            override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String {
+                changes++
+                return "unexpected command"
+            }
+        }
+        val controller = TvManagerPackageController(context, { if (connected) shell else null },
+            { 2000 }, { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+        val app = ApplicationInfo().apply {
+            packageName = id
+            uid = 12888
+            enabled = true
+            flags = ApplicationInfo.FLAG_SYSTEM
+            nonLocalizedLabel = "Feedback"
+        }
+        val installed = context.packageManager.getPackageInfo(context.packageName,
+            if (android.os.Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+            else PackageManager.GET_SIGNATURES)
+        val info = PackageInfo().apply {
+            packageName = id
+            applicationInfo = app
+            firstInstallTime = installed.firstInstallTime
+            if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = installed.signingInfo
+            else signatures = installed.signatures
+        }
+        val roles = TvManagerPackageController.ProtectionSnapshot(emptySet(), true, emptySet())
+        fun unit(maker: String, sdk: Int, vararg others: String) =
+            ManualPackageEvidence.Device(maker, "Fixture-392", "other-board", listOf("Fixture.9800"),
+                others.toSet() + id, "other-device", sdk)
+        val xiaomi = unit("Xiaomi", 30, "com.xiaomi.mitv.smartshare", "com.xiaomi.mitv.tvmanager")
+        fun check(device: ManualPackageEvidence.Device, status: PackageTrafficLightPolicy.Status, allowed: Boolean,
+                  automatic: Boolean = false, snapshot: TvManagerPackageController.ProtectionSnapshot = roles,
+                  owners: Array<String>? = arrayOf(id)): TvManagerPackageController.Preview {
+            var reads = 0
+            val mode = if (automatic) PackageOperationPolicy.Mode.AUTOMATIC else PackageOperationPolicy.Mode.MANUAL
+            val preview = requireNotNull(controller.previewFromMetadata(app, info, 0, mode, false, device,
+                null, false, snapshot, { listOf(info) }) { reads++; info to owners })
+            val detail = "$device " + preview.trace.codes
+            assertEquals(detail, status, preview.trafficLight)
+            assertEquals(detail, allowed, preview.decision.allowed)
+            assertTrue(detail, reads <= 1)
+            if (allowed) {
+                assertEquals(1, reads)
+                assertTrue(preview.requiresIndividualWarning)
+                assertTrue(TraceCode.SPARSE_PRIMARY in preview.trace.codes)
+                assertTrue(TraceCode.STRICT_CLEAR in preview.trace.codes)
+                assertTrue(preview.evidence.capabilityFirmwares.isEmpty())
+            }
+            if (launcher != null && !automatic) instrumentation.runOnMainSync {
+                assertEquals(status, launcher.inventoryStatus(app, preview))
+                val toggle = launcher.manualSwitch(app, id, preview, connected, false, false)
+                assertEquals(allowed, toggle.isEnabled)
+                assertEquals(allowed, toggle.isFocusable)
+                assertEquals(allowed, toggle.isClickable)
+            }
+            return preview
+        }
+        val yellow = PackageTrafficLightPolicy.Status.YELLOW
+        val red = PackageTrafficLightPolicy.Status.RED
+        for ((profile, device) in listOf(
+            "reviewed-xiaomi-mooq1-android11-9021" to xiaomi,
+            "sony-bravia-4k-ur3" to unit("Sony", 29, "com.sony.dtv.assistantadapter", "com.sony.dtv.da.service"),
+            "tcl-43s434" to unit("TCL", 28, "com.tcl.appmarket2", "com.tcl.assistant"),
+            "philips-55oled820" to unit("TPV", 34).copy(model = "Philips_Google_TV_TA5", deviceCode = "PH1M_WW_9972")
+        )) {
+            assertTrue(profile, check(device, yellow, true).evidence.observations.any { it.profileId == profile })
+            check(device, yellow, false, automatic = true)
+        }
+        check(xiaomi.copy(manufacturer = "Sony"), red, false)
+        check(xiaomi.copy(installedPackages = setOf(id)), red, false)
+        check(xiaomi, red, false, snapshot = roles.copy(dynamicProtectedPackages = setOf(id)))
+        check(xiaomi, red, false, snapshot = roles.copy(tvInputServicePackages = setOf(id)))
+        check(xiaomi, yellow, false, snapshot = roles.copy(dynamicRolesKnown = false))
+        check(xiaomi, red, false, owners = arrayOf(id, "other.owner"))
+        check(xiaomi, yellow, false, owners = null)
+        info.requestedPermissions = arrayOf("android.permission.DVB_DEVICE")
+        info.requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
+        assertTrue(TraceCode.CORE_GRANT in check(xiaomi, red, false).trace.codes)
+        info.requestedPermissions = null
+        info.requestedPermissionsFlags = null
+        info.providers = arrayOf(android.content.pm.ProviderInfo().apply { exported = true })
+        check(xiaomi, yellow, false)
+        info.providers = null
+        connected = false
+        assertTrue(check(xiaomi, yellow, false).dependenciesVerified)
+        assertEquals(0, changes)
+    }
 
     @Test fun reportCoversWholeScanWithoutShellChangesOrFreeText() {
         val context = instrumentation.targetContext

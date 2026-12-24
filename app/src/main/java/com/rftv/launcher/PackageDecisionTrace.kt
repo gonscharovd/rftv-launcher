@@ -14,6 +14,7 @@ internal enum class TraceCode(val source: TraceSource) {
     RAW_MATCH(TraceSource.ReferenceDatabase), NO_RAW_MATCH(TraceSource.ReferenceDatabase),
     HIGH_RISK(TraceSource.ReferenceDatabase), RELATED_KEEP(TraceSource.ReferenceDatabase),
     EXACT_KEEP(TraceSource.ReferenceDatabase),
+    SPARSE_PRIMARY(TraceSource.ManualPackageEvidence),
     DONOR_ELIGIBLE(TraceSource.ManualPackageEvidence), NO_COMPATIBLE_OBSERVATION(TraceSource.ManualPackageEvidence),
     OWNER_LIST_ONLY(TraceSource.ManualPackageEvidence), REBOOT_UNCONFIRMED(TraceSource.ManualPackageEvidence),
     EXACT_CANDIDATE(TraceSource.ExactCatalogueProfilePolicy), NO_EXACT_CANDIDATE(TraceSource.ExactCatalogueProfilePolicy),
@@ -110,7 +111,7 @@ internal data class DecisionTrace(
 ) {
     data class Donor(val profile: String, val basis: MatchBasis, val strength: Strength,
                      val overlap: Int, val total: Int, val vendorMatches: Int?)
-    enum class MatchBasis { IDENTITY, SINGLE_FAMILY, COMBINED, MAKER_FOOTPRINT, UNSPECIFIED }
+    enum class MatchBasis { IDENTITY, SINGLE_FAMILY, COMBINED, MAKER_FOOTPRINT, PRODUCT_REBOOT, OEM_REBOOT, UNSPECIFIED }
     enum class Strength { LIST, OWNER_RUN, REBOOT }
 
     // This is a review queue only. Even if every item is supplied, it never authorizes a change.

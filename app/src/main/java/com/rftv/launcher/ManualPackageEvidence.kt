@@ -17,10 +17,13 @@ internal object ManualPackageEvidence {
         val keepProfile: String? = null
     ) {
         val eligible get() = !conflict && observations.isNotEmpty()
+        val sparsePrimary get() = observations.any {
+            it.basis == DecisionTrace.MatchBasis.PRODUCT_REBOOT || it.basis == DecisionTrace.MatchBasis.OEM_REBOOT
+        }
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
         // Unqualified list entries do NOT provide independent corroboration for
         // dependencies on protected consumers, even if hundreds of lists mention them.
-        val capabilityFirmwares get() = observations.filter { it.ownerRunConfirmed || it.rebootChecked }
+        val capabilityFirmwares get() = if (sparsePrimary) emptySet() else observations.filter { it.ownerRunConfirmed || it.rebootChecked }
             .map { it.firmware }.toSet().ifEmpty { if (eligible) setOf("owner-list-only") else emptySet() }
         val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware} (${it.compatibility}; ${if (it.rebootChecked) "с перезагрузкой" else if (it.ownerRunConfirmed) "проверка владельцем" else "список владельца"})" }
     }
@@ -47,10 +50,10 @@ internal object ManualPackageEvidence {
                               val overlap: Int, val total: Int, val vendorMatches: Int? = null)
     // An ordinary Android/Google, SoC, or streaming app can be present on unrelated TVs.
     // These packages contribute to total overlap, not to the evidence of a shared OEM.
-    private val genericPrefixes = listOf("android.", "com.android.", "com.google.", "fusion.android.",
+    private val platformPrefixes = listOf("android.", "com.android.", "fusion.android.",
         "com.mediatek.", "com.mstar.", "com.mtk.", "mediatek.", "com.qualcomm.", "com.qti.",
-        "com.realtek.", "com.rtk.", "com.amlogic.", "com.droidlogic.", "com.meson.",
-        "org.chromium.", "com.amazon.", "com.netflix.", "com.disney.", "com.spotify.",
+        "com.realtek.", "com.rtk.", "com.amlogic.", "com.droidlogic.", "com.meson.")
+    private val genericPrefixes = platformPrefixes + listOf("com.google.", "org.chromium.", "com.amazon.", "com.netflix.", "com.disney.", "com.spotify.",
         "com.apple.", "tv.pluto.", "com.tubitv.", "com.wbd.", "com.hbo.", "com.peacock.",
         "com.fubo.", "com.hulu.", "com.tencent.", "com.iqiyi.", "com.facebook.",
         "com.rakuten.", "com.plexapp.", "com.deezer.", "com.dazn.", "com.crunchyroll.",
@@ -78,10 +81,7 @@ internal object ManualPackageEvidence {
         // Android product properties can differ from the marketing name and OEM label.
         // Match all three, and require a meaningful actual footprint: no single generic
         // model string or shared SoC is sufficient. This remains manual evidence only.
-        val reported = profile.primaryProductIdentity
-        if (reported != null && comparable(reported.manufacturer, device.manufacturer) &&
-            comparable(reported.model, device.model) && comparable(reported.device, device.deviceCode) &&
-            overlap.size >= 2 && overlap.size * 4 >= primary.size)
+        if (sameProduct(profile, device) && overlap.size >= 2 && overlap.size * 4 >= primary.size)
             return Nearby(11000 + overlap.size, "совпадают системные данные модели и устройства; ${overlap.size}/${primary.size}",
                 DecisionTrace.MatchBasis.IDENTITY, overlap.size, primary.size)
         val sameBoard = comparable(profile.board, device.board)
@@ -130,6 +130,47 @@ internal object ManualPackageEvidence {
                 else -> DecisionTrace.MatchBasis.MAKER_FOOTPRINT
             }, overlap.size, primary.size, specificMatches.size)
     }
+
+    private fun sameProduct(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Boolean {
+        val product = profile.primaryProductIdentity ?: return false
+        return comparable(product.manufacturer, device.manufacturer) &&
+            comparable(product.model, device.model) && comparable(product.device, device.deviceCode)
+    }
+
+    // Only used if the regular route found no donor. The target cannot corroborate
+    // itself and generic Android, SoC and streaming IDs never establish an OEM.
+    private fun primaryEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
+                                device: Device): Nearby? {
+        if (id !in profile.primaryPackages || id !in profile.rebootCheckedPackages ||
+            id in profile.keepPackages || profile.firmware?.any(Char::isDigit) != true ||
+            device.sdk <= 0 || !ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk)) return null
+        // A sparse list cannot establish the function of a framework/SoC component.
+        val normalized = id.lowercase()
+        if (normalized == "android" || platformPrefixes.any(normalized::startsWith)) return null
+        val primary = profile.primaryPackages
+        val product = profile.primaryProductIdentity
+        if (product != null && sameProduct(profile, device) &&
+            product.model.length >= 5 && product.model.any(Char::isDigit) && product.model.any(Char::isLetter) &&
+            product.device.length >= 4 && !comparable(product.model, product.device)) {
+            val count = primary.count { it in device.installedPackages }
+            return Nearby(900 + count, "совпали производитель, модель и код устройства, проверено после перезагрузки",
+                DecisionTrace.MatchBasis.PRODUCT_REBOOT, count, primary.size)
+        }
+        if (!sameMaker(profile, device)) return null
+        val maker = profile.manufacturer?.trim()?.lowercase() ?: return null
+        if (maker.length < 3 || maker.any { !it.isLetterOrDigit() } ||
+            maker in setOf("unknown", "generic", "android", "google", "smart", "oem")) return null
+        val anchors = primary.count { other ->
+            other != id && other in device.installedPackages && other in profile.rebootCheckedPackages &&
+                other !in profile.keepPackages && !isGeneric(other) &&
+                (other.startsWith("com.$maker.") || other.startsWith("org.$maker."))
+        }
+        if (anchors < 2) return null
+        val count = primary.count { it in device.installedPackages }
+        return Nearby(500 + anchors, "совпали производитель и версия Android, других фирменных совпадений — $anchors",
+            DecisionTrace.MatchBasis.OEM_REBOOT, count, primary.size, anchors)
+    }
+
     fun assess(
         packageId: String,
         profiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
@@ -145,17 +186,23 @@ internal object ManualPackageEvidence {
                 // A related KEEP is negative evidence; an unrelated OEM preference
                 // does not veto an otherwise compatible owner observation. Unknown
                 // identity remains conservative, and explicit high risk always vetoes.
-                (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || nearby(profile, device) != null)
+                (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) || nearby(profile, device) != null)
             }
         val conflict = risk != null || relatedKeep != null
         val keep = relatedKeep ?: if (conflict) null else profiles.firstOrNull { packageId in it.keepPackages }
         val purpose = reviewedPurposes[packageId] ?: reports.firstOrNull {
             it.second.observedRisk == "Низкий" && it.second.description.isNotBlank()
         }?.second?.description
-        val matching = reports.map { it.first }.filter { profile ->
+        val positives = reports.map { it.first }.filter { profile ->
             packageId in device.installedPackages &&
                 (packageId in profile.ownerListedPackages || (!profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)))
-        }.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } }
+        }
+        val matching = positives.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } }
+            .ifEmpty {
+                if (conflict) emptyList() else positives.mapNotNull { profile ->
+                    primaryEvidence(packageId, profile, device)?.let { profile to it }
+                }
+            }
             .sortedByDescending { it.second.rank }
             .distinctBy { (profile, _) ->
                 if (profile.manufacturer.isNullOrBlank() || profile.model.isNullOrBlank() || profile.firmware.isNullOrBlank())
