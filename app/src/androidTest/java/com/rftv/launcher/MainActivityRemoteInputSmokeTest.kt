@@ -320,7 +320,8 @@ class MainActivityRemoteInputSmokeTest {
             assertTrue(defaultScale.text.toString().startsWith("✓"))
             assertTrue(findViewOnMain(decor) { it.tag == "launcher-scale-90" } == null)
             var smallTextSize = 0f
-            for (scale in listOf(50, 125)) {
+            var standardSidebarWidth = 0
+            for (scale in listOf(50, 75, 100, 125)) {
                 focus(waitForView(decor, "launcher-scale-$scale"))
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 waitUntilTrue("Scale $scale must be applied and focus restored") {
@@ -331,7 +332,14 @@ class MainActivityRemoteInputSmokeTest {
                 instrumentation.runOnMainSync {
                     assertTrue(chip.text.toString().startsWith("✓"))
                     if (scale == 50) smallTextSize = chip.textSize
-                    else assertTrue("Actual text geometry must scale by 125/50", chip.textSize > smallTextSize * 2.4f)
+                    else if (scale == 125) assertTrue("Actual text geometry must scale by 125/50", chip.textSize > smallTextSize * 2.4f)
+                    val sidebar = findView(decor) { it.tag == "rftv-settings-sidebar" }!!
+                    if (scale == 100) standardSidebarWidth = sidebar.width
+                    if (scale == 125) {
+                        assertTrue("Large sidebar must not consume extra detail width", sidebar.width <= standardSidebarWidth + 2)
+                        val autoTheme = findView(decor) { it.tag == "theme-mode-2" } as android.widget.TextView
+                        assertEquals("Automatic theme label must fit on one line", 1, autoTheme.lineCount)
+                    }
                     val interval = findView(decor) { it.tag == "wallpaper-interval-1" }!!
                     val photo = findView(decor) { it.tag == "wallpaper-preview-light-0" } as ViewGroup
                     val darkPhoto = findView(decor) { it.tag == "wallpaper-preview-dark-0" } as ViewGroup
@@ -349,6 +357,20 @@ class MainActivityRemoteInputSmokeTest {
                             (frame.getChildAt(0) as android.widget.ImageView).scaleType)
                     }
                 }
+                val tvNav = waitForView(decor, "settings-nav-TV_MANAGER")
+                focus(tvNav)
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                val tvTile = waitForView(decor, SettingsNavigationSpec.RETURN_TV_DEVICE_INFO)
+                waitUntilTrue("TV Manager tile must receive focus at scale $scale") { focusedView(decor) == tvTile }
+                instrumentation.runOnMainSync {
+                    val visible = android.graphics.Rect()
+                    assertEquals(1f, tvNav.scaleX, 0.001f)
+                    assertEquals(1f, tvTile.scaleX, 0.001f)
+                    assertTrue(tvTile.getGlobalVisibleRect(visible))
+                    assertTrue("Wide focused tile must not be clipped", visible.width() >= tvTile.width - 2)
+                }
+                focus(waitForView(decor, "settings-nav-APPEARANCE"))
+                waitForView(decor, "launcher-scale-$scale")
             }
             press(KeyEvent.KEYCODE_BACK)
             val home = waitForView(decor, "rftv-home-clock") as android.widget.TextView

@@ -3923,7 +3923,9 @@ class MainActivity : Activity() {
             elevation = dp(RftvDesignSystem.Elevation.PANEL_DP).toFloat()
         }
         settingsShellView = shell
+        fun navDp(value: Int): Int = dp(RftvDesignSystem.settingsNavigationChromeDp(value, launcherScalePercent))
         val sidebar = LinearLayout(this).apply {
+            tag = "rftv-settings-sidebar"
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             clipToPadding = false
@@ -3952,7 +3954,7 @@ class MainActivity : Activity() {
         }
         val navigationList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(4), dp(8), dp(8))
+            setPadding(navDp(8), navDp(4), navDp(8), navDp(8))
             clipChildren = false
             clipToPadding = false
         }
@@ -4107,21 +4109,22 @@ class MainActivity : Activity() {
         sections.forEachIndexed { index, section ->
             val item = LinearLayout(this).apply {
                 id = View.generateViewId()
+                tag = "settings-nav-${section.name}"
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
-                minimumHeight = dp(RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
-                setPadding(dp(10), dp(8), dp(16), dp(8))
+                minimumHeight = navDp(RftvDesignSystem.Size.SETTINGS_NAV_ITEM_HEIGHT)
+                setPadding(navDp(10), navDp(8), navDp(16), navDp(8))
                 background = RftvDesignSystem.settingsNavigationSurface(this@MainActivity, focused = false, selected = false, dark = isDarkTheme())
                 val iconBox = FrameLayout(this@MainActivity).apply {
                     background = RftvDesignSystem.settingsNavIconSurface(this@MainActivity, focused = false, dark = isDarkTheme())
                 }
                 iconBox.addView(RftvControlIconView(this@MainActivity, SettingsNavigationSpec.iconFor(index)).apply {
                     setTint(RftvDesignSystem.secondaryText(isDarkTheme()))
-                }, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
-                addView(iconBox, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(14) })
+                }, FrameLayout.LayoutParams(navDp(26), navDp(26), Gravity.CENTER))
+                addView(iconBox, LinearLayout.LayoutParams(navDp(40), navDp(40)).apply { rightMargin = navDp(14) })
                 addView(TextView(this@MainActivity).apply {
                     text = section.title
                     textSize = sp(RftvDesignSystem.Size.SETTINGS_NAV_LABEL_SP)
@@ -4146,13 +4149,13 @@ class MainActivity : Activity() {
                             }
                         }
                     }
-                    RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                    // Wide navigation items keep their geometry; the focus outline is sufficient.
                 }
                 setOnClickListener { renderSection(index) }
             }
             navItems += item
             settingsNavViews += item
-            navigationList.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+            navigationList.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = navDp(9) })
         }
         navItems.forEachIndexed { index, item ->
             item.nextFocusUpId = navItems.getOrNull(index - 1)?.id ?: item.id
@@ -4160,8 +4163,8 @@ class MainActivity : Activity() {
             item.nextFocusLeftId = item.id
         }
         val settingsScreenWidthDp = RftvDesignSystem.designScreenWidthUnits(this)
-        val settingsSidebarWidth = dp(RftvDesignSystem.settingsSidebarWidthDp(settingsScreenWidthDp))
-        shell.addView(sidebar, LinearLayout.LayoutParams(settingsSidebarWidth, -1).apply { rightMargin = dp(26) })
+        val settingsSidebarWidth = dp(RftvDesignSystem.settingsSidebarWidthDp(settingsScreenWidthDp, launcherScalePercent))
+        shell.addView(sidebar, LinearLayout.LayoutParams(settingsSidebarWidth, -1).apply { rightMargin = navDp(26) })
         shell.addView(contentColumn, LinearLayout.LayoutParams(0, -1, 1f))
         shell.alpha = 0f
         shell.scaleX = 0.985f
@@ -4670,7 +4673,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             clipChildren = false
         }
-        listOf(0 to "Светлая", 1 to "Тёмная", 2 to "Автоматически").forEach { (mode, title) ->
+        listOf(0 to "Светлая", 1 to "Тёмная", 2 to "Авто").forEach { (mode, title) ->
             val selected = themeMode == mode
             val chip = TextView(this).apply {
                 text = if (selected) "✓  $title" else title
@@ -5771,7 +5774,7 @@ class MainActivity : Activity() {
                 val yellowFound = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW }
                 val unresolved = rows.count { it.preview?.evidence?.eligible == true &&
                     it.preview.dependenciesVerified == false && !it.preview.isProtected }
-                if (unresolved > 0) list.addView(tvNote("Не удалось завершить локальные проверки для $unresolved подтверждённых пакетов. Они заблокированы; подробности — в кнопке i."))
+                if (unresolved > 0) list.addView(tvNote("Не завершена проверка безопасности: $unresolved. Эти приложения заблокированы; подробности — по кнопке i."))
                 val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
                 val yellowAvailable = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled && it.snapshot == null && it.preview?.decision?.allowed == true && channelReady && !storeBlocked }
@@ -6687,7 +6690,7 @@ class MainActivity : Activity() {
                         else if (index == 0) RftvDesignSystem.primaryText(isDarkTheme()) else RftvDesignSystem.secondaryText(isDarkTheme())
                     )
                 }
-                RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                // Keep full-width tiles inside the scroll viewport at every scale.
             }
         }
         tile.addView(TextView(this).apply {

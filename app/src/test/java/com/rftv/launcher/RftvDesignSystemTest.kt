@@ -49,6 +49,13 @@ class RftvDesignSystemTest {
         assertEquals(300, RftvDesignSystem.settingsSidebarWidthDp(853))
         assertEquals(353, RftvDesignSystem.settingsSidebarWidthDp(1177))
         assertEquals(360, RftvDesignSystem.settingsSidebarWidthDp(1920))
+        assertEquals(300, RftvDesignSystem.settingsSidebarWidthDp(960, 50))
+        assertEquals(300, RftvDesignSystem.settingsSidebarWidthDp(960, 75))
+        assertEquals(300, RftvDesignSystem.settingsSidebarWidthDp(960, 100))
+        assertEquals(240, RftvDesignSystem.settingsSidebarWidthDp(960, 125))
+        assertEquals(288, RftvDesignSystem.settingsSidebarWidthDp(1920, 125))
+        assertEquals(32, RftvDesignSystem.settingsNavigationChromeDp(40, 125))
+        assertEquals(40, RftvDesignSystem.settingsNavigationChromeDp(40, 50))
     }
 
     @Test

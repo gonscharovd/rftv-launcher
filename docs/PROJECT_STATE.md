@@ -1,3 +1,9 @@
+## 0.9.48/60 candidate - 24 Dec 2026
+
+- Verified published base 0.9.47/59 main 279671c9ee64295443bc18f55f683d630beb066f, PR #173 CI 51558984071, Publisher 51561540356. On physical Sber, 8 yellow packages stayed visible offline; reconnect restored 8 available, zero packages disabled.
+- Physical 0.9.47 scale audit: 50/75% wide focused TV Manager card clipped, 125% sidebar took excess space and auto theme word wrapped. Home and Control Center fit all four sizes; long-press dock menu fit at 100/125%. User scale restored to 100%.
+- 0.9.48 candidate changes only layout/focus and labels. Sidebar width capped at the 100% physical width, tighter large-scale navigation chrome, no geometric enlargement of wide cards. Local design-system JUnit 14/14. Android CI, publication and physical acceptance pending; next: verify exact PR, main and publisher; repeat physical scale audit without package changes.
+
 # RFTV Launcher — актуальное состояние и карта готовности
 
 **Срез:** 2026-12-23 • Road to 1.0
