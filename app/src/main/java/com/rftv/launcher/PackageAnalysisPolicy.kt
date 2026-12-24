@@ -81,8 +81,7 @@ internal object PackageAnalysisPolicy {
         "com.droidlogic.",
         "ru.sberdevices.services.",
         "com.sberdevices.services.",
-        "ru.sberdevices.tvinputs.",
-        "ru.sberdevices.gamepad."
+        "ru.sberdevices.tvinputs."
     )
 
     private val locationPermissions = setOf(
@@ -137,7 +136,6 @@ internal object PackageAnalysisPolicy {
         "com.google.android.tv.remote",
         "ru.sberdevices.rcfupdater",
         "ru.sberdevices.tvinputs",
-        "ru.sberdevices.gamepad.service",
         "com.mediatek.androidbox"
     )
 

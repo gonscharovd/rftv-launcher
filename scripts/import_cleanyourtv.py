@@ -91,9 +91,15 @@ def parse_debloat(path: Path) -> list[dict[str, Any]]:
 # Preserve explicit operational notes before per-package descriptions are aggregated.
 KEEP_NOTE = re.compile(r"^\s*(?:keep|do not disable)\b", re.IGNORECASE)
 NON_POSITIVE_NOTE = re.compile(
-    r"\bre[ -]?enabled\b|\b(?:re[ -]?)?installed (?:itself|during|after)\b|\buntested\b|\bnot tested\b",
+    r"\bre[ -]?enabled\b|\bre[ -]?installed (?:itself|during|after)\b|\buntested\b|\bnot tested\b",
     re.IGNORECASE,
 )
+
+
+# A newly installed app in an active owner list is not proof of failure to
+# stay disabled. Nor is it proof that it survived the reboot. Keep it manual
+# only, unless a different independent report supplies stronger evidence.
+LATE_INSTALL_NOTE = re.compile(r"\binstalled (?:itself|during|after)\b", re.IGNORECASE)
 
 
 def primary_safety_notes(path: Path) -> dict[str, list[str]]:
@@ -106,8 +112,12 @@ def primary_safety_notes(path: Path) -> dict[str, list[str]]:
         if match:
             keep.update(token for token in re.findall(r"[\w.]+", match[1]) if PACKAGE_RE.fullmatch(token))
     non_positive = sorted(row["packageName"] for row in rows if NON_POSITIVE_NOTE.search(row["sourceComment"]))
+    late = sorted(row["packageName"] for row in rows
+                  if LATE_INSTALL_NOTE.search(row["sourceComment"])
+                  and row["packageName"] not in non_positive)
     return {key: ids for key, ids in (
         ("nonPositivePrimaryPackages", non_positive),
+        ("manualOnlyPrimaryPackages", late),
         ("keepPackages", sorted(keep)),
     ) if ids}
 

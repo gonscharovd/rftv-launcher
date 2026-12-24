@@ -98,6 +98,7 @@ internal object CleanYourTvReferenceDatabase {
                             appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
                             val primary = entries.mapTo(mutableSetOf()) { it.packageName }
                             val excluded = profile.packageIds("nonPositivePrimaryPackages").toMutableSet()
+                            val manualOnly = profile.packageIds("manualOnlyPrimaryPackages").intersect(primary)
                             val keep = profile.packageIds("keepPackages").toMutableSet()
                             val revisioned = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}"))
                             val primaryRebootObserved = revisioned && profile.optBoolean("primaryRebootObserved")
@@ -168,12 +169,12 @@ internal object CleanYourTvReferenceDatabase {
                                 source = profile.optString("source"),
                                 packages = entries.distinctBy { it.packageName },
                                 device = profile.optionalString("device"),
-                                rebootCheckedPackages = checked - excluded - keep,
+                                rebootCheckedPackages = checked - excluded - keep - manualOnly,
                                 primaryPackages = primary,
                                 keepPackages = keep,
                                 ownerTestedPackages = if (schemaVersion == 2 && ManualPackageEvidence.acceptsOwnerRun(
                                     profile.optString("id"), profile.optString("source"), profile.optString("evidenceType"),
-                                    profile.optionalString("firmware"), profile.optString("notes"))) primary - excluded - keep else emptySet(),
+                                    profile.optionalString("firmware"), profile.optString("notes"))) primary - excluded - keep - manualOnly else emptySet(),
                                 ownerListedPackages = listed,
                                 exactOwnerProfile = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}")) && ManualPackageEvidence.acceptsExactReport(
                                     id, source, kind, firmware, notes),

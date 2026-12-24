@@ -11855,13 +11855,13 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "nonPositivePrimaryPackages": [
+      "keepPackages": [
+        "ru.sberdevices.tvinputs"
+      ],
+      "manualOnlyPrimaryPackages": [
         "com.salute.star",
         "ru.sberdevices.starkidsroom.prod",
         "ru.sberdevices.startube"
-      ],
-      "keepPackages": [
-        "ru.sberdevices.tvinputs"
       ]
     },
     {
@@ -11914,17 +11914,19 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "nonPositivePrimaryPackages": [
         "ru.more.play",
-        "ru.sberdevices.openbeta",
-        "ru.sberdevices.parentcontrol",
         "ru.sberdevices.rcfupdater",
         "ru.sberdevices.smarthome.promo",
-        "ru.sberdevices.starkidsroom.prod",
         "ru.sberdevices.subscriptions",
         "ru.sberdevices.tv"
       ],
       "keepPackages": [
         "ru.sberdevices.assistant",
         "ru.sberdevices.services"
+      ],
+      "manualOnlyPrimaryPackages": [
+        "ru.sberdevices.openbeta",
+        "ru.sberdevices.parentcontrol",
+        "ru.sberdevices.starkidsroom.prod"
       ]
     },
     {

@@ -108,7 +108,11 @@ class ManualEvidenceAndroidTest {
         assertTrue(subscriptions.examples, subscriptions.eligible)
         assertTrue(subscriptions.observations.count { it.rebootChecked } >= 1)
         assertNull(subscriptions.purpose)
-        assertFalse(assess("ru.sberdevices.startube").observations.any { it.rebootChecked })
+        val late = assess("ru.sberdevices.startube")
+        assertTrue("Active owner list must retain late-installed package as manual evidence", late.eligible)
+        assertFalse(late.observations.any { it.rebootChecked || it.ownerRunConfirmed })
+        assertEquals(setOf("owner-list-only"), late.capabilityFirmwares)
+        assertFalse("Late installation is never an automatic grant", "ru.sberdevices.startube" in profiles.single { it.id == "sber-salute-tv-at30a6" }.rebootCheckedPackages)
         assertFalse(assess("ru.sberdevices.starkidsroom.prod").observations.any { it.rebootChecked })
     }
 

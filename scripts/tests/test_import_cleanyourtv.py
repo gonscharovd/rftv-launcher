@@ -64,10 +64,14 @@ class ImportCleanYourTvTests(unittest.TestCase):
         primary = next(self.root.glob("examples/*/debloat.txt"))
         with primary.open("a", encoding="utf-8") as source:
             source.write("com.acme.restored # installed itself after a reboot\n"
+                         "com.acme.reenabled # re-enabled at reboot\n"
+                         "com.acme.reinstalled # reinstalled during the run\n"
+                         "com.acme.untested # installed during session; not tested\n"
                          "com.acme.keepalive # remote keeps working\n"
                          "# Keep: com.acme.protected (needed for playback)\n")
         profile = importer.build_catalog(self.root)["profiles"][0]
-        self.assertEqual(["com.acme.restored"], profile["nonPositivePrimaryPackages"])
+        self.assertEqual(["com.acme.reenabled", "com.acme.reinstalled", "com.acme.untested"], profile["nonPositivePrimaryPackages"])
+        self.assertEqual(["com.acme.restored"], profile["manualOnlyPrimaryPackages"])
         self.assertEqual(["com.acme.protected"], profile["keepPackages"])
 
     def test_alternate_adverse_notes_and_prose_board_are_not_lost(self):
