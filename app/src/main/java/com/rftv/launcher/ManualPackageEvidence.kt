@@ -2,15 +2,16 @@ package com.rftv.launcher
 
 /** A report from another build is never an exact device profile or an automatic grant. */
 internal object ManualPackageEvidence {
-    data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>)
-    data class Observation(val model: String, val firmware: String)
+    data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>, val installedPackages: Set<String> = emptySet())
+    data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true)
     data class Assessment(
         val purpose: String? = null,
         val observations: List<Observation> = emptyList(),
         val conflict: Boolean = false
     ) {
         val eligible get() = !conflict && observations.isNotEmpty()
-        val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware}" }
+        val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
+        val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware} (${it.compatibility}; ${if (it.rebootChecked) "с перезагрузкой" else "проверка владельцем"})" }
     }
 
     // Importer-generated category hints can come solely from a substring of an ID.
@@ -31,6 +32,36 @@ internal object ManualPackageEvidence {
         "com.salute.star" to "Приложение умного дома Sber. Управление устройствами через него будет недоступно."
     )
 
+    private data class Nearby(val rank: Int, val reason: String)
+    private val commonNamespaces = setOf("com.android", "com.google", "android.ext", "com.mediatek",
+        "com.qualcomm", "org.chromium", "com.amazon", "com.netflix", "com.microsoft")
+    private fun family(id: String): String = id.split('.').take(2).joinToString(".")
+    private fun comparable(a: String?, b: String): Boolean =
+        !a.isNullOrBlank() && b.isNotBlank() && a.trim().equals(b.trim(), true)
+
+    private fun nearby(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Nearby? {
+        val primary = profile.primaryPackages.ifEmpty { profile.rebootCheckedPackages + profile.ownerTestedPackages }
+        if (primary.isEmpty() || device.installedPackages.isEmpty()) return null
+        val overlap = primary.intersect(device.installedPackages)
+        val sameMaker = comparable(profile.manufacturer, device.manufacturer)
+        val sameBoard = comparable(profile.board, device.board)
+        val sameModel = comparable(profile.model, device.model)
+        if (sameMaker && (sameBoard || sameModel) && overlap.isNotEmpty())
+            return Nearby(10000 + overlap.size, "общий производитель и плата/модель; ${overlap.size}/${primary.size}")
+        // A generic OEM string from a SoC is common on rebranded TVs. Require a substantial
+        // exact package-family footprint, not a lone shared app or ordinary Android packages.
+        val dominant = primary.groupBy(::family).entries
+            .filter { (name, ids) -> name !in commonNamespaces && ids.size >= 3 && ids.size * 3 >= primary.size }
+            .mapNotNull { (name, ids) ->
+                val matches = ids.count { it in device.installedPackages }
+                if (matches >= 3 && matches * 2 >= ids.size) Triple(name, matches, ids.size) else null
+            }.maxByOrNull { it.second }
+        if (dominant != null) return Nearby(1000 + dominant.second * 10 + overlap.size,
+            "${dominant.first}: ${dominant.second}/${dominant.third}; ${overlap.size}/${primary.size}")
+        if (sameMaker && overlap.size >= 3 && overlap.size * 3 >= primary.size)
+            return Nearby(100 + overlap.size, "общий производитель; ${overlap.size}/${primary.size}")
+        return null
+    }
     fun assess(
         packageId: String,
         profiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
@@ -48,10 +79,12 @@ internal object ManualPackageEvidence {
         }?.second?.description
         val matching = reports.map { it.first }.filter { profile ->
             !profile.manufacturer.isNullOrBlank() && !profile.model.isNullOrBlank() &&
-                !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages &&
+                !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages) &&
                 !profile.matchesDevice(device.manufacturer, device.model, device.board, device.firmware)
-        }.distinctBy { listOf(it.manufacturer, it.model, it.firmware).map { value -> value?.trim()?.lowercase() } }
-        return Assessment(purpose, matching.map { Observation(it.title, it.firmware.orEmpty()) }, conflict)
+        }.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } }
+            .sortedByDescending { it.second.rank }
+            .distinctBy { (profile, _) -> listOf(profile.manufacturer, profile.model, profile.firmware).map { it?.trim()?.lowercase() } }
+        return Assessment(purpose, matching.map { (profile, match) -> Observation(profile.title, profile.firmware.orEmpty(), match.reason, packageId in profile.rebootCheckedPackages) }, conflict)
     }
 
     // Reviewed against both README and top-level debloat.txt in the pinned catalogue
@@ -71,6 +104,7 @@ internal object ManualPackageEvidence {
         } else emptySet()
 
     private val checked = Regex("(^|[;,.]\\s*)reboot-checked([;,.]|$)", RegexOption.IGNORE_CASE)
+    private val positiveOwnerRun = Regex("\\b(?:tested the day of the debloat|tested after debloat|tested and working|debloat (?:works|working|was tested)|debloat and (?:the )?launcher work|confirmed working after debloat)\\b", RegexOption.IGNORE_CASE)
     private val adverse = Regex("untested|not tested|re-enabled|bootloop|boot loop|breaks? |failed|unsafe|do not disable", RegexOption.IGNORE_CASE)
 
     fun acceptsReport(id: String, source: String, type: String, firmware: String?, notes: String): Boolean =
@@ -78,5 +112,12 @@ internal object ManualPackageEvidence {
             source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
             type == "upstream_owner_debloat_record" && firmware != null &&
             firmware.firstOrNull()?.isLetterOrDigit() == true && firmware.any { it.isDigit() } &&
-            checked.containsMatchIn(notes) && !adverse.containsMatchIn(notes)
+            checked.containsMatchIn(notes) && !adverse.containsMatchIn(notes) && !Regex("\\b(?:not|never) reboot-checked\\b", RegexOption.IGNORE_CASE).containsMatchIn(notes)
+
+    fun acceptsOwnerRun(id: String, source: String, type: String, firmware: String?, notes: String): Boolean =
+        id.matches(Regex("[a-zA-Z0-9_-]+")) &&
+            source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
+            type == "upstream_owner_debloat_record" && firmware != null &&
+            firmware.firstOrNull()?.isLetterOrDigit() == true && firmware.any { it.isDigit() } &&
+            positiveOwnerRun.containsMatchIn(notes) && !adverse.containsMatchIn(notes)
 }

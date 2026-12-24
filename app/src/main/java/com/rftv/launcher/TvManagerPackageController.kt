@@ -168,7 +168,32 @@ internal class TvManagerPackageController(
                 PackageManager.MATCH_DISABLED_COMPONENTS)
                 .mapNotNull { it.serviceInfo?.packageName }.toSet()
         }.getOrNull()
-        return ProtectionSnapshot(known.toSet(), homeKnown && settingsKnown && secureKnown, tvInputs)
+        // A broad capability does not establish the actual system role. Query
+        // concrete installer/verifier/account/network-service roles before
+        // allowing a nearby-profile warning to treat such capabilities as optional.
+        val additionalRolesKnown = runCatching {
+            val installer = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(android.net.Uri.parse("content://rftv.role-check/package.apk"),
+                    "application/vnd.android.package-archive")
+            val install = android.content.Intent(android.content.Intent.ACTION_INSTALL_PACKAGE)
+                .setDataAndType(android.net.Uri.parse("content://rftv.role-check/package.apk"),
+                    "application/vnd.android.package-archive")
+            for (intent in listOf(installer, install)) {
+                known.addAll(packageManager.queryIntentActivities(intent, PackageManager.MATCH_DISABLED_COMPONENTS)
+                    .mapNotNull { it.activityInfo?.packageName })
+            }
+            known.addAll(packageManager.queryBroadcastReceivers(
+                android.content.Intent("android.intent.action.PACKAGE_NEEDS_VERIFICATION"),
+                PackageManager.MATCH_DISABLED_COMPONENTS).mapNotNull { it.activityInfo?.packageName })
+            known.addAll(android.accounts.AccountManager.get(appContext).authenticatorTypes
+                .map { it.packageName })
+            for (action in listOf("android.accounts.AccountAuthenticator", "android.net.VpnService")) {
+                known.addAll(packageManager.queryIntentServices(android.content.Intent(action),
+                    PackageManager.MATCH_DISABLED_COMPONENTS).mapNotNull { it.serviceInfo?.packageName })
+            }
+            true
+        }.getOrDefault(false)
+        return ProtectionSnapshot(known.toSet(), homeKnown && settingsKnown && secureKnown && additionalRolesKnown, tvInputs)
     }
 
     fun preview(
@@ -269,18 +294,25 @@ internal class TvManagerPackageController(
             (enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
         val systemApp = app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
         val referenceProfilesForPackage = referenceProfilesByPackage[packageName].orEmpty()
-        val evidence = ManualPackageEvidence.assess(packageName, referenceProfilesForPackage, device)
+        val currentInventory = displayPermissionInventory(permissionInventory)
+        val currentDevice = if (device.installedPackages.isNotEmpty()) device else device.copy(
+            installedPackages = runCatching { currentInventory().mapTo(mutableSetOf()) { it.packageName } }.getOrDefault(emptySet()))
+        val evidence = ManualPackageEvidence.assess(packageName, referenceProfilesForPackage, currentDevice)
         val rolesKnown = roles.dynamicRolesKnown && roles.tvInputServicePackages != null
         val protectedByPlatform = isHardProtected(packageName, app, packageInfo, roles) ||
             LocalAdbShellBridge.isHardProtectedPackage(packageName)
         val observed = profileEntry == null && evidence.eligible && !protectedByPlatform
         val needsCheck = observed || profileEntry?.verifiedOptional == true
         var checkedMetadata: PackageInfo? = null
-        val dependencyCheck = if (needsCheck && !protectedByPlatform)
-            checkDependencies(packageName, app, roles, permissionInventory,
+        val initialDependencyCheck = if (needsCheck && !protectedByPlatform)
+            checkDependencies(packageName, app, roles, currentInventory,
                 if (observed) evidence.observations.map { it.firmware }.toSet() else emptySet()) {
                 dependencies().also { checkedMetadata = it.first }
             } else LocalPackageComponents.UNKNOWN
+        val dependencyCheck = if (observed && evidence.onlyOwnerRun && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR)
+            LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
+                "На близких моделях отключение проверено владельцем, но перезагрузка не подтверждена. Только отдельное ручное отключение.")
+            else initialDependencyCheck
         val unavailable = !rolesKnown || (needsCheck && dependencyCheck.kind == LocalPackageComponents.Kind.UNKNOWN)
         val confidence = when {
             profileEntry?.confidenceHigh == true -> PackageOperationPolicy.Confidence.HIGH
@@ -1076,14 +1108,34 @@ internal class TvManagerPackageController(
                         packageManager.getPermissionInfo(permission, 0).packageName == "android"
                     }
                     val ordinary = LocalPackageComponents.assess(info, permissionInventory, consumerProtected, platformPermission)
-                    // The reviewed exception can only address the exact optional feature
-                    // contract; candidate hard role/UID/identity guards above still apply.
-                    if (!roles.dynamicRolesKnown || roles.tvInputServicePackages == null || donorFirmwares.isEmpty() ||
-                        ordinary.kind == LocalPackageComponents.Kind.CLEAR || ordinary.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING) ordinary
-                    else ReviewedOptionalDependencies.assess(info, permissionInventory, donorFirmwares, consumerProtected, { name ->
-                        packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS or
-                            PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
-                    }, platformPermission) ?: ordinary
+                    // Exact profiles keep strict behavior. Every nearby candidate must
+                    // additionally pass the capability gate, even with ordinary CLEAR.
+                    if (!roles.dynamicRolesKnown || roles.tvInputServicePackages == null || donorFirmwares.isEmpty()) ordinary
+                    else {
+                        val capability = LocalPackageComponents.assessNearbyCapabilities(
+                            info, corroboratedFeatureLinks = donorFirmwares.size >= 2, essentialRolesKnown = true)
+                        if (capability.kind == LocalPackageComponents.Kind.UNKNOWN ||
+                            capability.kind == LocalPackageComponents.Kind.HARD_BLOCK) capability
+                        else {
+                            val local = if (ordinary.kind == LocalPackageComponents.Kind.CLEAR ||
+                                ordinary.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING) ordinary
+                            else ReviewedOptionalDependencies.assess(info, permissionInventory, donorFirmwares, consumerProtected, { name ->
+                                packageManager.getPackageInfo(name, PackageManager.GET_PERMISSIONS or
+                                    PackageManager.MATCH_DISABLED_COMPONENTS or signingFlags())
+                            }, platformPermission) ?: LocalPackageComponents.assessNearby(
+                                info, permissionInventory, consumerProtected, platformPermission,
+                                corroboratedFeatureLinks = donorFirmwares.size >= 2,
+                                essentialRolesKnown = true,
+                                uidOwners = packageManager::getPackagesForUid,
+                                declaredPermissionOwner = { permission -> packageManager.getPermissionInfo(permission, 0).packageName }
+                            ) ?: ordinary
+                            if (capability.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING &&
+                                local.kind in setOf(LocalPackageComponents.Kind.CLEAR, LocalPackageComponents.Kind.OPTIONAL_WARNING))
+                                LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
+                                    listOfNotNull(local.reason, capability.reason).distinct().joinToString(" "))
+                            else local
+                        }
+                    }
                 }
             }
         } catch (_: Exception) {

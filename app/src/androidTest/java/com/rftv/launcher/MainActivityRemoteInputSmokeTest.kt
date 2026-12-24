@@ -1096,7 +1096,7 @@ class MainActivityRemoteInputSmokeTest {
                 if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = installed.signingInfo
                 else signatures = installed.signatures
             }
-            val device = ManualPackageEvidence.Device("Sber", "Different", "other", emptyList())
+            val device = ManualPackageEvidence.Device("Sber", "Different", "other", emptyList(), setOf("ru.sberdevices.survey", "ru.sberdevices.bugreporter", "ru.sberdevices.starcleaner", "ru.sberdevices.openbeta", "ru.sberdevices.smarthome.promo", "ru.sberdevices.music", "ru.sberdevices.videos", "ru.sberdevices.sberplay", "ru.sberdevices.starbrowser", "ru.sberdevices.starlivetv", "ru.sberdevices.starprofile", "ru.sberdevices.starscreensaver", "ru.sberdevices.subscriptions", "ru.sberdevices.huaweicast"))
             var owners: Array<String>? = arrayOf(app.packageName)
             val exact = TvManagerProfiles.PackageEntry(app.packageName, "Survey", "optional", "Test",
                 verifiedOptional = true, confidenceHigh = true, dependenciesVerified = true)
@@ -1236,7 +1236,7 @@ class MainActivityRemoteInputSmokeTest {
             val launcher = activity as MainActivity
             val controller = TvManagerPackageController(activity, { null }, { -1 },
                 { PackageOperationPolicy.AccessMode.NONE })
-            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "m7332_eu", emptyList())
+            val device = ManualPackageEvidence.Device("SaluteTV", "SaluteTV", "m7332_eu", emptyList(), setOf("ru.sberdevices.survey", "ru.sberdevices.bugreporter", "ru.sberdevices.starcleaner", "ru.sberdevices.openbeta", "ru.sberdevices.smarthome.promo", "ru.sberdevices.music", "ru.sberdevices.videos", "ru.sberdevices.sberplay", "ru.sberdevices.starbrowser", "ru.sberdevices.starlivetv", "ru.sberdevices.starprofile", "ru.sberdevices.starscreensaver", "ru.sberdevices.subscriptions", "ru.sberdevices.huaweicast"))
             val fingerprint = "MediaTek/m7332_eu/m7332_eu:9/PPR2.180905.006.A1/" +
                 "tuz_starosfw_jenkins06181502:user/release-keys"
             // Hardware and ABI were not measured in the report. No exact fingerprint exists,
@@ -1306,7 +1306,7 @@ class MainActivityRemoteInputSmokeTest {
             var access = true
             val controller = TvManagerPackageController(activity, { if (access) service else null },
                 { if (access) 2000 else -1 }, { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
-            val device = ManualPackageEvidence.Device("Fixture OEM", "Other model", "other-board", listOf("other-build"))
+            val device = ManualPackageEvidence.Device("Fixture OEM", "Other model", "other-board", listOf("other-build"), setOf("ru.sberdevices.survey", "ru.sberdevices.bugreporter", "ru.sberdevices.starcleaner", "ru.sberdevices.openbeta", "ru.sberdevices.smarthome.promo", "ru.sberdevices.music", "ru.sberdevices.videos", "ru.sberdevices.sberplay", "ru.sberdevices.starbrowser", "ru.sberdevices.starlivetv", "ru.sberdevices.starprofile", "ru.sberdevices.starscreensaver", "ru.sberdevices.subscriptions", "ru.sberdevices.huaweicast"))
             val roles = TvManagerPackageController.ProtectionSnapshot(emptySet(), true, emptySet())
             val signer = activity.packageManager.getPackageInfo(activity.packageName,
                 android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
@@ -1331,6 +1331,7 @@ class MainActivityRemoteInputSmokeTest {
                     protectionLevel = android.content.pm.PermissionInfo.PROTECTION_SIGNATURE
                 })
                 info.requestedPermissions = arrayOf(name)
+                info.requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
             }
             fun provider(info: PackageInfo, exported: Boolean) = android.content.pm.ProviderInfo().apply {
                 packageName = info.packageName
@@ -1365,8 +1366,23 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(launcher.manualSwitch(subscriptions.applicationInfo!!,
                     "Подписки", singleDonor, true, false, false).isEnabled)
             }
+            // One compatible tested donor plus an ordinary exported feature service
+            // supports an individual warning, never an automatic or batch operation.
             subscriptions.services = arrayOf(component(subscriptions, "com.example.ExternalService", null))
-            assertEquals(PackageTrafficLightPolicy.Status.RED, preview(subscriptions, enabled = true).trafficLight)
+            val ordinaryService = preview(subscriptions, enabled = true)
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW, ordinaryService.trafficLight)
+            assertTrue(ordinaryService.evidence.eligible && ordinaryService.dependenciesVerified)
+            assertTrue(ordinaryService.requiresIndividualWarning)
+            assertTrue(ordinaryService.decision.allowed)
+            assertFalse(preview(subscriptions, enabled = true,
+                mode = PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
+            // A real platform binder contract remains protected, even with the same donor.
+            subscriptions.services = arrayOf(component(subscriptions, "com.example.ExternalService",
+                "android.permission.BIND_TV_INPUT"))
+            val platformService = preview(subscriptions, enabled = true)
+            assertEquals(PackageTrafficLightPolicy.Status.RED, platformService.trafficLight)
+            assertTrue(platformService.evidence.eligible)
+            assertFalse(platformService.decision.allowed)
 
             val beta = manifest("openbeta", 10047, "1.2.2")
             val promo = manifest("smarthome.promo", 10035, "1.6.0",

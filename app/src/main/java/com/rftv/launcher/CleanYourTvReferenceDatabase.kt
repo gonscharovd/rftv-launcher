@@ -27,7 +27,8 @@ internal object CleanYourTvReferenceDatabase {
         val device: String? = null,
         val rebootCheckedPackages: Set<String> = emptySet(),
         val primaryPackages: Set<String> = emptySet(),
-        val keepPackages: Set<String> = emptySet()
+        val keepPackages: Set<String> = emptySet(),
+        val ownerTestedPackages: Set<String> = emptySet()
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -123,7 +124,10 @@ internal object CleanYourTvReferenceDatabase {
                                 device = profile.optionalString("device"),
                                 rebootCheckedPackages = checked - excluded - keep,
                                 primaryPackages = primary,
-                                keepPackages = keep
+                                keepPackages = keep,
+                                ownerTestedPackages = if (schemaVersion == 2 && ManualPackageEvidence.acceptsOwnerRun(
+                                    profile.optString("id"), profile.optString("source"), profile.optString("evidenceType"),
+                                    profile.optionalString("firmware"), profile.optString("notes"))) primary - excluded - keep else emptySet()
                             ))
                         }
                     }
