@@ -422,6 +422,24 @@ class ManualEvidenceAndroidTest {
         assertTrue(policy.trustedPackages(profiles, tarzan).isEmpty())
     }
 
+    @Test fun importedPrimaryDeviceCodeRestoresManualEvidenceWithoutGuessingAnotherUnit() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        fun profile(id: String) = profiles.single { it.id == id }
+        val grundig = profile("grundig-50vlx22ldlbv")
+        val id = "com.google.android.feedback"
+        assertEquals("sinchon", grundig.device)
+        assertEquals("SW4H", profile("tornado-65ua1400e").device)
+        assertNull(profile("hikeen-smart-rtd285o").device)
+        assertNull(profile("tcl-50dp660").device) // tcl_eu was documented only on the second unit.
+        val unit = ManualPackageEvidence.Device("Grundig", "Different retail model", "unknown-board",
+            listOf("other.9027"), setOf(id), "sinchon", 30)
+        val source = listOf(grundig)
+        assertTrue(ManualPackageEvidence.assess(id, source, unit).eligible)
+        assertFalse(ManualPackageEvidence.assess(id, source, unit.copy(deviceCode = "other")).eligible)
+        assertFalse(ManualPackageEvidence.assess(id, source, unit.copy(manufacturer = "Other")).eligible)
+        assertTrue(ExactCatalogueProfilePolicy.trustedPackages(source, unit).isEmpty())
+    }
+
     @Test fun primaryProductAndConditionalListProvenanceSurviveRealCatalogueLoad() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val philips = profiles.single { it.id == "philips-55oled820" }
