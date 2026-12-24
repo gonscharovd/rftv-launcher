@@ -1,3 +1,10 @@
+## Current candidate — full primary Android firmware identity (24 December 2026)
+
+- Catalogue-provenance Android CI [51613864063](https://github.com/gonscharovd/rftv-launcher/actions/runs/51613864063) passed source tests and both API 28/30 instrumentation on head cf06caf6deb209dc70b559a1ad967934915f329e. Stable main remains v0.9.51/63; nothing installed or disabled.
+- Parse complete build ID and incremental only from the first primary-device description, preserving full fingerprint when explicitly supplied. Multiple conflicting builds fail closed. 139 profiles now have structured primary firmware; 93 include full fingerprints. No packet lists changed. E.g. real TCL 43S434 AP12 used to be rejected by the display-string grammar, now matches only AP12 and the exact fingerprint, never AP13.
+- Exact-owner certification, Android SDK, manufacturer, model, board/codename, conflicts, UID, local dependencies and existing operation/rollback checks stay in place. Structured identity never promotes a provisional report by itself.
+- Added real catalogue API 28/30 test and independent JVM/Python regression controls (50 JVM, 10 Python importer/replay tests passed). Policy marker 0.9.51-63-primary-build; no claim of actual green count or Sber improvement until real-device verification.
+
 ## Current candidate — catalogue provenance (24 December 2026)
 
 - Continues PR #178, previous diagnostic head d5dfa02eff9c87d82ad893443a62a6aa58a5b17d. Stable main remains v0.9.51/63; no new release or TV modifications.

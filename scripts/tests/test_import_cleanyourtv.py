@@ -105,6 +105,25 @@ class ImportCleanYourTvTests(unittest.TestCase):
         self.assertNotIn("primaryProductIdentity", profile)
         self.assertNotIn("primaryRebootObserved", profile)
 
+    def test_primary_full_build_formats_and_conflicting_reports(self):
+        for line in (
+            "Android TV 9 (SDK 28), build PPR1.180610.011 / incremental AP12.",
+            "Android TV 9, firmware PPR1.180610.011 build AP12",
+            "Android TV 9, firmware PPR1.180610.011 AP12, security patch 2020-01-01",
+            "Android TV 9, firmware PPR1.180610.011 (incremental AP12).",
+        ):
+            self.assertEqual({"buildId": "PPR1.180610.011", "incremental": "AP12"},
+                             importer.primary_firmware_identity([line]))
+        fp = "TCL/C02_4K_US/BeyondTV:9/PPR1.180610.011/AP12:user/release-keys"
+        self.assertEqual({"buildId": "PPR1.180610.011", "incremental": "AP12", "fingerprint": fp},
+                         importer.primary_firmware_identity(["Fingerprint: " + fp]))
+        self.assertIsNone(importer.primary_firmware_identity(["firmware PPR1.180610.011 (2026-02-15)"]))
+        self.assertIsNone(importer.primary_firmware_identity(["firmware PPR1.180610.011 release-keys"]))
+        self.assertIsNone(importer.primary_firmware_identity(["firmware PPR1.180610.011 AP12", "firmware PPR1.180610.011 AP13"]))
+        self.assertIsNone(importer.primary_firmware_identity(["Same board as another unit: firmware PPR1.180610.011 AP12"]))
+        self.assertEqual({"buildId": "PPR1.180610.011", "incremental": "AP12"},
+                         importer.primary_firmware_identity(["firmware PPR1.180610.011 AP12", "Second unit: firmware PPR1.180610.011 AP13"]))
+
     def test_rejects_empty_source_tree(self):
         empty = self.root / "empty"
         empty.mkdir()

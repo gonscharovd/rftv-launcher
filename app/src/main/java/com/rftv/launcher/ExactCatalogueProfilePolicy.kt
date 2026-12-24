@@ -49,6 +49,17 @@ internal object ExactCatalogueProfilePolicy {
         if (board != null && !equal(board, device.board)) return false
         if (codename == null && board == null &&
             (device.model.length < 5 || device.model.none { it.isDigit() })) return false
+        // The importer can preserve a complete Android build from the primary list even
+        // when the human-readable firmware contains spaces, "(incremental …)", or
+        // "build …". Never treat the shared build ID alone as that firmware.
+        // When an explicit fingerprint was observed it is authoritative, not a fuzzy match.
+        profile.primaryFirmwareIdentity?.let { primary ->
+            if (!equal(primary.buildId, device.buildId) || !equal(primary.incremental, device.incremental)) return false
+            if (primary.fingerprint != null)
+                return device.firmware.any { it == primary.fingerprint }
+            // Without fingerprint require separately recorded hardware identity.
+            return codename != null || board != null
+        }
         val firmware = profile.firmware?.trim() ?: return false
         // A shared Android build ID without its vendor incremental is not an exact firmware.
         if (firmware.equals(device.buildId, true) && device.incremental.isNotBlank() &&

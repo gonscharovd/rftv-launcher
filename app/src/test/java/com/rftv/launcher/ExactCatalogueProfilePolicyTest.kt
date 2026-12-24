@@ -36,6 +36,26 @@ class ExactCatalogueProfilePolicyTest {
         })
     }
 
+    @Test fun primaryAndroidBuildPairAndFingerprintMustMatchCompletely() {
+        val primary = CleanYourTvReferenceDatabase.FirmwareIdentity("PPR1.180610.011", "AP12",
+            "TCL/C02_4K_US/BeyondTV:9/PPR1.180610.011/AP12:user/release-keys")
+        val verified = report.copy(manufacturer = "TCL", model = "43S434", firmware = "PPR1.180610.011 / incremental AP12.",
+            board = null, device = "BeyondTV", android = "Android TV 9", primaryFirmwareIdentity = primary)
+        val match = device.copy(manufacturer = "TCL", model = "43S434", sdk = 28, deviceCode = "BeyondTV",
+            buildId = "PPR1.180610.011", incremental = "AP12", firmware = listOf(primary.fingerprint!!))
+        assertTrue(ExactCatalogueProfilePolicy.matches(verified, match))
+        assertFalse(ExactCatalogueProfilePolicy.matches(verified, match.copy(incremental = "AP13")))
+        assertFalse(ExactCatalogueProfilePolicy.matches(verified, match.copy(buildId = "PPR1.180610.022")))
+        assertFalse(ExactCatalogueProfilePolicy.matches(verified, match.copy(firmware = listOf("PPR1.180610.011 AP12"))))
+        assertFalse(ExactCatalogueProfilePolicy.matches(verified, match.copy(firmware = listOf(primary.fingerprint + "x"))))
+        assertFalse(ExactCatalogueProfilePolicy.matches(verified, match.copy(model = "43S435")))
+        assertFalse(ExactCatalogueProfilePolicy.matches(verified, match.copy(deviceCode = "Other")))
+        assertFalse(ExactCatalogueProfilePolicy.matches(verified.copy(exactOwnerProfile = false), match))
+        val pairOnly = verified.copy(primaryFirmwareIdentity = primary.copy(fingerprint = null))
+        assertTrue(ExactCatalogueProfilePolicy.matches(pairOnly, match))
+        assertFalse(ExactCatalogueProfilePolicy.matches(pairOnly.copy(device = null), match))
+    }
+
     @Test fun conflictingExactListsOnlyShareCommonPositivePackages() {
         val other = report.copy(id = "other", rebootCheckedPackages = setOf(id, "com.example.other"))
         assertEquals(setOf(id), ExactCatalogueProfilePolicy.trustedPackages(listOf(report, other), device))

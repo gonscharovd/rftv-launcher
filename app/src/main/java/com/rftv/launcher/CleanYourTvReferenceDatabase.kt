@@ -17,6 +17,9 @@ internal object CleanYourTvReferenceDatabase {
     /** Android properties explicitly recorded in the primary owner list, not retail model guesses. */
     data class ProductIdentity(val manufacturer: String, val model: String, val device: String)
 
+    /** Explicit full Android build of the primary unit; never a retail/date alias. */
+    data class FirmwareIdentity(val buildId: String, val incremental: String, val fingerprint: String? = null)
+
     data class ProfileReference(
         val id: String,
         val title: String,
@@ -35,7 +38,8 @@ internal object CleanYourTvReferenceDatabase {
         val provisional: Boolean = false,
         val ownerListedPackages: Set<String> = emptySet(),
         val exactOwnerProfile: Boolean = false,
-        val primaryProductIdentity: ProductIdentity? = null
+        val primaryProductIdentity: ProductIdentity? = null,
+        val primaryFirmwareIdentity: FirmwareIdentity? = null
     ) {
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
@@ -105,6 +109,12 @@ internal object CleanYourTvReferenceDatabase {
                                 if (manufacturer == null || model == null || device == null) null
                                 else ProductIdentity(manufacturer, model, device)
                             }
+                            val primaryFirmwareIdentity = if (revisioned) profile.optJSONObject("primaryFirmwareIdentity")?.let {
+                                val buildId = it.optionalString("buildId")
+                                val incremental = it.optionalString("incremental")
+                                if (buildId == null || incremental == null) null
+                                else FirmwareIdentity(buildId, incremental, it.optionalString("fingerprint"))
+                            } else null
                             val conditionalOnly = mutableSetOf<String>()
                             // Additional lists are not the primary configuration the author tested.
                             val checked = if (schemaVersion == 2) {
@@ -167,7 +177,8 @@ internal object CleanYourTvReferenceDatabase {
                                 ownerListedPackages = listed,
                                 exactOwnerProfile = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}")) && ManualPackageEvidence.acceptsExactReport(
                                     id, source, kind, firmware, notes),
-                                primaryProductIdentity = productIdentity
+                                primaryProductIdentity = productIdentity,
+                                primaryFirmwareIdentity = primaryFirmwareIdentity
                             ))
                         }
                     }

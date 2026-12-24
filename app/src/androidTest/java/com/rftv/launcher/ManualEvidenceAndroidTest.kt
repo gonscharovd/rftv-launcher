@@ -133,6 +133,21 @@ class ManualEvidenceAndroidTest {
         }
     }
 
+    @Test fun primaryExactBuildMatchesTclAp12ButNotNeighbouringAp13() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val tcl = profiles.single { it.id == "tcl-43s434" }
+        val firmware = requireNotNull(tcl.primaryFirmwareIdentity)
+        assertEquals("PPR1.180610.011", firmware.buildId)
+        assertEquals("AP12", firmware.incremental)
+        val actual = ManualPackageEvidence.Device("TCL", "43S434", "unknown",
+            listOf(requireNotNull(firmware.fingerprint)), tcl.primaryPackages, "BeyondTV", 28,
+            firmware.buildId, firmware.incremental)
+        assertTrue(ExactCatalogueProfilePolicy.matches(tcl, actual))
+        assertTrue("com.google.android.feedback" in ExactCatalogueProfilePolicy.trustedPackages(listOf(tcl), actual))
+        assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(incremental = "AP13")))
+        assertFalse(ExactCatalogueProfilePolicy.matches(tcl, actual.copy(firmware = listOf("PPR1.180610.011/AP12"))))
+    }
+
     @Test fun primaryProductAndConditionalListProvenanceSurviveRealCatalogueLoad() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val philips = profiles.single { it.id == "philips-55oled820" }
