@@ -30,6 +30,15 @@ internal object LocalPackageComponents {
         isPlatformPermission: (String) -> Boolean
     ): Assessment {
         val id = info.packageName
+        // A declared essential platform binder itself proves a protected role,
+        // even if another query could not discover the service on this firmware.
+        // Ordinary exported vendor services and JOB_SERVICE are assessed below.
+        val protectedBindingRoles = setOf("android.permission.BIND_TV_INPUT",
+            "android.permission.BIND_INPUT_METHOD", "android.permission.BIND_ACCESSIBILITY_SERVICE",
+            "android.permission.BIND_VPN_SERVICE", "android.permission.BIND_DEVICE_ADMIN")
+        if (info.services.orEmpty().any { it.permission in protectedBindingRoles ||
+                it.packageName != id })
+            return Assessment(Kind.HARD_BLOCK, "Пакет объявляет защищённую системную службу.")
         // Android 9 service manager returns the same result for absent and hidden services.
         if (id == "com.android.printspooler")
             return Assessment(Kind.UNKNOWN, "Не удалось подтвердить, что печать и печать в PDF недоступны на этом ТВ.")

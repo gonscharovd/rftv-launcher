@@ -519,6 +519,8 @@ internal class TvManagerPackageController(
                     "Системный или общий UID либо защищённая роль."
                 protected -> "Системная защита пакета."
                 evidence.conflict -> "Есть сведения о высоком риске."
+                unavailable -> decision.reason
+                hasSnapshot && !canRestoreOwned -> decision.reason
                 trafficLight == PackageTrafficLightPolicy.Status.GREEN -> "Проверенный профиль этой прошивки."
                 trafficLight == PackageTrafficLightPolicy.Status.YELLOW ->
                     "Подтверждённых конфигураций CleanYourTV: ${evidence.observations.size}. Локальные проверки пройдены."
