@@ -22,6 +22,17 @@ internal object ReviewedVendorObservations {
         "com.google.android.youtube.tvmusic", "com.google.android.videos",
         "com.google.android.play.games", "com.xiaomi.mimusic2"
     )
+    // Explicit inspected KEEP table in the Android TV 11 / 9021 README section.
+    // Do not infer this table applies to the separate 8277 observation, and do
+    // not treat the owner's choice to keep the assistant as a role conflict.
+    private val kept9021 = setOf(
+        "com.mediatek.tvinput", "com.mediatek.tv.service", "com.mediatek.wwtv.tvcenter",
+        "mitv.service", "com.mitv.livetv.ci_mediatek", "com.xiaomi.android.tvsetup.partnercustomizer",
+        "com.mi.bluetooth", "com.android.bluetooth", "com.mitv.overseaservice",
+        "com.xiaomi.tvqs.overseas", "com.google.android.apps.mediashell",
+        "com.google.android.tv.remote.service", "mediatek.factorymenu.ui"
+    )
+
     // Updater/Chromecast were kept on 9021 and switched off by owner choice on
     // 8277. Neither is affirmative transferable cleaning evidence.
 
@@ -38,6 +49,7 @@ internal object ReviewedVendorObservations {
                     CleanYourTvReferenceDatabase.PackageReference(it, it, "", "", "")
                 },
                 rebootCheckedPackages = packages, primaryPackages = packages,
+                keepPackages = if (build == "9021") kept9021 else emptySet(),
                 provisional = true
             )
         }

@@ -62,3 +62,10 @@ roles, shared UID, permissions and active services stay protected independently.
 `PERIPHERAL_UNVERIFIED` rejects a non-stub. A matching audit record with changed
 identity or dependency contract (`REVIEW_MISMATCH`) cannot fall back to a weaker
 heuristic.
+
+Explicit inspected KEEP sections are parsed as leading package identifiers,
+not arbitrary references in explanatory prose. Owner-choice rows are preserved
+separately and do not become cross-model role conflicts. The real Xiaomi A43
+9021 positive `com.xiaomi.tvqs.overseas` must conflict with the inspected KEEP
+reported for Redmi MOOQ3 / tarzan / 8237 and the reviewed Mi TV 4A / 9021. The
+9406 device simulation remains manual/non-exact; analytics are positive controls.

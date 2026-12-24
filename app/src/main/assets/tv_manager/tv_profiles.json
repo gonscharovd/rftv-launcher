@@ -11389,7 +11389,28 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "keepPackages": [
+        "com.google.android.backdrop",
+        "com.mediatek.tv.service",
+        "com.mediatek.tvinput",
+        "com.mediatek.wwtv.tvcenter",
+        "com.mitv.dream",
+        "com.mitv.overseaservice",
+        "com.mitv.videoplayer",
+        "com.xiaomi.android.tvsetup.partnercustomizer",
+        "com.xiaomi.mitv.mediaexplorer",
+        "com.xiaomi.mitv.updateservice",
+        "com.xiaomi.tvqs.overseas",
+        "mitv.service"
+      ],
+      "ownerChoiceKeepPackages": [
+        "com.google.android.apps.mediashell",
+        "com.google.android.katniss",
+        "com.mitv.milinkservice",
+        "com.xiaomi.mitv.smartshare",
+        "com.xiaomi.wfdsinkhelperservice"
+      ]
     },
     {
       "id": "rockchip-u1-max",
@@ -25391,7 +25412,19 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "keepPackages": [
+        "com.mediatek.tv.service",
+        "com.mediatek.tvinput",
+        "com.mediatek.wwtv.tvcenter",
+        "com.mitv.overseaservice",
+        "com.xiaomi.android.tvsetup.partnercustomizer",
+        "com.xiaomi.tvqs.overseas",
+        "mitv.service"
+      ],
+      "ownerChoiceKeepPackages": [
+        "com.xiaomi.mitv.updateservice"
+      ]
     },
     {
       "id": "xiaomi-mitv-moor0",
@@ -25445,7 +25478,26 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "keepPackages": [
+        "com.google.android.tv.remote.service",
+        "com.mediatek.network",
+        "com.mediatek.tv.service",
+        "com.mediatek.tvinput",
+        "com.mi.bluetooth",
+        "com.mitv.livetv",
+        "com.mitv.overseaservice",
+        "com.xiaomi.android.tvsetup.partnercustomizer",
+        "com.xiaomi.gtv.settings",
+        "com.xiaomi.mitv.scenemode",
+        "mitv.service"
+      ],
+      "ownerChoiceKeepPackages": [
+        "com.google.android.apps.mediashell",
+        "com.mitv.ABUpdateStatus",
+        "com.mitv.upgrader",
+        "com.xiaomi.mitv.updateservice"
+      ]
     },
     {
       "id": "xiaomi-mitv-moor2",

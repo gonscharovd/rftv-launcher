@@ -88,6 +88,21 @@ class ImportCleanYourTvTests(unittest.TestCase):
         profile = importer.build_catalog(self.root)["profiles"][0]
         self.assertIsNone(profile["board"])
 
+    def test_inspected_keep_block_distinguishes_roles_and_owner_choices(self):
+        primary = next(self.root.glob("examples/*/debloat.txt"))
+        with primary.open("a", encoding="utf-8") as source:
+            source.write("# Kept deliberately, checked with `dumpsys package`:\n"
+                         "#   com.acme.input, com.acme.remote   HDMI and remote; mentions com.other.app\n"
+                         "#   com.acme.cast, com.acme.share,\n"
+                         "#   com.acme.dlna   casting, kept by owner's choice\n"
+                         "#   com.acme.settings  quick-settings receivers\n"
+                         "#\n#   com.acme.unrelated   outside inspected block\n")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        self.assertEqual(["com.acme.input", "com.acme.remote", "com.acme.settings"], profile["keepPackages"])
+        self.assertEqual(["com.acme.cast", "com.acme.dlna", "com.acme.share"], profile["ownerChoiceKeepPackages"])
+        self.assertNotIn("com.other.app", profile["keepPackages"])
+        self.assertNotIn("com.acme.unrelated", profile["keepPackages"])
+
     def test_primary_android_identity_and_applied_reboot_evidence(self):
         folder = next((self.root / "examples").iterdir())
         p = folder / "debloat.txt"

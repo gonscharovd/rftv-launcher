@@ -102,12 +102,52 @@ NON_POSITIVE_NOTE = re.compile(
 LATE_INSTALL_NOTE = re.compile(r"\binstalled (?:itself|during|after)\b", re.IGNORECASE)
 
 
+CHECKED_KEEP_HEADER = re.compile(r"^\s*#\s*Kept deliberately, checked with `dumpsys package`:\s*$", re.I)
+LEADING_IDS = re.compile(r"^((?:[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)(?:,\s*[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)*)(,?)(?:\s+(.*))?$")
+OWNER_CHOICE = re.compile(r"\b(?:kept )?by (?:the )?owner(?:'s|’s) choice\b", re.I)
+
+
+def checked_keep_block(lines: list[str]) -> tuple[set[str], set[str]]:
+    """Explicit, indented results of a package inspection, not free prose.
+    Only consume package IDs at the start of each row; a mentioned dependency
+    in the explanation is not implicitly a KEEP. Preserve owner choices separately.
+    """
+    hard, choices = set(), set()
+    for i, line in enumerate(lines):
+        if not CHECKED_KEEP_HEADER.fullmatch(line):
+            continue
+        ids, reason, continued = [], [], False
+        def flush():
+            if not ids or not reason:
+                return
+            (choices if OWNER_CHOICE.search(" ".join(reason)) else hard).update(ids)
+        for row in lines[i+1:]:
+            m = re.match(r"^\s*#[ \t]{2,}(\S.*)$", row)
+            if not m:
+                break
+            detail = m[1].strip()
+            entry = LEADING_IDS.fullmatch(detail)
+            if entry:
+                if not continued:
+                    flush(); ids, reason = [], []
+                ids.extend(x.strip() for x in entry[1].split(','))
+                if entry[3]: reason.append(entry[3])
+                continued = bool(entry[2])
+            elif ids:
+                reason.append(detail)
+        flush()
+    return hard, choices - hard
+
+
 def primary_safety_notes(path: Path) -> dict[str, list[str]]:
     if not path.is_file():
         return {}
     rows = parse_debloat(path)
     keep = {row["packageName"] for row in rows if KEEP_NOTE.search(row["sourceComment"])}
-    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+    lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    checked_keep, choices = checked_keep_block(lines)
+    keep.update(checked_keep)
+    for line in lines:
         match = re.match(r"^\s*#\s*(?:keep|do not disable):\s*(.*)$", line, flags=re.IGNORECASE)
         if match:
             keep.update(token for token in re.findall(r"[\w.]+", match[1]) if PACKAGE_RE.fullmatch(token))
@@ -119,6 +159,7 @@ def primary_safety_notes(path: Path) -> dict[str, list[str]]:
         ("nonPositivePrimaryPackages", non_positive),
         ("manualOnlyPrimaryPackages", late),
         ("keepPackages", sorted(keep)),
+        ("ownerChoiceKeepPackages", sorted(choices - keep)),
     ) if ids}
 
 

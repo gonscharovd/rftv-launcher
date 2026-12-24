@@ -98,7 +98,8 @@ internal object CleanYourTvReferenceDatabase {
                             appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
                             val primary = entries.mapTo(mutableSetOf()) { it.packageName }
                             val excluded = profile.packageIds("nonPositivePrimaryPackages").toMutableSet()
-                            val manualOnly = profile.packageIds("manualOnlyPrimaryPackages").intersect(primary)
+                            val manualOnly = (profile.packageIds("manualOnlyPrimaryPackages") +
+                                profile.packageIds("ownerChoiceKeepPackages")).intersect(primary)
                             val keep = profile.packageIds("keepPackages").toMutableSet()
                             val revisioned = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}"))
                             val primaryRebootObserved = revisioned && profile.optBoolean("primaryRebootObserved")
