@@ -1,0 +1,9 @@
+# Package classification and privileged access are separate
+
+0.9.46 physical observation on Sber TV: 45 raw matches and 15 confirmed results, none displayed yellow after app update. Manually clicking access restored all eight yellow entries after four seconds without changing package state. Root cause was lost in-memory Local ADB connection; the old traffic color was gated on execution access.
+
+0.9.47 retains checked local yellow or green when privileged access is unavailable. Protected identities, unresolved local verification, conflicting evidence, suspended packages and unsafe operations remain blocked. The displayed color is not authorization: all switch, automatic, batch and individual mutation decisions still require fresh verified service UID and per-operation safety checks. Live UID is queried in preview; a stale binder reference or stale cached UID does not grant privileges. An explicit banner explains why colored rows cannot currently be changed. Count also distinguishes confirmed entries whose local verification is incomplete; details retain the specific blocker.
+
+A successful Local ADB connection remembers an authorization hint. A future Activity attempts reconnection once only when a TV Manager panel is opened, the hint exists, and the persistent identity exists. No startup connection, no automatic pairing code, no automatic operation, no permission bypass. Firmware RSA prompts may still be required. Explicit attempt suppresses automatic retry for that Activity; reconnection retains the current manual filter. Existing versions did not persist this hint, so first access in 0.9.47 may require the usual button once.
+
+Tests cover local yellow/green offline while actions remain denied, locally unresolved red, live service UID loss despite cached UID, successful reconnect, and at-most-once authorization-hint policy.

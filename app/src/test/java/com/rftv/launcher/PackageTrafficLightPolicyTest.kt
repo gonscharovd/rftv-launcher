@@ -205,4 +205,16 @@ class PackageTrafficLightPolicyTest {
         )
     }
 
+
+    @Test fun offlineDisplayRetainsOnlyLocallyVerifiedRiskClass() {
+        val yellow = PackageTrafficLightPolicy.Status.YELLOW
+        val green = PackageTrafficLightPolicy.Status.GREEN
+        val red = PackageTrafficLightPolicy.Status.RED
+        assertEquals(yellow, PackageTrafficLightPolicy.displayStatus(yellow, true, false, false))
+        assertEquals(green, PackageTrafficLightPolicy.displayStatus(green, true, false, false))
+        assertEquals(red, PackageTrafficLightPolicy.displayStatus(yellow, false, false, false))
+        assertEquals(red, PackageTrafficLightPolicy.displayStatus(green, false, true, false))
+        assertEquals(yellow, PackageTrafficLightPolicy.displayStatus(yellow, true, true, true))
+        assertEquals(red, PackageTrafficLightPolicy.displayStatus(yellow, true, true, false))
+    }
 }

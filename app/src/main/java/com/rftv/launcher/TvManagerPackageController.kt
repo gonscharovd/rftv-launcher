@@ -363,7 +363,8 @@ internal class TvManagerPackageController(
         val accessMode = serviceAccessModeProvider()
         val expectedUid = expectedUidForAccessMode(accessMode)
         val uid = serviceUidProvider()
-        val accessVerified = expectedUid >= 0 && uid == expectedUid && serviceProvider() != null
+        val accessVerified = expectedUid >= 0 && uid == expectedUid &&
+            runCatching { serviceProvider()?.uid == expectedUid }.getOrDefault(false)
         val access = PackageOperationPolicy.Access(
             mode = accessMode,
             packageStateChange = accessVerified,
@@ -404,8 +405,8 @@ internal class TvManagerPackageController(
             } == true
         val manualDecision = PackageOperationPolicy.canDisable(candidate, access, PackageOperationPolicy.Mode.MANUAL)
         val canDisable = locallyEligible && !hasSnapshot && manualDecision.allowed
-        val trafficLight = if (canEnable || canRestoreOwned || canDisable) localTrafficLight
-            else PackageTrafficLightPolicy.Status.RED
+        val trafficLight = PackageTrafficLightPolicy.displayStatus(localTrafficLight, locallyEligible,
+            accessVerified, canEnable || canRestoreOwned || canDisable)
         val decision = if ((dependencyCheck.kind in setOf(LocalPackageComponents.Kind.HARD_BLOCK, LocalPackageComponents.Kind.UNKNOWN) && dependencyCheck.reason != null) || evidence.conflict) {
             PackageOperationPolicy.Decision(false, dependencyCheck.reason
                 ?: "Есть сведения о высоком риске отключения этого приложения.")
@@ -453,7 +454,7 @@ internal class TvManagerPackageController(
             canRestoreOwned = canRestoreOwned,
             localTrafficLight = localTrafficLight,
             requiresIndividualWarning = individualWarning,
-            colorReason = when {
+            colorReason = (when {
                 dependencyCheck.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING && !individualWarning ->
                     "Для точного профиля требуется строгая проверка зависимостей без дополнительных предупреждений."
                 dependencyCheck.reason != null && !individualWarning -> dependencyCheck.reason
@@ -467,7 +468,7 @@ internal class TvManagerPackageController(
                 trafficLight == PackageTrafficLightPolicy.Status.YELLOW ->
                     "Подтверждённых конфигураций CleanYourTV: ${evidence.observations.size}. Локальные проверки пройдены."
                 else -> decision.reason
-            }
+            }) + if (locallyEligible && !accessVerified) " Требуется проверенный доступ ADB; изменение пока недоступно." else ""
         )
     }
 
