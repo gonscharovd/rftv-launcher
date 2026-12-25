@@ -448,12 +448,13 @@ def primary_board(folder: Path, tv: dict[str, Any]) -> str | None:
 
 
 def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, Any]:
+    # Primary metadata must never be sourced from an alternate list,
+    # even when its filename sorts before debloat.txt.
+    primary = folder / "debloat.txt"
     debloat_files = sorted(folder.glob("debloat*.txt"))
-    headers = "\n".join(
-        "\n".join(line for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines()[:24]
-                  if line.lstrip().startswith("#"))
-        for path in debloat_files
-    )
+    headers = "\n".join(line for line in primary.read_text(encoding="utf-8-sig", errors="replace").splitlines()[:24]
+                        if line.lstrip().startswith("#")) if primary.is_file() else ""
+    has_alternate = any(path != primary for path in debloat_files)
     title = str(tv.get("tv") or slug.replace("-", " ").title()).strip()
     manufacturer = str(tv.get("manufacturer") or tv.get("brand") or "").strip()
     if not manufacturer:
@@ -461,11 +462,36 @@ def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, A
     model = str(tv.get("model") or re.sub(rf"^{re.escape(manufacturer)}\s+", "", title, flags=re.IGNORECASE).strip() or title)
     os_label = str(tv.get("os") or "").strip()
     android = first_match((r"(Android\s*(?:TV\s*)?\d+(?:\.\d+)?)",), os_label + "\n" + headers)
+    # A directly recorded Google TV release is stronger than an incidental
+    # Android version mentioned later in the description of another model.
+    declared = re.fullmatch(r"Google\s+TV\s+(\d+(?:\.\d+)?)", os_label, re.I)
+    declared_release = declared.group(1) if declared else ""
+    extracted_release = first_match((r"Android\s*(?:TV\s*)?(\d+(?:\.\d+)?)",), android)
+    leading = "\n".join(primary_header([line.lstrip("# ").strip() for line in headers.splitlines()]))
+    primary_release = first_match((r"Google\s+TV\s+(\d+(?:\.\d+)?)",), leading)
+    if declared_release and primary_release == declared_release and declared_release != extracted_release and (extracted_release or has_alternate):
+        android = "Android TV " + declared_release
     board = primary_board(folder, tv)
     device = primary_device_code(folder, tv)
-    firmware = str(tv.get("firmware") or tv.get("build") or first_match((
-        r"(?:firmware|build(?:\s+fingerprint)?)\s*[:=]?\s*([^,;\n]+)",
-    ), headers)).strip()
+    firmware = str(tv.get("firmware") or tv.get("build") or "").strip()
+    if not firmware and not has_alternate:
+        firmware = first_match((r"(?:firmware|build(?:\s+fingerprint)?)\s*[:=]?\s*([^,;\n]+)",), headers)
+    elif not firmware:
+        # Only a recorded build label on the same primary line. Do not
+        # consume prose ("EU firmware" followed by a new comment), OTA dates
+        # or generic words such as "updater". Unknown is preferable to a
+        # different TV's value.
+        for line in headers.splitlines():
+            for match in re.finditer(r"\b(?:firmware|build(?:[ \t]+fingerprint)?)[ \t]*[:=]?[ \t]+([^,;\n]+)", line, re.I):
+                value = match.group(1).strip().rstrip(".")
+                if re.match(r"[A-Za-z0-9][A-Za-z0-9._/-]*", value) and any(ch.isdigit() for ch in value) and not re.match(
+                    r"(?:date|description|updater|update|number|build[ \t]|on\b|the\b|and\b|as\b|is\b|label\b|for\b)", value, re.I):
+                    first_token = value.split()[0]
+                    if any(ch.isdigit() for ch in first_token) or re.match(r"OC[ \t]+build[ \t]+\d+", value, re.I):
+                        firmware = value
+                        break
+            if firmware:
+                break
     if not firmware:
         vendor_os = re.search(r"(?:StarOS|Fire\s*OS)\s+[\w.\-/]+", os_label, re.IGNORECASE)
         firmware = vendor_os.group(0) if vendor_os else ""

@@ -179,7 +179,11 @@ internal object CleanYourTvReferenceDatabase {
                                     primaryRebootObserved && ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved = true) -> primary
                                     source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
                                         kind == "upstream_owner_debloat_record" &&
-                                        root.optString("sourceRevision") == "2e51b2920d3c1162cdc1cbbcb760ff745a34e29a" ->
+                                        // These two revisions have byte-identical pb766 README,
+                                        // tv.json and primary list. A future revision needs independent review.
+                                        root.optString("sourceRevision") in setOf(
+                                            "2e51b2920d3c1162cdc1cbbcb760ff745a34e29a",
+                                            "d91ee8b08864e39164218bc880ddebe323ac41c1") ->
                                         primary.intersect(ManualPackageEvidence.reviewedReportPackages(id, firmware, notes))
                                     else -> emptySet()
                                 }
@@ -196,6 +200,13 @@ internal object CleanYourTvReferenceDatabase {
                                     val variantExcluded = variant.packageIds("nonPositivePrimaryPackages")
                                     val variantKeep = variant.packageIds("keepPackages")
                                     val variantId = variant.optionalString("id")
+                                    // A version-specific list (including a provisional first-use
+                                    // report) must not supply new primary/manual donor evidence
+                                    // merely because its filename is present. Negative evidence
+                                    // remains conservative; verified variants have their own route.
+                                    if (revisioned && variantId?.matches(Regex("android[0-9]+")) == true &&
+                                        variant.optString("sourceFile") == "debloat-$variantId.txt")
+                                        conditionalOnly += variant.packageIds("packages") - primary
                                     val proof = if (revisioned) variant.optJSONObject("manualEvidence") else null
                                     if (variantId != null && variantId.matches(Regex("[A-Za-z0-9_-]+")) && proof != null &&
                                         variant.optString("sourceFile") == "debloat-$variantId.txt") {
