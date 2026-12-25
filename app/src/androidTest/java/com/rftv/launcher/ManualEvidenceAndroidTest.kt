@@ -14,6 +14,23 @@ import org.junit.runner.RunWith
 class ManualEvidenceAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
+    @Test fun updatedCatalogueKeepsPrimaryBuildSeparateAndPreservesReviewedSberEvidence() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val mosr4 = profiles.single { it.id == "xiaomi-mitv-mosr4" }
+        assertEquals("RTM5.220609.003.1585", mosr4.firmware)
+        assertTrue(ExactCatalogueProfilePolicy.androidMatches(mosr4.android, 30))
+        assertFalse(ExactCatalogueProfilePolicy.androidMatches(mosr4.android, 34))
+        assertTrue("The provisional Android 14 report must not create a verified firmware route",
+            mosr4.variantManualReports.none { it.sdk == 34 })
+        assertFalse(mosr4.exactOwnerProfile)
+
+        val pb766 = profiles.single { it.id == "sber-salute-tv-pb766" }
+        assertEquals(setOf("ru.sberdevices.survey", "ru.sberdevices.bugreporter",
+            "ru.sberdevices.starcleaner", "ru.sberdevices.music", "ru.sberdevices.videos",
+            "ru.sberdevices.starlivetv", "ru.sberdevices.sberplay", "ru.sberdevices.starbrowser",
+            "com.salute.star"), pb766.rebootCheckedPackages)
+    }
+
     @Test fun recordedIdentitiesAcrossRealCatalogueRequireStrictManualEvidence() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val result = CatalogueIdentityRegression.verify(profiles)

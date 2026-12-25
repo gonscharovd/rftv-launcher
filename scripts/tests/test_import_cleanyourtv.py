@@ -86,6 +86,43 @@ class ImportCleanYourTvTests(unittest.TestCase):
         self.assertNotIn("primaryProductCode", read("# Device menlo, product BARTU_Jvc,\n# fingerprint Jvc/OTHER/menlo:11/RTM7.230903.063/11026774"))
         self.assertEqual("KTC_4K_2024", read("# ro.product.name = KTC_4K_2024\n# Android 14")["primaryProductCode"])
 
+    def test_primary_metadata_is_not_overwritten_by_newer_android_variant(self):
+        folder = self.root / "examples" / "sample-tv"
+        (folder / "tv.json").write_text(json.dumps({
+            "tv": "Acme TV (irobot)", "os": "Google TV 11", "brand": "Acme",
+            "notes": "Android 14 profile is in debloat-android14.txt"
+        }), encoding="utf-8")
+        (folder / "debloat.txt").write_text(
+            "# Acme TV (codename irobot), Google TV / Android 11 (SDK 30), firmware RTM5.220609.003.1585\n"
+            "# Another board (Android TV 9), firmware PPR1.180610.011 AP14\n"
+            "com.acme.music\n", encoding="utf-8")
+        (folder / "debloat-android14.txt").write_text(
+            "# Acme TV (codename irobot), Android 14, firmware UKN3.250415.088.V816.0.26.11.16.UOSMATV\n"
+            "# Provisional first use; no separate reboot validation.\n"
+            "com.acme.variantonly\n", encoding="utf-8")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        self.assertEqual("Google TV 11", profile["android"])
+        self.assertEqual("Android 11", profile["androidVersion"])
+        self.assertEqual("RTM5.220609.003.1585", profile["firmware"])
+        self.assertEqual(["com.acme.music"], profile["packages"])
+        alternate = next(x for x in profile["additionalLists"] if x["id"] == "android14")
+        self.assertNotIn("manualEvidence", alternate)
+        self.assertEqual(["com.acme.variantonly"], alternate["packages"])
+
+    def test_declared_google_tv_release_not_replaced_by_comparison_tv(self):
+        folder = self.root / "examples" / "sample-tv"
+        (folder / "tv.json").write_text(json.dumps({
+            "tv": "Acme Q55", "os": "Google TV 14", "brand": "Acme"
+        }), encoding="utf-8")
+        (folder / "debloat.txt").write_text(
+            "# Acme Q55, device sepolia\n"
+            "# Google TV 14 (API 34), firmware UKN6.260116.046\n"
+            "# Another Acme TV (Android TV 9) is a different set.\n"
+            "com.acme.music\n", encoding="utf-8")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        self.assertEqual("Android TV 14", profile["androidVersion"])
+        self.assertEqual("UKN6.260116.046", profile["firmware"])
+
     def test_primary_and_variant_lists_are_not_mixed(self):
         profile = importer.build_catalog(self.root)["profiles"][0]
         self.assertNotIn("com.acme.browser", set(profile["packages"]))
