@@ -174,10 +174,15 @@ class MainActivity : Activity() {
         })
     }
     private var pendingAppCatalogCompletion: (() -> Unit)? = null
-    private val appIconCache = object : LruCache<String, Bitmap>(4 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    // Scale and physical display density affect raster size. Never reuse a
+    // small bitmap when a larger representation of the same app is required.
+    private data class AppIconKey(val packageId: String, val pixels: Int) {
+        val imageTag: String get() = "rftv-app-icon:$packageId@${pixels}px"
     }
-    private val appIconRequests = ConcurrentHashMap<String, Any>()
+    private val appIconCache = object : LruCache<AppIconKey, Bitmap>(4 * 1024) {
+        override fun sizeOf(key: AppIconKey, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    }
+    private val appIconRequests = ConcurrentHashMap<AppIconKey, Any>()
     private val appIconRequestLock = Any()
     private var glassBackdropBitmap: Bitmap? = null
     private var overlayBlurBitmap: Bitmap? = null
@@ -214,10 +219,10 @@ class MainActivity : Activity() {
             val changedPackage = intent?.data?.schemeSpecificPart
             changedPackage?.let {
                 synchronized(appIconRequestLock) {
-                    appIconCache.remove(it)
-                    appIconRequests.remove(it)
-                    appIconCache.remove("$it@42")
-                    appIconRequests.remove("$it@42")
+                    appIconCache.snapshot().keys.filter { key -> key.packageId == it }
+                        .forEach { key -> appIconCache.remove(key) }
+                    appIconRequests.keys.filter { key -> key.packageId == it }
+                        .forEach { key -> appIconRequests.remove(key) }
                 }
             }
             if (!PackageChangePolicy.shouldRefresh(
@@ -2599,8 +2604,7 @@ class MainActivity : Activity() {
                 height = dp(88)
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             })
-            icon.tag = "rftv-app-icon:${app.packageName}"
-            loadCatalogIcon(app.packageName, icon)
+            loadCatalogIcon(app.packageName, icon, sizeDp = 64)
         }
         tiles.forEachIndexed { index, tile ->
             val column = index % columns
@@ -4345,8 +4349,7 @@ class MainActivity : Activity() {
                     height = dp(tileHeight)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
-                icon.tag = "rftv-app-icon:${app.packageName}"
-                loadCatalogIcon(app.packageName, icon)
+                loadCatalogIcon(app.packageName, icon, sizeDp = iconSize)
             }
             tiles.forEachIndexed { index, tile ->
                 val column = index % columns
@@ -4440,7 +4443,6 @@ class MainActivity : Activity() {
                             clipToOutline = true
                             contentDescription = app.label
                             isFocusable = false
-                            tag = "rftv-app-icon:${app.packageName}"
                         }
                         appButton.addView(createAppIconFrame(icon), LinearLayout.LayoutParams(dp(48), dp(48)).apply {
                             rightMargin = dp(12)
@@ -4495,7 +4497,7 @@ class MainActivity : Activity() {
                         body.addView(row, LinearLayout.LayoutParams(-1, dp(68)).apply {
                             bottomMargin = dp(6)
                         })
-                        loadCatalogIcon(app.packageName, icon)
+                        loadCatalogIcon(app.packageName, icon, sizeDp = 48)
                     }
                     val targetFocusPackage = focusPackage ?: apps.firstOrNull()?.packageName
                     if (targetFocusPackage != null) {
@@ -4543,9 +4545,10 @@ class MainActivity : Activity() {
         frame.background = appIconFocusSurface(focused)
     }
 
-    private fun loadCatalogIcon(packageId: String, target: ImageView, sizeDp: Int = 96) {
-        val iconKey = if (sizeDp == 96) packageId else "$packageId@$sizeDp"
-        val imageTag = "rftv-app-icon:$iconKey"
+    internal fun loadCatalogIcon(packageId: String, target: ImageView, sizeDp: Int = 96) {
+        val iconSize = dp(sizeDp).coerceAtLeast(1)
+        val iconKey = AppIconKey(packageId, iconSize)
+        val imageTag = iconKey.imageTag
         target.tag = imageTag
         val cached = appIconCache.get(iconKey)
         if (cached != null && !cached.isRecycled) {
@@ -4559,11 +4562,15 @@ class MainActivity : Activity() {
         if (appIconRequests.putIfAbsent(iconKey, requestToken) != null) return
         val appContext = applicationContext
         val appPackageManager = appContext.packageManager
-        val iconSize = dp(sizeDp)
         val activityReference = WeakReference(this)
         val targetReference = WeakReference(target)
         try {
             appIconExecutor.execute {
+                // Invalidation can happen while this task waits in the worker
+                // queue. Skip expensive decoding of stale raster sizes/packages.
+                val owner = activityReference.get()
+                if (owner == null || owner.activityDestroyed ||
+                    owner.appIconRequests[iconKey] !== requestToken) return@execute
                 val bitmap = try {
                     val drawable = appPackageManager.getApplicationIcon(packageId)
                     Bitmap.createBitmap(iconSize, iconSize, Bitmap.Config.ARGB_8888).also { output ->
@@ -4652,6 +4659,11 @@ class MainActivity : Activity() {
                     view.background = optionSurface(focused, launcherScalePercent == percent, RftvDesignSystem.Radius.BUTTON)
                 }
                 setOnClickListener {
+                    if (launcherScalePercent != percent) {
+                        // Already attached icons own their bitmap references. Only
+                        // cancel old queued deliveries; cache keys retain pixel size.
+                        synchronized(appIconRequestLock) { appIconRequests.clear() }
+                    }
                     launcherScalePercent = percent
                     RftvDesignSystem.setLauncherScalePercent(percent)
                     prefs.edit().putInt("launcher_scale_percent", percent).apply()
@@ -6038,6 +6050,7 @@ class MainActivity : Activity() {
             }
             listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
                 val button = tvButton(filter) {
+                    if (selectedTrafficFilter == filter) return@tvButton
                     selectedTrafficFilter = filter
                     tvManagerManualFilter = filter
                     updateFilterLabels()

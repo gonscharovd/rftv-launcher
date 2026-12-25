@@ -393,6 +393,56 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun packageIconCacheUsesActualRasterSizeAcrossScales() {
+        withMainActivity(themeMode = 1, launcherScale = 100) { activity ->
+            val launcher = activity as MainActivity
+            val window = AtomicReference<android.app.Dialog>()
+            val image = AtomicReference<android.widget.ImageView>()
+            val oldScale = RftvDesignSystem.launcherScalePercent()
+            try {
+                instrumentation.runOnMainSync {
+                    val fixture = android.app.Dialog(launcher)
+                    val icon = android.widget.ImageView(launcher)
+                    fixture.setContentView(icon)
+                    fixture.show()
+                    window.set(fixture)
+                    image.set(icon)
+                }
+                waitUntilTrue("Icon fixture attached") { image.get().isAttachedToWindow }
+                fun request(scale: Int): android.graphics.Bitmap {
+                    val expected = AtomicReference<Int>()
+                    instrumentation.runOnMainSync {
+                        RftvDesignSystem.setLauncherScalePercent(scale)
+                        expected.set(RftvDesignSystem.px(launcher, 42).coerceAtLeast(1))
+                        image.get().setImageDrawable(null)
+                        launcher.loadCatalogIcon(launcher.packageName, image.get(), sizeDp = 42)
+                    }
+                    val loaded = AtomicReference<android.graphics.Bitmap>()
+                    waitUntilTrue("Icon bitmap must match physical raster size at $scale%") {
+                        instrumentation.runOnMainSync {
+                            val bitmap = (image.get().drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                            if (bitmap != null && bitmap.width == expected.get() && bitmap.height == expected.get())
+                                loaded.set(bitmap)
+                        }
+                        loaded.get() != null
+                    }
+                    return loaded.get()
+                }
+                val compact = request(50)
+                val large = request(125)
+                assertTrue(large.width > compact.width)
+                assertNotSame(compact, large)
+                assertEquals("Returning to compact must use its own raster size", compact.width, request(50).width)
+            } finally {
+                instrumentation.runOnMainSync {
+                    window.get()?.dismiss()
+                    RftvDesignSystem.setLauncherScalePercent(oldScale)
+                }
+            }
+        }
+    }
+
+    @Test
     fun screensaverWeatherSectionIsReachableAtCompactAndLargeLauncherScales() {
         for (scale in listOf(50, 125)) {
             withMainActivity(themeMode = 1, launcherScale = scale) { activity ->
@@ -756,6 +806,13 @@ class MainActivityRemoteInputSmokeTest {
             waitUntilTrue("Report opens without a package action") { !decor.hasWindowFocus() }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back returns to report button") { decor.hasWindowFocus() && focusedView(decor) === report }
+            val firstRow = AtomicReference<View>()
+            instrumentation.runOnMainSync { firstRow.set(visibleRows().first()) }
+            focus(allFilter)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            instrumentation.runOnMainSync {
+                assertSame("Re-selecting active filter must not recreate its rows", firstRow.get(), visibleRows().first())
+            }
             val yellowFilter = waitForView(decor, "manual-filter:Жёлтые")
             repeat(5) {
                 focus(yellowFilter)

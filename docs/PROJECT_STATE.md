@@ -1,3 +1,9 @@
+## Scale-aware app icon rasters and manual filter performance (after #191)
+
+- Source audit found icon cache/delivery keyed by package and logical dp; a raster decoded at 50% was reused at 125%, or vice versa, until eviction. Key by actual pixel size and invalidate every size of a changed package; on an actual scale change invalidate queued requests from the old layout and skip stale work before drawing. Decode only the displayed frame size for the grid/hidden apps and installed-app table; no extra worker or cache budget. E.g. 48px vs 96px at equal scale is one quarter of raster pixels, not a measured runtime speedup.
+- Re-selecting the active manual traffic filter no longer recreates every package row and requests icons again. Controller decisions, action gates, filter semantics and screen layout remain unchanged.
+- Added real Android instrumentation for 50→125→50 raster dimensions with a repeated package and for keeping existing package rows when OK is pressed on the current filter. Source compilation locally verified where Android dependencies available; full CI/physical acceptance pending.
+
 ## TV Manager readable decisions (after v0.9.58 release main)
 
 - On the 0.9.58 source the automatic page conflated no exact list and an empty eligible result; manual list used evidence-only text on locked yellow rows and did not display all three color counts in its default view. The separately identified alternate firmware report was also described as unknown on this very firmware. Correct these user-facing distinctions without changing the model/firmware classifier or controller action authority.
