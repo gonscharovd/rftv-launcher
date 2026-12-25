@@ -23,9 +23,10 @@ internal object ManualPackageEvidence {
         }
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
         val strictManual get() = sparsePrimary || keepIfUsed
+        val platformFeature get() = observations.any { it.basis == DecisionTrace.MatchBasis.PLATFORM_FEATURE_REBOOT }
         // Unqualified list entries do NOT provide independent corroboration for
         // dependencies on protected consumers, even if hundreds of lists mention them.
-        val capabilityFirmwares get() = if (strictManual) emptySet() else observations.filter { it.ownerRunConfirmed || it.rebootChecked }
+        val capabilityFirmwares get() = if (strictManual || platformFeature) emptySet() else observations.filter { it.ownerRunConfirmed || it.rebootChecked }
             .map { it.firmware }.toSet().ifEmpty { if (eligible) setOf("owner-list-only") else emptySet() }
         val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware} (${it.compatibility}; ${if (it.rebootChecked) "с перезагрузкой" else if (it.ownerRunConfirmed) "проверка владельцем" else "список владельца"})" }
     }
@@ -209,7 +210,13 @@ internal object ManualPackageEvidence {
                     ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk))) &&
                 (packageId in profile.ownerListedPackages || (!profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)))
         }
-        val matching = positives.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } }
+        val featureReports = if (!conflict && !usage && packageId in device.installedPackages)
+            OptionalPlatformFeaturePolicy.independentReports(packageId, profiles, device.sdk) else emptyList()
+        val matching = featureReports.map { profile ->
+            profile to Nearby(12000, "совпадает версия Android; независимая проверка после перезагрузки",
+                DecisionTrace.MatchBasis.PLATFORM_FEATURE_REBOOT, profile.primaryPackages.count { it in device.installedPackages },
+                profile.primaryPackages.size)
+        }.ifEmpty { positives.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } } }
             .ifEmpty {
                 if (conflict) emptyList() else positives.mapNotNull { profile ->
                     primaryEvidence(packageId, profile, device)?.let { profile to it }

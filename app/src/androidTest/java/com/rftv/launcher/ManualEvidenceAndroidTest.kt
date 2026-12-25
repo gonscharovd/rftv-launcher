@@ -446,6 +446,31 @@ class ManualEvidenceAndroidTest {
         assertTrue(policy.trustedPackages(profiles, tclUnit.copy(incremental = "AS36")).isEmpty())
     }
 
+    @Test fun commonFeatureEvidenceRequiresIndependentSameAndroidFirmwareReports() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val id = OptionalPlatformFeaturePolicy.PRINT
+        for ((sdk, expected) in listOf(28 to setOf("sony-kd-55xf8096", "tcl-43s434"),
+            30 to setOf("kivi-43u740nb", "nokia-r4"))) {
+            val sources = OptionalPlatformFeaturePolicy.independentReports(id, profiles, sdk)
+            assertEquals(expected, sources.map { it.id }.toSet())
+            val unit = ManualPackageEvidence.Device("Unknown maker", "Other model", "unknown",
+                listOf("other.9027"), setOf(id), "other", sdk)
+            val e = ManualPackageEvidence.assess(id, profiles, unit)
+            assertTrue(e.eligible && e.platformFeature)
+            assertTrue(e.capabilityFirmwares.isEmpty()) // never corroborate ordinary system dependencies
+            assertEquals(expected, e.observations.map { it.profileId }.toSet())
+            assertTrue(e.observations.all { it.rebootChecked })
+            assertTrue(OptionalPlatformFeaturePolicy.independentReports(id, listOf(sources.first(),
+                sources.first().copy(id = "duplicate", manufacturer = "Other")), sdk).isEmpty())
+            assertTrue(OptionalPlatformFeaturePolicy.independentReports(id, sources.map {
+                it.copy(primaryFirmwareIdentity = null) }, sdk).isEmpty())
+            assertTrue(OptionalPlatformFeaturePolicy.independentReports(id, sources + sources.first().copy(
+                keepPackages = setOf(id)), sdk).isEmpty())
+        }
+        assertTrue(OptionalPlatformFeaturePolicy.independentReports("com.android.contacts", profiles, 28).isEmpty())
+        assertTrue(OptionalPlatformFeaturePolicy.independentReports(id, profiles, 35).isEmpty())
+    }
+
     @Test fun importedPrimaryDeviceCodeRestoresManualEvidenceWithoutGuessingAnotherUnit() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         fun profile(id: String) = profiles.single { it.id == id }

@@ -1,3 +1,9 @@
+## Optional standard Android feature evidence (after v0.9.56)
+
+- Physical Sber Android 9 on 0.9.56: 92 total / 45 primary-list matches / 10 yellow / 9 actionable, unchanged. Verified raw donor intersections 21 and 19; system UID, actual role/capability and consumer restrictions remain intact. No package state changed.
+- Introduce one reviewed cross-OEM optional-feature contract, the stock print spooler for API 28/30, not a frequency allowlist. Primary independent reboot-positive full-fingerprint reports: Sony and TCL (API 28), KIVI and Nokia (API 30); no generic capability corroboration or automatic privilege. See AOSP `android-9.0.0_r61` and `android-11.0.0_r48` PrintSpooler manifest and SystemServer feature gate. Requires unsupported feature, absent advertised feature, no print service or enabled print service, exact stock system manifest and permissions, no foreign permission consumer, signed identity, single app UID, full live role and capability checks. Any missing or changed fact fails closed. Manual individual warning only. No expansion to other packages from name/frequency alone.
+- Real Sber read-only evidence: package version 28, stock `/system/app/PrintSpooler/PrintSpooler.apk`, exact declared AOSP permissions and components, no external consumers of its declarations, unsupported printing feature, no print service detected. Physical action eligibility with new code NOT verified yet. User-level APK remains v0.9.56 until CI and release validation.
+
 ## v0.9.56 release preparation (versionCode 68)
 
 - Package the reviewed conditional-owner-note, exact fingerprint/model and primary-device provenance improvements together. Stable release was v0.9.55 at preparation time. Publish only after PR and main CI, signed artifact and release publisher succeed. Physical Sber and other real TV acceptance pending; do not imply a package count improvement on Sber. No device action overnight.

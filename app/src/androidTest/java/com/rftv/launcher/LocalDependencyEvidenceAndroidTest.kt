@@ -29,6 +29,52 @@ class LocalDependencyEvidenceAndroidTest {
     private fun evaluate(info: PackageInfo, vararg clients: PackageInfo, critical: Boolean = false) =
         LocalPackageComponents.assess(info, { listOf(info) + clients }, { critical }, { true }).kind
 
+    @Suppress("DEPRECATION")
+    @Test fun printContractRequiresAbsentFeatureExactManifestAndNoClients() {
+        val id = OptionalPlatformFeaturePolicy.PRINT
+        val bind = "android.permission.BIND_PRINT_SPOOLER_SERVICE"
+        val declared = arrayOf("$id.permission.ACCESS_ALL_PRINT_JOBS", "android.permission.START_PRINT_SERVICE_CONFIG_ACTIVITY")
+        val info = PackageInfo().apply {
+            packageName = id; versionCode = 28
+            applicationInfo = ApplicationInfo().apply { packageName = id; uid = 12001; enabled = true
+                flags = ApplicationInfo.FLAG_SYSTEM; sourceDir = "/system/app/PrintSpooler/PrintSpooler.apk" }
+            permissions = declared.map { p -> PermissionInfo().apply { packageName = id; name = p
+                protectionLevel = PermissionInfo.PROTECTION_SIGNATURE } }.toTypedArray()
+            requestedPermissions = declared + arrayOf("android.permission.WAKE_LOCK", "android.permission.ACCESS_COARSE_LOCATION",
+                "android.permission.ACCESS_FINE_LOCATION", "android.permission.READ_PRINT_SERVICES", "android.permission.READ_PRINT_SERVICE_RECOMMENDATIONS")
+            requestedPermissionsFlags = IntArray(requireNotNull(requestedPermissions).size) { PackageInfo.REQUESTED_PERMISSION_GRANTED }
+            services = arrayOf(ServiceInfo().apply { packageName = id; name = "$id.model.PrintSpoolerService"; exported = true; permission = bind },
+                ServiceInfo().apply { packageName = id; name = "$id.renderer.PdfManipulationService"; exported = false; flags = ServiceInfo.FLAG_ISOLATED_PROCESS })
+            activities = arrayOf(android.content.pm.ActivityInfo().apply { packageName = id; name = "$id.ui.PrintActivity"; exported = true; permission = bind },
+                android.content.pm.ActivityInfo().apply { packageName = id; name = "$id.ui.SelectPrinterActivity" },
+                android.content.pm.ActivityInfo().apply { packageName = id; name = "$id.ui.AddPrinterActivity" })
+            receivers = arrayOf(android.content.pm.ActivityInfo().apply { packageName = id; name = "$id.model.NotificationController\$NotificationBroadcastReceiver" })
+        }
+        val proof = OptionalPlatformFeaturePolicy.FeatureFacts(true, true, true, true)
+        fun check(facts: OptionalPlatformFeaturePolicy.FeatureFacts? = proof, inventory: List<PackageInfo> = listOf(info), permission: Boolean = true, sdk: Int = 28) =
+            OptionalPlatformFeaturePolicy.assessPrint(info, sdk, facts, { inventory }, { permission }).kind
+        assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, check())
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, check(null))
+        for (f in listOf(proof.copy(featureAbsent = false), proof.copy(advertisedAbsent = false),
+            proof.copy(noPrintServices = false), proof.copy(noEnabledPrintServices = false)))
+            assertEquals(LocalPackageComponents.Kind.HARD_BLOCK, check(f))
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, check(permission = false))
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, check(inventory = emptyList()))
+        val consumer = PackageInfo().apply { packageName = "org.example.consumer"; applicationInfo = ApplicationInfo().apply { uid = 12002 }
+            requestedPermissions = arrayOf(declared[0]) }
+        assertEquals(LocalPackageComponents.Kind.HARD_BLOCK, check(inventory = listOf(info, consumer)))
+        info.providers = arrayOf(ProviderInfo().apply { packageName = id; exported = true })
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, check())
+        info.providers = null
+        requireNotNull(info.services)[0].permission = "android.permission.BIND_INPUT_METHOD"
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, check())
+        requireNotNull(info.services)[0].permission = bind
+        info.versionCode = 30
+        info.requestedPermissions = requireNotNull(info.requestedPermissions) + "android.permission.QUERY_ALL_PACKAGES"
+        info.requestedPermissionsFlags = requireNotNull(info.requestedPermissionsFlags) + PackageInfo.REQUESTED_PERMISSION_GRANTED
+        assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, check(sdk = 30))
+    }
+
     @Test fun peripheralStubRequiresInertManifestAcrossVendors() {
         for (packageId in listOf("ru.sberdevices.gamepad.service", "org.another.joystick.helper")) {
             val info = PackageInfo().apply {

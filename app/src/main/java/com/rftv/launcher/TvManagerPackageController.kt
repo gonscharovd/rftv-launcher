@@ -341,6 +341,7 @@ internal class TvManagerPackageController(
             inventoryDevice ?: device.copy(installedPackages = installedIds()), profileEntries[packageName], hasExactCleanupProfile(),
             permissionInventory = permissionInventory) {
             val reviewFlags = if (LocalPackageComponents.isPeripheralFeature(packageName) ||
+                OptionalPlatformFeaturePolicy.supports(packageName, Build.VERSION.SDK_INT) ||
                 ReviewedOptionalDependencyPolicy.recordFor(packageName, ReviewedOptionalDependencies.platform()) != null)
                 PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS else 0
             val components = packageManager.getPackageInfo(packageName,
@@ -413,7 +414,7 @@ internal class TvManagerPackageController(
                 else -> strict
             }
             else -> checkDependencies(packageName, app, roles, currentInventory,
-                evidence.capabilityFirmwares, trace) { metadata.getOrThrow() }
+                evidence.capabilityFirmwares, trace, optionalPlatformFeature = evidence.platformFeature) { metadata.getOrThrow() }
         }
         val dependencyCheck = when {
             exactProfile || !observed -> initialDependencyCheck
@@ -1270,6 +1271,7 @@ internal class TvManagerPackageController(
         roles: ProtectionSnapshot,
         permissionInventory: () -> List<PackageInfo>,
         donorFirmwares: Set<String>, trace: TraceRecorder, exactCapabilityGate: Boolean = false,
+        optionalPlatformFeature: Boolean = false,
         dependencies: () -> Pair<PackageInfo, Array<String>?>
     ): LocalPackageComponents.Assessment {
         fun observed(code: TraceCode, result: LocalPackageComponents.Assessment): LocalPackageComponents.Assessment {
@@ -1316,7 +1318,8 @@ internal class TvManagerPackageController(
                         packageManager.getPermissionInfo(permission, 0).packageName == "android"
                     }
                     val ordinary = LocalPackageComponents.assess(info, permissionInventory, consumerProtected, platformPermission)
-                    trace.noteAssessment(ordinary)
+                    if (!(optionalPlatformFeature && !exactCapabilityGate && ordinary.code == TraceCode.PRINT_UNVERIFIED))
+                        trace.noteAssessment(ordinary)
                     // Exact profiles keep strict behavior. Every nearby candidate must
                     // additionally pass the capability gate, even with ordinary CLEAR.
                     if (!roles.dynamicRolesKnown || roles.tvInputServicePackages == null) LocalPackageComponents.UNKNOWN
@@ -1334,6 +1337,18 @@ internal class TvManagerPackageController(
                             else if (exactCapabilityGate || donorFirmwares.isEmpty()) LocalPackageComponents.UNKNOWN
                             else stub
                         }
+                    } else if (optionalPlatformFeature && !exactCapabilityGate &&
+                        OptionalPlatformFeaturePolicy.supports(packageName, Build.VERSION.SDK_INT)) {
+                        if (ordinary.code != TraceCode.PRINT_UNVERIFIED) return ordinary
+                        val capability = capability(LocalPackageComponents.assessNearbyCapabilities(info, essentialRolesKnown = true))
+                        if (capability.kind != LocalPackageComponents.Kind.CLEAR) capability
+                        else OptionalPlatformFeaturePolicy.assessPrint(info, Build.VERSION.SDK_INT,
+                            OptionalPlatformFeaturePolicy.readFacts(appContext), permissionInventory) {
+                            val binding = packageManager.getPermissionInfo("android.permission.BIND_PRINT_SPOOLER_SERVICE", 0)
+                            @Suppress("DEPRECATION")
+                            binding.packageName == "android" && binding.protectionLevel and
+                                android.content.pm.PermissionInfo.PROTECTION_MASK_BASE == android.content.pm.PermissionInfo.PROTECTION_SIGNATURE
+                        }.also { trace.noteAssessment(it) }
                     } else if (exactCapabilityGate) {
                         val capability = capability(LocalPackageComponents.assessNearbyCapabilities(info, essentialRolesKnown = true))
                         if (capability.kind == LocalPackageComponents.Kind.CLEAR) ordinary else capability

@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPLAY_POLICIES = {
     "0.9.51-63", "0.9.51-63-catalogue-context", "0.9.51-63-primary-build",
-    "0.9.52-64", "0.9.53-65", "compatible-primary-v1", "conditional-usage-v1", "primary-model-v1",
+    "0.9.52-64", "0.9.53-65", "compatible-primary-v1", "conditional-usage-v1", "primary-model-v1", "optional-feature-v1",
 }
 
 

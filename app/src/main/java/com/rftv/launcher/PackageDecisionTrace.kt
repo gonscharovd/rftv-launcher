@@ -45,7 +45,7 @@ internal enum class TraceCode(val source: TraceSource) {
     DEPENDENCY_SKIPPED(TraceSource.LocalPackageComponents), DEPENDENCY_UNKNOWN(TraceSource.LocalPackageComponents),
     DEPENDENCY_HARD(TraceSource.LocalPackageComponents), DEPENDENCY_CLEAR(TraceSource.LocalPackageComponents),
     INDIVIDUAL_WARNING(TraceSource.LocalPackageComponents), BINDER_ROLE(TraceSource.LocalPackageComponents),
-    PRINT_UNVERIFIED(TraceSource.LocalPackageComponents), INVENTORY_INCOMPLETE(TraceSource.LocalPackageComponents),
+    PRINT_UNVERIFIED(TraceSource.LocalPackageComponents), OPTIONAL_PLATFORM_FEATURE(TraceSource.LocalPackageComponents), INVENTORY_INCOMPLETE(TraceSource.LocalPackageComponents),
     MARKER_CONSUMER(TraceSource.LocalPackageComponents), MARKER_UNKNOWN(TraceSource.LocalPackageComponents),
     PERMISSION_CONTRACT(TraceSource.LocalPackageComponents), PROTECTED_CONSUMER(TraceSource.LocalPackageComponents),
     ACTIVE_GRANT(TraceSource.LocalPackageComponents), EXPORTED_PROVIDER(TraceSource.LocalPackageComponents),
@@ -111,7 +111,7 @@ internal data class DecisionTrace(
 ) {
     data class Donor(val profile: String, val basis: MatchBasis, val strength: Strength,
                      val overlap: Int, val total: Int, val vendorMatches: Int?)
-    enum class MatchBasis { IDENTITY, SINGLE_FAMILY, COMBINED, MAKER_FOOTPRINT, PRODUCT_REBOOT, OEM_REBOOT, UNSPECIFIED }
+    enum class MatchBasis { IDENTITY, SINGLE_FAMILY, COMBINED, MAKER_FOOTPRINT, PRODUCT_REBOOT, OEM_REBOOT, PLATFORM_FEATURE_REBOOT, UNSPECIFIED }
     enum class Strength { LIST, OWNER_RUN, REBOOT }
 
     // This is a review queue only. Even if every item is supplied, it never authorizes a change.
