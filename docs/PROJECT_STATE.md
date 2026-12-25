@@ -1,3 +1,9 @@
+## TV Manager readable decisions (after v0.9.58 release main)
+
+- On the 0.9.58 source the automatic page conflated no exact list and an empty eligible result; manual list used evidence-only text on locked yellow rows and did not display all three color counts in its default view. The separately identified alternate firmware report was also described as unknown on this very firmware. Correct these user-facing distinctions without changing the model/firmware classifier or controller action authority.
+- Make the yellow actionable count and manual multi-select use the same local UI eligibility as the switch (including store integrity, suspension and owned rollback). Show separate no-profile/access/no-current-action messages; explicit manual-cleanup link, compact count and correct same-firmware warning. Keep all existing protection, confirmation and rollback requirements.
+- Unit cases cover access vs decision and variant-specific statements; real API28/30 checks pending. Physical acceptance of these changes is not claimed.
+
 ## v0.9.58 release (versionCode 70)
 
 - Includes #188 and #189; both passed source, API 28 and API 30 CI. Catalogue semantic refresh also passed for #188. No new physical package eligibility is claimed until tested.
