@@ -165,12 +165,16 @@ class ManualEvidenceAndroidTest {
         for ((profile, device) in listOf(
             "reviewed-xiaomi-mooq1-android11-9021" to xiaomi,
             "sony-bravia-4k-ur3" to unit("Sony", 29, "com.sony.dtv.assistantadapter", "com.sony.dtv.da.service"),
-            "tcl-43s434" to unit("TCL", 28, "com.tcl.appmarket2", "com.tcl.assistant"),
+            "tcl-43s434" to unit("TCL", 28, "com.tcl.appmarket2", "com.tcl.bi"),
             "philips-55oled820" to unit("TPV", 34).copy(model = "Philips_Google_TV_TA5", deviceCode = "PH1M_WW_9972")
         )) {
             assertTrue(profile, check(device, yellow, true).evidence.observations.any { it.profileId == profile })
             check(device, yellow, false, automatic = true)
         }
+        // An owner-choice conditional row is not an independent sparse anchor.
+        val conditionalTcl = unit("TCL", 28, "com.tcl.appmarket2", "com.tcl.assistant")
+        check(conditionalTcl, red, false)
+        check(conditionalTcl, red, false, automatic = true)
         check(xiaomi.copy(manufacturer = "Sony"), red, false)
         check(xiaomi.copy(installedPackages = setOf(id)), red, false)
         check(xiaomi, red, false, snapshot = roles.copy(dynamicProtectedPackages = setOf(id)))
