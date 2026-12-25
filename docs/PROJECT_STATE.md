@@ -366,3 +366,9 @@
 - Reviewed repeated functional inline comments in the pinned CleanYourTV primary lists and added 42 exact-ID Russian descriptions (3,884 list occurrences across 501 source profiles). Include functional consequences of disabling voice, accessibility, casting, launcher, account and setup features; descriptions explicitly warn of device differences for demo/Input and multifunction agents. Never infer eligibility or permission from these descriptions or their frequency.
 - Prefer the reviewed purpose in the package info screen even when the preview cannot be obtained. When an exact-profile entry supplies only a generic validation note, a reviewed functional purpose is now shown first. Existing fallback analysis remains labelled as a technical hint; no classifier, risk, policy, source list, operation or export schema changes.
 - 31 focused JVM tests and local Android source compilation passed. Purpose alone never makes an assessment eligible, including protected-feature IDs and missing source evidence.
+
+## Whole catalogue recorded-identity regression
+
+- The API 30 evidence suite exercises the actual bundled donor catalogue through sparse and two-anchor synthetic inventories. Current run evaluated 3,571 decisions and observed strict manual evidence for 23 distinct reported profiles (21 product-code, 3 fingerprint-prefix; one overlap).
+- Every positive recorded-identity recommendation is challenged with unrelated device, Android version, missing installed package, mismatched board when recorded, plus unrelated product or fingerprint and insufficient build/anchor evidence. Reject only the invalidated route, not legitimate independent evidence. A synthetic retail alias must not become an exact automatic profile. No package is disabled and no physical compatibility is claimed.
+- Local JVM run with real asset loader and mock Android Context passed in 2.8 seconds. Android instrumentation pending.

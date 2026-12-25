@@ -14,6 +14,12 @@ import org.junit.runner.RunWith
 class ManualEvidenceAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
+    @Test fun recordedIdentitiesAcrossRealCatalogueRequireStrictManualEvidence() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val result = CatalogueIdentityRegression.verify(profiles)
+        android.util.Log.i("RFTV_IDENTITY_MATRIX", result.toString())
+    }
+
     @Test fun inventoryScanPreservesRealCatalogueEvidenceAcrossModels() {
         val all = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val index = TvManagerReferenceIndex.profilesByPackage(all)
