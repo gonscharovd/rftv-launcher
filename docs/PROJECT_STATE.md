@@ -1,8 +1,13 @@
+## v0.9.58 release (versionCode 70)
+
+- Includes #188 and #189; both passed source, API 28 and API 30 CI. Catalogue semantic refresh also passed for #188. No new physical package eligibility is claimed until tested.
+- Signed release and physical validation follow the normal release workflow; no package operations performed by this version bump.
+
 ## Independent alternate firmware manual evidence (follow-up to #188)
 
 - Source audit: 29 alternate files, three independently identified reboot-checked lists with distinguishable firmware identities: JVC LT-58N785 (14 candidate entries), TCL 50P7K AS23 (19), Xiaomi MiTV-AYFR0 Android 11 build 1546 (9). Total 42 candidate observations before runtime safety, not certified actions. Same-build market/display-only/owner-choice lists do not gain separate authority. Two primary firmware labels were taken from alternate reports; corrected Hikeen to PTT1.190222.001/mzh03151811 and TCL G09 to STT2.230203.001/AS24.
 - Require real target manufacturer/model/device/SDK and complete joined build/incremental (plus fingerprint where recorded). Variant-only packages no longer leak into the parent's donor footprint; matched variants cannot inherit the primary list or become exact automatic profiles. Nonpositive/KEEP on the matching variant wins over unrelated donor evidence. Owner-choice, prerequisites, late/adverse and selected protected roles excluded from source-positive variant records. Variant uses strict local UID/identity/role/capability/dependency and manual-only warning, no capability corroboration.
-- Pinned source semantic audit: only 3 additionalLists and 2 firmware fields changed; no new/removal profile IDs, common package IDs or primary package lists. 556-profile exact matrix unchanged (13 exact matches/168 candidates). Sparse fixture gained 32 source-evidence candidates on JVC/TCL, withheld 18 misattributed Xiaomi positives; full listed-package fixture 14/18/8 variant-positive, no automatic grants. Model/build/SDK/maker/device mismatch fails; this is synthetic, not physical TV clearance. 28 Python tests and Android source/instrumentation compile passed; real CI pending.
+- Pinned source semantic audit: only 3 additionalLists and 2 firmware fields changed; no new/removal profile IDs, common package IDs or primary package lists. 556-profile exact matrix unchanged (13 exact matches/168 candidates). Sparse fixture gained 32 source-evidence candidates on JVC/TCL, withheld 18 misattributed Xiaomi positives; full listed-package fixture 14/18/8 variant-positive, no automatic grants. Model/build/SDK/maker/device mismatch fails; this is synthetic, not physical TV clearance. 28 Python tests and Android source/instrumentation compile passed; real API 28/30 and source CI passed (51736077255).
 
 ## Primary board and explicitly separated firmware provenance (after v0.9.57)
 
