@@ -562,11 +562,11 @@ class MainActivityRemoteInputSmokeTest {
                 val observed = waitUntil("TV Manager must render $label") {
                     findViewOnMain(decor) { it is android.widget.TextView && it.text == label }
                 }
-                if (label in setOf("ЛОКАЛЬНЫЙ ADB", "Нет разрешённых кандидатов")) {
+                if (label in setOf("ЛОКАЛЬНЫЙ ADB", "Нет проверенного списка для этой прошивки")) {
                     val heading = waitForView(decor, "tv-panel-heading")
                     val status = findViewOnMain(decor) { it.tag == "tv-adb-status" }
                     val action = findViewOnMain(decor) { it.tag == "tv-adb-connect" }
-                        ?: findViewOnMain(decor) { it is android.widget.TextView && it.text == "Посмотреть приложения" }
+                        ?: findViewOnMain(decor) { it is android.widget.TextView && it.text == "Открыть ручную очистку" }
                     recordBounds(label, listOfNotNull(heading, observed, status, action))
                 }
                 assertTrue("The launcher must remain active in $label", !activity.isFinishing && !activity.isDestroyed)
@@ -664,10 +664,10 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_CLEANUP }?.hasFocus() == true
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitForText("Нет разрешённых кандидатов")
-            waitForText("Для этой прошивки нет проверенного списка. Открой ручную очистку.")
+            waitForText("Нет проверенного списка для этой прошивки")
+            waitForText("Автоматическая очистка недоступна. В ручной очистке можно проверить рекомендации для похожих ТВ.")
             waitUntilTrue("Automatic cleanup must focus its first available action after scan") {
-                (focusedView(decor) as? android.widget.TextView)?.text == "Посмотреть приложения"
+                (focusedView(decor) as? android.widget.TextView)?.text == "Открыть ручную очистку"
             }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from automatic cleanup must restore its entry") {
@@ -729,6 +729,11 @@ class MainActivityRemoteInputSmokeTest {
                 val rows = visibleRows()
                 assertEquals(installed.keys, rows.map { it.tag.toString().substringAfterLast(':') }.toSet())
                 assertEquals(installed.size, rows.size)
+                val green = rows.count { it.tag.toString().startsWith("package-row:GREEN:") }
+                val yellow = rows.count { it.tag.toString().startsWith("package-row:YELLOW:") }
+                val red = rows.size - green - yellow
+                assertTrue((count as android.widget.TextView).text.toString().contains(
+                    "Зелёные: $green · Жёлтые: $yellow · Красные: $red"))
                 val order = rows.map { listOf("GREEN", "YELLOW", "RED").indexOf(it.tag.toString().split(':')[1]) }
                 assertEquals(order.sorted(), order)
                 assertTrue(rows.any { it.tag == "package-row:RED:${activity.packageName}" })

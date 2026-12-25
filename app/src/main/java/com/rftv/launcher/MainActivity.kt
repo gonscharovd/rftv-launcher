@@ -5185,30 +5185,33 @@ class MainActivity : Activity() {
     internal fun inventoryStatus(app: ApplicationInfo, preview: TvManagerPackageController.Preview?) =
         PackageTrafficLightPolicy.inventoryStatus(protectedInventoryEntry(app), preview?.trafficLight)
 
+    private fun manualSwitchEditable(
+        app: ApplicationInfo, preview: TvManagerPackageController.Preview?,
+        channelReady: Boolean, disabled: Boolean, owned: Boolean
+    ): Boolean = preview != null && inventoryStatus(app, preview) != PackageTrafficLightPolicy.Status.RED &&
+        !preview.isProtected && !preview.isSuspended && preview.dependenciesVerified &&
+        channelReady && when {
+            disabled && owned -> preview.canRestoreOwned
+            disabled -> preview.canEnablePreExisting
+            else -> !owned && preview.decision.allowed
+        }
+
     internal fun manualSwitch(
         app: ApplicationInfo, label: String, preview: TvManagerPackageController.Preview?,
         channelReady: Boolean, disabled: Boolean, owned: Boolean
-    ): android.widget.Switch {
-        val editable = preview != null && inventoryStatus(app, preview) != PackageTrafficLightPolicy.Status.RED &&
-            !preview.isProtected && !preview.isSuspended && preview.dependenciesVerified &&
-            channelReady && when {
-                disabled && owned -> preview.canRestoreOwned
-                disabled -> preview.canEnablePreExisting
-                else -> !owned && preview.decision.allowed
-            }
-        return packageSwitch(label, disabled, editable)
-    }
+    ): android.widget.Switch = packageSwitch(label, disabled,
+        manualSwitchEditable(app, preview, channelReady, disabled, owned))
 
     internal fun confirmYellowPackageDisable(
         label: String, onCancel: () -> Unit, onConfirm: () -> Unit
-    ): AlertDialog = confirmYellowPackageDisable(label, null, onCancel, onConfirm)
+    ): AlertDialog = confirmYellowPackageDisable(label, null, false, onCancel, onConfirm)
 
     private fun confirmYellowPackageDisable(
-        label: String, individualWarning: String?, onCancel: () -> Unit, onConfirm: () -> Unit
+        label: String, individualWarning: String?, variantEvidence: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit
     ): AlertDialog =
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Отключить $label?")
-            .setMessage("Отключение проверяли на других ТВ, но не на этой прошивке. Приложение и связанные функции могут перестать работать.\n\nRFTV сохранит исходное состояние. Подробнее о проверках — в кнопке i." +
+            .setMessage(TvManagerPresentation.yellowWarning(variantEvidence) +
                 (individualWarning?.let { "\n\n$it" } ?: ""))
             .setNegativeButton("Отмена") { _, _ -> onCancel() }
             .setPositiveButton("Отключить") { _, _ -> onConfirm() }
@@ -5387,7 +5390,7 @@ class MainActivity : Activity() {
                     if (packagePreview.evidence.conflict) {
                         "В справочнике есть предупреждение или указание оставить пакет включённым."
                     } else if (packagePreview.evidence.eligible) {
-                        "Сведения владельцев:\n${packagePreview.evidence.examples}\nНа этой прошивке результат неизвестен. Связанные функции могут перестать работать."
+                        "Сведения владельцев:\n${packagePreview.evidence.examples}\n" + TvManagerPresentation.evidenceCaution(packagePreview.evidence.variantEvidence)
                     } else "Упоминаний в профилях: ${packagePreview.referenceModels.size}. Одного совпадения названия недостаточно."))
             }
             body.addView(infoCard(
@@ -5663,14 +5666,10 @@ class MainActivity : Activity() {
                 if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
                 resultContainer.removeAllViews()
-                resultContainer.addView(tvNote(when {
-                    scanError != null -> "Журнал недоступен. Только просмотр."
-                    !profileSupported -> "Нет разрешённых кандидатов"
-                    !channelReady -> "Для проверки нужен доступ."
-                    candidates.isEmpty() -> "Нет разрешённых кандидатов"
-                    else -> "Приложений для проверки: ${candidates.size}"
-                }))
-                if (!profileSupported) resultContainer.addView(tvNote("Для этой прошивки нет проверенного списка. Открой ручную очистку."))
+                resultContainer.addView(tvNote(TvManagerPresentation.automaticStatus(
+                    scanError != null, profileSupported, channelReady, candidates.size)))
+                if (scanError == null && !profileSupported) resultContainer.addView(tvNote(
+                    "Автоматическая очистка недоступна. В ручной очистке можно проверить рекомендации для похожих ТВ."))
                 if (scanError == null && candidates.isNotEmpty()) {
                     candidates.forEach { candidate ->
                         resultContainer.addView(infoCard(
@@ -5704,7 +5703,7 @@ class MainActivity : Activity() {
                     if (profileSupported && !channelReady) {
                         resultContainer.addView(adbButton(), LinearLayout.LayoutParams(-1, -2))
                     }
-                    resultContainer.addView(tvButton("Посмотреть приложения") {
+                    resultContainer.addView(tvButton("Открыть ручную очистку") {
                         navigateToNestedPanel({ showTvAutomaticCleanup() }) { showTvManualCleanup() }
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(8) })
                 }
@@ -5782,17 +5781,24 @@ class MainActivity : Activity() {
                 if (unresolved > 0) list.addView(tvNote("Не завершена проверка безопасности: $unresolved. Эти приложения заблокированы; подробности — по кнопке i."))
                 val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
-                val yellowAvailable = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled && it.snapshot == null && it.preview?.decision?.allowed == true && channelReady && !storeBlocked }
+                fun editable(item: PackageRow) = manualSwitchEditable(item.app, item.preview,
+                    channelReady && !storeBlocked, item.disabled, item.snapshot != null) &&
+                    item.snapshot?.enableRollback != true
+                val yellowAvailable = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled && editable(it) }
                 val description = if (selectedTrafficFilter == "Жёлтые")
-                    "\nСовпало с базой: $rawMatches · из списков владельцев: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
-                else ""
+                    "\nСовпало с базой: $rawMatches · есть рекомендации: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
+                else if (selectedTrafficFilter == "Все") {
+                    val green = rows.count { it.status == PackageTrafficLightPolicy.Status.GREEN }
+                    val red = rows.size - green - yellowFound
+                    " · Зелёные: $green · Жёлтые: $yellowFound · Красные: $red"
+                } else ""
                 list.addView(tvNote("Пакеты · ${filtered.size} из ${rows.size}$description").apply { tag = "manual-package-count" })
                 // This action is intentionally only on the Manual/YELLOW filter.
                 // All entries start unchecked and the confirmed set is revalidated
                 // by the controller before every reversible state change.
                 val yellowCandidates = filtered.filter {
                     it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled &&
-                        it.snapshot == null && it.preview?.decision?.allowed == true && it.preview?.requiresIndividualWarning == false
+                        editable(it) && it.preview?.requiresIndividualWarning == false
                 }
                 if (!storeBlocked && channelReady && selectedTrafficFilter == "Жёлтые" && yellowCandidates.isNotEmpty()) {
                     list.addView(tvButton("Выбрать для отключения (${yellowCandidates.size})") {
@@ -5868,12 +5874,9 @@ class MainActivity : Activity() {
                         PackageTrafficLightPolicy.Status.GREEN -> 0xFF55B982.toInt()
                     }
                     val suspended = preview?.isSuspended == true
-                    val trafficContext = when {
-                        protected -> "Защита системы"
-                        trafficLight == PackageTrafficLightPolicy.Status.RED -> "Изменение заблокировано · i"
-                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> "Опыт других ТВ · с предупреждением"
-                        else -> "Проверен для этой прошивки"
-                    }
+                    val trafficContext = TvManagerPresentation.rowStatus(trafficLight, protected,
+                        preview?.evidence?.variantEvidence == true, channelReady, editable(item),
+                        storeBlocked, disabled)
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
@@ -5925,7 +5928,7 @@ class MainActivity : Activity() {
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
                     val toggleAction = ManualPackageTogglePolicy.action(disabled, owned != null)
                     val enablingPreExisting = disabled && owned == null && preview?.canEnablePreExisting == true
-                    val toggle = manualSwitch(app, label, preview, channelReady, disabled, owned != null)
+                    val toggle = manualSwitch(app, label, preview, channelReady && !storeBlocked, disabled, owned != null)
                     if (owned?.enableRollback == true) {
                         toggle.isEnabled = false
                         toggle.isClickable = false
@@ -5977,7 +5980,7 @@ class MainActivity : Activity() {
                             toggleAction == ManualPackageTogglePolicy.Action.DISABLE &&
                                 trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> {
                                 confirmYellowPackageDisable(label, preview?.takeIf { it.requiresIndividualWarning }?.decision?.reason,
-                                    { resetToggle(button) }) { applyChange(true) }
+                                    preview?.evidence?.variantEvidence == true, { resetToggle(button) }) { applyChange(true) }
                             }
                             else -> resetToggle(button)
                         }
