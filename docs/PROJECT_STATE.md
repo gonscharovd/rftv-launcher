@@ -1,3 +1,8 @@
+## v0.9.61 release candidate (versionCode 73)
+
+- Batch #197 (comparable-source report and 42 reviewed descriptions), #199 (catalogue identity regression) and #200 (reviewed upstream refresh). User TV/PC not accessed; local synthetic evidence is not runtime or physical operation clearance.
+- The previous independently verified baseline is 0.9.60/72. Before releasing 0.9.61 require actual PR CI, main source/API28/API30 and signed verification, catalogue checks, stable publisher, official release identity and independent artifact hash/size. Physical test follows explicit owner access.
+
 ## v0.9.60 release (versionCode 72)
 
 - Includes #194 and #195. Source and API 28/30 CI passed for both (51750352081, 51752015466). Product/build evidence is strict manual only; local checks and automatic eligibility requirements remain unchanged.
