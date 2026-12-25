@@ -55,6 +55,24 @@ class ImportCleanYourTvTests(unittest.TestCase):
         self.assertTrue(all(item["description"] for item in result["commonPackages"]))
         self.assertEqual("reference_only_not_universally_safe", result["commonPackages"][0]["status"])
 
+    def test_partial_fingerprint_preserved_only_as_primary_prefix(self):
+        prefix = "KTC/KTC_4K_ISDB_22GV1/hongkong:14/UKNV.260610.001/15607783"
+        path = next(self.root.glob("examples/*/debloat.txt"))
+        def read(header):
+            path.write_text(header + "\ncom.acme.music\n", encoding="utf-8")
+            return importer.primary_report_evidence(path)
+        fields = read("# Indurama, device hongkong, Android 14\n# Build: " + prefix)
+        self.assertEqual(prefix, fields["primaryFingerprintPrefix"])
+        self.assertNotIn("primaryFirmwareIdentity", fields)
+        self.assertNotIn("primaryAndroidModel", fields)
+        complete = read("# Build: " + prefix + ":user/release-keys")
+        self.assertNotIn("primaryFingerprintPrefix", complete)
+        self.assertEqual(prefix + ":user/release-keys", complete["primaryFirmwareIdentity"]["fingerprint"])
+        self.assertNotIn("primaryFingerprintPrefix", read("# Build: " + prefix.rsplit("/", 1)[0] + "/..."))
+        self.assertNotIn("primaryFingerprintPrefix", read("# Build: " + prefix + "\n# Fingerprint: " + prefix + "9"))
+        self.assertNotIn("primaryFingerprintPrefix", read("# Android 14\n# Second unit: " + prefix))
+        self.assertEqual(prefix, read("# Build: " + prefix + ".\n# Second unit: " + prefix + "9")["primaryFingerprintPrefix"])
+
     def test_primary_and_variant_lists_are_not_mixed(self):
         profile = importer.build_catalog(self.root)["profiles"][0]
         self.assertNotIn("com.acme.browser", set(profile["packages"]))

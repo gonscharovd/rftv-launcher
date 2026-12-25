@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 IDENTITY = ("manufacturer", "model", "device", "board", "android", "androidVersion", "firmware",
-            "primaryProductIdentity", "primaryAndroidModel", "primaryFirmwareIdentity")
+            "primaryProductIdentity", "primaryAndroidModel", "primaryFirmwareIdentity", "primaryFingerprintPrefix")
 SAFETY = ("primaryRebootObserved", "nonPositivePrimaryPackages", "manualOnlyPrimaryPackages", "keepPackages",
           "keepIfUsedPackages", "ownerChoiceKeepPackages", "conditionalBatchPackages", "additionalLists", "notes", "evidenceType")
 
