@@ -1,3 +1,8 @@
+## v0.9.60 release (versionCode 72)
+
+- Includes #194 and #195. Source and API 28/30 CI passed for both (51750352081, 51752015466). Product/build evidence is strict manual only; local checks and automatic eligibility requirements remain unchanged.
+- Signed release follows normal CI. Physical acceptance pending; no TV access or package changes.
+
 ## Source-recorded Android product codes (retail / OEM alias matching)
 
 - TestOS scores Build.PRODUCT via broad metadata substrings. Preserve the useful signal without fuzzy text or static brand-family guesses: 223 primary source records provide an explicitly labelled product code or a code inside the recorded fingerprint, 182 have a distinct recorded product and device code, 41 of those contain reboot-checked entries. Reject ambiguous primary codes, never read secondary/alternate unit labels as the primary, never treat a product code as a retail model or automatic proof.
@@ -355,3 +360,9 @@
 - Use the evidence already gathered for the manual inventory; in the existing report dialog show up to three source reports ranked by distinct package recommendations, with separate count of yellow switches actually available. Reboot evidence and available count break ties. Exclude conflicted source observations; deduplicate each source/package pair, explicitly say that counts overlap and do not form an actionable cleanup list. No second catalogue scan, no new model selector, no mutable operation inputs, no added export metadata.
 - Report total available yellow now uses the same editable predicate as the real manual controls, including current ADB, journal, disabled state and owned rollback. Explain no compatible recommendations separately from no currently available switches.
 - Four local presentation JVM tests passed and Android source compilation passed. Added actual API28 remote-input report assertion; full CI/physical acceptance pending.
+
+## Reviewed package purposes for novice information screen
+
+- Reviewed repeated functional inline comments in the pinned CleanYourTV primary lists and added 42 exact-ID Russian descriptions (3,884 list occurrences across 501 source profiles). Include functional consequences of disabling voice, accessibility, casting, launcher, account and setup features; descriptions explicitly warn of device differences for demo/Input and multifunction agents. Never infer eligibility or permission from these descriptions or their frequency.
+- Prefer the reviewed purpose in the package info screen even when the preview cannot be obtained. When an exact-profile entry supplies only a generic validation note, a reviewed functional purpose is now shown first. Existing fallback analysis remains labelled as a technical hint; no classifier, risk, policy, source list, operation or export schema changes.
+- 31 focused JVM tests and local Android source compilation passed. Purpose alone never makes an assessment eligible, including protected-feature IDs and missing source evidence.

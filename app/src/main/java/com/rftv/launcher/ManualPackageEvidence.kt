@@ -41,6 +41,50 @@ internal object ManualPackageEvidence {
         "com.android.printspooler" to "Системная очередь печати и сохранение через диалог печати в PDF.",
         "com.google.android.feedback" to "Отправка отзывов и отчётов о сбоях в Google.",
         "com.google.android.tv.bugreportsender" to "Отправка отчётов об ошибках Android TV.",
+        // Pinned upstream primary-list comments: common functional descriptions,
+        // not an assessment of whether disabling these features is safe.
+        "com.google.android.play.games" to "Google Play Игры: игровой профиль, достижения и вход в некоторые игры.",
+        "com.google.android.partnersetup" to "Компонент Google для учёта партнёрских приложений и их источников установки.",
+        "com.google.android.videos" to "Google TV / Play Фильмы: каталог фильмов и покупок Google.",
+        "com.google.android.tvrecommendations" to "Рекомендации и подборки контента на штатном главном экране Android TV.",
+        "com.google.android.tungsten.setupwraith" to "Первоначальная настройка Google TV и восстановление главного экрана. Может владеть сохранённой сетью Wi-Fi или данными трансляции; важный системный компонент.",
+        "com.google.android.syncadapters.calendar" to "Синхронизация календаря Google с учётной записью.",
+        "com.google.android.youtube.tvmusic" to "YouTube Music для телевизора.",
+        "com.google.android.katniss" to "Google Ассистент и голосовой поиск с пульта; связан с кнопкой микрофона.",
+        "com.android.tv.feedbackconsent" to "Диалог согласия на отправку отзывов и диагностических данных Android TV.",
+        "com.google.android.backdrop" to "Заставка Google с фотографиями и фоновыми изображениями.",
+        "com.android.adservices.api" to "Системные API Android Privacy Sandbox для рекламных тем и атрибуции.",
+        "com.google.android.marvin.talkback" to "TalkBack: озвучивание интерфейса для людей с нарушениями зрения. Может быть необходим пользователю.",
+        "fusion.android.tv.demo" to "На части ТВ — магазинный демонстрационный режим. На отдельных моделях связан с кнопкой выбора входа; назначение зависит от прошивки.",
+        "com.google.android.onetimeinitializer" to "Компонент первоначальной инициализации сервисов Google.",
+        "com.android.ondevicepersonalization.services" to "Системная служба персонализации на устройстве, в том числе рекламной.",
+        "com.android.federatedcompute.services" to "Системная служба распределённых вычислений для функций персонализации и обучения на устройствах.",
+        "com.tcl.esticker" to "Электронные магазинные наклейки и демонстрационные баннеры TCL.",
+        "com.google.android.apps.tv.dreamx" to "Режим Ambient / фотозаставка Google TV. Может быть связан с текущей заставкой.",
+        "com.google.android.apps.tv.launcherx" to "Штатный главный экран Google TV. Системная оболочка, не обычное фоновое приложение.",
+        "com.amazon.amazonvideo.livingroom" to "Клиент Amazon Prime Video для телевизора.",
+        "com.tcl.messagebox" to "Сообщения и рекламные уведомления TCL.",
+        "android.autoinstalls.config.google.gtvpai" to "Конфигурация предложений и автоматической установки партнёрских приложений Google TV.",
+        "com.tcl.waterfall.overseas" to "Портал веб-видео и рекомендаций фильмов TCL.",
+        "com.mstar.android.tv.disclaimercustomization" to "Экран юридических условий и уведомлений при первоначальной настройке ТВ.",
+        "com.tcl.usercenter" to "Учётная запись TCL и напоминания о входе в неё.",
+        "com.tcl.partnercustomizer" to "Настройка партнёрских рядов и рекомендаций на штатном экране TCL; на отдельных ТВ связана с фирменной кнопкой пульта.",
+        "com.google.android.apps.mediashell" to "Встроенный Chromecast: принимает трансляции с телефона и других устройств.",
+        "com.tcl.guard" to "TGuard: обслуживание, управление приложениями и диагностическая информация TCL. Набор функций меняется между прошивками.",
+        "com.google.android.tvlauncher" to "Штатный главный экран Android TV.",
+        "com.tcl.tv.tclhome_passive" to "Компонент размещения рекомендаций и фирменного контента TCL на главном экране при запуске.",
+        "com.google.android.leanbacklauncher.recommendations" to "Сервис рекомендаций для прежнего главного экрана Android TV.",
+        "com.android.providers.calendar" to "Системное хранилище событий календаря, доступное другим приложениям.",
+        "com.qterics.da.product" to "Агент Qterics для управления устройством и диагностики. В отдельных прошивках используется для поддержки и телеметрии.",
+        "com.sony.dtv.da.service" to "Фирменная служба диагностики и удалённой поддержки Sony.",
+        "com.tcl.bi" to "Сбор аналитических и диагностических данных TCL.",
+        "com.android.dreams.basic" to "Стандартная заставка Android, включая простую цветную анимацию.",
+        "com.miui.tv.analytics" to "Аналитика использования телевизора Xiaomi и диагностическая статистика.",
+        "com.tcl.smartalexa" to "Интеграция голосового помощника Amazon Alexa на TCL.",
+        "com.google.android.tts" to "Преобразование текста в речь Google. Используется озвучиванием, TalkBack и другими функциями доступности.",
+        "com.android.wallpaperbackup" to "Системное резервное копирование и восстановление обоев.",
+        "com.tcl.logkit" to "Сбор и отправка технических журналов TCL.",
+        "com.sony.dtv.sonyselect" to "Sony Select: фирменный каталог и витрина рекомендаций приложений Sony.",
         "ru.sberdevices.starcleaner" to "Экран очистки памяти Sber TV.",
         // Reviewed against the primary at30a6/pb766 lists and their README, not
         // importer name heuristics which mislabel music as an updater.
@@ -51,6 +95,8 @@ internal object ManualPackageEvidence {
         "ru.sberdevices.starlivetv" to "Онлайн-каналы Sber. Отключение убирает сервис онлайн-ТВ.",
         "com.salute.star" to "Приложение умного дома Sber. Управление устройствами через него будет недоступно."
     )
+
+    fun reviewedPurpose(packageId: String): String? = reviewedPurposes[packageId]
 
     internal data class Nearby(val rank: Int, val reason: String, val basis: DecisionTrace.MatchBasis,
                               val overlap: Int, val total: Int, val vendorMatches: Int? = null)
@@ -304,7 +350,7 @@ internal object ManualPackageEvidence {
         val conflict = risk != null || hardKeep != null || variantVeto != null
         val usage = !conflict && relatedKeeps.isNotEmpty()
         val keep = hardKeep ?: relatedKeeps.firstOrNull() ?: if (conflict) null else profiles.firstOrNull { packageId in it.keepPackages }
-        val purpose = reviewedPurposes[packageId] ?: reports.firstOrNull {
+        val purpose = reviewedPurpose(packageId) ?: reports.firstOrNull {
             it.second.observedRisk == "Низкий" && it.second.description.isNotBlank()
         }?.second?.description
         val positives = reports.map { it.first }.filter { profile ->

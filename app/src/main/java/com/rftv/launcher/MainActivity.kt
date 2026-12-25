@@ -5359,7 +5359,7 @@ class MainActivity : Activity() {
                         PackageManager.MATCH_DISABLED_COMPONENTS
                     ).any { it.serviceInfo?.packageName == app.packageName }
                 } catch (_: Exception) { false },
-                profilePurpose = matchedProfileEntry?.note,
+                profilePurpose = ManualPackageEvidence.reviewedPurpose(app.packageName) ?: matchedProfileEntry?.note,
                 profileRisk = matchedProfileEntry?.risk,
                 isProtected = packagePreview?.isProtected == true
             )
@@ -5386,7 +5386,7 @@ class MainActivity : Activity() {
         runOnUiThread {
             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
             showPanel("Пакет · $appLabel") { body ->
-            val purpose = matchedProfileEntry?.note ?: packagePreview?.evidence?.purpose ?: if (packagePreview?.evidence?.eligible == true)
+            val purpose = ManualPackageEvidence.reviewedPurpose(app.packageName) ?: packagePreview?.evidence?.purpose ?: matchedProfileEntry?.note ?: if (packagePreview?.evidence?.eligible == true)
                 "$appLabel · назначение не подтверждено" else analysis.purpose
             body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", purpose, ""))
             val status = inventoryStatus(app, packagePreview)
