@@ -41,6 +41,7 @@ jobs:
 
       - name: Generate JSON and preserve upstream MIT license
         run: |
+          cp app/src/main/assets/tv_manager/tv_profiles.json "$RUNNER_TEMP/tv_profiles-before.json"
           python scripts/import_cleanyourtv.py \
             --source-dir "$RUNNER_TEMP/cleanyourtv" \
             --min-profiles 400
@@ -67,6 +68,13 @@ jobs:
           assert "MIT License" in Path("app/src/main/assets/tv_manager/LICENSE").read_text(encoding="utf-8")
           print(f"Validated {data['profileCount']} profiles and {data['packageCount']} distinct package observations")
           PY
+
+      - name: Report identity and safety changes before proposing a refresh
+        run: |
+          set -o pipefail
+          python scripts/catalogue_semantic_diff.py \
+            "$RUNNER_TEMP/tv_profiles-before.json" app/src/main/assets/tv_manager/tv_profiles.json \
+            --json "$RUNNER_TEMP/catalogue-semantic-diff.json" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Commit generated catalogue on the active feature branch
         if: github.ref == 'refs/heads/feat/tv-manager-traffic-light'
@@ -96,7 +104,8 @@ jobs:
             - Rebuilds `tv_profiles.json` from upstream `examples/*/tv.json` and `debloat*.txt`.
             - Preserves the upstream MIT license verbatim.
             - Keeps every imported package reference-only; this data does not grant RFTV GREEN status.
-            - Separates alternate debloat lists instead of merging them into the primary model list.
+            - Includes a workflow semantic diff of identity changes, primary membership and safety annotations; review those effects before merge.
+            - Explicitly separated Android firmware variants never supply primary automatic evidence.
           add-paths: |
             app/src/main/assets/tv_manager/tv_profiles.json
             app/src/main/assets/tv_manager/LICENSE

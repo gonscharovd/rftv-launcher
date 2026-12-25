@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import import_cleanyourtv as importer
 from audit_tv_catalogue import compare
+from catalogue_semantic_diff import summarize
 
 
 class ImportCleanYourTvTests(unittest.TestCase):
@@ -153,6 +154,19 @@ com.vendor.unchecked # keep if used
         with self.assertRaises(ValueError):
             compare(old, dict(new, sourceRevision="different"))
 
+    def test_semantic_diff_exposes_changes_without_count_delta(self):
+        before = {"sourceRevision": "same", "profiles": [{"id": "one", "board": "old", "packages": ["com.acme.old"]}],
+                  "commonPackages": [{"packageName": "com.acme.old"}]}
+        after = {"sourceRevision": "same", "profiles": [{"id": "one", "board": "new", "packages": ["com.acme.new"],
+                  "additionalLists": [{"id": "variant", "keepPackages": ["com.acme.keep"]}]}],
+                  "commonPackages": [{"packageName": "com.acme.new"}]}
+        diff = summarize(before, after)
+        self.assertTrue(diff["sameRevision"])
+        self.assertEqual({"one": ["board"]}, diff["changedIdentity"])
+        self.assertEqual({"one": ["additionalLists"]}, diff["changedSafety"])
+        self.assertEqual({"one": {"added": ["com.acme.new"], "removed": ["com.acme.old"]}}, diff["changedPrimaryLists"])
+        self.assertEqual(["com.acme.new"], diff["addedPackages"])
+
     def test_reported_model_must_be_bound_to_the_first_fingerprint(self):
         f = next(self.root.glob("examples/*/debloat.txt"))
         fp = "TCL/C02_4K_US/BeyondTV:9/PPR1.180610.011/AP12:user/release-keys"
@@ -172,6 +186,44 @@ com.vendor.unchecked # keep if used
                           "# Batch 3: owner choice\ncom.test.choice\n"
                           "# Batch 4: after changing Home\n")
         self.assertEqual(["com.test.app", "com.test.choice", "com.test.pair"], result["conditionalBatchPackages"])
+
+    def test_board_identity_uses_only_primary_hardware_fields(self):
+        folder = next((self.root / "examples").iterdir())
+        primary = folder / "debloat.txt"
+        alternate = folder / "debloat-alt.txt"
+        alternate.write_text("# Second unit: TV (board other123), Android TV 11\ncom.acme.other\n", encoding="utf-8")
+        def board(header, tv=None):
+            primary.write_text(header + "com.acme.music\n", encoding="utf-8")
+            return importer.primary_board(folder, tv or {})
+        self.assertEqual("mac6p", board('# RCA Android TV\n# ro.board.platform=rtd285o  ro.product.board=mac6p  ~1.5 GB RAM\n'))
+        self.assertEqual("m7632", board('# BenQ E55-750\n# Built by Changhong (ro.product.model="AI PONT", product DVB96BQ, board m7632), MediaTek\n'))
+        self.assertEqual("BARTU", board('# JVC Android TV (product BARTU_Jvc, device menlo, board BARTU, MediaTek mt5867)\n'))
+        self.assertEqual("alimos", board('# BenQ E55-760\n# GTVU64BQ on board "alimos", MediaTek\n'))
+        for header in ('# MediaTek m7322; this board is likely\n# Home on this board: com.google.android.tvlauncher\n',
+                       '# TV (platform merak)\n# ro.board.platform=merak\n',
+                       '# Retail TV\n# Second unit: TV (board other123)\n',
+                       '# TV uses the board: the settings menu\n',
+                       '# TV\n# ro.product.board=board1 ro.product.board=board2\n'):
+            self.assertIsNone(board(header), header)
+        self.assertIsNone(board('# TV (board board123)\n', {"board": "other123"}))
+
+    def test_only_explicit_same_product_separated_android_variant_is_scoped(self):
+        folder = next((self.root / "examples").iterdir())
+        p = folder / "debloat.txt"
+        v = folder / "debloat-android11.txt"
+        primary = '# Xiaomi TV Stick (model MiTV-AYFR0, codename soul), Android TV 14 (SDK 34)\n# firmware UKG3.250107.001 / V816.0.26.6.10.UZFAATK.\n# Fingerprint: Xiaomi/soul/soul:14/UKG3.250107.001/V816.0.26.6.10.UZFAATK:user/release-keys\n# use debloat-android11.txt in this folder. Do not combine the two lists.\ncom.acme.wall\n'
+        variant = '# Xiaomi TV Stick (model MiTV-AYFR0, codename soul), Android TV 11 (SDK 30),\n# firmware RTT0.211222.001.1546.\ncom.acme.wall # re-enabled at reboot\n# Keep: com.acme.input\n'
+        p.write_text(primary, encoding="utf-8"); v.write_text(variant, encoding="utf-8")
+        self.assertEqual(30, importer.separate_android_variant(p, v))
+        row = next(x for x in importer.build_catalog(self.root)["profiles"][0]["additionalLists"] if x["id"] == "android11")
+        self.assertEqual(30, row["separateAndroidSdk"])
+        self.assertEqual(["com.acme.wall"], row["nonPositivePrimaryPackages"])
+        self.assertEqual(["com.acme.input"], row["keepPackages"])
+        for bad in (variant.replace('codename soul', 'codename other'), variant.replace('MiTV-AYFR0','MiTV-other'), variant.replace('SDK 30','SDK 34'), variant.replace('firmware RTT0.211222.001.1546','firmware unknown')):
+            v.write_text(bad, encoding="utf-8"); self.assertIsNone(importer.separate_android_variant(p, v))
+        v.write_text(variant, encoding="utf-8")
+        p.write_text(primary.replace('Do not combine the two lists.', 'See also this list.'), encoding="utf-8")
+        self.assertIsNone(importer.separate_android_variant(p, v))
 
     def test_primary_device_provenance_never_uses_an_alternate_or_secondary_unit(self):
         folder = next((self.root / "examples").iterdir())

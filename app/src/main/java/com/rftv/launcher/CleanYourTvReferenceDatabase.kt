@@ -20,6 +20,13 @@ internal object CleanYourTvReferenceDatabase {
     /** Explicit full Android build of the primary unit; never a retail/date alias. */
     data class FirmwareIdentity(val buildId: String, val incremental: String, val fingerprint: String? = null)
 
+    /** Primary observations restored only on the separately identified primary firmware.
+     * All other targets retain the conservative union of variant contraindications. */
+    data class PrimaryEvidenceProjection(
+        val checked: Set<String>, val ownerTested: Set<String>, val listed: Set<String>,
+        val keep: Set<String>, val usage: Set<String>
+    )
+
     data class ProfileReference(
         val id: String,
         val title: String,
@@ -43,8 +50,24 @@ internal object CleanYourTvReferenceDatabase {
         // Subset of KEEP. Never a positive row, even in an otherwise verified list.
         val keepIfUsedPackages: Set<String> = emptySet(),
         val primaryAndroidModel: String? = null,
-        val conditionalBatchPackages: Set<String> = emptySet()
+        val conditionalBatchPackages: Set<String> = emptySet(),
+        val primaryProjection: PrimaryEvidenceProjection? = null
     ) {
+        fun forDevice(target: ManualPackageEvidence.Device): ProfileReference {
+            val projection = primaryProjection ?: return this
+            val fw = primaryFirmwareIdentity ?: return this
+            val fingerprint = fw.fingerprint ?: return this
+            if (target.fingerprint != fingerprint || target.buildId != fw.buildId || target.incremental != fw.incremental ||
+                !ExactCatalogueProfilePolicy.androidMatches(android, target.sdk) ||
+                manufacturer.isNullOrBlank() || !manufacturer.equals(target.manufacturer.trim(), true) ||
+                device.isNullOrBlank() || device != target.deviceCode ||
+                !(primaryAndroidModel == target.model || ExactCatalogueProfilePolicy.sameModel(model, target.model)) ||
+                (!board.isNullOrBlank() && !board.equals(target.board.trim(), true))) return this
+            return copy(rebootCheckedPackages = projection.checked, ownerTestedPackages = projection.ownerTested,
+                ownerListedPackages = projection.listed, keepPackages = projection.keep,
+                keepIfUsedPackages = projection.usage, primaryProjection = null)
+        }
+
         /**
          * A donor profile matches only when its explicit manufacturer, model and firmware
          * are present on this device. Missing profile metadata fails closed.
@@ -123,6 +146,10 @@ internal object CleanYourTvReferenceDatabase {
                                 else FirmwareIdentity(buildId, incremental, it.optionalString("fingerprint"))
                             } else null
                             val conditionalOnly = mutableSetOf<String>()
+                            val primaryExcluded = excluded.toMutableSet()
+                            val primaryKeep = keep.toMutableSet()
+                            val primaryUsage = usage.toMutableSet()
+                            var separatedVariant = false
                             // Additional lists are not the primary configuration the author tested.
                             val checked = if (schemaVersion == 2) {
                                 val id = profile.optString("id")
@@ -149,8 +176,25 @@ internal object CleanYourTvReferenceDatabase {
                                     // streaming and USB functions. It is not generic manual evidence.
                                     if (variant.optString("id").equals("display-only", ignoreCase = true))
                                         conditionalOnly += variant.packageIds("packages") - primary
-                                    excluded += variant.packageIds("nonPositivePrimaryPackages")
+                                    val variantExcluded = variant.packageIds("nonPositivePrimaryPackages")
                                     val variantKeep = variant.packageIds("keepPackages")
+                                    // Require revisioned provenance, the exact primary fingerprint and a
+                                    // distinct labelled Android SDK. Variant-only packages are not primary positives.
+                                    val separateSdk = variant.optInt("separateAndroidSdk")
+                                    val separate = revisioned && primaryFirmwareIdentity?.fingerprint != null &&
+                                        !profile.optionalString("device").isNullOrBlank() &&
+                                        separateSdk in 24..36 && !ExactCatalogueProfilePolicy.androidMatches(profile.optString("android"), separateSdk) &&
+                                        variant.optString("sourceFile").matches(Regex("debloat-android[0-9]+\\.txt"))
+                                    if (separate) {
+                                        conditionalOnly += variant.packageIds("packages") - primary
+                                        separatedVariant = true
+                                    } else {
+                                        primaryExcluded += variantExcluded
+                                        primaryKeep += variantKeep
+                                        primaryUsage.removeAll(variantKeep)
+                                    }
+                                    // Default / unknown targets still see every contraindication.
+                                    excluded += variantExcluded
                                     keep += variantKeep
                                     usage.removeAll(variantKeep)
                                 }
@@ -160,12 +204,17 @@ internal object CleanYourTvReferenceDatabase {
                             val kind = profile.optString("evidenceType")
                             val firmware = profile.optionalString("firmware")
                             val notes = profile.optString("notes")
-                            val listed = if (schemaVersion == 2 &&
-                                ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved)) {
-                                // Primary and explicit alternate lists are owner runs.
-                                // Exclude per-package adverse/KEEP observations; never auto from variants.
-                                entries.mapTo(mutableSetOf()) { it.packageName } - excluded - keep - conditionalOnly
-                            } else emptySet()
+                            val ownerListAccepted = schemaVersion == 2 &&
+                                ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved)
+                            val ownerRunAccepted = schemaVersion == 2 && ManualPackageEvidence.acceptsOwnerRun(id, source, kind, firmware, notes)
+                            val listedIds = if (ownerListAccepted) entries.mapTo(mutableSetOf()) { it.packageName } - conditionalOnly else emptySet()
+                            val listed = listedIds - excluded - keep
+                            val projection = if (separatedVariant) PrimaryEvidenceProjection(
+                                checked - primaryExcluded - primaryKeep - manualOnly,
+                                if (ownerRunAccepted) primary - primaryExcluded - primaryKeep - manualOnly else emptySet(),
+                                listedIds - primaryExcluded - primaryKeep, primaryKeep,
+                                if (revisioned && ownerListAccepted) primaryUsage - primaryExcluded - manualOnly else emptySet()
+                            ) else null
                             add(ProfileReference(
                                 id = profile.optString("id"),
                                 title = profile.optString("title"),
@@ -180,9 +229,7 @@ internal object CleanYourTvReferenceDatabase {
                                 rebootCheckedPackages = checked - excluded - keep - manualOnly,
                                 primaryPackages = primary,
                                 keepPackages = keep,
-                                ownerTestedPackages = if (schemaVersion == 2 && ManualPackageEvidence.acceptsOwnerRun(
-                                    profile.optString("id"), profile.optString("source"), profile.optString("evidenceType"),
-                                    profile.optionalString("firmware"), profile.optString("notes"))) primary - excluded - keep - manualOnly else emptySet(),
+                                ownerTestedPackages = if (ownerRunAccepted) primary - excluded - keep - manualOnly else emptySet(),
                                 ownerListedPackages = listed,
                                 exactOwnerProfile = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}")) && ManualPackageEvidence.acceptsExactReport(
                                     id, source, kind, firmware, notes),
@@ -191,6 +238,7 @@ internal object CleanYourTvReferenceDatabase {
                                 primaryAndroidModel = if (primaryFirmwareIdentity?.fingerprint != null)
                                     profile.optionalString("primaryAndroidModel") else null,
                                 conditionalBatchPackages = profile.packageIds("conditionalBatchPackages"),
+                                primaryProjection = projection,
                                 keepIfUsedPackages = if (revisioned && usage.isNotEmpty() &&
                                     ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved))
                                     usage - excluded - manualOnly else emptySet()
