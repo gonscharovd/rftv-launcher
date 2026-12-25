@@ -27,6 +27,19 @@ internal object CleanYourTvReferenceDatabase {
         val keep: Set<String>, val usage: Set<String>
     )
 
+    /** Independent variant evidence is manual-only and cannot corroborate another model. */
+    data class VariantManualReport(
+        val id: String, val manufacturer: String, val model: String, val device: String,
+        val sdk: Int, val combinedFirmware: String, val fingerprint: String?,
+        val positive: Set<String>, val negative: Set<String>
+    ) {
+        fun matches(target: ManualPackageEvidence.Device): Boolean =
+            target.manufacturer.trim().equals(manufacturer, true) && target.model == model &&
+                target.deviceCode == device && target.sdk == sdk && target.buildId.isNotBlank() &&
+                target.incremental.isNotBlank() && target.buildId + "." + target.incremental == combinedFirmware &&
+                (fingerprint == null || fingerprint == target.fingerprint)
+    }
+
     data class ProfileReference(
         val id: String,
         val title: String,
@@ -51,7 +64,8 @@ internal object CleanYourTvReferenceDatabase {
         val keepIfUsedPackages: Set<String> = emptySet(),
         val primaryAndroidModel: String? = null,
         val conditionalBatchPackages: Set<String> = emptySet(),
-        val primaryProjection: PrimaryEvidenceProjection? = null
+        val primaryProjection: PrimaryEvidenceProjection? = null,
+        val variantManualReports: List<VariantManualReport> = emptyList()
     ) {
         fun forDevice(target: ManualPackageEvidence.Device): ProfileReference {
             val projection = primaryProjection ?: return this
@@ -150,6 +164,7 @@ internal object CleanYourTvReferenceDatabase {
                             val primaryKeep = keep.toMutableSet()
                             val primaryUsage = usage.toMutableSet()
                             var separatedVariant = false
+                            val variantManualReports = mutableListOf<VariantManualReport>()
                             // Additional lists are not the primary configuration the author tested.
                             val checked = if (schemaVersion == 2) {
                                 val id = profile.optString("id")
@@ -178,6 +193,26 @@ internal object CleanYourTvReferenceDatabase {
                                         conditionalOnly += variant.packageIds("packages") - primary
                                     val variantExcluded = variant.packageIds("nonPositivePrimaryPackages")
                                     val variantKeep = variant.packageIds("keepPackages")
+                                    val variantId = variant.optionalString("id")
+                                    val proof = if (revisioned) variant.optJSONObject("manualEvidence") else null
+                                    if (variantId != null && variantId.matches(Regex("[A-Za-z0-9_-]+")) && proof != null &&
+                                        variant.optString("sourceFile") == "debloat-$variantId.txt") {
+                                        val maker = proof.optionalString("manufacturer")
+                                        val model = proof.optionalString("model")
+                                        val code = proof.optionalString("device")
+                                        val sdk = proof.optInt("sdk")
+                                        val combined = proof.optionalString("combinedFirmware")
+                                        val fingerprint = proof.optionalString("fingerprint")
+                                        val positive = proof.packageIds("rebootCheckedPackages").intersect(variant.packageIds("packages")) -
+                                            variantExcluded - variantKeep - variant.packageIds("manualOnlyPrimaryPackages") - variant.packageIds("ownerChoiceKeepPackages")
+                                        if (maker != null && model != null && code != null && sdk in 24..36 && combined != null &&
+                                            combined.matches(Regex("[A-Za-z0-9._-]{12,120}")) && positive.isNotEmpty()) {
+                                            variantManualReports += VariantManualReport("${profile.optString("id")}--$variantId", maker,
+                                                model, code, sdk, combined, fingerprint, positive, variantExcluded + variantKeep)
+                                            // Variant-only positives cannot spread via the parent's loose donor footprint.
+                                            conditionalOnly += variant.packageIds("packages") - primary
+                                        }
+                                    }
                                     // Require revisioned provenance, the exact primary fingerprint and a
                                     // distinct labelled Android SDK. Variant-only packages are not primary positives.
                                     val separateSdk = variant.optInt("separateAndroidSdk")
@@ -239,6 +274,7 @@ internal object CleanYourTvReferenceDatabase {
                                     profile.optionalString("primaryAndroidModel") else null,
                                 conditionalBatchPackages = profile.packageIds("conditionalBatchPackages"),
                                 primaryProjection = projection,
+                                variantManualReports = variantManualReports,
                                 keepIfUsedPackages = if (revisioned && usage.isNotEmpty() &&
                                     ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved))
                                     usage - excluded - manualOnly else emptySet()

@@ -545,6 +545,82 @@ class ManualEvidenceAndroidTest {
         assertNull(profile("tcl-g09-google-tv").primaryProjection)
     }
 
+    @Test fun independentlyRecordedVariantEvidenceIsScopedAndManualOnly() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val reports = profiles.flatMap { p -> p.variantManualReports.map { p to it } }
+        assertEquals(setOf("hikeen-smart-rtd285o--jvc-lt-58n785", "tcl-g09-google-tv--50p7k", "xiaomi-mitv-ayfr0--android11"),
+            reports.map { it.second.id }.toSet())
+        assertEquals(42, reports.sumOf { it.second.positive.size })
+        for ((parent, variant) in reports) {
+            val (build, incremental) = when (variant.id) {
+                "hikeen-smart-rtd285o--jvc-lt-58n785" -> "PTT1.190222.001" to "eng.qdl.20210130.121213"
+                "tcl-g09-google-tv--50p7k" -> "STT2.230203.001" to "AS23"
+                else -> "RTT0.211222.001" to "1546"
+            }
+            val unit = ManualPackageEvidence.Device(variant.manufacturer, variant.model, "", listOf(variant.combinedFirmware),
+                variant.positive, variant.device, variant.sdk, build, incremental)
+            assertTrue(variant.matches(unit))
+            assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(parent), unit).isEmpty())
+            for (id in variant.positive) {
+                val evidence = ManualPackageEvidence.assess(id, listOf(parent), unit)
+                // A related source KEEP may still deny a positive observation.
+                if (!evidence.conflict) {
+                    assertTrue("${variant.id} $id", evidence.eligible && evidence.variantEvidence && evidence.strictManual)
+                    assertTrue(evidence.capabilityFirmwares.isEmpty())
+                    assertTrue(evidence.observations.all { it.rebootChecked && it.profileId == variant.id })
+                }
+                for (other in listOf(unit.copy(manufacturer = "Other"), unit.copy(model = "Other"), unit.copy(deviceCode = "other"),
+                    unit.copy(sdk = 35), unit.copy(buildId = "other"), unit.copy(incremental = "other"), unit.copy(installedPackages = emptySet())))
+                    assertFalse(ManualPackageEvidence.assess(id, listOf(parent), other).variantEvidence)
+            }
+        }
+        val xiaomi = reports.single { it.second.id == "xiaomi-mitv-ayfr0--android11" }
+        val bad = setOf("com.mitv.tvhome.atv", "com.mitv.tvhome.mitvplus")
+        assertTrue(xiaomi.second.negative.containsAll(bad))
+        assertTrue(xiaomi.second.positive.intersect(bad).isEmpty())
+        val unit = ManualPackageEvidence.Device("Xiaomi", "MiTV-AYFR0", "", listOf("RTT0.211222.001.1546"),
+            xiaomi.first.primaryPackages + xiaomi.second.positive, "soul", 30, "RTT0.211222.001", "1546")
+        bad.forEach {
+            val evidence = ManualPackageEvidence.assess(it, profiles, unit)
+            assertTrue(evidence.variantRejected && evidence.conflict && !evidence.eligible && evidence.exactConflict)
+        }
+    }
+
+    @Test fun reviewedVariantStillRequiresLocalChecksAndIndividualConsent() {
+        val context = instrumentation.targetContext
+        val id = "com.google.android.feedback"
+        val unit = ManualPackageEvidence.Device("Xiaomi", "MiTV-AYFR0", "", listOf("RTT0.211222.001.1546"),
+            setOf(id), "soul", 30, "RTT0.211222.001", "1546")
+        var connected = true
+        val shell = object : ITvManagerShellService.Stub() {
+            override fun getUid() = 2000
+            override fun destroy() = Unit
+            override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String = error("Read-only fixture")
+        }
+        val controller = TvManagerPackageController(context, { if (connected) shell else null }, { 2000 },
+            { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+        val app = ApplicationInfo().apply { packageName = id; uid = 12888; enabled = true }
+        val signer = context.packageManager.getPackageInfo(context.packageName,
+            if (android.os.Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES)
+        val info = PackageInfo().apply { packageName = id; applicationInfo = app; firstInstallTime = signer.firstInstallTime
+            if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = signer.signingInfo else signatures = signer.signatures }
+        val roles = TvManagerPackageController.ProtectionSnapshot(emptySet(), true, emptySet())
+        fun preview(mode: PackageOperationPolicy.Mode = PackageOperationPolicy.Mode.MANUAL, owners: Array<String> = arrayOf(id),
+                    snapshot: TvManagerPackageController.ProtectionSnapshot = roles) =
+            requireNotNull(controller.previewFromMetadata(app, info, 0, mode, false, unit,
+                null, false, snapshot, { listOf(info) }) { info to owners })
+        val manual = preview()
+        assertTrue(manual.evidence.variantEvidence)
+        assertEquals(PackageTrafficLightPolicy.Status.YELLOW, manual.trafficLight)
+        assertTrue(manual.decision.allowed && manual.requiresIndividualWarning)
+        assertTrue(TraceCode.STRICT_CLEAR in manual.trace.codes)
+        assertFalse(preview(PackageOperationPolicy.Mode.AUTOMATIC).decision.allowed)
+        assertFalse(preview(owners = arrayOf(id, "other.owner")).decision.allowed)
+        assertFalse(preview(snapshot = roles.copy(dynamicProtectedPackages = setOf(id))).decision.allowed)
+        connected = false
+        assertFalse(preview().decision.allowed)
+    }
+
     @Test fun conflictingRealTarzanDonorCanNeverGrantQuickSettingsRemoval() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val candidates = profiles.filter { it.id in setOf("xiaomi-tv-a43-2025", "redmi-mitv-mooq3",

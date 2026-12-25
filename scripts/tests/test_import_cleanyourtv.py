@@ -225,6 +225,29 @@ com.vendor.unchecked # keep if used
         p.write_text(primary.replace('Do not combine the two lists.', 'See also this list.'), encoding="utf-8")
         self.assertIsNone(importer.separate_android_variant(p, v))
 
+    def test_variant_manual_proof_requires_distinct_firmware_and_documented_reboot(self):
+        folder = next((self.root / "examples").iterdir())
+        p = folder / "debloat.txt"
+        v = folder / "debloat-android11.txt"
+        p.write_text('# Acme TV (model Demo-123, codename demo), Android TV 14 (SDK 34)\n# Fingerprint: Acme/demo/demo:14/UKG3.250107.001/1001:user/release-keys\ncom.acme.old\n', encoding="utf-8")
+        good = ('# Acme TV (model Demo-123, codename demo), Android TV 11 (SDK 30),\n'
+                '# firmware RTT0.211222.001.1546.\n# The active packages were disabled and checked again after a reboot.\n'
+                '#\n# Casting, off by the tested owner\'s choice\ncom.acme.cast\n\n# Telemetry\ncom.acme.log\n'
+                'com.acme.reenabled # re-enabled at reboot\ncom.acme.late # installed during session\n'
+                'com.acme.choice # re-enable if needed\ncom.google.android.tungsten.setupwraith\n')
+        profile = {"manufacturer": "Acme"}
+        v.write_text(good, encoding="utf-8")
+        evidence = importer.variant_manual_evidence(p, v, profile)
+        self.assertEqual("RTT0.211222.001.1546", evidence["combinedFirmware"])
+        self.assertEqual("Demo-123", evidence["model"])
+        self.assertEqual(["com.acme.log"], evidence["rebootCheckedPackages"])
+        for bad in (good.replace('checked again after a reboot','not yet checked'),
+                    good.replace('codename demo','unknown hardware'), good.replace('model Demo-123','retail TV'),
+                    good.replace('RTT0.211222.001.1546','UKG3.250107.001.1001'),
+                    good.replace('SDK 30','SDK 34'), good.replace('firmware RTT0.211222.001.1546','firmware unknown')):
+            v.write_text(bad, encoding="utf-8")
+            self.assertIsNone(importer.variant_manual_evidence(p, v, profile), bad)
+
     def test_primary_device_provenance_never_uses_an_alternate_or_secondary_unit(self):
         folder = next((self.root / "examples").iterdir())
         primary = folder / "debloat.txt"

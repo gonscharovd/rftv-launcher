@@ -495,6 +495,105 @@ def separate_android_variant(primary: Path, alternate: Path) -> int | None:
     return sdk if v_sdk == {str(sdk)} else None
 
 
+
+def variant_manual_evidence(primary: Path, alternate: Path, profile: dict[str, Any]) -> dict[str, Any] | None:
+    """Independent, separately identified owner run. Never a primary/automatic grant.
+
+    Require explicit system model, codename, Android release, complete vendor build
+    and a positive reboot statement. Same-build market/owner-choice lists have
+    no independently distinguishable firmware and remain reference-only.
+    """
+    lines = alternate.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    header = []
+    for line in lines:
+        if line.strip() and not line.lstrip().startswith("#"):
+            break
+        header.append(line.lstrip("# ").strip())
+    text = " ".join(header[:80])
+    first = HARDWARE_BOUNDARY.split("\n".join(header[:6]), maxsplit=1)[0]
+    # Use genuinely positive statements about the whole active list, not a
+    # reference to a planned reboot, another owner's test or a device title.
+    positive = re.search(r"\b(?:checked again after a reboot|two reboots and a cold power cycle with all packages still disabled|"
+                         r"nothing came back enabled after either reboot|every package below disabled, five days and one reboot with no drift|"
+                         r"after a reboot every package below stayed disabled|pm list packages -d unchanged after a reboot)\b", text, re.I)
+    if not positive or not re.search(r"\b(?:applied|disabled|tested on)\b", text, re.I):
+        return None
+    if re.search(r"\b(?:display-only|basic TV mode|variant of debloat\.txt for an owner|same cleanup as debloat\.txt|optional slimmer set)\b", text, re.I):
+        return None
+    def unique(pattern):
+        found = {next(x for x in m.groups() if x is not None).strip() for m in re.finditer(pattern, first, re.I | re.M)}
+        return next(iter(found)) if len(found) == 1 else None
+    token = HARDWARE_TOKEN
+    model = unique(r'\b(?:ro\.product\.model[ \t]*(?:=[ \t]*)?|(?:model(?: string)?)[ \t]+)(?:"([^"\n]+)"|([A-Za-z0-9._-]+))(?=[ \t]*[,;)])')
+    device = unique(rf'\b(?:ro\.product\.device[ \t]*=[ \t]*|(?:device|codename)[ \t]+)"?({token})"?(?=[ \t]*[,;)])')
+    maker = unique(rf'\b(?:ro\.product\.manufacturer[ \t]*=[ \t]*|manufacturer[ \t]+)"?({token})"?(?=[ \t]*[,;)])')
+    if not maker:
+        expected = profile.get("manufacturer")
+        if isinstance(expected, str) and re.fullmatch(token, expected) and re.match(rf'^{re.escape(expected)}\b', first, re.I):
+            maker = expected
+    if not (maker and model and device) or len(model) < 4 or len(device) < 3:
+        return None
+    releases = set(re.findall(r"\bAndroid(?: TV)?[ \t]+(\d+)(?:\.\d+)?\b", first, re.I))
+    # A standalone Google TV release label is not sufficient; the source must
+    # explicitly describe Android (or supply a matching SDK/API).
+    sdks = set(re.findall(r"\b(?:SDK|API)[ \t]+(\d+)\b", first, re.I))
+    supported = {"7":24, "8":26, "9":28, "10":29, "11":30, "12":31, "13":33, "14":34, "15":35, "16":36}
+    sdk = supported.get(next(iter(releases))) if len(releases) == 1 else None
+    if sdk is None and len(sdks) == 1 and int(next(iter(sdks))) in supported.values():
+        sdk = int(next(iter(sdks)))
+    if sdk is None or (sdks and sdks != {str(sdk)}):
+        return None
+    identity = primary_firmware_identity(header)
+    # Some owners report the combined Android build and vendor incremental as
+    # RTT0.211222.001.1546 rather than a separate property pair. Keep the
+    # literal joined value, never guess its internal build/incremental split.
+    build = r"[A-Z][A-Z0-9]{2,9}\.\d{6}\.\d{3}"
+    if identity:
+        combined = identity["buildId"] + "." + identity["incremental"]
+    else:
+        values = {value.rstrip(".") for value in re.findall(rf"\b(?:firmware|build)[ \t]+({build}\.[A-Z0-9]+[A-Za-z0-9._-]*)(?=[,;\s]|$)", first, re.I)}
+        if not values:
+            # Explicit Android build description: e.g. RealtekATV-userdebug 9
+            # PTT1.190222.001 eng.qdl.20210130.121213.
+            values = {a + "." + b.rstrip(".") for a,b in re.findall(rf"\bbuild[ \t]+[A-Za-z0-9._-]+[ \t]+\d+[ \t]+({build})[ \t]+([A-Za-z0-9._-]+)(?=[,;\s]|$)", first, re.I)}
+        if len(values) != 1:
+            return None
+        combined = next(iter(values))
+    if not re.fullmatch(rf"{build}\.[A-Za-z0-9][A-Za-z0-9._-]{{1,100}}", combined) or not any(c.isdigit() for c in combined.split(".",3)[-1]):
+        return None
+    base = primary_report_evidence(primary).get("primaryFirmwareIdentity")
+    if not base or combined == base["buildId"] + "." + base["incremental"]:
+        return None  # may be identical firmware with different region/owner/physical model
+    fingerprint = identity.get("fingerprint") if identity else None
+    if fingerprint and fingerprint.split("/", 2)[2].split(":",1)[0] != device:
+        return None
+    notes = primary_safety_notes(alternate)
+    excluded = set(conditional_batches(lines))
+    excluded.update(notes.get("nonPositivePrimaryPackages", [])); excluded.update(notes.get("manualOnlyPrimaryPackages", []))
+    excluded.update(notes.get("keepPackages", [])); excluded.update(notes.get("ownerChoiceKeepPackages", []))
+    # Ownership and dependency conditions remain off the variant-positive list.
+    # Block setup/home, accessibility and saver prerequisite rows conservatively;
+    # other roles still require the independent runtime gates.
+    owner_choice = False
+    blank = True
+    candidates = set()
+    for line in lines:
+        if blank and line.lstrip().startswith("#"):
+            owner_choice = False
+            if re.search(r"\b(?:off by (?:the )?(?:tested )?owner(?:'s|’s) choice|off by choice|only (?:if|without)|uncomment)\b", line, re.I):
+                owner_choice = True
+        package, _, comment = line.partition("#")
+        package = package.strip()
+        if PACKAGE_RE.fullmatch(package):
+            if not owner_choice and package not in excluded and not re.search(r"\b(?:keep|re-enable|only if|off by choice|requires?|needed for|after.*first setup|unverified|untested)\b", comment, re.I) and not re.search(r"(?:setupwizard|setupwraith|launcherx|tvlauncher|talkback|accessibility|dream|backdrop|screensaver|updateperipheral|autopair)", package, re.I):
+                candidates.add(package)
+        blank = not line.strip() or line.strip() == "#"
+    if not candidates:
+        return None
+    return {"manufacturer": maker, "model": model, "device": device, "sdk": sdk,
+            "combinedFirmware": combined, **({"fingerprint": fingerprint} if fingerprint else {}),
+            "rebootCheckedPackages": sorted(candidates)}
+
 def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str, Any]:
     examples = source_dir / "examples"
     if not examples.is_dir():
@@ -515,12 +614,14 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
             packages = parse_debloat(list_path)
             variant = "primary" if list_path.name == "debloat.txt" else list_path.stem.removeprefix("debloat-")
             separate_sdk = separate_android_variant(folder / "debloat.txt", list_path) if variant != "primary" else None
+            variant_evidence = variant_manual_evidence(folder / "debloat.txt", list_path, profile) if variant != "primary" else None
             lists.append({
                 "id": variant,
                 "sourceFile": list_path.name,
                 "packages": [item["packageName"] for item in packages],
                 **primary_safety_notes(list_path),
                 **({"separateAndroidSdk": separate_sdk} if separate_sdk else {}),
+                **({"manualEvidence": variant_evidence} if variant_evidence else {}),
             })
             for item in packages:
                 aggregate = observations[item["packageName"]]
@@ -534,6 +635,11 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
         profile["packages"] = primary["packages"] if primary else []
         profile.update(primary_safety_notes(folder / "debloat.txt"))
         profile.update(primary_report_evidence(folder / "debloat.txt"))
+        if any(entry.get("manualEvidence") for entry in lists):
+            # The positive alternate must not supply the parent's firmware label.
+            # This primary build pair came from the primary report itself.
+            fw = profile["primaryFirmwareIdentity"]
+            profile["firmware"] = f'{fw["buildId"]}/{fw["incremental"]}'
         if any(entry.get("separateAndroidSdk") for entry in lists):
             # tv.json may describe both builds and name the *alternate* as
             # firmware. The explicitly separate primary fingerprint is stronger.

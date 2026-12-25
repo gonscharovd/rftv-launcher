@@ -68,6 +68,9 @@ internal object ExactCatalogueProfilePolicy {
 
     fun matches(profile: CleanYourTvReferenceDatabase.ProfileReference,
                 device: ManualPackageEvidence.Device): Boolean {
+        // A separately identified alternate owner run can never turn its parent
+        // into an exact automatic profile, even if a legacy firmware label overlaps.
+        if (profile.variantManualReports.any { it.matches(device) }) return false
         if (!profile.exactOwnerProfile || profile.provisional || profile.rebootCheckedPackages.isEmpty()) return false
         if (!androidMatches(profile.android, device.sdk)) return false
         if (profile.primaryAndroidModel != null)
