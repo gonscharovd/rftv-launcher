@@ -140,6 +140,10 @@ internal object CleanYourTvReferenceDatabase {
                             val entries = mutableListOf<PackageReference>()
                             appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
                             val primary = entries.mapTo(mutableSetOf()) { it.packageName }
+                            // An active line in a prerequisite/owner-choice block is
+                            // still hardware footprint evidence, but not a standalone
+                            // positive disable observation or a universal KEEP.
+                            val conditionalBatch = profile.packageIds("conditionalBatchPackages").intersect(primary)
                             val excluded = profile.packageIds("nonPositivePrimaryPackages").toMutableSet()
                             val manualOnly = (profile.packageIds("manualOnlyPrimaryPackages") +
                                 profile.packageIds("ownerChoiceKeepPackages")).intersect(primary)
@@ -161,6 +165,12 @@ internal object CleanYourTvReferenceDatabase {
                                 if (buildId == null || incremental == null) null
                                 else FirmwareIdentity(buildId, incremental, it.optionalString("fingerprint"))
                             } else null
+                            val reviewedSonyPrimary = if (revisioned && root.optString("sourceRevision") ==
+                                "d91ee8b08864e39164218bc880ddebe323ac41c1" &&
+                                profile.optString("source") == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/sony-kd-55xf7596" &&
+                                profile.optString("evidenceType") == "upstream_owner_debloat_record")
+                                ManualPackageEvidence.reviewedSonyPrimaryPackages(profile.optString("id"), primaryFirmwareIdentity?.fingerprint)
+                                else emptySet()
                             val conditionalOnly = mutableSetOf<String>()
                             val primaryExcluded = excluded.toMutableSet()
                             val primaryKeep = keep.toMutableSet()
@@ -186,7 +196,7 @@ internal object CleanYourTvReferenceDatabase {
                                             "d91ee8b08864e39164218bc880ddebe323ac41c1") ->
                                         primary.intersect(ManualPackageEvidence.reviewedReportPackages(id, firmware, notes))
                                     else -> emptySet()
-                                }
+                                } + primary.intersect(reviewedSonyPrimary)
                             } else emptySet()
                             if (schemaVersion >= 2) {
                                 val variants = profile.optJSONArray("additionalLists")
@@ -256,11 +266,11 @@ internal object CleanYourTvReferenceDatabase {
                                 ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved)
                             val ownerRunAccepted = schemaVersion == 2 && ManualPackageEvidence.acceptsOwnerRun(id, source, kind, firmware, notes)
                             val listedIds = if (ownerListAccepted) entries.mapTo(mutableSetOf()) { it.packageName } - conditionalOnly else emptySet()
-                            val listed = listedIds - excluded - keep
+                            val listed = listedIds - excluded - keep - conditionalBatch
                             val projection = if (separatedVariant) PrimaryEvidenceProjection(
-                                checked - primaryExcluded - primaryKeep - manualOnly,
-                                if (ownerRunAccepted) primary - primaryExcluded - primaryKeep - manualOnly else emptySet(),
-                                listedIds - primaryExcluded - primaryKeep, primaryKeep,
+                                checked - primaryExcluded - primaryKeep - manualOnly - conditionalBatch,
+                                if (ownerRunAccepted) primary - primaryExcluded - primaryKeep - manualOnly - conditionalBatch else emptySet(),
+                                listedIds - primaryExcluded - primaryKeep - conditionalBatch, primaryKeep,
                                 if (revisioned && ownerListAccepted) primaryUsage - primaryExcluded - manualOnly else emptySet()
                             ) else null
                             add(ProfileReference(
@@ -269,15 +279,19 @@ internal object CleanYourTvReferenceDatabase {
                                 manufacturer = profile.optionalString("manufacturer"),
                                 model = profile.optionalString("model"),
                                 board = profile.optionalString("board"),
-                                firmware = profile.optionalString("firmware"),
+                                // The reviewed Sony primary lists the full fingerprint; the
+                                // generic importer display value is a product line, not a
+                                // firmware. Use the same key as the sibling report so it
+                                // cannot count as a second independent firmware.
+                                firmware = if (reviewedSonyPrimary.isNotEmpty()) primaryFirmwareIdentity?.fingerprint else firmware,
                                 android = profile.optString("android"),
                                 source = profile.optString("source"),
                                 packages = entries.distinctBy { it.packageName },
                                 device = profile.optionalString("device"),
-                                rebootCheckedPackages = checked - excluded - keep - manualOnly,
+                                rebootCheckedPackages = checked - excluded - keep - manualOnly - conditionalBatch,
                                 primaryPackages = primary,
                                 keepPackages = keep,
-                                ownerTestedPackages = if (ownerRunAccepted) primary - excluded - keep - manualOnly else emptySet(),
+                                ownerTestedPackages = if (ownerRunAccepted) primary - excluded - keep - manualOnly - conditionalBatch else emptySet(),
                                 ownerListedPackages = listed,
                                 exactOwnerProfile = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}")) && ManualPackageEvidence.acceptsExactReport(
                                     id, source, kind, firmware, notes),
@@ -285,7 +299,7 @@ internal object CleanYourTvReferenceDatabase {
                                 primaryFirmwareIdentity = primaryFirmwareIdentity,
                                 primaryAndroidModel = if (primaryFirmwareIdentity?.fingerprint != null)
                                     profile.optionalString("primaryAndroidModel") else null,
-                                conditionalBatchPackages = profile.packageIds("conditionalBatchPackages"),
+                                conditionalBatchPackages = conditionalBatch,
                                 primaryProjection = projection,
                                 variantManualReports = variantManualReports,
                                 primaryFingerprintPrefix = if (revisioned && primaryFirmwareIdentity == null)

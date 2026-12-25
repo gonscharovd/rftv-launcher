@@ -194,7 +194,7 @@ internal object ManualPackageEvidence {
     private fun primaryEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
                                 device: Device): Nearby? {
         if (id !in profile.primaryPackages || id !in profile.rebootCheckedPackages ||
-            id in profile.keepPackages || profile.firmware?.any(Char::isDigit) != true ||
+            id in profile.keepPackages || id in profile.conditionalBatchPackages || profile.firmware?.any(Char::isDigit) != true ||
             device.sdk <= 0 || !ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk)) return null
         // A sparse list cannot establish the function of a framework/SoC component.
         val normalized = id.lowercase()
@@ -214,7 +214,7 @@ internal object ManualPackageEvidence {
             maker in setOf("unknown", "generic", "android", "google", "smart", "oem")) return null
         val anchors = primary.count { other ->
             other != id && other in device.installedPackages && other in profile.rebootCheckedPackages &&
-                other !in profile.keepPackages && !isGeneric(other) &&
+                other !in profile.keepPackages && other !in profile.conditionalBatchPackages && !isGeneric(other) &&
                 (other.startsWith("com.$maker.") || other.startsWith("org.$maker."))
         }
         if (anchors < 2) return null
@@ -359,6 +359,7 @@ internal object ManualPackageEvidence {
             // An independently identified variant on this device cannot inherit the primary list.
             matchedVariants.none { (parent, _) -> parent.id == profile.id } &&
                 packageId in device.installedPackages && packageId !in profile.keepPackages &&
+                packageId !in profile.conditionalBatchPackages &&
                 (!usage || (sameMaker(profile, device) && relatedKeeps.none { it.id == profile.id } &&
                     packageId in profile.primaryPackages &&
                     packageId in profile.rebootCheckedPackages && profile.firmware?.any(Char::isDigit) == true &&
@@ -413,6 +414,16 @@ internal object ManualPackageEvidence {
                 "ru.sberdevices.sberplay", "ru.sberdevices.starbrowser", "com.salute.star"
             )
         } else emptySet()
+
+    // Pinned KD-55XF7596 primary unit: its six-batch report explicitly checked
+    // Home/Netflix/HDMI/DVB-T and reboot. The second-unit note is not a negative
+    // result for the primary, but is also not a second confirmation. Review just
+    // the two ordinary Discover rows; not the two already-off entries, later
+    // unit additions, prerequisite-dependent or owner-choice functions.
+    fun reviewedSonyPrimaryPackages(id: String, fingerprint: String?): Set<String> =
+        if (id == "sony-kd-55xf7596" && fingerprint ==
+            "Sony/BRAVIA_ATV3_4K_EU/BRAVIA_ATV3_4K:9/PTT1.190515.001.S54/672201:user/release-keys")
+            setOf("com.sony.dtv.discovery", "com.sony.dtv.bivlinfo") else emptySet()
 
     private val checked = Regex("(^|[;,.]\\s*)reboot-checked([;,.]|$)", RegexOption.IGNORE_CASE)
     private val positiveOwnerRun = Regex("\\b(?:tested the day of the debloat|tested after debloat|tested and working|debloat (?:works|working|was tested)|debloat and (?:the )?launcher work|confirmed working after debloat)\\b", RegexOption.IGNORE_CASE)

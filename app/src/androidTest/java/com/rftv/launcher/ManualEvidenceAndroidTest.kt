@@ -385,6 +385,60 @@ class ManualEvidenceAndroidTest {
         }
     }
 
+    @Test fun primaryConditionalBatchesNeverBecomeOrdinaryRebootDonors() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val donor = profiles.single { it.id == "tcl-43s434" }
+        val other = profiles.single { it.id == "tcl-50s434" }
+        val fw = requireNotNull(other.primaryFirmwareIdentity)
+        val target = ManualPackageEvidence.Device(other.manufacturer.orEmpty(), other.primaryAndroidModel ?: other.model.orEmpty(),
+            other.board.orEmpty(), listOf(fw.fingerprint.orEmpty()), other.primaryPackages,
+            other.device.orEmpty(), 30, fw.buildId, fw.incremental, other.manufacturer.orEmpty(), fw.fingerprint.orEmpty(), other.primaryProductCode.orEmpty())
+        val conditional = setOf("com.tcl.smartalexa", "com.tcl.assistant", "com.google.android.katniss")
+        assertTrue(target.installedPackages.containsAll(conditional))
+        assertTrue(donor.conditionalBatchPackages.containsAll(conditional))
+        for (id in conditional) {
+            val result = ManualPackageEvidence.assess(id, listOf(donor), target)
+            assertFalse(id, result.eligible)
+            assertFalse(id, result.conflict)
+            assertTrue(id, result.capabilityFirmwares.isEmpty())
+        }
+        val control = ManualPackageEvidence.assess("com.tcl.bi", listOf(donor), target)
+        assertTrue(control.eligible)
+        assertTrue(control.observations.single().rebootChecked)
+        assertEquals(17, control.observations.single().overlap)
+        assertEquals(23, control.observations.single().total)
+        // Raw footprint is retained. A conditional row is not a hard KEEP and
+        // cannot enter a positive source set, including projected primary data.
+        assertTrue(profiles.count { it.conditionalBatchPackages.isNotEmpty() } >= 11)
+        for (p in profiles) {
+            assertTrue(p.id, p.conditionalBatchPackages.intersect(p.ownerListedPackages + p.ownerTestedPackages + p.rebootCheckedPackages).isEmpty())
+        }
+    }
+
+    @Test fun sonyPrimaryUnitRebootReviewDoesNotDuplicateSharedFirmware() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val first = profiles.single { it.id == "sony-kd-55xf7596" }
+        val sibling = profiles.single { it.id == "sony-kd-55xf8096" }
+        val fw = requireNotNull(first.primaryFirmwareIdentity)
+        val fp = requireNotNull(fw.fingerprint)
+        assertEquals(fp, first.firmware)
+        assertEquals(fp, sibling.firmware)
+        assertEquals(setOf("com.sony.dtv.discovery", "com.sony.dtv.bivlinfo"), first.rebootCheckedPackages)
+        assertFalse(first.exactOwnerProfile)
+        val target = ManualPackageEvidence.Device(first.manufacturer.orEmpty(), first.primaryAndroidModel ?: first.model.orEmpty(),
+            first.board.orEmpty(), listOf(fp), first.primaryPackages, first.device.orEmpty(), 28, fw.buildId, fw.incremental,
+            first.manufacturer.orEmpty(), fp, first.primaryProductCode.orEmpty())
+        assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(first, sibling), target).isEmpty())
+        for (id in first.rebootCheckedPackages) {
+            val result = ManualPackageEvidence.assess(id, listOf(first, sibling), target)
+            assertTrue(id, result.eligible)
+            assertTrue(id, result.observations.any { it.profileId == first.id && it.rebootChecked })
+            assertEquals(id, setOf(fp), result.capabilityFirmwares)
+        }
+        assertFalse("Already-off row must not become reboot-confirmed", "com.sony.dtv.promos" in first.rebootCheckedPackages)
+        assertFalse("Owner choice must not become reboot-confirmed", "com.google.android.katniss" in first.rebootCheckedPackages)
+    }
+
     @Test fun primaryExactBuildMatchesTclAp12ButNotNeighbouringAp13() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val tcl = profiles.single { it.id == "tcl-43s434" }

@@ -13,6 +13,30 @@ class ManualPackageEvidenceTest {
                 CleanYourTvReferenceDatabase.PackageReference(id, "Survey", "Feedback", "Опросы", risk)
             ), rebootCheckedPackages = setOf(id), primaryPackages = footprint)
 
+    @Test fun conditionalOwnerBatchCannotSupplyStandaloneEvidenceButIndependentSourceStillCan() {
+        val conditional = report("B").copy(conditionalBatchPackages = setOf(id),
+            ownerListedPackages = setOf(id), ownerTestedPackages = setOf(id))
+        val ordinary = report("C").copy(firmware = "Build 123")
+        val blocked = ManualPackageEvidence.assess(id, listOf(conditional), device)
+        assertFalse(blocked.eligible)
+        assertFalse(blocked.conflict)
+        assertTrue(blocked.capabilityFirmwares.isEmpty())
+        assertTrue(blocked.observations.isEmpty())
+        val independent = ManualPackageEvidence.assess(id, listOf(conditional, ordinary), device)
+        assertTrue(independent.eligible)
+        assertEquals(listOf("C"), independent.observations.map { it.profileId })
+        assertEquals(setOf("Build 123"), independent.capabilityFirmwares)
+        assertEquals(independent, ManualPackageEvidence.Scan(device).assess(id, listOf(conditional, ordinary)))
+    }
+
+    @Test fun reviewedSonyPrimaryIsLimitedToExactFingerprintAndTwoOrdinaryPackages() {
+        val fingerprint = "Sony/BRAVIA_ATV3_4K_EU/BRAVIA_ATV3_4K:9/PTT1.190515.001.S54/672201:user/release-keys"
+        assertEquals(setOf("com.sony.dtv.discovery", "com.sony.dtv.bivlinfo"),
+            ManualPackageEvidence.reviewedSonyPrimaryPackages("sony-kd-55xf7596", fingerprint))
+        assertTrue(ManualPackageEvidence.reviewedSonyPrimaryPackages("sony-kd-55xf8096", fingerprint).isEmpty())
+        assertTrue(ManualPackageEvidence.reviewedSonyPrimaryPackages("sony-kd-55xf7596", fingerprint.replace("672201", "672202")).isEmpty())
+    }
+
     @Test fun reviewedPackagePurposeIsInformationalEvenWithoutAnySourceEvidence() {
         val known = listOf("com.google.android.katniss", "com.google.android.marvin.talkback",
             "com.google.android.tungsten.setupwraith", "fusion.android.tv.demo", "com.tcl.guard")
