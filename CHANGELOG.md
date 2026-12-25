@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.61 - reviewed catalogue refresh and understandable recommendations (versionCode 73)
+
+- Update CleanYourTV to source revision d91ee8b08864e39164218bc880ddebe323ac41c1: 562 primary reports and 1992 distinct package observations. Keep the primary model/firmware separate from alternate lists; correct metadata for 24 profiles compared with the raw automated import.
+- Explain up to three comparable reports and the number of yellow switches actually available. These counts can overlap; they do not enable bulk cleanup. Add 42 reviewed Russian package-purpose descriptions without granting package permissions.
+- Preserve the nine independently reviewed PB766 source observations. The new catalogue replay adds 62 eligible source-stage scenarios and 14 exact-source candidates; local safety checks, access, warning and rollback requirements remain independent.
+- Add a real-catalogue recorded-identity regression matrix, and refresh the read-only physical acceptance checklist. No physical TV test or package changes are claimed for this version.
+
 ## 0.9.60 - recorded product and build evidence (versionCode 72)
 
 - Preserve partial fingerprints from 12 primary source reports without inventing their missing suffixes. Use a matching current build only for strict individual manual review.
