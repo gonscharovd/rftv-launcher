@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.63 - conditional source evidence and reviewed Sony firmware (versionCode 75)
+
+- Treat prerequisite-dependent and owner-choice package rows as device-footprint evidence, not independent positive disable or reboot observations. Preserve independently supported ordinary manual candidates and do not create a universal KEEP from a conditional row.
+- Recognize two explicitly reviewed Sony KD-55XF7596 primary-unit Discover observations on the pinned catalogue; deduplicate the identical shared firmware with KD-55XF8096. No new automatic cleanup permission.
+- Actual-catalogue replay: 12,074 source-stage scenarios; 15 conditional-only eligibility removals, no new eligibility, all 554 exact automatic sets unchanged. Source/API28/API30 and signed main CI, plus catalogue validation, passed for #204. Physical TV acceptance remains pending.
+
 ## 0.9.62 - resilient update lookup (versionCode 74)
 
 - Recover from GitHub API DNS, connection and timeout failures through the official stable-release page and tag-pinned checksum/APK assets. Never substitute third-party mirrors or recover from invalid release metadata or certificate verification errors.
