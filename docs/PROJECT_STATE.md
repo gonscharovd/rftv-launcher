@@ -1,14 +1,15 @@
 
-## OTA transport recovery (in review; current stable 0.9.61/73)
+## OTA transport recovery (merged; release candidate 0.9.62/74)
 
+- PR #202 head 5ff861c7b50b4c30153667b27dc045a097c77e0f, PR CI 51787742426; merged f90d16ff48bbbb70c945bc6f0e58a875e4400909 (tree 80db9da72cffbddd1e73f1d054b295a667c5ebe0). Main CI 51788904345 all four jobs passed (including signed APK); catalogue validation 51788904678 passed. Next: release PR CI, main signed CI, publisher and independent asset verification for 0.9.62.
 - Owner observed DNS resolution failure for api.github.com on the TV running 0.9.60. VPN restored downloading; the exact ISP cause is not established. Stable 0.9.61 was independently published at 4aa108bf91bb35aaa7ee73098c88d9158f11fe79.
 - After DNS/connect/timeout failure, try the same official GitHub stable-release redirect, pin the numeric tag, read its published checksum asset and obtain the exact APK size via HTTPS HEAD. Never use a third-party mirror or recover from a certificate/metadata verification failure. The existing package, version, SHA-256, size, SDK, ABI and installed signer checks remain mandatory before installation. If both endpoints fail, explain the network problem in Russian.
 - Cloud check of the actual 0.9.61 redirect, checksum and HEAD returns the same 12,433,290-byte APK and SHA-256 0780329eed4823d9e9e63a75208bea801f05dd3861a380fff371fb8f1fdc1dbb as the signed release. No claim that this route is reachable from the owner's TV. Physical access remains withheld.
 
-## v0.9.61 release candidate (versionCode 73)
+## v0.9.61 verified stable (versionCode 73)
 
 - Batch #197 (comparable-source report and 42 reviewed descriptions), #199 (catalogue identity regression) and #200 (reviewed upstream refresh). User TV/PC not accessed; local synthetic evidence is not runtime or physical operation clearance.
-- The previous independently verified baseline is 0.9.60/72. Before releasing 0.9.61 require actual PR CI, main source/API28/API30 and signed verification, catalogue checks, stable publisher, official release identity and independent artifact hash/size. Physical test follows explicit owner access.
+- Stable published at 4aa108bf91bb35aaa7ee73098c88d9158f11fe79. Main CI 51765239923 and catalogue 51765239919 passed; publisher 51766039210 passed. Official release assets independently verified: 12,433,290 bytes, SHA-256 0780329eed4823d9e9e63a75208bea801f05dd3861a380fff371fb8f1fdc1dbb. Physical test follows explicit owner access.
 
 ## v0.9.60 release (versionCode 72)
 

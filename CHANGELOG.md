@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.62 - resilient update lookup (versionCode 74)
+
+- Recover from GitHub API DNS, connection and timeout failures through the official stable-release page and tag-pinned checksum/APK assets. Never substitute third-party mirrors or recover from invalid release metadata or certificate verification errors.
+- Preserve the exact APK SHA-256, size, signer, package, version, SDK and ABI checks before installation; explain DNS/connectivity errors in Russian.
+- 11 focused local tests and Source/API28/API30/signed main CI passed for #202. Actual fallback reachability and OTA installation on a physical TV remain to be verified. No TV Manager package decision policy changed.
+
 ## 0.9.61 - reviewed catalogue refresh and understandable recommendations (versionCode 73)
 
 - Update CleanYourTV to source revision d91ee8b08864e39164218bc880ddebe323ac41c1: 562 primary reports and 1992 distinct package observations. Keep the primary model/firmware separate from alternate lists; correct metadata for 24 profiles compared with the raw automated import.
