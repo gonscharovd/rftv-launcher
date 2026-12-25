@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.58 - independent firmware provenance (versionCode 70)
+
+- Correct 181 source board fields and keep explicitly separate Android firmware lists from contaminating each other; compare semantic catalogue changes before refresh.
+- Recognize independent reboot-checked alternate firmware reports for JVC LT-58N785, TCL 50P7K AS23 and Xiaomi MiTV-AYFR0 Android 11 build 1546. A total of 42 source-positive entries are candidates before runtime checks, not guaranteed actions.
+- Require the recorded device and firmware identity, preserve local safety checks, and offer only individual manual warning for alternate firmware. Automatic cleanup still requires an exact trusted primary profile.
+- Source and Android API 28/30 checks passed for the changes; physical eligibility remains device-specific.
+
 ## 0.9.57 - verified optional Android feature evidence (versionCode 69)
 
 - Manual cleanup can recognize the original Android 9/11 print spooler across manufacturers only when printing is not supported, no print service or configuration exists, the stock package contract and runtime checks agree, and independent reports on the same Android version confirm disabling after reboot.
