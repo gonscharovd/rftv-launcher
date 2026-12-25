@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.60 - recorded product and build evidence (versionCode 72)
+
+- Preserve partial fingerprints from 12 primary source reports without inventing their missing suffixes. Use a matching current build only for strict individual manual review.
+- Preserve 223 recorded Android product codes and compare the actual product, device and SDK, with confirmed source firmware or two other reboot-checked OEM anchors. Keep all existing automatic-profile requirements, local safeguards and warnings.
+- Reuse model comparison facts within one read-only inventory scan; every operation still rechecks live metadata. In a cloud JVM benchmark, 860 decisions were identical and classifier-only time improved 3.8–8.8× across five synthetic inventories.
+- Source, Android 9 and Android 11 CI passed for both changes. Source-level candidates are not guarantees of physical package eligibility.
+
 ## 0.9.59 - clearer TV Manager and scale-aware icons (versionCode 71)
 
 - Distinguish no exact firmware profile, missing ADB access and no currently eligible actions; show all three package colors and a direct link to manual cleanup.
