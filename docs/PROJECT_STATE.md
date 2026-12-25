@@ -1,4 +1,11 @@
 
+## Conditional source rows and unit-scoped Sony evidence (review in progress)
+
+- Baseline stable 0.9.62/74 at 92f8e304990f2909ab732726060416efe42bb2dd. Reproduced on the actual bundled catalogue: TCL 43S434 AP12 donor (Android 9) and synthetic TCL 50S434 AR02 inventory (Android 11) overlap 17/23, including 7/10 TCL IDs. Three owner-choice voice packages previously appeared as reboot-checked ordinary candidates; preserve the raw installed footprint but exclude conditional source rows from positive listed/tested/reboot sets, the primary projection, manual positives and sparse anchors. An independent unconditional source can still qualify; no universal KEEP created. TCL analytics com.tcl.bi remains eligible. All 80 flagged source pairs (35 previously reboot-confirmed) are now excluded from those positive sets.
+- Sony KD-55XF7596 primary report at pinned CleanYourTV d91ee8b08864e39164218bc880ddebe323ac41c1 describes six batches and reboot; second-unit note does not invalidate this primary. Review only com.sony.dtv.discovery and com.sony.dtv.bivlinfo; do not promote already-disabled or owner-choice rows, later-unit observations or automatic cleanup. Use its recorded full fingerprint as the display/evidence firmware, exactly the same as KD-55XF8096 so the two retail reports count as one firmware corroboration. A changed source revision needs re-review.
+- Local actual-loader JVM replay: 12,074 full-list synthetic source-stage scenarios; conditional fix removed 15 eligible scenarios with no gains, 818 observation/decision changes. Sony evidence changed 48 source traces, no further eligibility gains/losses. All 554 exact-source automatic sets unchanged in both comparisons, 29 focused JVM tests and 3,787 recorded-identity regression cases passed (24 positive reports). These are source-stage results, not physical switches. Added real-asset Android regressions, CI pending. No TV access or package changes.
+
+
 ## OTA transport recovery (merged; release candidate 0.9.62/74)
 
 - PR #202 head 5ff861c7b50b4c30153667b27dc045a097c77e0f, PR CI 51787742426; merged f90d16ff48bbbb70c945bc6f0e58a875e4400909 (tree 80db9da72cffbddd1e73f1d054b295a667c5ebe0). Main CI 51788904345 all four jobs passed (including signed APK); catalogue validation 51788904678 passed. Next: release PR CI, main signed CI, publisher and independent asset verification for 0.9.62.
