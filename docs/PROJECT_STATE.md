@@ -1,3 +1,7 @@
+## v0.9.57 release preparation (versionCode 69)
+
+- PR #186 merged after successful source/debug and API 28/30 instrumentation. Package the reviewed optional-feature contract for read-only physical validation. No real package changes authorized by this test. Publish only after signed main CI, publisher and artifact validation; no claim of improved physical package count until measured.
+
 ## Optional standard Android feature evidence (after v0.9.56)
 
 - Physical Sber Android 9 on 0.9.56: 92 total / 45 primary-list matches / 10 yellow / 9 actionable, unchanged. Verified raw donor intersections 21 and 19; system UID, actual role/capability and consumer restrictions remain intact. No package state changed.

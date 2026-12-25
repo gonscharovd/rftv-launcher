@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.57 - verified optional Android feature evidence (versionCode 69)
+
+- Manual cleanup can recognize the original Android 9/11 print spooler across manufacturers only when printing is not supported, no print service or configuration exists, the stock package contract and runtime checks agree, and independent reports on the same Android version confirm disabling after reboot.
+- The new evidence never enables automatic cleanup and does not override protected roles, identity, UID or dependency restrictions. Unknown facts remain locked. No broad frequency-based allowlist.
+- Automated API 28/30 checks passed for the policy; actual device eligibility still needs physical acceptance.
+
 ## 0.9.56 - source-backed model and firmware recognition (versionCode 68)
 
 - Recognize recorded Android model strings independently of retail model names, requiring an unambiguous exact fingerprint, actual device properties and verified owner evidence. Refuse ambiguous shared firmware and require real board codes, not prose.
