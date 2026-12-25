@@ -804,6 +804,10 @@ class MainActivityRemoteInputSmokeTest {
             focus(report)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntilTrue("Report opens without a package action") { !decor.hasWindowFocus() }
+            assertTrue("Report explains source recommendations even without available switches",
+                UiDevice.getInstance(instrumentation).wait(Until.hasObject(By.text(Pattern.compile(
+                    "(?s).*Доступно из них · 0.*(?:Сопоставленные отчёты|Подходящих рекомендаций из базы нет).*"
+                ))), 5000))
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back returns to report button") { decor.hasWindowFocus() && focusedView(decor) === report }
             val firstRow = AtomicReference<View>()

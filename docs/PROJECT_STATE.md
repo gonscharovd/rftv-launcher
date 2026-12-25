@@ -348,3 +348,10 @@
 - Следующая точка: физическая приёмка по DEVICE_TESTING.md на Sber/StarOS, включая OTA и сохранность настроек, пульт, визуальный язык, day/night, офлайн-заставку и четыре раздела TV Manager только read-only. 1.0 не утверждать до приёмки владельца.
 - После приёмки — исправлять только реальные UX/совместимость/ресурсные регрессии, затем финальное решение владельца.
 - TV Manager dependency evidence is typed (clear, individual warning, hard block, unknown). An owned plain signature permission with no enabled authorized external client may allow an individually confirmed, foreign-donor yellow action after the current-user package/application inventories agree. Critical/unknown consumers and public/privileged declarations or external components remain blocked; individually warned candidates cannot enter batches or exact-green automatic cleanup. Fresh dependency and warning-class checks apply immediately before mutation. PrintSpooler remains blocked because the app transport cannot independently establish absence of the print service; imported KEEP remains conservative because the importer does not distinguish it from DO NOT DISABLE.
+
+
+## Comparable source report presentation
+
+- Use the evidence already gathered for the manual inventory; in the existing report dialog show up to three source reports ranked by distinct package recommendations, with separate count of yellow switches actually available. Reboot evidence and available count break ties. Exclude conflicted source observations; deduplicate each source/package pair, explicitly say that counts overlap and do not form an actionable cleanup list. No second catalogue scan, no new model selector, no mutable operation inputs, no added export metadata.
+- Report total available yellow now uses the same editable predicate as the real manual controls, including current ADB, journal, disabled state and owned rollback. Explain no compatible recommendations separately from no currently available switches.
+- Four local presentation JVM tests passed and Android source compilation passed. Added actual API28 remote-input report assertion; full CI/physical acceptance pending.

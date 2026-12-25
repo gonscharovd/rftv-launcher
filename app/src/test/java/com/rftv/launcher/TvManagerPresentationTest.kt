@@ -4,6 +4,40 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TvManagerPresentationTest {
+    @Test fun reportRanksDistinctSourceRecommendationsWithoutConferringPermission() {
+        fun observation(id: String, reboot: Boolean = true) =
+            ManualPackageEvidence.Observation("Model " + id, "Build", profileId = id,
+                rebootChecked = reboot, ownerRunConfirmed = reboot)
+        fun row(id: String, available: Boolean, vararg observations: ManualPackageEvidence.Observation,
+                conflict: Boolean = false) =
+            TvManagerPresentation.SourceRow(id, ManualPackageEvidence.Assessment(
+                observations = observations.toList(), conflict = conflict), available)
+        val rows = listOf(
+            row("pkg.a", true, observation("alpha"), observation("alpha"), observation("beta")),
+            row("pkg.b", false, observation("alpha"), observation("gamma", false)),
+            row("pkg.c", false, observation("blocked"), conflict = true),
+            row("pkg.d", false, observation("delta")),
+            TvManagerPresentation.SourceRow("pkg.e", null, false))
+        val s = TvManagerPresentation.reportSummary(rows)
+        assertEquals(1, s.availableYellow)
+        assertEquals(4, s.totalSources)
+        assertEquals(listOf("alpha", "beta", "delta"), s.sources.map { it.profileId })
+        assertEquals(2, s.sources.first().observations)
+        assertEquals(1, s.sources.first().available)
+        assertEquals(2, s.sources.first().rebootChecked)
+        assertFalse(s.sources.any { it.profileId == "blocked" })
+        val text = TvManagerPresentation.sourceSummaryText(s)
+        assertTrue(text.contains("Model alpha: 2 / 1"))
+        assertTrue(text.contains("Один пакет может быть в нескольких"))
+        assertTrue(text.contains("Других отчётов: 1"))
+        val locked = TvManagerPresentation.reportSummary(rows.map { it.copy(availableYellow = false) })
+        assertEquals(0, locked.availableYellow)
+        assertEquals(4, locked.totalSources)
+        assertTrue(locked.sources.all { it.available == 0 })
+        assertEquals("Подходящих рекомендаций из базы нет.",
+            TvManagerPresentation.sourceSummaryText(TvManagerPresentation.reportSummary(emptyList())))
+    }
+
     @Test fun automaticStatusSeparatesNoProfileAccessAndNoEligiblePackages() {
         assertTrue(TvManagerPresentation.automaticStatus(false, false, false, 0).contains("Нет проверенного списка"))
         assertTrue(TvManagerPresentation.automaticStatus(false, true, false, 0).contains("нужен доступ"))
