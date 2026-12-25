@@ -111,7 +111,7 @@ internal data class DecisionTrace(
 ) {
     data class Donor(val profile: String, val basis: MatchBasis, val strength: Strength,
                      val overlap: Int, val total: Int, val vendorMatches: Int?)
-    enum class MatchBasis { IDENTITY, SINGLE_FAMILY, COMBINED, MAKER_FOOTPRINT, PRODUCT_REBOOT, OEM_REBOOT, PREFIX_REBOOT, PLATFORM_FEATURE_REBOOT, VARIANT_REBOOT, UNSPECIFIED }
+    enum class MatchBasis { IDENTITY, SINGLE_FAMILY, COMBINED, MAKER_FOOTPRINT, PRODUCT_REBOOT, OEM_REBOOT, PREFIX_REBOOT, PRODUCT_CODE_REBOOT, PLATFORM_FEATURE_REBOOT, VARIANT_REBOOT, UNSPECIFIED }
     enum class Strength { LIST, OWNER_RUN, REBOOT }
 
     // This is a review queue only. Even if every item is supplied, it never authorizes a change.

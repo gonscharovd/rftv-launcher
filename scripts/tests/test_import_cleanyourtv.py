@@ -73,6 +73,19 @@ class ImportCleanYourTvTests(unittest.TestCase):
         self.assertNotIn("primaryFingerprintPrefix", read("# Android 14\n# Second unit: " + prefix))
         self.assertEqual(prefix, read("# Build: " + prefix + ".\n# Second unit: " + prefix + "9")["primaryFingerprintPrefix"])
 
+    def test_product_code_requires_explicit_primary_provenance(self):
+        path = next(self.root.glob("examples/*/debloat.txt"))
+        def read(header):
+            path.write_text(header + "\ncom.acme.music\n", encoding="utf-8")
+            return importer.primary_report_evidence(path)
+        fields = read("# Retail name (device menlo, product BARTU_Jvc, board BARTU)\n# Android 11")
+        self.assertEqual("BARTU_Jvc", fields["primaryProductCode"])
+        self.assertNotIn("primaryProductCode", read("# Retail BARTU_Jvc board menlo\n# Android 11"))
+        self.assertNotIn("primaryProductCode", read("# First model (device menlo)\n# Second unit: product BARTU_Jvc,"))
+        self.assertEqual("BARTU_Jvc", read("# Build fingerprint Jvc/BARTU_Jvc/menlo:11/RTM7.230903.063/11026774")["primaryProductCode"])
+        self.assertNotIn("primaryProductCode", read("# Device menlo, product BARTU_Jvc,\n# fingerprint Jvc/OTHER/menlo:11/RTM7.230903.063/11026774"))
+        self.assertEqual("KTC_4K_2024", read("# ro.product.name = KTC_4K_2024\n# Android 14")["primaryProductCode"])
+
     def test_primary_and_variant_lists_are_not_mixed(self):
         profile = importer.build_catalog(self.root)["profiles"][0]
         self.assertNotIn("com.acme.browser", set(profile["packages"]))

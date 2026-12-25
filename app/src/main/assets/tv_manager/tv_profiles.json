@@ -308,7 +308,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "ISDB86AW"
     },
     {
       "id": "alwtniet-hy320-mini",
@@ -1129,7 +1130,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "AQ9676EU"
     },
     {
       "id": "artel-43d1200b",
@@ -1193,7 +1195,8 @@
       "keepPackages": [
         "com.google.android.apps.tv.launcherx",
         "com.google.android.tungsten.setupwraith"
-      ]
+      ],
+      "primaryProductCode": "ARTEL"
     },
     {
       "id": "artel-cvte-mt5863",
@@ -1225,7 +1228,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "cvt_mt5863_eu"
     },
     {
       "id": "asus-m1g",
@@ -1291,7 +1295,8 @@
         "buildId": "RTMA.250416.043",
         "incremental": "13549864",
         "fingerprint": "AURZEN/AURZEN_BOOMAIR/himalaya:11/RTMA.250416.043/13549864:user/release-keys"
-      }
+      },
+      "primaryProductCode": "AURZEN_BOOMAIR"
     },
     {
       "id": "beko-b43b880b",
@@ -1398,7 +1403,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "DVB96BQ"
     },
     {
       "id": "benq-e55-750",
@@ -1447,7 +1453,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "DVB96BQ"
     },
     {
       "id": "benq-e55-760",
@@ -1574,7 +1581,8 @@
         "buildId": "UKNV.260626.001",
         "incremental": "15736158",
         "fingerprint": "BenQ/BenQ_GV01/himalaya:14/UKNV.260626.001/15736158:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BenQ_GV01"
     },
     {
       "id": "benq-qs01",
@@ -1701,7 +1709,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "DVB86BL"
     },
     {
       "id": "btv-b11",
@@ -1736,7 +1745,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "franklin"
     },
     {
       "id": "btv-b13",
@@ -1762,7 +1772,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "Droidlogic/ohm/ohm:11/RD2A.211001.002/eng.admin1.20230625.111104"
+      "primaryFingerprintPrefix": "Droidlogic/ohm/ohm:11/RD2A.211001.002/eng.admin1.20230625.111104",
+      "primaryProductCode": "ohm"
     },
     {
       "id": "byintek-t5-max",
@@ -2074,7 +2085,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "KTC_CHALLENGER_4K_COL_24GV1"
     },
     {
       "id": "challenger-r3",
@@ -2262,7 +2274,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "GTVU65"
     },
     {
       "id": "chiq-m75q10s",
@@ -2303,7 +2316,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "G4FFDVB87"
     },
     {
       "id": "chiq-u43qm8v",
@@ -2346,7 +2360,8 @@
         "buildId": "RTMA.250416.195",
         "incremental": "13988618",
         "fingerprint": "CHiQ/DVB99CQ/changi:11/RTMA.250416.195/13988618:user/release-keys"
-      }
+      },
+      "primaryProductCode": "DVB99CQ"
     },
     {
       "id": "compac-atv-r2",
@@ -2598,7 +2613,8 @@
         "com.google.android.tts",
         "com.mediatek.tv.freeviewplay",
         "com.sdmc.bluetoothspeaker"
-      ]
+      ],
+      "primaryProductCode": "Dangbei_DBOD02"
     },
     {
       "id": "dcolor-gd2",
@@ -2664,7 +2680,8 @@
         "buildId": "URO4.260304.027",
         "incremental": "15200246",
         "fingerprint": "Dcolor/GD2/YHT:14/URO4.260304.027/15200246:user/release-keys"
-      }
+      },
+      "primaryProductCode": "GD2"
     },
     {
       "id": "dexp-65uhg2",
@@ -2808,7 +2825,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "DURAT32ISDB"
     },
     {
       "id": "dyon-2k-android-tv",
@@ -2889,7 +2907,8 @@
         "buildId": "UKNV.260415.001",
         "incremental": "15213046",
         "fingerprint": "EKO/MTK9216PA_EKO/tennoji:14/UKNV.260415.001/15213046:user/release-keys"
-      }
+      },
+      "primaryProductCode": "MTK9216PA_EKO"
     },
     {
       "id": "eko-4k-bangbae",
@@ -3000,7 +3019,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "DVB64"
     },
     {
       "id": "epson-ef21",
@@ -3040,7 +3060,8 @@
         "buildId": "UKNV.260904.001",
         "incremental": "16266903",
         "fingerprint": "EPSON/SMFR3/himalaya:14/UKNV.260904.001/16266903:user/release-keys"
-      }
+      },
+      "primaryProductCode": "SMFR3"
     },
     {
       "id": "epson-ls800",
@@ -3077,7 +3098,8 @@
         "buildId": "UKG3.250826.001",
         "incremental": "20260615",
         "fingerprint": "Epson/sti6202d101/sti6202d101:14/UKG3.250826.001/20260615:user/release-keys"
-      }
+      },
+      "primaryProductCode": "sti6202d101"
     },
     {
       "id": "essentiel-b-r3",
@@ -3121,7 +3143,8 @@
         "buildId": "RTT7.230810.001",
         "incremental": "1168",
         "fingerprint": "ESSENTIELB/ESSENTIELB/R3:11/RTT7.230810.001/1168:user/release-keys"
-      }
+      },
+      "primaryProductCode": "ESSENTIELB"
     },
     {
       "id": "ffalcon-65s585c-pro",
@@ -3610,7 +3633,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "sabrina_prod_stable"
     },
     {
       "id": "google-chromecast-gtv-hd",
@@ -3647,7 +3671,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "boreal"
     },
     {
       "id": "google-tv-streamer-4k-kirkwood",
@@ -3822,7 +3847,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "GxGrNM"
     },
     {
       "id": "haam-hm4k75s11tnd",
@@ -3921,7 +3947,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "HRT56EU"
     },
     {
       "id": "haier-h75s5ug",
@@ -3958,7 +3985,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "HaierATVT32DVB"
     },
     {
       "id": "haier-hr9216eu",
@@ -3998,7 +4026,8 @@
       "nonPositivePrimaryPackages": [
         "com.haier.launcher.haiermatrix",
         "com.haier.oemtabprovider"
-      ]
+      ],
+      "primaryProductCode": "HR9216EU"
     },
     {
       "id": "haier-hra962x2",
@@ -4173,7 +4202,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "HR9676EUF"
     },
     {
       "id": "haier-oled-tv-ae",
@@ -4212,7 +4242,8 @@
         "com.haier.apps.evoSmart",
         "com.haier.oemtabprovider",
         "ru.haier.evo"
-      ]
+      ],
+      "primaryProductCode": "HRT51EUOL"
     },
     {
       "id": "haier-s4-50",
@@ -4254,7 +4285,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "HaierATVT31FFM"
     },
     {
       "id": "hikeen-smart-rtd285o",
@@ -4340,7 +4372,8 @@
         "buildId": "PTT1.190222.001",
         "incremental": "mzh03151811",
         "fingerprint": "Realtek/RealtekATV/RealtekATV:9/PTT1.190222.001/mzh03151811:userdebug/test-keys"
-      }
+      },
+      "primaryProductCode": "RealtekATV"
     },
     {
       "id": "hisense-40a4h",
@@ -4387,7 +4420,8 @@
         "buildId": "UKNV.260706.001",
         "incremental": "15791684",
         "fingerprint": "Hisense/huashan_na/hayward:14/UKNV.260706.001/15791684:user/release-keys"
-      }
+      },
+      "primaryProductCode": "huashan_na"
     },
     {
       "id": "hisense-40e2f",
@@ -5111,7 +5145,8 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "keepPackages": [
         "com.hisense.tv.hitvinput"
-      ]
+      ],
+      "primaryProductCode": "xiaoyushan-em"
     },
     {
       "id": "hisense-hismarttv-a4-android11",
@@ -5248,7 +5283,8 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "keepPackages": [
         "com.mediatek.wwtv.tvcenter"
-      ]
+      ],
+      "primaryProductCode": "songshan_emH_FFM"
     },
     {
       "id": "hisense-smarttv-4k-ffm-lushan",
@@ -5610,7 +5646,8 @@
         "buildId": "RTO8.250915.001",
         "incremental": "14107831",
         "fingerprint": "Hitachi/MTCMSD6886EU_Hitachi/bangbae:11/RTO8.250915.001/14107831:user/release-keys"
-      }
+      },
+      "primaryProductCode": "MTCMSD6886EU_Hitachi"
     },
     {
       "id": "hitachi-cdh-le32smart21",
@@ -5651,7 +5688,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "C06_2K_GB"
     },
     {
       "id": "homatics-box-4k-v2",
@@ -5732,7 +5770,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SEI804HM"
     },
     {
       "id": "homeplus-stb-6252c",
@@ -5809,7 +5848,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "ADT-3/adt3/adt3:11/RP1A.201005.006/Projector.20260530.1707"
+      "primaryFingerprintPrefix": "ADT-3/adt3/adt3:11/RP1A.201005.006/Projector.20260530.1707",
+      "primaryProductCode": "adt3"
     },
     {
       "id": "hotack-smart2kpjt",
@@ -5939,7 +5979,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "GTVU64IP"
     },
     {
       "id": "inclo-google-tv-4k",
@@ -5968,7 +6009,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "KTC_INCLO_4K_EU_23GV1"
     },
     {
       "id": "indurama-google-tv-4k-ktc-hongkong",
@@ -6031,7 +6073,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "KTC/KTC_4K_ISDB_22GV1/hongkong:14/UKNV.260610.001/15607783"
+      "primaryFingerprintPrefix": "KTC/KTC_4K_ISDB_22GV1/hongkong:14/UKNV.260610.001/15607783",
+      "primaryProductCode": "KTC_4K_ISDB_22GV1"
     },
     {
       "id": "insignia-ns42f201na22",
@@ -6254,7 +6297,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "4KOTTSTB"
     },
     {
       "id": "jmgo-n1s-4k-lonavla",
@@ -6348,7 +6392,8 @@
         "buildId": "RTM7.230903.140",
         "incremental": "11267555",
         "fingerprint": "JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys"
-      }
+      },
+      "primaryProductCode": "KTC_JVC_4K_ISDB_22GV1"
     },
     {
       "id": "jvc-4k-smart-tv-elliniko",
@@ -6380,7 +6425,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "KTC_JVC_4K_24GV1"
     },
     {
       "id": "jvc-android-tv-menlo",
@@ -6428,7 +6474,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "Jvc/BARTU_Jvc/menlo:11/RTM7.230903.063/11026774"
+      "primaryFingerprintPrefix": "Jvc/BARTU_Jvc/menlo:11/RTM7.230903.063/11026774",
+      "primaryProductCode": "BARTU_Jvc"
     },
     {
       "id": "jvc-lt-39vah3055",
@@ -6476,7 +6523,8 @@
         "buildId": "RTOC.250820.001",
         "incremental": "13968254",
         "fingerprint": "My/Ata/tokyo:11/RTOC.250820.001/13968254:user/release-keys"
-      }
+      },
+      "primaryProductCode": "Ata"
     },
     {
       "id": "jvc-lt-43km348",
@@ -6529,7 +6577,8 @@
         "buildId": "UKN7.260716.013",
         "incremental": "16001078",
         "fingerprint": "JVC/KTC_JVC_2K_25GV1/jagalchi:14/UKN7.260716.013/16001078:user/release-keys"
-      }
+      },
+      "primaryProductCode": "KTC_JVC_2K_25GV1"
     },
     {
       "id": "jvc-lt-43km4584",
@@ -6600,7 +6649,8 @@
         "buildId": "RTO8.250904.001",
         "incremental": "14050644",
         "fingerprint": "JVC/MTCMSD6886SA/seocho:11/RTO8.250904.001/14050644:user/release-keys"
-      }
+      },
+      "primaryProductCode": "MTCMSD6886SA"
     },
     {
       "id": "jvc-uk-4k-sadang",
@@ -6640,7 +6690,8 @@
         "buildId": "RTO8.250915.001",
         "incremental": "14107831",
         "fingerprint": "JVC/MTCMSD6886UK/sadang:11/RTO8.250915.001/14107831:user/release-keys"
-      }
+      },
+      "primaryProductCode": "MTCMSD6886UK"
     },
     {
       "id": "kagis-4k-android-tv-yeongdeungpo",
@@ -6684,7 +6735,8 @@
         "buildId": "RTO3.250807.001",
         "incremental": "13896893",
         "fingerprint": "KAGIS/KAGIS_4K_ATV/yeongdeungpo:11/RTO3.250807.001/13896893:user/release-keys"
-      }
+      },
+      "primaryProductCode": "KAGIS_4K_ATV"
     },
     {
       "id": "kalley-43g200",
@@ -6719,7 +6771,8 @@
       "keepPackages": [
         "com.google.android.apps.tv.launcherx",
         "com.google.android.tungsten.setupwraith"
-      ]
+      ],
+      "primaryProductCode": "KALLEY"
     },
     {
       "id": "kalley-r10g",
@@ -6768,7 +6821,8 @@
         "com.realtek.airplay2",
         "com.realtek.dtv",
         "com.realtek.tv.atv"
-      ]
+      ],
+      "primaryProductCode": "ACER_FFM"
     },
     {
       "id": "karbonn-swtv-20ae",
@@ -6840,7 +6894,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW4_TG"
     },
     {
       "id": "kivi-43u740nb",
@@ -6878,7 +6933,8 @@
         "buildId": "RTO8.260427.001",
         "incremental": "15299243",
         "fingerprint": "KIVI/MTCMSD6886EU_KIVI/bangbae:11/RTO8.260427.001/15299243:user/release-keys"
-      }
+      },
+      "primaryProductCode": "MTCMSD6886EU_KIVI"
     },
     {
       "id": "kivi-65u710kb",
@@ -6953,7 +7009,8 @@
         "buildId": "RTO8.260427.001",
         "incremental": "15299243",
         "fingerprint": "KIVI/MTCMSD6886EU_KIVI/bangbae:11/RTO8.260427.001/15299243:user/release-keys"
-      }
+      },
+      "primaryProductCode": "MTCMSD6886EU_KIVI"
     },
     {
       "id": "kodak-55ca0909",
@@ -6992,7 +7049,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW3_ATV_T"
     },
     {
       "id": "kogan-g7",
@@ -7064,7 +7122,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "GTVU65KG"
     },
     {
       "id": "koryo-smart-tv-hi3751v553",
@@ -7173,7 +7232,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "DVB92KT"
     },
     {
       "id": "liberton-ltv-24h01at",
@@ -7291,7 +7351,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "KTC_LUMIO_4K_EU_23GV1"
     },
     {
       "id": "lyncast-x3aq",
@@ -7448,7 +7509,8 @@
         "buildId": "UKNV.260502.001",
         "incremental": "15333772",
         "fingerprint": "MASTER-G/MASTERG_2K_ATV/martin:14/UKNV.260502.001/15333772:user/release-keys"
-      }
+      },
+      "primaryProductCode": "MASTERG_2K_ATV"
     },
     {
       "id": "master-g-2k-smart-tv-jordanfarias",
@@ -7483,7 +7545,8 @@
         "buildId": "UKR9.250818.041",
         "incremental": "14285169",
         "fingerprint": "MASTER-G/KTC_MASTER_G_2K_SA_22GV1/mountbaker:14/UKR9.250818.041/14285169:user/release-keys"
-      }
+      },
+      "primaryProductCode": "KTC_MASTER_G_2K_SA_22GV1"
     },
     {
       "id": "master-g-mga3200",
@@ -7530,7 +7593,8 @@
         "buildId": "PTT1.201001.001",
         "incremental": "259",
         "fingerprint": "MASTER-G/MASTER-G/R1:9/PTT1.201001.001/259:user/release-keys"
-      }
+      },
+      "primaryProductCode": "MASTER-G"
     },
     {
       "id": "mecool-km2",
@@ -7704,7 +7768,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW3H_ATV_G"
     },
     {
       "id": "motorola-mt4310",
@@ -7787,7 +7852,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UKN7.260716.014",
         "incremental": "16009744"
-      }
+      },
+      "primaryProductCode": "SW10_TG"
     },
     {
       "id": "motorola-swtv-24ae-fhd",
@@ -7827,7 +7893,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW11_TG"
     },
     {
       "id": "mtc-uk-2k-android-tv",
@@ -7968,7 +8035,8 @@
         "com.google.android.tts",
         "com.google.android.tungsten.setupwraith",
         "com.google.android.youtube.tvmusic"
-      ]
+      ],
+      "primaryProductCode": "HPR314-Next"
     },
     {
       "id": "noblex-db58x7550",
@@ -8004,7 +8072,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "ISDB93CH"
     },
     {
       "id": "noblex-dr55x9500",
@@ -8048,7 +8117,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW6H_Noblex_NF"
     },
     {
       "id": "noblex-shinjuku",
@@ -8131,7 +8201,8 @@
         "buildId": "RTT7.220308.001",
         "incremental": "1050",
         "fingerprint": "NOKIA/NOKIA/R2:11/RTT7.220308.001/1050:user/release-keys"
-      }
+      },
+      "primaryProductCode": "NOKIA"
     },
     {
       "id": "nokia-r4",
@@ -8223,7 +8294,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SEI600NK4"
     },
     {
       "id": "nokia-streaming-box-8010",
@@ -8272,7 +8344,8 @@
         "buildId": "UKG3.250803.001",
         "incremental": "7475",
         "fingerprint": "Nokia/SEI804NK/YYJ:14/UKG3.250803.001/7475:user/release-keys"
-      }
+      },
+      "primaryProductCode": "SEI804NK"
     },
     {
       "id": "nonete-portable-projector-h726",
@@ -8349,7 +8422,8 @@
         "buildId": "RQ1A.210105.003",
         "incremental": "13961456_4387.0822",
         "fingerprint": "NVIDIA/foster_e/foster:11/RQ1A.210105.003/13961456_4387.0822:user/release-keys"
-      }
+      },
+      "primaryProductCode": "foster_e"
     },
     {
       "id": "nvidia-shield-tv-2017",
@@ -8737,7 +8811,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "OnePlus/OnePlus_Y_Series/shibuya:11/RTO9.231122.002/11136549"
+      "primaryFingerprintPrefix": "OnePlus/OnePlus_Y_Series/shibuya:11/RTO9.231122.002/11136549",
+      "primaryProductCode": "OnePlus_Y_Series"
     },
     {
       "id": "onn-4k-plus-2025",
@@ -8842,7 +8917,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "onn_4k_gtv"
     },
     {
       "id": "oppo-k9-55-oppocnm632",
@@ -8985,7 +9061,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW4H_PANATV"
     },
     {
       "id": "panasonic-4ktv-3mup",
@@ -9069,7 +9146,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW6H_PANATV_NF"
     },
     {
       "id": "panasonic-4ktv-jup",
@@ -9156,7 +9234,8 @@
         "buildId": "RTT7.220308.001",
         "incremental": "1067",
         "fingerprint": "PANASONIC/PANASONIC/R2:11/RTT7.220308.001/1067:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PANASONIC"
     },
     {
       "id": "panasonic-gs655",
@@ -9200,7 +9279,8 @@
         "buildId": "PTO7.211208.001",
         "incremental": "7982125",
         "fingerprint": "Panasonic/PanasonicTV/shibuya:9/PTO7.211208.001/7982125:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PanasonicTV"
     },
     {
       "id": "panasonic-kowloon",
@@ -9248,7 +9328,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "OZUM_Panasonic"
     },
     {
       "id": "panasonic-th-40hs550k",
@@ -9452,7 +9533,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW10_Philips"
     },
     {
       "id": "philips-32pfs6402",
@@ -9590,7 +9672,8 @@
         "buildId": "OPR5.170623.014",
         "incremental": "026701",
         "fingerprint": "PHILIPS/QM16XE_U/QM16XE_U:8.0.0/OPR5.170623.014/026701:user/release-keys"
-      }
+      },
+      "primaryProductCode": "QM16XE_U"
     },
     {
       "id": "philips-50pud7406",
@@ -9640,7 +9723,8 @@
         "buildId": "RTM2.210929.098",
         "incremental": "200321",
         "fingerprint": "Philips/PH0M_LT_T32/PH0M_EA_T32:11/RTM2.210929.098/200321:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH0M_LT_T32"
     },
     {
       "id": "philips-50puf7099-t3",
@@ -9753,7 +9837,8 @@
         "buildId": "RTT2.211108.001",
         "incremental": "21029",
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH1M_EA_9970A"
     },
     {
       "id": "philips-55oled707",
@@ -9812,7 +9897,8 @@
         "buildId": "RTT2.211108.001",
         "incremental": "21029",
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH1M_EA_9970A"
     },
     {
       "id": "philips-55oled708",
@@ -9879,7 +9965,8 @@
       "conditionalBatchPackages": [
         "org.droidtv.astrahdplus",
         "org.droidtv.m7opapp"
-      ]
+      ],
+      "primaryProductCode": "PH1M_WW_9972"
     },
     {
       "id": "philips-55oled820",
@@ -9928,7 +10015,8 @@
         "incremental": "3000518",
         "fingerprint": "Philips/PH1M_WW_9972/PH1M_WW_9972:14/UKN2.241117.001/3000518:user/release-keys"
       },
-      "primaryAndroidModel": "Philips_Google_TV_TA5"
+      "primaryAndroidModel": "Philips_Google_TV_TA5",
+      "primaryProductCode": "PH1M_WW_9972"
     },
     {
       "id": "philips-55pos9002",
@@ -10084,7 +10172,8 @@
         "buildId": "RTT2.211108.001",
         "incremental": "21029",
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH1M_EA_9970A"
     },
     {
       "id": "philips-65oled807",
@@ -10146,7 +10235,8 @@
         "incremental": "21029",
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
       },
-      "primaryAndroidModel": "2021/22 Philips UHD Android TV"
+      "primaryAndroidModel": "2021/22 Philips UHD Android TV",
+      "primaryProductCode": "PH1M_EA_9970A"
     },
     {
       "id": "philips-65oled907",
@@ -10279,7 +10369,8 @@
         "buildId": "RTT2.211108.001",
         "incremental": "21029",
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH1M_EA_9970A"
     },
     {
       "id": "philips-65pqt8169",
@@ -10458,7 +10549,8 @@
         "buildId": "STT2.230526.001",
         "incremental": "4215",
         "fingerprint": "Philips/PH9M_EA_5599/PH9M_EA_5599:12/STT2.230526.001/4215:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH9M_EA_5599"
     },
     {
       "id": "philips-75pus8303",
@@ -10570,7 +10662,8 @@
         "buildId": "STT2.230526.001",
         "incremental": "4215",
         "fingerprint": "Philips/PH9M_EA_5599/PH9M_EA_5599:12/STT2.230526.001/4215:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH9M_EA_5599"
     },
     {
       "id": "philips-77oled810",
@@ -10649,7 +10742,8 @@
         "org.droidtv.oemtabprovider",
         "org.droidtv.tv.frameworklogger",
         "tv.samba.ssm"
-      ]
+      ],
+      "primaryProductCode": "PH1M_WW_9972_20"
     },
     {
       "id": "philips-google-tv-ta1",
@@ -10768,7 +10862,8 @@
         "buildId": "UTT1.250308.001",
         "incremental": "101000072000",
         "fingerprint": "Philips/PH3M_LT_T32/PH3M_AL_T32:14/UTT1.250308.001/101000072000:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH3M_LT_T32"
     },
     {
       "id": "philips-r8g-google-tv",
@@ -10892,7 +10987,8 @@
         "buildId": "STT2.230526.001",
         "incremental": "4215",
         "fingerprint": "Philips/PH9M_EA_5599/PH9M_EA_5599:12/STT2.230526.001/4215:user/release-keys"
-      }
+      },
+      "primaryProductCode": "PH9M_EA_5599"
     },
     {
       "id": "polytron-2k-hayward",
@@ -11131,7 +11227,8 @@
       "keepPackages": [
         "com.realtek.dtv",
         "com.realtek.tv.atv"
-      ]
+      ],
+      "primaryProductCode": "PRISMPLUS_FFM"
     },
     {
       "id": "prosonic-bodrum-finch",
@@ -11181,7 +11278,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "My/BODRUM/finch:14/UKNV.260428.001/15307670"
+      "primaryFingerprintPrefix": "My/BODRUM/finch:14/UKNV.260428.001/15307670",
+      "primaryProductCode": "BODRUM"
     },
     {
       "id": "rca-2k-android-tv-lasalle",
@@ -11223,7 +11321,8 @@
         "buildId": "RTK4.241026.043",
         "incremental": "13087690",
         "fingerprint": "RCA/KKRTK2841ISDB_RCA/lasalle:11/RTK4.241026.043/13087690:user/release-keys"
-      }
+      },
+      "primaryProductCode": "KKRTK2841ISDB_RCA"
     },
     {
       "id": "rca-ai-pont",
@@ -11346,7 +11445,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW4H_FF_realme"
     },
     {
       "id": "redmi-mitv-antl0",
@@ -11570,7 +11670,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SEI804RT"
     },
     {
       "id": "rocktek-g2-next",
@@ -11739,7 +11840,8 @@
         "buildId": "RTOC.250820.001",
         "incremental": "13968254",
         "fingerprint": "My/Aslan/tokyo:11/RTOC.250820.001/13968254:user/release-keys"
-      }
+      },
+      "primaryProductCode": "Aslan"
     },
     {
       "id": "sampo-oled-55zw8212",
@@ -11906,7 +12008,8 @@
         "buildId": "PTT1.201001.001",
         "incremental": "200",
         "fingerprint": "SANYO/SANYO/R2:9/PTT1.201001.001/200:user/release-keys"
-      }
+      },
+      "primaryProductCode": "SANYO"
     },
     {
       "id": "sber-salute-tv-at30a6",
@@ -12174,7 +12277,8 @@
         "buildId": "PPR1.180610.011",
         "incremental": "AR05",
         "fingerprint": "TCL/BeyondTV/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BeyondTV"
     },
     {
       "id": "sharp-2k-eu",
@@ -12220,7 +12324,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "SHARP/SHARP_2K_ATV2/martin:14/UKNV.260324.001/15080168"
+      "primaryFingerprintPrefix": "SHARP/SHARP_2K_ATV2/martin:14/UKNV.260324.001/15080168",
+      "primaryProductCode": "SHARP_2K_ATV2"
     },
     {
       "id": "sharp-2t-c32gh3000i",
@@ -12268,7 +12373,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW11_SHARP_APEU"
     },
     {
       "id": "sharp-2t-c43gh3000x",
@@ -12309,7 +12415,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW7_SHARP_PH"
     },
     {
       "id": "sharp-32gf3265e",
@@ -12456,7 +12563,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "MT9676_Sharp"
     },
     {
       "id": "sharp-aquos-tve19c",
@@ -12540,7 +12648,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "tcpreue_b"
     },
     {
       "id": "sharp-aquos-tve23a",
@@ -12590,7 +12699,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "tctrnue_a"
     },
     {
       "id": "sharp-aquos-tvx18",
@@ -12695,7 +12805,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "KTC_SIRAGON_4K_24GV1"
     },
     {
       "id": "siragon-58da7000",
@@ -12733,7 +12844,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "KTC_SIRAGON_4K_SA_21V2"
     },
     {
       "id": "skyworth-43e6a",
@@ -13191,7 +13303,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "QTG3.200617.002",
         "incremental": "20220129"
-      }
+      },
+      "primaryProductCode": "SW4H_FF_B"
     },
     {
       "id": "skyworth-swtv-21ae",
@@ -13339,7 +13452,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW10_NA_NF"
     },
     {
       "id": "skyworth-swtv-24na-4k-nf",
@@ -13379,7 +13493,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW10_NA_NF"
     },
     {
       "id": "skyworth-xiaopai-p3",
@@ -13459,7 +13574,8 @@
         "buildId": "UKNV.260528.001",
         "incremental": "15515267",
         "fingerprint": "Smarttech/SMARTTECH_4K_ATV3/marina:14/UKNV.260528.001/15515267:user/release-keys"
-      }
+      },
+      "primaryProductCode": "SMARTTECH_4K_ATV3"
     },
     {
       "id": "sony-bravia-4k-gb",
@@ -13505,7 +13621,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_ATV2"
     },
     {
       "id": "sony-bravia-4k-gb-us",
@@ -14030,7 +14147,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_VH21_SA"
     },
     {
       "id": "sony-bravia-4k-vh21-tw",
@@ -14114,7 +14232,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_VH21_M_UC"
     },
     {
       "id": "sony-bravia-8-ii",
@@ -14199,7 +14318,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UKN4.250422.001",
         "incremental": "603100"
-      }
+      },
+      "primaryProductCode": "BRAVIA_AE3_PA"
     },
     {
       "id": "sony-bravia-ae1",
@@ -14441,7 +14561,8 @@
       "keepPackages": [
         "org.droidtv"
       ],
-      "primaryFingerprintPrefix": "Sony/BRAVIA_TL2/OD0M_EA_T32:11/RTM2.210929.098/1594"
+      "primaryFingerprintPrefix": "Sony/BRAVIA_TL2/OD0M_EA_T32:11/RTM2.210929.098/1594",
+      "primaryProductCode": "BRAVIA_TL2"
     },
     {
       "id": "sony-bravia-vu1",
@@ -14484,7 +14605,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_VU1_UC"
     },
     {
       "id": "sony-bravia-vu2",
@@ -14521,7 +14643,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_VU2"
     },
     {
       "id": "sony-bravia-vu3",
@@ -14738,7 +14861,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_VH22_M_EU"
     },
     {
       "id": "sony-kd-43x8200e",
@@ -14788,7 +14912,8 @@
         "buildId": "PTT1.190515.001.S54",
         "incremental": "672201",
         "fingerprint": "Sony/BRAVIA_ATV2_PA/BRAVIA_ATV2:9/PTT1.190515.001.S54/672201:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BRAVIA_ATV2_PA"
     },
     {
       "id": "sony-kd-49x8000g-hk",
@@ -15240,7 +15365,8 @@
       "primaryAndroidModel": "BRAVIA 4K GB",
       "conditionalBatchPackages": [
         "com.sony.dtv.b2b.rs232csupport"
-      ]
+      ],
+      "primaryProductCode": "BRAVIA_ATV2_EU"
     },
     {
       "id": "sony-kd-55xf7596",
@@ -15320,7 +15446,8 @@
         "com.sony.dtv.osat.music",
         "com.sony.dtv.smarthomesettings",
         "com.sony.dtv.smartmediaapp"
-      ]
+      ],
+      "primaryProductCode": "BRAVIA_ATV3_4K_EU"
     },
     {
       "id": "sony-kd-55xf8096",
@@ -15383,7 +15510,8 @@
       "conditionalBatchPackages": [
         "com.sony.dtv.b2b.rs232csupport",
         "com.sony.dtv.youview"
-      ]
+      ],
+      "primaryProductCode": "BRAVIA_ATV3_4K_EU"
     },
     {
       "id": "sony-kd-65x80j",
@@ -15903,7 +16031,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_VH1"
     },
     {
       "id": "sony-xbr-55x805g-br",
@@ -15964,7 +16093,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_ATV3_4K_BR"
     },
     {
       "id": "sony-xbr-55x850c",
@@ -16168,7 +16298,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_ATV3_4K_UC"
     },
     {
       "id": "sony-xbr-x805g-sa",
@@ -16247,7 +16378,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BRAVIA_ATV3_4K_SA"
     },
     {
       "id": "sony-xbr-x900e",
@@ -16616,7 +16748,8 @@
         "com.google.android.katniss",
         "com.homwee.dmt.upgrade",
         "com.homwee.upgrade"
-      ]
+      ],
+      "primaryProductCode": "DVB94ST"
     },
     {
       "id": "sunwind-sun-led32xs305",
@@ -16685,7 +16818,8 @@
       "keepPackages": [
         "com.cvte.tv.globalui",
         "com.cvte.tv.setting"
-      ]
+      ],
+      "primaryProductCode": "x30a4"
     },
     {
       "id": "supersonic-sc-4350gtv",
@@ -16841,7 +16975,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "C06_2K_GB"
     },
     {
       "id": "tcl-32l5a",
@@ -16950,7 +17085,8 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "nonPositivePrimaryPackages": [
         "com.tcl.usercenter"
-      ]
+      ],
+      "primaryProductCode": "C06_2K_GB"
     },
     {
       "id": "tcl-32s5k",
@@ -16997,7 +17133,8 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "nonPositivePrimaryPackages": [
         "com.tcl.usercenter"
-      ]
+      ],
+      "primaryProductCode": "C06_2K_GB"
     },
     {
       "id": "tcl-32s6200",
@@ -17043,7 +17180,8 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "nonPositivePrimaryPackages": [
         "com.tcl.usercenter"
-      ]
+      ],
+      "primaryProductCode": "C06_2K_GB"
     },
     {
       "id": "tcl-32sf560-fire-tv",
@@ -17195,7 +17333,8 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "nonPositivePrimaryPackages": [
         "com.tcl.usercenter"
-      ]
+      ],
+      "primaryProductCode": "C06_2K_GB"
     },
     {
       "id": "tcl-43c645",
@@ -17419,7 +17558,8 @@
         "incremental": "AR10",
         "fingerprint": "TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys"
       },
-      "primaryAndroidModel": "Smart TV Pro"
+      "primaryAndroidModel": "Smart TV Pro",
+      "primaryProductCode": "BeyondTV6"
     },
     {
       "id": "tcl-43p7l",
@@ -17465,7 +17605,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "STT2.230203.001",
         "incremental": "AS50"
-      }
+      },
+      "primaryProductCode": "G10_4K_GB_32BIT"
     },
     {
       "id": "tcl-43s434",
@@ -17527,7 +17668,8 @@
         "com.google.android.katniss",
         "com.tcl.assistant",
         "com.tcl.smartalexa"
-      ]
+      ],
+      "primaryProductCode": "C02_4K_US"
     },
     {
       "id": "tcl-43s450f-ca",
@@ -17642,7 +17784,8 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "nonPositivePrimaryPackages": [
         "com.tcl.usercenter"
-      ]
+      ],
+      "primaryProductCode": "C06_2K_GB"
     },
     {
       "id": "tcl-43s5k",
@@ -17687,7 +17830,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UKN2.241110.001",
         "incremental": "AU10"
-      }
+      },
+      "primaryProductCode": "G13_2K_GB"
     },
     {
       "id": "tcl-50c725k",
@@ -17742,7 +17886,8 @@
         "com.google.android.katniss",
         "com.google.android.marvin.talkback",
         "com.netflix.ninja"
-      ]
+      ],
+      "primaryProductCode": "BeyondTV6"
     },
     {
       "id": "tcl-50dp660",
@@ -17908,7 +18053,8 @@
         "buildId": "PPR1.180610.011",
         "incremental": "AR05",
         "fingerprint": "TCL/BeyondTV/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BeyondTV"
     },
     {
       "id": "tcl-50j7000a",
@@ -18142,7 +18288,8 @@
         "com.google.android.tv.assistant",
         "com.tcl.assistant",
         "com.tcl.smartalexa"
-      ]
+      ],
+      "primaryProductCode": "C03_4K_NA"
     },
     {
       "id": "tcl-55a300w",
@@ -18189,7 +18336,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "STT2.230203.001",
         "incremental": "AS15"
-      }
+      },
+      "primaryProductCode": "G08_4K_US_NF"
     },
     {
       "id": "tcl-55c715",
@@ -18297,7 +18445,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "G03_4K_GB"
     },
     {
       "id": "tcl-55c745",
@@ -18372,7 +18521,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU02"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-55c765",
@@ -18425,7 +18575,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU02"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-55c7k-uk",
@@ -18531,7 +18682,8 @@
         "buildId": "PPR1.180610.011",
         "incremental": "AR05",
         "fingerprint": "TCL/BeyondTV2/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BeyondTV2"
     },
     {
       "id": "tcl-55ep640",
@@ -18708,7 +18860,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "STT2.230203.001",
         "incremental": "AS16"
-      }
+      },
+      "primaryProductCode": "G10_4K_GB"
     },
     {
       "id": "tcl-55p8ls",
@@ -18772,7 +18925,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "STT2.230203.001",
         "incremental": "AS50"
-      }
+      },
+      "primaryProductCode": "G10_4K_GB_32BIT"
     },
     {
       "id": "tcl-55q6cx1",
@@ -18817,7 +18971,8 @@
         "incremental": "AS35",
         "fingerprint": "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS35:user/release-keys"
       },
-      "primaryAndroidModel": "Smart TV Pro"
+      "primaryAndroidModel": "Smart TV Pro",
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-55q7d-pro-google-tv",
@@ -18876,7 +19031,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU02"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-55q9k",
@@ -18913,7 +19069,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "tcl_mt5879_cn_db"
     },
     {
       "id": "tcl-55s450g",
@@ -18971,7 +19128,8 @@
         "buildId": "RP1A.200622.001",
         "incremental": "AR24",
         "fingerprint": "TCL/G03_4K_US_NF_DB/BeyondTV4:11/RP1A.200622.001/AR24:user/release-keys"
-      }
+      },
+      "primaryProductCode": "G03_4K_US_NF_DB"
     },
     {
       "id": "tcl-55s470g",
@@ -19032,7 +19190,8 @@
         "com.tcl.suspension",
         "com.tcl.tv",
         "com.tcl.tvinput"
-      ]
+      ],
+      "primaryProductCode": "G10_4K_US_NF"
     },
     {
       "id": "tcl-55s546-us",
@@ -19087,7 +19246,8 @@
         "buildId": "RP1A.200622.001",
         "incremental": "GTV93",
         "fingerprint": "TCL/G03_4K_US/BeyondTV4:11/RP1A.200622.001/GTV93:user/release-keys"
-      }
+      },
+      "primaryProductCode": "G03_4K_US"
     },
     {
       "id": "tcl-58s571f-fire-tv",
@@ -19198,7 +19358,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU02"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-65c725",
@@ -19290,7 +19451,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "G05_4K_GB"
     },
     {
       "id": "tcl-65c7k-google-tv",
@@ -19371,7 +19533,8 @@
       "keepPackages": [
         "com.tcl.tv",
         "tv.mopa.ginga"
-      ]
+      ],
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-65c7l-google-tv",
@@ -19506,7 +19669,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU08"
-      }
+      },
+      "primaryProductCode": "G17_4K_GB."
     },
     {
       "id": "tcl-65ep640",
@@ -19624,7 +19788,8 @@
         "buildId": "PPR1.180610.011",
         "incremental": "AR06",
         "fingerprint": "TCL/BeyondTV/BeyondTV:11/PPR1.180610.011/AR06:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BeyondTV"
     },
     {
       "id": "tcl-65mqled80-google-tv",
@@ -19915,7 +20080,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU27"
-      }
+      },
+      "primaryProductCode": "G17_4K_US."
     },
     {
       "id": "tcl-65x10",
@@ -19983,7 +20149,8 @@
         "buildId": "PPR1.180610.011",
         "incremental": "AP03",
         "fingerprint": "TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP03:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BeyondTV2"
     },
     {
       "id": "tcl-75a300-pro",
@@ -20070,7 +20237,8 @@
         "com.tcl.smartalexa",
         "com.tcl.t_solo",
         "tv.mopa.ginga"
-      ]
+      ],
+      "primaryProductCode": "G08_4K_GB_NF"
     },
     {
       "id": "tcl-75p635",
@@ -20123,7 +20291,8 @@
         "buildId": "RP1A.200622.001",
         "incremental": "AR20",
         "fingerprint": "TCL/G07_4K_GB_NF/G07:11/RP1A.200622.001/AR20:user/release-keys"
-      }
+      },
+      "primaryProductCode": "G07_4K_GB_NF"
     },
     {
       "id": "tcl-75p8k",
@@ -20227,7 +20396,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "STT2.230203.001",
         "incremental": "AS83"
-      }
+      },
+      "primaryProductCode": "G08_4K_US"
     },
     {
       "id": "tcl-85rm7l-google-tv",
@@ -20275,7 +20445,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU02"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-ak30a5",
@@ -20547,7 +20718,8 @@
         "buildId": "PPR1.180610.011",
         "incremental": "AR05",
         "fingerprint": "TCL/BeyondTV2/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BeyondTV2"
     },
     {
       "id": "tcl-beyondtv2-latin-america",
@@ -20601,7 +20773,8 @@
         "buildId": "PPR1.180610.011",
         "incremental": "AP08",
         "fingerprint": "TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP08:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BeyondTV2"
     },
     {
       "id": "tcl-beyondtv4-uk",
@@ -20639,7 +20812,8 @@
         "buildId": "RP1A.200622.001",
         "incremental": "AR05",
         "fingerprint": "TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR05:user/release-keys"
-      }
+      },
+      "primaryProductCode": "BeyondTV6"
     },
     {
       "id": "tcl-c635",
@@ -20674,7 +20848,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "BeyondTV6"
     },
     {
       "id": "tcl-c755-google-tv",
@@ -20840,7 +21015,8 @@
         "com.tcl.suspension",
         "com.tcl.tv",
         "com.tcl.tvinput"
-      ]
+      ],
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-c89b-google-tv",
@@ -20950,7 +21126,8 @@
         "buildId": "PPR2.180905.006.A1",
         "incremental": "builder.20201115.105034",
         "fingerprint": "TCL/UnionTV/UnionTV:9/PPR2.180905.006.A1/builder.20201115.105034:user/release-keys"
-      }
+      },
+      "primaryProductCode": "UnionTV"
     },
     {
       "id": "tcl-g03-google-tv",
@@ -21021,7 +21198,8 @@
         "buildId": "RP1A.200622.001",
         "incremental": "AR09",
         "fingerprint": "TCL/G03_4K_GB/BeyondTV4:11/RP1A.200622.001/AR09:user/release-keys"
-      }
+      },
+      "primaryProductCode": "G03_4K_GB"
     },
     {
       "id": "tcl-g05-google-tv",
@@ -21072,7 +21250,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "G05_4K_US"
     },
     {
       "id": "tcl-g06-google-tv-indonesia",
@@ -21172,7 +21351,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "G06_2K_US"
     },
     {
       "id": "tcl-g07-google-tv",
@@ -21240,7 +21420,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "RP1A.200622.001",
         "incremental": "AR20"
-      }
+      },
+      "primaryProductCode": "G07_4K_GB_NF"
     },
     {
       "id": "tcl-g08-au-android12",
@@ -21294,7 +21475,8 @@
         "buildId": "STT2.221228.001",
         "incremental": "AS34",
         "fingerprint": "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS34:user/release-keys"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-g08-au-android14",
@@ -21346,7 +21528,8 @@
         "buildId": "UTT2.250416.001",
         "incremental": "AU02",
         "fingerprint": "TCL/G08_4K_GB/G08:14/UTT2.250416.001/AU02:user/release-keys"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-g08-eu-android12",
@@ -21404,7 +21587,8 @@
         "buildId": "STT2.221228.001",
         "incremental": "AS34",
         "fingerprint": "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS34:user/release-keys"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-g08-us-google-tv",
@@ -21594,7 +21778,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "STT2.230203.001",
         "incremental": "AS24"
-      }
+      },
+      "primaryProductCode": "G09_4K_GB"
     },
     {
       "id": "tcl-g10-google-tv",
@@ -21633,7 +21818,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "G10_4K_US_NF"
     },
     {
       "id": "tcl-l40s66e",
@@ -21673,7 +21859,8 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
       "nonPositivePrimaryPackages": [
         "com.tcl.usercenter"
-      ]
+      ],
+      "primaryProductCode": "C06_2K_GB"
     },
     {
       "id": "tcl-mt9655-cn-android14",
@@ -21722,7 +21909,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "MT9655_4K_CN"
     },
     {
       "id": "tcl-q10g-pro",
@@ -21764,7 +21952,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "tcl_mt5879_cn_db"
     },
     {
       "id": "tcl-q7c-google-tv",
@@ -21827,7 +22016,8 @@
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU02"
-      }
+      },
+      "primaryProductCode": "G08_4K_GB"
     },
     {
       "id": "tcl-qm6k-google-tv",
@@ -22013,7 +22203,8 @@
         "buildId": "PPR2.180905.006.A1",
         "incremental": "builder.20201115.105034",
         "fingerprint": "TCL/UnionTV/UnionTV:9/PPR2.180905.006.A1/builder.20201115.105034:user/release-keys"
-      }
+      },
+      "primaryProductCode": "UnionTV"
     },
     {
       "id": "tdsystems-ch17f40s-redwood",
@@ -22055,7 +22246,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "DVB92TD"
     },
     {
       "id": "telekom-tv-sdmc-dv8519b",
@@ -22151,7 +22343,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "Tesla_4K_ATV5"
     },
     {
       "id": "thomson-32he5800",
@@ -22245,7 +22438,8 @@
         "buildId": "UKRE.260524.055",
         "incremental": "16101080",
         "fingerprint": "THOMSON/SPPL_2K_RT41/sauve:14/UKRE.260524.055/16101080:user/release-keys"
-      }
+      },
+      "primaryProductCode": "SPPL_2K_RT41"
     },
     {
       "id": "thomson-65qg7c14",
@@ -22278,7 +22472,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "Thomson_4K_RATV3"
     },
     {
       "id": "thomson-atv-r1",
@@ -22388,7 +22583,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "SW6H_Thomson"
     },
     {
       "id": "thomson-t32rtl6000",
@@ -22449,7 +22645,8 @@
         "buildId": "PTT1.210114.001",
         "incremental": "337",
         "fingerprint": "THOMSON/THOMSON/R1:9/PTT1.210114.001/337:user/release-keys"
-      }
+      },
+      "primaryProductCode": "THOMSON"
     },
     {
       "id": "tim-timvision-box-dwt765ti",
@@ -22639,7 +22836,8 @@
         "buildId": "RTM5.220609.106",
         "incremental": "20231126",
         "fingerprint": "Tornado/SW4H_Tornado/SW4H:11/RTM5.220609.106/20231126:user/release-keys"
-      }
+      },
+      "primaryProductCode": "SW4H_Tornado"
     },
     {
       "id": "toshiba-43v35kp",
@@ -22689,7 +22887,8 @@
         "buildId": "RTMA.250416.097",
         "incremental": "13725141",
         "fingerprint": "Toshiba/huashan_emT/hayward:11/RTMA.250416.097/13725141:user/release-keys"
-      }
+      },
+      "primaryProductCode": "huashan_emT"
     },
     {
       "id": "toshiba-55m550lp",
@@ -22724,7 +22923,8 @@
         "buildId": "RTT2.220118.001",
         "incremental": "01.03.02.01",
         "fingerprint": "Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.02.01:user/release-keys"
-      }
+      },
+      "primaryProductCode": "songshan_emT_FFM"
     },
     {
       "id": "toshiba-65ua2363dg",
@@ -22770,7 +22970,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "Toshiba/BODRUM_Toshiba/finch:14/UKNV.260428.001/15307670"
+      "primaryFingerprintPrefix": "Toshiba/BODRUM_Toshiba/finch:14/UKNV.260428.001/15307670",
+      "primaryProductCode": "BODRUM_Toshiba"
     },
     {
       "id": "toshiba-cosmos-android-tv",
@@ -22814,7 +23015,8 @@
         "buildId": "RTOC.251019.001",
         "incremental": "14296264",
         "fingerprint": "Vestel/Cosmos170/yeoksam:11/RTOC.251019.001/14296264:user/release-keys"
-      }
+      },
+      "primaryProductCode": "Cosmos170"
     },
     {
       "id": "toshiba-fire-tv-aftha004",
@@ -22901,7 +23103,8 @@
         "buildId": "RTM6.230109.207",
         "incremental": "10391326",
         "fingerprint": "Toshiba/EMIR_Toshiba/shandao:11/RTM6.230109.207/10391326:user/release-keys"
-      }
+      },
+      "primaryProductCode": "EMIR_Toshiba"
     },
     {
       "id": "turbo-x-40as60t",
@@ -22951,7 +23154,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "Turbo-X/BARTU_TurboX/menlo:14/UKNV.260914.002/16342942"
+      "primaryFingerprintPrefix": "Turbo-X/BARTU_TurboX/menlo:14/UKNV.260914.002/16342942",
+      "primaryProductCode": "BARTU_TurboX"
     },
     {
       "id": "turkcell-tv-plus-4k-box-dv6069y",
@@ -23026,7 +23230,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "DVB96"
     },
     {
       "id": "verizon-stream-tv",
@@ -23620,7 +23825,8 @@
         "buildId": "UKN6.260116.042",
         "incremental": "15032136",
         "fingerprint": "wanbo/Vali1_Pro/coorg:14/UKN6.260116.042/15032136:user/release-keys"
-      }
+      },
+      "primaryProductCode": "Vali1_Pro"
     },
     {
       "id": "wanbo-x5-pro",
@@ -23671,7 +23877,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "HP4609-Skyworth"
     },
     {
       "id": "wimius-g2",
@@ -23715,7 +23922,8 @@
         "buildId": "UKN7.260716.024",
         "incremental": "16109326",
         "fingerprint": "WiMiUS/WiMiUS_G2/coorg:14/UKN7.260716.024/16109326:user/release-keys"
-      }
+      },
+      "primaryProductCode": "WiMiUS_G2"
     },
     {
       "id": "xgimi-horizon-20",
@@ -23751,7 +23959,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "athenamin"
     },
     {
       "id": "xgimi-horizon-s-pro",
@@ -23834,7 +24043,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "pokemon"
     },
     {
       "id": "xgimi-mogo-3-pro",
@@ -24036,7 +24246,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "seal2"
     },
     {
       "id": "xgimi-z9x-china",
@@ -24079,7 +24290,8 @@
         "buildId": "SP1A.210812.016",
         "incremental": "v6.13.113",
         "fingerprint": "XGIMI/Product_raptor/snake_deep:12/SP1A.210812.016/v6.13.113:user/dev-keys"
-      }
+      },
+      "primaryProductCode": "Product_raptor"
     },
     {
       "id": "xiaomi-f2-fire-tv-aftma2857f",
@@ -24397,7 +24609,8 @@
         "buildId": "RTT0.211222.001",
         "incremental": "772",
         "fingerprint": "Xiaomi/jaws/jaws:11/RTT0.211222.001/772:user/release-keys"
-      }
+      },
+      "primaryProductCode": "jaws"
     },
     {
       "id": "xiaomi-mi-box-s-android12",
@@ -24433,7 +24646,8 @@
         "buildId": "STTC.230106.001",
         "incremental": "4560",
         "fingerprint": "Xiaomi/oneday/oneday:12/STTC.230106.001/4560:user/release-keys"
-      }
+      },
+      "primaryProductCode": "oneday"
     },
     {
       "id": "xiaomi-mi-tv-4a",
@@ -24593,7 +24807,8 @@
         "buildId": "UKG3.250826.001",
         "incremental": "V816.0.11.0.UZFAABX",
         "fingerprint": "Xiaomi/twilight/twilight:14/UKG3.250826.001/V816.0.11.0.UZFAABX:user/release-keys"
-      }
+      },
+      "primaryProductCode": "twilight"
     },
     {
       "id": "xiaomi-mitv-afmu1",
@@ -24910,7 +25125,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "Xiaomi/dune/rango:11/RTT0.210630.002/1986"
+      "primaryFingerprintPrefix": "Xiaomi/dune/rango:11/RTT0.210630.002/1986",
+      "primaryProductCode": "dune"
     },
     {
       "id": "xiaomi-mitv-axfr1",
@@ -24958,7 +25174,8 @@
       ],
       "evidenceType": "upstream_owner_debloat_record",
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
-      "primaryFingerprintPrefix": "Xiaomi/dune/rango:11/RTT0.210630.002/485"
+      "primaryFingerprintPrefix": "Xiaomi/dune/rango:11/RTT0.210630.002/485",
+      "primaryProductCode": "dune"
     },
     {
       "id": "xiaomi-mitv-axfr2",
@@ -24998,7 +25215,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "watchmen"
     },
     {
       "id": "xiaomi-mitv-axfu0",
@@ -25251,7 +25469,8 @@
         "buildId": "RTT0.211201.001",
         "incremental": "1150",
         "fingerprint": "Xiaomi/dangalUHD/dangalUHD:11/RTT0.211201.001/1150:user/release-keys"
-      }
+      },
+      "primaryProductCode": "dangalUHD"
     },
     {
       "id": "xiaomi-mitv-ayfr0",
@@ -25357,7 +25576,8 @@
         "buildId": "UKG3.250107.001",
         "incremental": "V816.0.26.6.10.UZFAATK",
         "fingerprint": "Xiaomi/soul/soul:14/UKG3.250107.001/V816.0.26.6.10.UZFAATK:user/release-keys"
-      }
+      },
+      "primaryProductCode": "soul"
     },
     {
       "id": "xiaomi-mitv-mffu0",
@@ -25998,7 +26218,8 @@
         "buildId": "RTT2.211214.001",
         "incremental": "933",
         "fingerprint": "Xiaomi/volver/volver:11/RTT2.211214.001/933:user/release-keys"
-      }
+      },
+      "primaryProductCode": "volver"
     },
     {
       "id": "xiaomi-mitv-mssp3",
@@ -26246,7 +26467,8 @@
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
-      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости.",
+      "primaryProductCode": "tianshanrm"
     },
     {
       "id": "xiaomi-smart-projector-l1-pro-tianshan",
@@ -26288,7 +26510,8 @@
       ],
       "keepIfUsedPackages": [
         "com.google.android.syncadapters.calendar"
-      ]
+      ],
+      "primaryProductCode": "Brooke"
     },
     {
       "id": "xiaomi-tv-a-pro-2026",

@@ -14,6 +14,56 @@ import org.junit.runner.RunWith
 class ManualEvidenceAndroidTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
+    @Test fun inventoryScanPreservesRealCatalogueEvidenceAcrossModels() {
+        val all = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val index = TvManagerReferenceIndex.profilesByPackage(all)
+        assertTrue("Real bundled source", all.size >= 500)
+        val common = index.entries.sortedByDescending { it.value.size }.map { it.key }.take(160)
+        for (id in listOf("sber-salute-tv-at30a6", "xiaomi-mitv-ayfr0", "tcl-43p7l",
+                "sony-kd-43x8000g", "indurama-google-tv-4k-ktc-hongkong")) {
+            val p = all.single { it.id == id }
+            val fw = p.primaryFirmwareIdentity
+            val fp = fw?.fingerprint ?: p.primaryFingerprintPrefix?.plus(":user/release-keys").orEmpty()
+            val build = fw?.buildId ?: fp.split('/').getOrNull(3).orEmpty()
+            val inc = fw?.incremental ?: fp.split('/').getOrNull(4)?.substringBefore(':').orEmpty()
+            val sdk = (24..36).firstOrNull { ExactCatalogueProfilePolicy.androidMatches(p.android, it) } ?: 28
+            val installed = p.primaryPackages + common
+            val unit = ManualPackageEvidence.Device(p.primaryProductIdentity?.manufacturer ?: p.manufacturer.orEmpty(),
+                p.primaryProductIdentity?.model ?: p.primaryAndroidModel ?: p.model.orEmpty(), p.board.orEmpty(),
+                listOf(fp, build, inc), installed, p.primaryProductIdentity?.device ?: p.device.orEmpty(), sdk,
+                build, inc, p.manufacturer.orEmpty(), fp, p.primaryProductCode.orEmpty())
+            val scan = ManualPackageEvidence.Scan(unit)
+            installed.forEach { packageId ->
+                val rows = index[packageId].orEmpty()
+                assertEquals("$id / $packageId", ManualPackageEvidence.assess(packageId, rows, unit),
+                    scan.assess(packageId, rows, unit))
+            }
+        }
+    }
+
+    @Test fun actualProductCodeReportBridgesAnOdmAliasOnlyForManualReview() {
+        val all = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val index = TvManagerReferenceIndex.profilesByPackage(all)
+        val profile = all.single { it.id == "aurzen-boom-air" }
+        val id = "com.google.android.feedback"
+        val fw = requireNotNull(profile.primaryFirmwareIdentity)
+        val fp = requireNotNull(fw.fingerprint)
+        val unit = ManualPackageEvidence.Device("ODM alias", "Android TV", profile.board.orEmpty(),
+            listOf(fp, fw.buildId, fw.incremental), setOf(id), profile.device.orEmpty(), 30,
+            fw.buildId, fw.incremental, "ODM alias", fp, "AURZEN_BOOMAIR")
+        val evidence = ManualPackageEvidence.assess(id, index[id].orEmpty(), unit)
+        assertTrue(evidence.eligible && evidence.strictManual)
+        assertTrue(evidence.observations.any { it.basis == DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT })
+        assertTrue(evidence.capabilityFirmwares.isEmpty())
+        assertFalse(ExactCatalogueProfilePolicy.matches(profile, unit))
+        for (wrong in listOf(unit.copy(product = "OTHER_PRODUCT_999"), unit.copy(deviceCode = "other"),
+                unit.copy(sdk = 28), unit.copy(incremental = "other"))) {
+            assertFalse(ManualPackageEvidence.assess(id, index[id].orEmpty(), wrong).observations.any {
+                it.basis == DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT
+            })
+        }
+    }
+
     @Test fun sparsePrimarySourcesRequireClearLocalFactsAndVerifiedAccess() {
         checkSparsePreviews()
     }
