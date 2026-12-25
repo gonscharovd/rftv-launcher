@@ -3509,6 +3509,74 @@ class MainActivity : Activity() {
         throw IllegalStateException("В стабильном релизе нет app-release.apk")
     }
 
+    private data class OtaRelease(val apkUrl: String, val identity: OtaArtifactIdentity, val releaseUrl: String, val notes: String)
+
+    // Keep cancellation/connection ownership identical for API and fallback. Never
+    // substitute a third-party mirror or skip the signed APK identity checks.
+    private fun <T> otaRequest(address: String, method: String = "GET", follow: Boolean = true,
+                               block: (HttpURLConnection) -> T): T {
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("OTA cancelled")
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 10000
+            readTimeout = 15000
+            instanceFollowRedirects = follow
+            setRequestProperty("User-Agent", "RFTV-Launcher")
+            if (address == OtaReleaseLookup.API) setRequestProperty("Accept", "application/vnd.github+json")
+        }
+        otaConnection.set(connection)
+        try {
+            return block(connection)
+        } finally {
+            otaConnection.compareAndSet(connection, null)
+            connection.disconnect()
+        }
+    }
+
+    private fun fetchOtaRelease(): OtaRelease {
+        try {
+            return otaRequest(OtaReleaseLookup.API) { connection ->
+                if (connection.responseCode !in 200..299) throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
+                val release = org.json.JSONObject(OtaArtifactIdentity.readReleaseMetadata(connection.inputStream))
+                val (url, identity) = readOtaArtifact(release)
+                OtaRelease(url, identity, release.optString("html_url", OtaReleaseLookup.RELEASES),
+                    release.optString("body", "").take(3000))
+            }
+        } catch (error: Exception) {
+            // Transport failure only. Do not retry malformed metadata, invalid
+            // checksums, TLS verification failures, draft or prerelease responses.
+            if (!OtaReleaseLookup.isTransportFailure(error) || Thread.currentThread().isInterrupted) throw error
+            try {
+                val identity = OtaReleaseLookup.fallbackIdentity(
+                    readLatestLocation = {
+                        otaRequest("${OtaReleaseLookup.RELEASES}/latest", follow = false) { connection ->
+                            check(connection.responseCode in setOf(301, 302, 307, 308)) { "Резервная проверка GitHub недоступна" }
+                            connection.getHeaderField("Location")
+                        }
+                    },
+                    readChecksum = { url ->
+                        otaRequest(url) { connection ->
+                            check(connection.responseCode in 200..299 && OtaReleaseLookup.isOfficialAssetHost(connection.url)) { "Недоступна контрольная сумма GitHub" }
+                            OtaArtifactIdentity.readReleaseMetadata(connection.inputStream)
+                        }
+                    },
+                    readApkSize = { url ->
+                        otaRequest(url, method = "HEAD") { connection ->
+                            check(connection.responseCode in 200..299 && OtaReleaseLookup.isOfficialAssetHost(connection.url)) { "Недоступен APK GitHub" }
+                            connection.getHeaderField("Content-Length")?.toLongOrNull() ?: 0L
+                        }
+                    }
+                )
+                return OtaRelease(OtaReleaseLookup.assetUrl(identity.tag, "app-release.apk"), identity,
+                    "${OtaReleaseLookup.RELEASES}/tag/${identity.tag}", "")
+            } catch (fallback: Exception) {
+                // Keep the original actionable DNS/connection diagnosis if neither route is reachable.
+                if (OtaReleaseLookup.isTransportFailure(fallback)) throw error
+                throw fallback
+            }
+        }
+    }
+
     private fun checkForUpdates(statusView: TextView, updateButton: TextView) {
         if (otaCheckInProgress || otaInProgress || otaInstallerPreparationInProgress) {
             statusView.text = otaStatus
@@ -3525,26 +3593,14 @@ class MainActivity : Activity() {
         updateButton.alpha = 0.55f
         val installedVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
         otaCheckFuture = networkExecutor.submit {
-            var connection: java.net.HttpURLConnection? = null
             try {
-                connection = (URL("https://api.github.com/repos/gonscharovd/rftv-launcher/releases/latest")
-                    .openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 15000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "RFTV-Launcher")
-                }
-                otaConnection.set(connection)
-                if (connection.responseCode !in 200..299) {
-                    throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
-                }
-                val release = org.json.JSONObject(OtaArtifactIdentity.readReleaseMetadata(connection.inputStream))
-                val (verifiedUrl, identity) = readOtaArtifact(release)
+                val release = fetchOtaRelease()
+                val identity = release.identity
                 val tag = identity.tag
+                val verifiedUrl = release.apkUrl
                 val verifiedDigest = identity.sha256
-                val releaseUrl = release.optString("html_url",
-                    "https://github.com/gonscharovd/rftv-launcher/releases")
-                val notes = release.optString("body", "").take(3000)
+                val releaseUrl = release.releaseUrl
+                val notes = release.notes
                 val comparison = ReleaseVersionPolicy.compare(tag, installedVersion)
                 prefs.edit()
                     .putString("ota_url", verifiedUrl)
@@ -3572,7 +3628,7 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 postOtaCallback {
                     otaCheckInProgress = false
-                    otaStatus = "Не удалось проверить обновления: ${error.message ?: "ошибка сети"}"
+                    otaStatus = "Не удалось проверить обновления. ${OtaReleaseLookup.message(error)}"
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                         (otaStatusView ?: statusView).text = otaStatus
                         val activeButton = otaUpdateButtonView ?: updateButton
@@ -3580,9 +3636,6 @@ class MainActivity : Activity() {
                         activeButton.alpha = 0.55f
                     }
                 }
-            } finally {
-                otaConnection.compareAndSet(connection, null)
-                connection?.disconnect()
             }
         }
     }
@@ -3603,26 +3656,14 @@ class MainActivity : Activity() {
         progressView.progress = 0
 
         otaReleaseFuture = networkExecutor.submit {
-            var connection: java.net.HttpURLConnection? = null
             try {
-                connection = (URL("https://api.github.com/repos/gonscharovd/rftv-launcher/releases/latest")
-                    .openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 15000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "RFTV-Launcher")
-                }
-                otaConnection.set(connection)
-                if (connection.responseCode !in 200..299) {
-                    throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
-                }
-                val release = org.json.JSONObject(OtaArtifactIdentity.readReleaseMetadata(connection.inputStream))
-                val (verifiedApkUrl, identity) = readOtaArtifact(release)
+                val release = fetchOtaRelease()
+                val identity = release.identity
                 val tag = identity.tag
+                val verifiedApkUrl = release.apkUrl
                 val verifiedDigest = identity.sha256
-                val releaseUrl = release.optString("html_url",
-                    "https://github.com/gonscharovd/rftv-launcher/releases")
-                val notes = release.optString("body", "").take(3000)
+                val releaseUrl = release.releaseUrl
+                val notes = release.notes
                 prefs.edit()
                     .putString("ota_url", verifiedApkUrl)
                     .putString("ota_sha256", verifiedDigest)
@@ -3648,14 +3689,11 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 postOtaCallback {
                     otaInProgress = false
-                    otaStatus = "Не удалось начать обновление: ${error.message ?: "ошибка сети"}"
+                    otaStatus = "Не удалось начать обновление. ${OtaReleaseLookup.message(error)}"
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                         (otaStatusView ?: statusView).text = otaStatus
                     }
                 }
-            } finally {
-                otaConnection.compareAndSet(connection, null)
-                connection?.disconnect()
             }
         }
     }
@@ -3799,7 +3837,7 @@ class MainActivity : Activity() {
                 temporary.delete()
                 apk.delete()
                 postOtaCallback {
-                    otaStatus = "OTA отменено: ${error.message ?: "проверка или загрузка не удалась"}"
+                    otaStatus = "OTA отменено. ${OtaReleaseLookup.message(error)}"
                     update(otaProgress, otaStatus)
                 }
             } finally {

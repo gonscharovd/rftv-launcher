@@ -1,3 +1,10 @@
+
+## OTA transport recovery (in review; current stable 0.9.61/73)
+
+- Owner observed DNS resolution failure for api.github.com on the TV running 0.9.60. VPN restored downloading; the exact ISP cause is not established. Stable 0.9.61 was independently published at 4aa108bf91bb35aaa7ee73098c88d9158f11fe79.
+- After DNS/connect/timeout failure, try the same official GitHub stable-release redirect, pin the numeric tag, read its published checksum asset and obtain the exact APK size via HTTPS HEAD. Never use a third-party mirror or recover from a certificate/metadata verification failure. The existing package, version, SHA-256, size, SDK, ABI and installed signer checks remain mandatory before installation. If both endpoints fail, explain the network problem in Russian.
+- Cloud check of the actual 0.9.61 redirect, checksum and HEAD returns the same 12,433,290-byte APK and SHA-256 0780329eed4823d9e9e63a75208bea801f05dd3861a380fff371fb8f1fdc1dbb as the signed release. No claim that this route is reachable from the owner's TV. Physical access remains withheld.
+
 ## v0.9.61 release candidate (versionCode 73)
 
 - Batch #197 (comparable-source report and 42 reviewed descriptions), #199 (catalogue identity regression) and #200 (reviewed upstream refresh). User TV/PC not accessed; local synthetic evidence is not runtime or physical operation clearance.
