@@ -176,9 +176,10 @@ internal object ManualPackageEvidence {
 
     fun assess(
         packageId: String,
-        profiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
+        rawProfiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
         device: Device
     ): Assessment {
+        val profiles = rawProfiles.map { it.forDevice(device) }
         val reports = profiles.mapNotNull { profile ->
             profile.packages.firstOrNull { it.packageName == packageId }?.let { profile to it }
         }

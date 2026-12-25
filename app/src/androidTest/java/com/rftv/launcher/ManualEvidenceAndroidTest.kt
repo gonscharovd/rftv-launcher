@@ -511,6 +511,40 @@ class ManualEvidenceAndroidTest {
         assertFalse(conditional in sony.rebootCheckedPackages)
     }
 
+    @Test fun explicitlySeparatedXiaomiFirmwareDoesNotCorruptPrimaryOrDonorIdentity() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        fun profile(id: String) = profiles.single { it.id == id }
+        val p = profile("xiaomi-mitv-ayfr0")
+        val ids = setOf("com.mitv.tvhome.atv", "com.mitv.tvhome.mitvplus")
+        val fp = "Xiaomi/soul/soul:14/UKG3.250107.001/V816.0.26.6.10.UZFAATK:user/release-keys"
+        val unit = ManualPackageEvidence.Device("Xiaomi", "MiTV-AYFR0", "", listOf(fp),
+            p.primaryPackages, "soul", 34, "UKG3.250107.001", "V816.0.26.6.10.UZFAATK", fingerprint = fp)
+        assertEquals("Android TV 14", p.android)
+        assertEquals("UKG3.250107.001/V816.0.26.6.10.UZFAATK", p.firmware)
+        assertNotNull(p.primaryProjection)
+        assertTrue(p.primaryPackages.containsAll(ids))
+        assertTrue(p.ownerListedPackages.intersect(ids).isEmpty()) // unknown / other firmware
+        val exact = p.forDevice(unit)
+        assertTrue(exact.ownerListedPackages.containsAll(ids))
+        assertTrue(exact.rebootCheckedPackages.intersect(ids).isEmpty()) // no invented reboot evidence
+        assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(p), unit).intersect(ids).isEmpty())
+        ids.forEach { id -> assertTrue(ManualPackageEvidence.assess(id, listOf(p), unit).eligible) }
+        for (other in listOf(unit.copy(sdk = 30), unit.copy(fingerprint = ""), unit.copy(deviceCode = "other"),
+            unit.copy(incremental = "other"), unit.copy(model = "Other"), unit.copy(manufacturer = "Other"))) {
+            assertTrue(p.forDevice(other).ownerListedPackages.intersect(ids).isEmpty())
+            assertTrue(ids.none { ManualPackageEvidence.assess(it, listOf(p), other).eligible })
+            assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(p), other).intersect(ids).isEmpty())
+        }
+        assertEquals("m7632", profile("benq-e55-750").board)
+        assertEquals("mac6p", profile("rca-rc50a21s-4ksm").board)
+        assertNull(profile("kagis-4k-android-tv-yeongdeungpo").board)
+        assertNull(profile("tcl-55q6cx1").board)
+        assertTrue("tvinput.hardwaremanager" in profile("sony-bravia-4k-ur3").keepPackages)
+        assertTrue(profile("tcl-g09-google-tv").keepPackages.containsAll(setOf("com.tcl.autopair", "com.tcl.tvinput")))
+        assertNull(profile("sony-bravia-4k-ur3").primaryProjection)
+        assertNull(profile("tcl-g09-google-tv").primaryProjection)
+    }
+
     @Test fun conflictingRealTarzanDonorCanNeverGrantQuickSettingsRemoval() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val candidates = profiles.filter { it.id in setOf("xiaomi-tv-a43-2025", "redmi-mitv-mooq3",

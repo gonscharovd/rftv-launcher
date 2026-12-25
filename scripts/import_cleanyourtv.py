@@ -380,6 +380,37 @@ def primary_device_code(folder: Path, tv: dict[str, Any]) -> str | None:
     return next(iter(devices)) if len(devices) == 1 else None
 
 
+
+def primary_board(folder: Path, tv: dict[str, Any]) -> str | None:
+    """Only a labelled primary board value, never SoC/platform or descriptive prose."""
+    path = folder / "debloat.txt"
+    lines = []
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines()[:8]:
+            if not line.strip():
+                continue
+            if not line.lstrip().startswith("#"):
+                break
+            lines.append(line.lstrip("# ").strip())
+    text = HARDWARE_BOUNDARY.split("\n".join(lines), maxsplit=1)[0]
+    token = HARDWARE_TOKEN
+    # Build.BOARD is ro.product.board, not ro.board.platform. A label in
+    # the leading hardware description must end at a real field separator.
+    candidates = set(re.findall(rf'\bro\.product\.board[ \t]*=[ \t]*"?({token})"?(?=[ \t]+ro\.|[,;) \t]|$)', text, re.I | re.M))
+    candidates.update(re.findall(rf'^board[ \t]*:[ \t]*"?({token})"?[ \t]*$', text, re.I | re.M))
+    # Structured parentheses/field lists and explicitly quoted board codes
+    # are usable even without digits (e.g. Vestel BARTU and open_fhd).
+    candidates.update(re.findall(rf'(?:[(,;]|product/)[ \t]*board[ \t]+"?({token})"?(?=[ \t]*[,;)])', text, re.M | re.I))
+    candidates.update(re.findall(rf'\bboard[ \t]+"({token})"(?=[ \t]*[,;)]|$)', text, re.M | re.I))
+    candidates.update(c for c in re.findall(rf'\bboard[ \t]+"?({token})"?(?=[ \t]*[,;)]|$)', text, re.M | re.I) if any(ch.isdigit() for ch in c))
+    candidates = {c for c in candidates if not re.match(r'^(?:com|org|net|ru|android)\.', c, re.I)
+                  and c.lower() not in {"the", "is", "and", "as", "with", "from", "this", "same", "family", "on", "in", "to", "kept", "notes"}}
+    value = tv.get("board")
+    if isinstance(value, str) and re.fullmatch(token, value.strip()) and not re.match(r'^(?:com|org|net|ru|android)\.', value.strip(), re.I):
+        candidates.add(value.strip())
+    return next(iter(candidates)) if len(candidates) == 1 else None
+
+
 def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, Any]:
     debloat_files = sorted(folder.glob("debloat*.txt"))
     headers = "\n".join(
@@ -394,10 +425,7 @@ def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, A
     model = str(tv.get("model") or re.sub(rf"^{re.escape(manufacturer)}\s+", "", title, flags=re.IGNORECASE).strip() or title)
     os_label = str(tv.get("os") or "").strip()
     android = first_match((r"(Android\s*(?:TV\s*)?\d+(?:\.\d+)?)",), os_label + "\n" + headers)
-    board = str(tv.get("board") or first_match((
-        r"(?:CVTE\s+)?\bboard\s*[:=]\s*([A-Za-z0-9_.-]+)(?=\s|[,;)]|$)",
-        r"\bboard\s+([A-Za-z0-9_.-]*[0-9][A-Za-z0-9_.-]*)(?=\s|[,;)]|$)",
-    ), headers)).strip()
+    board = primary_board(folder, tv)
     device = primary_device_code(folder, tv)
     firmware = str(tv.get("firmware") or tv.get("build") or first_match((
         r"(?:firmware|build(?:\s+fingerprint)?)\s*[:=]?\s*([^,;\n]+)",
@@ -425,6 +453,48 @@ def extract_metadata(folder: Path, tv: dict[str, Any], slug: str) -> dict[str, A
     }
 
 
+
+def separate_android_variant(primary: Path, alternate: Path) -> int | None:
+    """Prove an explicitly separate Android-version list for the very same product.
+
+    This is deliberately not inferred from a filename or casual board similarity.
+    Only the same exact primary fingerprint can later recover its own positives.
+    """
+    filename = re.fullmatch(r"debloat-android(\d+)\.txt", alternate.name)
+    if not filename or not primary.is_file():
+        return None
+    def leading(path):
+        lines = []
+        for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines()[:8]:
+            if not line.strip():
+                continue
+            if not line.lstrip().startswith("#"):
+                break
+            lines.append(line.lstrip("# ").strip())
+        return "\n".join(lines)
+    p, v = leading(primary), leading(alternate)
+    if alternate.name not in p or not re.search(r"\bdo not combine (?:the |these )?(?:two )?lists\b", p, re.I):
+        return None
+    def identity(text):
+        first = text.splitlines()[0] if text else ""
+        model = re.findall(r'\bmodel[ \t]+"?([A-Za-z0-9._-]+)"?(?=[ \t]*[,;)])', first, re.I)
+        codename = re.findall(r'\b(?:device|codename)[ \t]+"?([A-Za-z0-9._-]+)"?(?=[ \t]*[,;)])', first, re.I)
+        return (model[0], codename[0]) if len(model) == len(codename) == 1 else None
+    p_id, v_id = identity(p), identity(v)
+    if p_id is None or p_id != v_id:
+        return None
+    fp = primary_report_evidence(primary).get("primaryFirmwareIdentity", {}).get("fingerprint")
+    if not fp or fp.split("/", 2)[2].split(":", 1)[0] != p_id[1]:
+        return None
+    p_sdk = set(re.findall(r"\b(?:SDK|API)\s+(\d+)\b", p, re.I))
+    v_sdk = set(re.findall(r"\b(?:SDK|API)\s+(\d+)\b", v, re.I))
+    if len(p_sdk) != 1 or len(v_sdk) != 1 or p_sdk == v_sdk or not re.search(r"\bfirmware\s+[A-Z0-9]+[.][0-9]", v):
+        return None
+    versions = {7: 24, 8: 26, 9: 28, 10: 29, 11: 30, 12: 31, 13: 33, 14: 34, 15: 35, 16: 36}
+    sdk = versions.get(int(filename[1]))
+    return sdk if v_sdk == {str(sdk)} else None
+
+
 def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str, Any]:
     examples = source_dir / "examples"
     if not examples.is_dir():
@@ -444,11 +514,13 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
         for list_path in sorted(folder.glob("debloat*.txt")):
             packages = parse_debloat(list_path)
             variant = "primary" if list_path.name == "debloat.txt" else list_path.stem.removeprefix("debloat-")
+            separate_sdk = separate_android_variant(folder / "debloat.txt", list_path) if variant != "primary" else None
             lists.append({
                 "id": variant,
                 "sourceFile": list_path.name,
                 "packages": [item["packageName"] for item in packages],
                 **primary_safety_notes(list_path),
+                **({"separateAndroidSdk": separate_sdk} if separate_sdk else {}),
             })
             for item in packages:
                 aggregate = observations[item["packageName"]]
@@ -462,6 +534,13 @@ def build_catalog(source_dir: Path, imported_at: str | None = None) -> dict[str,
         profile["packages"] = primary["packages"] if primary else []
         profile.update(primary_safety_notes(folder / "debloat.txt"))
         profile.update(primary_report_evidence(folder / "debloat.txt"))
+        if any(entry.get("separateAndroidSdk") for entry in lists):
+            # tv.json may describe both builds and name the *alternate* as
+            # firmware. The explicitly separate primary fingerprint is stronger.
+            fw = profile["primaryFirmwareIdentity"]
+            release = fw["fingerprint"].split("/", 2)[2].split(":", 1)[1].split("/", 1)[0]
+            profile["android"] = profile["androidVersion"] = f"Android TV {release}"
+            profile["firmware"] = f'{fw["buildId"]}/{fw["incremental"]}'
         profile["additionalLists"] = [entry for entry in lists if entry["id"] != "primary"]
         profile["packageListFiles"] = [entry["sourceFile"] for entry in lists]
         profile["evidenceType"] = "upstream_owner_debloat_record"
@@ -536,6 +615,12 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.license_output.parent.mkdir(parents=True, exist_ok=True)
     args.notice_output.parent.mkdir(parents=True, exist_ok=True)
+    # A same-revision re-import with identical semantic fields must not create
+    # an apparent update just by reordering JSON keys or changing importedAt.
+    if args.output.is_file():
+        previous = read_json(args.output)
+        if {k: v for k, v in previous.items() if k != "importedAt"} == {k: v for k, v in catalog.items() if k != "importedAt"}:
+            catalog = previous
     args.output.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     shutil.copyfile(license_path, args.license_output)
     args.notice_output.write_text(

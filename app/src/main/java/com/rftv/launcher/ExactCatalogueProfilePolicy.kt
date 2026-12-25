@@ -106,8 +106,9 @@ internal object ExactCatalogueProfilePolicy {
     }
 
     /** If multiple exact reports differ, only common positive IDs are automatic. */
-    fun trustedPackages(profiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
+    fun trustedPackages(rawProfiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
                         device: ManualPackageEvidence.Device): Set<String> {
+        val profiles = rawProfiles.map { it.forDevice(device) }
         val exact = profiles.filter { matches(it, device) }
         if (exact.isEmpty()) return emptySet()
         // Multiple retail SKUs can expose the very same Android model, device
