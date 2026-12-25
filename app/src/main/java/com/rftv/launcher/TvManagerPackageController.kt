@@ -425,6 +425,8 @@ internal class TvManagerPackageController(
                 LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
                     if (evidence.keepIfUsed)
                         "Оставьте приложение включённым, если пользуетесь его функциями. На совместимом ТВ отключение проверили после перезагрузки. Только отдельное ручное отключение."
+                    else if (evidence.variantEvidence)
+                        "Есть отдельный отчёт для этой прошивки: отключение проверили после перезагрузки. Только ручное отключение с предупреждением."
                     else "На совместимом ТВ отключение проверили после перезагрузки. Точного подтверждения для этой прошивки нет. Только отдельное ручное отключение.")
             evidence.onlyOwnerRun && initialDependencyCheck.kind == LocalPackageComponents.Kind.CLEAR ->
                 LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
@@ -529,7 +531,8 @@ internal class TvManagerPackageController(
             accessVerified, canEnable || canRestoreOwned || canDisable)
         val decision = if ((dependencyCheck.kind in setOf(LocalPackageComponents.Kind.HARD_BLOCK, LocalPackageComponents.Kind.UNKNOWN) && dependencyCheck.reason != null) || evidence.conflict) {
             PackageOperationPolicy.Decision(false, dependencyCheck.reason
-                ?: "Есть сведения о высоком риске отключения этого приложения.")
+                ?: if (evidence.variantRejected) "В отдельном отчёте для этой прошивки отключение пакета не подтверждено или рекомендовано оставить его включённым."
+                else "Есть сведения о высоком риске отключения этого приложения.")
         } else if (unavailable && !protected) {
             PackageOperationPolicy.Decision(false, "Не удалось проверить подпись, дату установки, системные роли или зависимости на этом ТВ. Доступен только просмотр.")
         } else if (protected) {
@@ -552,7 +555,8 @@ internal class TvManagerPackageController(
                 if (it.allowed && individualWarning) it.copy(reason = dependencyCheck.reason ?: it.reason) else it
             }
         }
-        val rawMatch = referenceProfilesForPackage.any { packageName in it.primaryPackages || packageName in it.ownerListedPackages }
+        val rawMatch = referenceProfilesForPackage.any { packageName in it.primaryPackages || packageName in it.ownerListedPackages ||
+            it.variantManualReports.any { variant -> variant.matches(currentDevice) && packageName in variant.positive } }
         return Preview(
             packageName = packageName,
             label = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { packageName },

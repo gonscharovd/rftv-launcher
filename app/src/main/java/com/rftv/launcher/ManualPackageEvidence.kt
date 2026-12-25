@@ -15,14 +15,16 @@ internal object ManualPackageEvidence {
         val exactConflict: Boolean = conflict,
         val riskProfile: String? = null,
         val keepProfile: String? = null,
-        val keepIfUsed: Boolean = false
+        val keepIfUsed: Boolean = false,
+        val variantRejected: Boolean = false
     ) {
         val eligible get() = !conflict && observations.isNotEmpty()
         val sparsePrimary get() = observations.any {
             it.basis == DecisionTrace.MatchBasis.PRODUCT_REBOOT || it.basis == DecisionTrace.MatchBasis.OEM_REBOOT
         }
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
-        val strictManual get() = sparsePrimary || keepIfUsed
+        val variantEvidence get() = observations.any { it.basis == DecisionTrace.MatchBasis.VARIANT_REBOOT }
+        val strictManual get() = sparsePrimary || keepIfUsed || variantEvidence
         val platformFeature get() = observations.any { it.basis == DecisionTrace.MatchBasis.PLATFORM_FEATURE_REBOOT }
         // Unqualified list entries do NOT provide independent corroboration for
         // dependencies on protected consumers, even if hundreds of lists mention them.
@@ -180,6 +182,8 @@ internal object ManualPackageEvidence {
         device: Device
     ): Assessment {
         val profiles = rawProfiles.map { it.forDevice(device) }
+        val matchedVariants = profiles.flatMap { profile -> profile.variantManualReports.filter { it.matches(device) }.map { profile to it } }
+        val variantVeto = matchedVariants.firstOrNull { (_, variant) -> packageId in variant.negative }?.second
         val reports = profiles.mapNotNull { profile ->
             profile.packages.firstOrNull { it.packageName == packageId }?.let { profile to it }
         }
@@ -195,7 +199,7 @@ internal object ManualPackageEvidence {
         // An unconditional KEEP wins regardless of source order. A usage caveat
         // still vetoes automatic cleanup and cannot supply positive evidence.
         val hardKeep = relatedKeeps.firstOrNull { packageId !in it.keepIfUsedPackages }
-        val conflict = risk != null || hardKeep != null
+        val conflict = risk != null || hardKeep != null || variantVeto != null
         val usage = !conflict && relatedKeeps.isNotEmpty()
         val keep = hardKeep ?: relatedKeeps.firstOrNull() ?: if (conflict) null else profiles.firstOrNull { packageId in it.keepPackages }
         val purpose = reviewedPurposes[packageId] ?: reports.firstOrNull {
@@ -204,7 +208,9 @@ internal object ManualPackageEvidence {
         val positives = reports.map { it.first }.filter { profile ->
             // A separate same-maker, same-Android reboot report is mandatory
             // when the owner explicitly says to keep the feature if used.
-            packageId in device.installedPackages && packageId !in profile.keepPackages &&
+            // An independently identified variant on this device cannot inherit the primary list.
+            matchedVariants.none { (parent, _) -> parent.id == profile.id } &&
+                packageId in device.installedPackages && packageId !in profile.keepPackages &&
                 (!usage || (sameMaker(profile, device) && relatedKeeps.none { it.id == profile.id } &&
                     packageId in profile.primaryPackages &&
                     packageId in profile.rebootCheckedPackages && profile.firmware?.any(Char::isDigit) == true &&
@@ -213,6 +219,14 @@ internal object ManualPackageEvidence {
         }
         val featureReports = if (!conflict && !usage && packageId in device.installedPackages)
             OptionalPlatformFeaturePolicy.independentReports(packageId, profiles, device.sdk) else emptyList()
+        val variantObservations = if (conflict || usage || packageId !in device.installedPackages) emptyList() else
+            matchedVariants.filter { (_, variant) -> packageId in variant.positive }.map { (_, variant) ->
+                Observation(variant.model, variant.combinedFirmware, "отдельный список для этой версии Android и прошивки; проверен после перезагрузки",
+                    true, true, variant.id, DecisionTrace.MatchBasis.VARIANT_REBOOT,
+                    variant.positive.count { it in device.installedPackages }, variant.positive.size)
+            }.distinctBy { it.profileId }
+        if (featureReports.isEmpty() && variantObservations.isNotEmpty())
+            return Assessment(purpose, variantObservations, exactConflict = keep != null, keepProfile = keep?.id)
         val matching = featureReports.map { profile ->
             profile to Nearby(12000, "совпадает версия Android; независимая проверка после перезагрузки",
                 DecisionTrace.MatchBasis.PLATFORM_FEATURE_REBOOT, profile.primaryPackages.count { it in device.installedPackages },
@@ -233,7 +247,7 @@ internal object ManualPackageEvidence {
                 match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages,
                 !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages),
                 profile.id, match.basis, match.overlap, match.total, match.vendorMatches)
-        }, conflict, conflict || keep != null, risk?.id, keep?.id, usage)
+        }, conflict, conflict || keep != null, risk?.id, keep?.id ?: variantVeto?.id, usage, variantVeto != null)
     }
 
     // Reviewed against both README and top-level debloat.txt in the pinned catalogue
