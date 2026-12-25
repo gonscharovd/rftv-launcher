@@ -13,6 +13,35 @@ class ManualPackageEvidenceTest {
                 CleanYourTvReferenceDatabase.PackageReference(id, "Survey", "Feedback", "Опросы", risk)
             ), rebootCheckedPackages = setOf(id), primaryPackages = footprint)
 
+    @Test fun readOnlyScanMatchesFreshDecisionAndNeverReusesAnotherInventory() {
+        val other = "org.example.widget"
+        val donor = report("B").copy(packages = report("B").packages +
+            report("B").packages.single().copy(packageName = other), rebootCheckedPackages = footprint)
+        val keep = report("C").copy(packages = emptyList(), keepPackages = setOf(other))
+        val far = report("D").copy(manufacturer = "Different", primaryPackages = setOf(id))
+        val rows = listOf(donor, keep, far)
+        val scan = ManualPackageEvidence.Scan(device)
+        for (packageId in footprint + "org.unlisted.app") {
+            val expected = ManualPackageEvidence.assess(packageId, rows, device)
+            assertEquals(expected, scan.assess(packageId, rows))
+            assertEquals(expected, scan.assess(packageId, rows))
+        }
+        // An unrelated/missing installed inventory must not reuse cached proximity.
+        val changed = device.copy(installedPackages = setOf(id), manufacturer = "Other")
+        assertEquals(ManualPackageEvidence.assess(id, rows, changed), scan.assess(id, rows, changed))
+        assertEquals(ManualPackageEvidence.assess(id, rows, device), scan.assess(id, rows))
+        // Same profile ID with different content must not reuse identity-keyed rows.
+        val replaced = donor.copy(packages = donor.packages.map { it.copy(observedRisk = "Высокий") })
+        assertEquals(ManualPackageEvidence.assess(id, listOf(replaced), device),
+            scan.assess(id, listOf(replaced)))
+        val mutable = footprint.toMutableSet()
+        val initial = device.copy(installedPackages = mutable)
+        val snapshot = ManualPackageEvidence.Scan(initial)
+        snapshot.assess(id, rows, initial)
+        mutable.clear()
+        assertEquals(ManualPackageEvidence.assess(id, rows, initial), snapshot.assess(id, rows, initial))
+    }
+
     @Test fun usageCaveatNeedsASeparateRebootAndAlwaysVetoesAutomation() {
         val d = device.copy(sdk = 30)
         val note = report("C").copy(keepPackages = setOf(id), keepIfUsedPackages = setOf(id),
@@ -149,6 +178,41 @@ class ManualPackageEvidenceTest {
         assertFalse(assess(target, row.copy(primaryFingerprintPrefix = prefix.replace(":14/", ":11/"))).eligible)
         assertFalse(assess(target, row.copy(primaryProductIdentity =
             CleanYourTvReferenceDatabase.ProductIdentity("KTC", "Different", "hongkong"))).eligible)
+    }
+
+    @Test fun productAndCodenameBridgeRetailAndOdmWithStrictRebootEvidence() {
+        val anchors = setOf("com.vendor.anchor1", "org.vendor.anchor2")
+        val packages = setOf(id) + anchors + (1..20).map { "com.vendor.other$it" }
+        val row = report("Retail TV").copy(manufacturer = "Retail", device = "menlo", android = "Android TV 11",
+            primaryProductCode = "BARTU_Jvc", primaryPackages = packages, rebootCheckedPackages = packages,
+            firmware = "RTM7.230903.063", exactOwnerProfile = true)
+        val unit = device.copy(manufacturer = "ODM", brand = "ODM", product = "BARTU_Jvc", model = "Android TV",
+            deviceCode = "menlo", sdk = 30, installedPackages = setOf(id) + anchors)
+        fun check(d: ManualPackageEvidence.Device = unit, vararg reports: CleanYourTvReferenceDatabase.ProfileReference) =
+            ManualPackageEvidence.assess(id, reports.toList().ifEmpty { listOf(row) }, d)
+        val result = check()
+        assertTrue(result.eligible && result.strictManual)
+        assertEquals(DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, result.observations.single().basis)
+        assertTrue(result.capabilityFirmwares.isEmpty())
+        assertFalse(ExactCatalogueProfilePolicy.matches(row, unit))
+        for (wrong in listOf(unit.copy(product = "BARTU_other"), unit.copy(product = ""),
+            unit.copy(deviceCode = "other"), unit.copy(sdk = 28),
+            unit.copy(installedPackages = setOf(id, anchors.first())), unit.copy(installedPackages = anchors))) {
+            assertFalse(wrong.toString(), check(wrong).eligible)
+        }
+        assertFalse(check(unit, row.copy(provisional = true)).eligible)
+        assertFalse(check(unit, row.copy(board = "wrong")).eligible)
+        assertFalse(check(unit, row.copy(rebootCheckedPackages = emptySet(), ownerListedPackages = packages)).eligible)
+        assertFalse(check(unit, row.copy(conditionalBatchPackages = setOf(id))).eligible)
+        assertFalse(check(unit.copy(product = "SMART_TV"), row.copy(primaryProductCode = "SMART_TV")).eligible)
+        val full = row.copy(primaryFirmwareIdentity = CleanYourTvReferenceDatabase.FirmwareIdentity("RTM7.230903.063","11026774"))
+        val actual = unit.copy(buildId = "RTM7.230903.063", incremental = "11026774", installedPackages = setOf(id))
+        assertTrue(check(actual, full).eligible)
+        assertFalse(check(actual.copy(incremental = "other"), full).eligible)
+        val keep = row.copy(id = "keep", manufacturer = "OtherRetail", packages = emptyList(),
+            keepPackages = setOf(id), rebootCheckedPackages = emptySet())
+        assertFalse(check(unit, row, keep).eligible)
+        assertFalse(check(unit, row, report("risk", "Высокий")).eligible)
     }
 
     @Test fun explicitProductPropertiesMatchRetailAliasesOnlyWithFullIdentityAndFootprint() {

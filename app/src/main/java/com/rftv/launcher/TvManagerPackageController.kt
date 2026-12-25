@@ -110,7 +110,7 @@ internal class TvManagerPackageController(
             listOf(Build.DISPLAY, Build.FINGERPRINT, Build.VERSION.INCREMENTAL,
                 Build.ID + "." + Build.VERSION.INCREMENTAL, Build.ID + "/" + Build.VERSION.INCREMENTAL),
             deviceCode = Build.DEVICE, sdk = Build.VERSION.SDK_INT, buildId = Build.ID, incremental = Build.VERSION.INCREMENTAL, brand = Build.BRAND,
-            fingerprint = Build.FINGERPRINT)
+            fingerprint = Build.FINGERPRINT, product = Build.PRODUCT)
     }
     private val profileEntries by lazy {
         val builtIn = matchingProfiles.flatMap { it.packages }.associateBy { it.packageId }
@@ -266,12 +266,13 @@ internal class TvManagerPackageController(
         (ApplicationInfo, Boolean) -> DisplayAssessment {
         val scanDevice = device.copy(installedPackages = installedPackages)
         val permissions = displayPermissionInventory(::readPermissionInventory)
+        val evidenceScan = ManualPackageEvidence.Scan(scanDevice)
         return { app, hasSnapshot ->
             val name = app.packageName
             var failure = TraceCode.NO_PREVIEW
             val preview = previewInternal(name, PackageOperationPolicy.Mode.MANUAL, hasSnapshot,
                 storeIntegrityVerified = storeVerified, permissionInventory = permissions,
-                inventoryDevice = scanDevice, unavailable = { failure = it })
+                inventoryDevice = scanDevice, evidenceScan = evidenceScan, unavailable = { failure = it })
             DisplayAssessment(preview, preview?.trace ?: DecisionTrace.unavailable(name, null, failure,
                 installedTraceFacts(app)))
         }
@@ -309,6 +310,7 @@ internal class TvManagerPackageController(
         storeIntegrityVerified: Boolean,
         permissionInventory: () -> List<PackageInfo> = ::readPermissionInventory,
         inventoryDevice: ManualPackageEvidence.Device? = null,
+        evidenceScan: ManualPackageEvidence.Scan? = null,
         unavailable: (TraceCode) -> Unit = {}
     ): Preview? {
         fun missing(code: TraceCode): Preview? {
@@ -339,7 +341,7 @@ internal class TvManagerPackageController(
             return missing(TraceCode.METADATA_MISMATCH)
         return previewFromMetadata(app, packageInfo, enabledSetting, mode, hasActiveSnapshot,
             inventoryDevice ?: device.copy(installedPackages = installedIds()), profileEntries[packageName], hasExactCleanupProfile(),
-            permissionInventory = permissionInventory) {
+            permissionInventory = permissionInventory, evidenceScan = evidenceScan) {
             val reviewFlags = if (LocalPackageComponents.isPeripheralFeature(packageName) ||
                 OptionalPlatformFeaturePolicy.supports(packageName, Build.VERSION.SDK_INT) ||
                 ReviewedOptionalDependencyPolicy.recordFor(packageName, ReviewedOptionalDependencies.platform()) != null)
@@ -363,6 +365,7 @@ internal class TvManagerPackageController(
         hasExactProfile: Boolean,
         roles: ProtectionSnapshot = protectionSnapshot(),
         permissionInventory: () -> List<PackageInfo> = ::readPermissionInventory,
+        evidenceScan: ManualPackageEvidence.Scan? = null,
         dependencies: () -> Pair<PackageInfo, Array<String>?>
     ): Preview? {
         val packageName = app.packageName
@@ -380,7 +383,8 @@ internal class TvManagerPackageController(
         val currentInventory = displayPermissionInventory(permissionInventory)
         val currentDevice = if (device.installedPackages.isNotEmpty()) device else device.copy(
             installedPackages = runCatching { currentInventory().mapTo(mutableSetOf()) { it.packageName } }.getOrDefault(emptySet()))
-        val evidence = ManualPackageEvidence.assess(packageName, referenceProfilesForPackage, currentDevice)
+        val evidence = evidenceScan?.assess(packageName, referenceProfilesForPackage, currentDevice)
+            ?: ManualPackageEvidence.assess(packageName, referenceProfilesForPackage, currentDevice)
         val rolesKnown = roles.dynamicRolesKnown && roles.tvInputServicePackages != null
         val protectedByPlatform = isHardProtected(packageName, app, packageInfo, roles) ||
             LocalAdbShellBridge.isHardProtectedPackage(packageName)

@@ -66,7 +66,8 @@ internal object CleanYourTvReferenceDatabase {
         val conditionalBatchPackages: Set<String> = emptySet(),
         val primaryProjection: PrimaryEvidenceProjection? = null,
         val variantManualReports: List<VariantManualReport> = emptyList(),
-        val primaryFingerprintPrefix: String? = null
+        val primaryFingerprintPrefix: String? = null,
+        val primaryProductCode: String? = null
     ) {
         fun forDevice(target: ManualPackageEvidence.Device): ProfileReference {
             val projection = primaryProjection ?: return this
@@ -278,6 +279,7 @@ internal object CleanYourTvReferenceDatabase {
                                 variantManualReports = variantManualReports,
                                 primaryFingerprintPrefix = if (revisioned && primaryFirmwareIdentity == null)
                                     profile.optionalString("primaryFingerprintPrefix") else null,
+                                primaryProductCode = if (revisioned) profile.optionalString("primaryProductCode") else null,
                                 keepIfUsedPackages = if (revisioned && usage.isNotEmpty() &&
                                     ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved))
                                     usage - excluded - manualOnly else emptySet()

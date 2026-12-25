@@ -228,6 +228,19 @@ def primary_fingerprint_prefix(header: list[str]) -> str | None:
     return next(iter(values)) if len(values) == 1 else None
 
 
+def primary_product_code(header: list[str], fingerprint: str | None) -> str | None:
+    """An explicitly labelled Android product code, never a retail or brand guess."""
+    text = "\n".join(primary_header(header))
+    token = HARDWARE_TOKEN
+    values = set(re.findall(rf'(?:^|[(,;:/])\s*product[ \t]+"?({token})"?(?=[ \t]*[,;)\n]|$)', text, re.M | re.I))
+    values.update(re.findall(rf'\bro\.product\.name[ \t]*=[ \t]*"?({token})"?(?=[ \t]+ro\.|[,;) \t\n]|$)', text, re.I | re.M))
+    if fingerprint:
+        parts = fingerprint.split("/")
+        if len(parts) >= 5:
+            values.add(parts[1])
+    return next(iter(values)) if len(values) == 1 else None
+
+
 def primary_tagged_model(first: str, fingerprint: str) -> str | None:
     """An actual model string, bound to the product/device in the first report."""
     first = HARDWARE_BOUNDARY.split(first, maxsplit=1)[0]
@@ -324,10 +337,14 @@ def primary_report_evidence(path: Path) -> dict[str, Any]:
     firmware_identity = primary_firmware_identity(header)
     if firmware_identity:
         result["primaryFirmwareIdentity"] = firmware_identity
+    prefix = None
     if not firmware_identity:
         prefix = primary_fingerprint_prefix(header)
         if prefix:
             result["primaryFingerprintPrefix"] = prefix
+    product_code = primary_product_code(header, (firmware_identity or {}).get("fingerprint") or prefix)
+    if product_code:
+        result["primaryProductCode"] = product_code
     identity = {}
     for key in ("manufacturer", "model", "device"):
         # Values can contain blanks, but must end before a new property or prose separator.

@@ -4,7 +4,7 @@ package com.rftv.launcher
 internal object ManualPackageEvidence {
     data class Device(val manufacturer: String, val model: String, val board: String, val firmware: List<String>, val installedPackages: Set<String> = emptySet(),
                       val deviceCode: String = "", val sdk: Int = 0, val buildId: String = "", val incremental: String = "",
-                      val brand: String = "", val fingerprint: String = "")
+                      val brand: String = "", val fingerprint: String = "", val product: String = "")
     data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true, val ownerRunConfirmed: Boolean = true,
                            val profileId: String = "", val basis: DecisionTrace.MatchBasis = DecisionTrace.MatchBasis.UNSPECIFIED,
                            val overlap: Int = 0, val total: Int = 0, val vendorMatches: Int? = null)
@@ -21,7 +21,7 @@ internal object ManualPackageEvidence {
         val eligible get() = !conflict && observations.isNotEmpty()
         val sparsePrimary get() = observations.any {
             it.basis == DecisionTrace.MatchBasis.PRODUCT_REBOOT || it.basis == DecisionTrace.MatchBasis.OEM_REBOOT ||
-                it.basis == DecisionTrace.MatchBasis.PREFIX_REBOOT
+                it.basis == DecisionTrace.MatchBasis.PREFIX_REBOOT || it.basis == DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT
         }
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
         val variantEvidence get() = observations.any { it.basis == DecisionTrace.MatchBasis.VARIANT_REBOOT }
@@ -52,7 +52,7 @@ internal object ManualPackageEvidence {
         "com.salute.star" to "Приложение умного дома Sber. Управление устройствами через него будет недоступно."
     )
 
-    private data class Nearby(val rank: Int, val reason: String, val basis: DecisionTrace.MatchBasis,
+    internal data class Nearby(val rank: Int, val reason: String, val basis: DecisionTrace.MatchBasis,
                               val overlap: Int, val total: Int, val vendorMatches: Int? = null)
     // An ordinary Android/Google, SoC, or streaming app can be present on unrelated TVs.
     // These packages contribute to total overlap, not to the evidence of a shared OEM.
@@ -204,13 +204,86 @@ internal object ManualPackageEvidence {
             profile.primaryPackages.size)
     }
 
+    /** Identical recorded product and device codes bridge retail/ODM aliases.
+     * Ambiguous generic product codes and conflicting explicit device facts fail closed. */
+    private fun matchesRecordedProduct(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Boolean {
+        val product = profile.primaryProductCode ?: return false
+        if (product != device.product || product.length < 6 || !product.any(Char::isLetter) ||
+            !(product.any(Char::isDigit) || product.any { it == '_' || it == '-' }) ||
+            !Regex("[A-Za-z0-9][A-Za-z0-9._-]{5,79}").matches(product) ||
+            product.equals(device.deviceCode, true) ||
+            product.lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]"), "") in
+                setOf("androidtv", "googletv", "smarttv", "smarttvpro", "generictv", "genericandroid", "unknown", "defaulttv") ||
+            profile.device.isNullOrBlank() || profile.device != device.deviceCode ||
+            device.deviceCode.length < 4 ||
+            (!profile.board.isNullOrBlank() && !comparable(profile.board, device.board)) ||
+            !ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk)) return false
+        if (profile.primaryProductIdentity != null && !sameProduct(profile, device)) return false
+        return true
+    }
+
+    private fun recordedProductEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
+                                        device: Device): Nearby? {
+        if (id !in profile.primaryPackages || id !in profile.rebootCheckedPackages ||
+            id in profile.conditionalBatchPackages || profile.provisional || id !in device.installedPackages ||
+            !matchesRecordedProduct(profile, device) || id == "android" ||
+            platformPrefixes.any { id.lowercase(java.util.Locale.ROOT).startsWith(it) }) return null
+        // Product/codename alone can describe multiple regional builds. Require
+        // full actual firmware identity or two other reboot-checked OEM anchors.
+        val exactBuild = profile.primaryFirmwareIdentity?.let {
+            it.buildId == device.buildId && it.incremental == device.incremental &&
+                (it.fingerprint == null || it.fingerprint == device.fingerprint)
+        } == true
+        val anchors = profile.primaryPackages.count { it != id && it in device.installedPackages &&
+            it in profile.rebootCheckedPackages && it !in profile.keepPackages &&
+            it !in profile.conditionalBatchPackages && !isGeneric(it) }
+        if (!exactBuild && anchors < 2) return null
+        return Nearby(11250, "совпадают код продукта и устройство, версия Android подтверждена",
+            DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, profile.primaryPackages.count { it in device.installedPackages },
+            profile.primaryPackages.size, anchors)
+    }
+
+    /**
+     * Per-read-only inventory scan; never stored on a controller or reused by a
+     * package mutation. A device mismatch falls back to fresh evaluation.
+     * Identity keys avoid repeatedly hashing every package in the source profile.
+     */
+    internal class Scan(device: Device) {
+        private val device = device.copy(installedPackages = device.installedPackages.toSet(), firmware = device.firmware.toList())
+        private val projections = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, CleanYourTvReferenceDatabase.ProfileReference>()
+        private val proximity = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, Nearby?>()
+        private val prefixes = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, Boolean>()
+        private val variantMatches = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, List<CleanYourTvReferenceDatabase.VariantManualReport>>()
+
+        // Null means "not nearby"; remember that result as well as a positive match.
+        internal fun project(profile: CleanYourTvReferenceDatabase.ProfileReference) =
+            if (profile.primaryProjection == null) profile else projections.getOrPut(profile) { profile.forDevice(device) }
+        internal fun nearby(profile: CleanYourTvReferenceDatabase.ProfileReference): Nearby? {
+            if (!proximity.containsKey(profile)) proximity[profile] = ManualPackageEvidence.nearby(profile, device)
+            return proximity[profile]
+        }
+        internal fun prefix(profile: CleanYourTvReferenceDatabase.ProfileReference) =
+            profile.primaryFingerprintPrefix != null && prefixes.getOrPut(profile) { matchesRecordedPrefix(profile, device) }
+        internal fun variants(profile: CleanYourTvReferenceDatabase.ProfileReference) =
+            if (profile.variantManualReports.isEmpty()) emptyList() else
+                variantMatches.getOrPut(profile) { profile.variantManualReports.filter { it.matches(device) } }
+
+
+        fun assess(packageId: String, profiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
+                   currentDevice: Device = device): Assessment =
+            assessInternal(packageId, profiles, currentDevice, if (currentDevice == device) this else null)
+    }
+
     fun assess(
         packageId: String,
         rawProfiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
         device: Device
-    ): Assessment {
-        val profiles = rawProfiles.map { it.forDevice(device) }
-        val matchedVariants = profiles.flatMap { profile -> profile.variantManualReports.filter { it.matches(device) }.map { profile to it } }
+    ): Assessment = assessInternal(packageId, rawProfiles, device, null)
+
+    private fun assessInternal(packageId: String, rawProfiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
+                               device: Device, scan: Scan?): Assessment {
+        val profiles = rawProfiles.map { if (scan != null) scan.project(it) else it.forDevice(device) }
+        val matchedVariants = profiles.flatMap { profile -> (if (scan != null) scan.variants(profile) else profile.variantManualReports.filter { it.matches(device) }).map { profile to it } }
         val variantVeto = matchedVariants.firstOrNull { (_, variant) -> packageId in variant.negative }?.second
         val reports = profiles.mapNotNull { profile ->
             profile.packages.firstOrNull { it.packageName == packageId }?.let { profile to it }
@@ -222,7 +295,8 @@ internal object ManualPackageEvidence {
                 // A related KEEP is negative evidence; an unrelated OEM preference
                 // does not veto an otherwise compatible owner observation. Unknown
                 // identity remains conservative, and explicit high risk always vetoes.
-                (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) || matchesRecordedPrefix(profile, device) || nearby(profile, device) != null)
+                (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) || (if (scan != null) scan.prefix(profile) else matchesRecordedPrefix(profile, device)) || matchesRecordedProduct(profile, device) ||
+                    (if (scan != null) scan.nearby(profile) else nearby(profile, device)) != null)
             }
         // An unconditional KEEP wins regardless of source order. A usage caveat
         // still vetoes automatic cleanup and cannot supply positive evidence.
@@ -243,7 +317,7 @@ internal object ManualPackageEvidence {
                     packageId in profile.primaryPackages &&
                     packageId in profile.rebootCheckedPackages && profile.firmware?.any(Char::isDigit) == true &&
                     ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk))) &&
-                (packageId in profile.ownerListedPackages || (!profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages)))
+                (packageId in profile.ownerListedPackages || (!profile.firmware.isNullOrBlank() && (packageId in profile.rebootCheckedPackages || packageId in profile.ownerTestedPackages)))
         }
         val featureReports = if (!conflict && !usage && packageId in device.installedPackages)
             OptionalPlatformFeaturePolicy.independentReports(packageId, profiles, device.sdk) else emptyList()
@@ -259,10 +333,10 @@ internal object ManualPackageEvidence {
             profile to Nearby(12000, "совпадает версия Android; независимая проверка после перезагрузки",
                 DecisionTrace.MatchBasis.PLATFORM_FEATURE_REBOOT, profile.primaryPackages.count { it in device.installedPackages },
                 profile.primaryPackages.size)
-        }.ifEmpty { positives.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } } }
+        }.ifEmpty { positives.mapNotNull { profile -> (if (scan != null) scan.nearby(profile) else nearby(profile, device))?.let { profile to it } } }
             .ifEmpty {
                 if (conflict) emptyList() else positives.mapNotNull { profile ->
-                    (recordedPrefixEvidence(packageId, profile, device) ?: primaryEvidence(packageId, profile, device))?.let { profile to it }
+                    (recordedPrefixEvidence(packageId, profile, device) ?: recordedProductEvidence(packageId, profile, device) ?: primaryEvidence(packageId, profile, device))?.let { profile to it }
                 }
             }
             .sortedByDescending { it.second.rank }
@@ -273,7 +347,7 @@ internal object ManualPackageEvidence {
         return Assessment(purpose, matching.map { (profile, match) ->
             Observation(profile.title, profile.firmware?.takeIf { it.any(Char::isDigit) } ?: "прошивка не уточнена",
                 match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages,
-                !profile.firmware.isNullOrBlank() && packageId in (profile.rebootCheckedPackages + profile.ownerTestedPackages),
+                !profile.firmware.isNullOrBlank() && (packageId in profile.rebootCheckedPackages || packageId in profile.ownerTestedPackages),
                 profile.id, match.basis, match.overlap, match.total, match.vendorMatches)
         }, conflict, conflict || keep != null, risk?.id, keep?.id ?: variantVeto?.id, usage, variantVeto != null)
     }
