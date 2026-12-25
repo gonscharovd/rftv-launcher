@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.59 - clearer TV Manager and scale-aware icons (versionCode 71)
+
+- Distinguish no exact firmware profile, missing ADB access and no currently eligible actions; show all three package colors and a direct link to manual cleanup.
+- Align available yellow counts and manual selection with the actual switch eligibility. Keep all existing classification, protection and rollback rules.
+- Decode app icons at the current display size instead of reusing incorrect-sized rasters across launcher scales; avoid decoding obsolete queued requests and rebuilding rows when the active filter is selected again.
+- Source and Android API 28/30 checks passed for both changes. Physical acceptance is still pending.
+
 ## 0.9.58 - independent firmware provenance (versionCode 70)
 
 - Correct 181 source board fields and keep explicitly separate Android firmware lists from contaminating each other; compare semantic catalogue changes before refresh.

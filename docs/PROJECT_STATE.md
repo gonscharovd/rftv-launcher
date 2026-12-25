@@ -1,3 +1,8 @@
+## v0.9.59 release (versionCode 71)
+
+- Includes #191 and #192. Source, API 28 and API 30 CI passed for both PRs (51740371297, 51745041550); no changes to classification or package-operation authority.
+- Signed release follows normal CI; physical acceptance is pending. No new package eligibility is claimed.
+
 ## Scale-aware app icon rasters and manual filter performance (after #191)
 
 - Source audit found icon cache/delivery keyed by package and logical dp; a raster decoded at 50% was reused at 125%, or vice versa, until eviction. Key by actual pixel size and invalidate every size of a changed package; on an actual scale change invalidate queued requests from the old layout and skip stale work before drawing. Decode only the displayed frame size for the grid/hidden apps and installed-app table; no extra worker or cache budget. E.g. 48px vs 96px at equal scale is one quarter of raster pixels, not a measured runtime speedup.
