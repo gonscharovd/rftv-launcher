@@ -2,6 +2,53 @@ package com.rftv.launcher
 
 /** Wording only. Classifier and controller remain the authority for operations. */
 internal object TvManagerPresentation {
+    data class SourceRow(val packageId: String, val assessment: ManualPackageEvidence.Assessment?,
+                         val availableYellow: Boolean)
+    data class SourceSummary(val profileId: String, val title: String, val observations: Int,
+                             val rebootChecked: Int, val available: Int)
+    data class ReportSummary(val sources: List<SourceSummary>, val totalSources: Int, val availableYellow: Int)
+
+    /** Read only the completed preview. Source counts overlap; never add them up
+     * as a list of actions, and never let this summary select an operation. */
+    fun reportSummary(rows: List<SourceRow>): ReportSummary {
+        data class Accumulator(val title: String, val observed: MutableSet<String> = linkedSetOf(),
+                               val rebooted: MutableSet<String> = linkedSetOf(),
+                               val available: MutableSet<String> = linkedSetOf())
+        val grouped = linkedMapOf<String, Accumulator>()
+        val available = rows.filter { it.availableYellow }.mapTo(hashSetOf()) { it.packageId }
+        for (row in rows) {
+            val evidence = row.assessment?.takeIf { it.eligible } ?: continue
+            for (record in evidence.observations) {
+                val id = record.profileId.takeIf { it.isNotBlank() } ?: continue
+                val title = record.model.replace(Regex("""\s+"""), " ").trim().ifBlank { id }
+                    .let { if (it.length > 58) it.take(55) + "…" else it }
+                val acc = grouped.getOrPut(id) { Accumulator(title) }
+                acc.observed.add(row.packageId)
+                if (record.rebootChecked) acc.rebooted.add(row.packageId)
+                if (row.availableYellow) acc.available.add(row.packageId)
+            }
+        }
+        val summaries = grouped.map { (id, acc) ->
+            SourceSummary(id, acc.title, acc.observed.size, acc.rebooted.size, acc.available.size)
+        }.sortedWith(compareByDescending<SourceSummary> { it.observations }
+            .thenByDescending { it.rebootChecked }.thenByDescending { it.available }.thenBy { it.profileId })
+        return ReportSummary(summaries.take(3), summaries.size, available.size)
+    }
+
+    fun sourceSummaryText(summary: ReportSummary): String {
+        if (summary.sources.isEmpty()) return "Подходящих рекомендаций из базы нет."
+        return buildString {
+            append("Сопоставленные отчёты (пакеты / доступные жёлтые):")
+            for (source in summary.sources) {
+                append("\n• ").append(source.title).append(": ")
+                    .append(source.observations).append(" / ").append(source.available)
+            }
+            if (summary.totalSources > summary.sources.size)
+                append("\nДругих отчётов: ").append(summary.totalSources - summary.sources.size)
+            append("\nОдин пакет может быть в нескольких отчётах. Это не готовый список отключения.")
+        }
+    }
+
     fun automaticStatus(scanFailed: Boolean, exactProfile: Boolean, access: Boolean, count: Int): String = when {
         scanFailed -> "Проверка недоступна. Только просмотр."
         !exactProfile -> "Нет проверенного списка для этой прошивки"

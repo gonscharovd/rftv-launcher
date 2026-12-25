@@ -5359,7 +5359,7 @@ class MainActivity : Activity() {
                         PackageManager.MATCH_DISABLED_COMPONENTS
                     ).any { it.serviceInfo?.packageName == app.packageName }
                 } catch (_: Exception) { false },
-                profilePurpose = matchedProfileEntry?.note,
+                profilePurpose = ManualPackageEvidence.reviewedPurpose(app.packageName) ?: matchedProfileEntry?.note,
                 profileRisk = matchedProfileEntry?.risk,
                 isProtected = packagePreview?.isProtected == true
             )
@@ -5386,7 +5386,7 @@ class MainActivity : Activity() {
         runOnUiThread {
             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
             showPanel("Пакет · $appLabel") { body ->
-            val purpose = matchedProfileEntry?.note ?: packagePreview?.evidence?.purpose ?: if (packagePreview?.evidence?.eligible == true)
+            val purpose = ManualPackageEvidence.reviewedPurpose(app.packageName) ?: packagePreview?.evidence?.purpose ?: matchedProfileEntry?.note ?: if (packagePreview?.evidence?.eligible == true)
                 "$appLabel · назначение не подтверждено" else analysis.purpose
             body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", purpose, ""))
             val status = inventoryStatus(app, packagePreview)
@@ -5765,6 +5765,12 @@ class MainActivity : Activity() {
 
             var selectedTrafficFilter = initialFilter
 
+            fun editable(item: PackageRow) = manualSwitchEditable(item.app, item.preview,
+                channelReady && !storeBlocked, item.disabled, item.snapshot != null) &&
+                item.snapshot?.enableRollback != true
+            fun availableYellow(item: PackageRow) = item.status == PackageTrafficLightPolicy.Status.YELLOW &&
+                !item.disabled && editable(item)
+
             fun render() {
                 list.removeAllViews()
                 if (batchInFlight) {
@@ -5793,10 +5799,7 @@ class MainActivity : Activity() {
                 if (unresolved > 0) list.addView(tvNote("Не завершена проверка безопасности: $unresolved. Эти приложения заблокированы; подробности — по кнопке i."))
                 val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
-                fun editable(item: PackageRow) = manualSwitchEditable(item.app, item.preview,
-                    channelReady && !storeBlocked, item.disabled, item.snapshot != null) &&
-                    item.snapshot?.enableRollback != true
-                val yellowAvailable = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled && editable(it) }
+                val yellowAvailable = rows.count(::availableYellow)
                 val description = if (selectedTrafficFilter == "Жёлтые")
                     "\nСовпало с базой: $rawMatches · есть рекомендации: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
                 else if (selectedTrafficFilter == "Все") {
@@ -6063,8 +6066,11 @@ class MainActivity : Activity() {
             }
             val report = tvButton("Отчёт") {
                 if (!scanObsolete() && inventoryLoaded && scanError == null && !batchInFlight && rows.isNotEmpty()) {
+                    val summary = TvManagerPresentation.reportSummary(rows.map { item ->
+                        TvManagerPresentation.SourceRow(item.app.packageName, item.preview?.evidence, availableYellow(item))
+                    })
                     showDecisionReport(PackageDecisionReport(rows.map { it.trace }, Build.VERSION.SDK_INT,
-                        tvManagerController.catalogueRevision, channelReady), generation)
+                        tvManagerController.catalogueRevision, channelReady), summary, generation)
                 }
             }.apply {
                 tag = "manual-report"
@@ -6131,17 +6137,18 @@ class MainActivity : Activity() {
         maybeReconnectTvManagerAdb()
     }
 
-    private fun showDecisionReport(report: PackageDecisionReport, generation: Int) {
+    private fun showDecisionReport(report: PackageDecisionReport, summary: TvManagerPresentation.ReportSummary,
+                                   generation: Int) {
         val rows = report.rows
         val yellow = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW }
-        val eligible = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW &&
-            it.canDisable && report.channelReady }
+        val eligible = summary.availableYellow
         val raw = rows.count { TraceCode.RAW_MATCH in it.codes }
         val unknown = rows.count { TraceCode.NO_PREVIEW in it.codes }
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Отчёт о проверках")
             .setMessage("Все пакеты · ${rows.size}   В основных списках · $raw\n" +
                 "Жёлтые · $yellow   Доступно из них · $eligible   Без оценки · $unknown\n\n" +
+                TvManagerPresentation.sourceSummaryText(summary) + "\n\n" +
                 "Файл содержит идентификаторы всех приложений и причины решений. " +
                 "На старых версиях Android его могут читать другие приложения с доступом к памяти. " +
                 "Файл останется на ТВ и заменит предыдущий отчёт.\n\n${PackageDecisionReport.FILE_NAME}")

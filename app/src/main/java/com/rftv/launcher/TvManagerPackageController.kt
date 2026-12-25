@@ -573,7 +573,7 @@ internal class TvManagerPackageController(
             evidence = evidence,
             profileMatched = exactProfile,
             verifiedOptional = exactProfile,
-            profileNote = profileEntry?.note ?: evidence.purpose ?: referenceEntry?.description,
+            profileNote = evidence.purpose ?: profileEntry?.note ?: referenceEntry?.description,
             profileRisk = profileEntry?.risk ?: referenceEntry?.observedRisk,
             confidence = confidence,
             dependenciesVerified = checked,

@@ -13,6 +13,22 @@ class ManualPackageEvidenceTest {
                 CleanYourTvReferenceDatabase.PackageReference(id, "Survey", "Feedback", "Опросы", risk)
             ), rebootCheckedPackages = setOf(id), primaryPackages = footprint)
 
+    @Test fun reviewedPackagePurposeIsInformationalEvenWithoutAnySourceEvidence() {
+        val known = listOf("com.google.android.katniss", "com.google.android.marvin.talkback",
+            "com.google.android.tungsten.setupwraith", "fusion.android.tv.demo", "com.tcl.guard")
+        for (id in known) {
+            val text = ManualPackageEvidence.reviewedPurpose(id)
+            assertFalse(text.isNullOrBlank())
+            val noEvidence = ManualPackageEvidence.assess(id, emptyList(), device.copy(installedPackages = setOf(id)))
+            assertEquals(text, noEvidence.purpose)
+            assertFalse(noEvidence.eligible)
+            assertTrue(noEvidence.observations.isEmpty())
+        }
+        assertTrue(ManualPackageEvidence.reviewedPurpose("com.google.android.tungsten.setupwraith")!!.contains("Wi-Fi"))
+        assertTrue(ManualPackageEvidence.reviewedPurpose("fusion.android.tv.demo")!!.contains("выбора входа"))
+        assertNull(ManualPackageEvidence.reviewedPurpose("com.google.android.katniss.fake"))
+    }
+
     @Test fun readOnlyScanMatchesFreshDecisionAndNeverReusesAnotherInventory() {
         val other = "org.example.widget"
         val donor = report("B").copy(packages = report("B").packages +
