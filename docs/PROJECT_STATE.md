@@ -1,3 +1,8 @@
+## v0.9.60 release (versionCode 72)
+
+- Includes #194 and #195. Source and API 28/30 CI passed for both (51750352081, 51752015466). Product/build evidence is strict manual only; local checks and automatic eligibility requirements remain unchanged.
+- Signed release follows normal CI. Physical acceptance pending; no TV access or package changes.
+
 ## Source-recorded Android product codes (retail / OEM alias matching)
 
 - TestOS scores Build.PRODUCT via broad metadata substrings. Preserve the useful signal without fuzzy text or static brand-family guesses: 223 primary source records provide an explicitly labelled product code or a code inside the recorded fingerprint, 182 have a distinct recorded product and device code, 41 of those contain reboot-checked entries. Reject ambiguous primary codes, never read secondary/alternate unit labels as the primary, never treat a product code as a retail model or automatic proof.
