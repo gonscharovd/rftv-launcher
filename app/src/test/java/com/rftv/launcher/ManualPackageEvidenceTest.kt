@@ -116,6 +116,41 @@ class ManualPackageEvidenceTest {
         assertFalse(ManualPackageEvidence.assess(id, listOf(row, keep), unit).eligible)
     }
 
+    @Test fun recordedFingerprintPrefixIsStrictManualAndNeverRequiresAnInventedRetailAlias() {
+        val prefix = "KTC/KTC_4K_ISDB_22GV1/hongkong:14/UKNV.260610.001/15607783"
+        val row = report("Retail TV").copy(manufacturer = "Indurama", device = "hongkong",
+            android = "Google TV 14", firmware = prefix, primaryFingerprintPrefix = prefix,
+            exactOwnerProfile = true, primaryPackages = footprint + (1..20).map { "com.manufacturer.app$it" })
+        val target = device.copy(manufacturer = "KTC", brand = "KTC", model = "Android TV",
+            deviceCode = "hongkong", sdk = 34, buildId = "UKNV.260610.001", incremental = "15607783",
+            fingerprint = prefix + ":user/release-keys", firmware = listOf(prefix + ":user/release-keys"),
+            installedPackages = setOf(id))
+        fun assess(unit: ManualPackageEvidence.Device = target, vararg profiles: CleanYourTvReferenceDatabase.ProfileReference) =
+            ManualPackageEvidence.assess(id, profiles.toList().ifEmpty { listOf(row) }, unit)
+        val result = assess()
+        assertTrue(result.eligible && result.strictManual)
+        assertEquals(DecisionTrace.MatchBasis.PREFIX_REBOOT, result.observations.single().basis)
+        assertTrue(result.capabilityFirmwares.isEmpty())
+        assertFalse(ExactCatalogueProfilePolicy.matches(row, target))
+        for (wrong in listOf(
+            target.copy(fingerprint = prefix + "0:user/release-keys"),
+            target.copy(fingerprint = prefix),
+            target.copy(fingerprint = prefix.replace("KTC_4K_ISDB_22GV1", "KTC_4K_OTHER") + ":user/release-keys"),
+            target.copy(buildId = "UKNV.260610.002"), target.copy(incremental = "15607784"),
+            target.copy(sdk = 30), target.copy(deviceCode = "another"),
+            target.copy(installedPackages = emptySet()))) assertFalse(wrong.toString(), assess(wrong).eligible)
+        assertFalse(assess(target, row.copy(rebootCheckedPackages = emptySet(), ownerListedPackages = setOf(id))).eligible)
+        assertFalse(assess(target, row.copy(conditionalBatchPackages = setOf(id))).eligible)
+        assertFalse(assess(target, row.copy(provisional = true)).eligible)
+        assertFalse(assess(target, row.copy(device = null)).eligible)
+        assertFalse(assess(target, row.copy(keepPackages = setOf(id))).eligible)
+        assertFalse(assess(target, row, report("risk", "Высокий")).eligible)
+        assertFalse(assess(target, row.copy(board = "wrong")).eligible)
+        assertFalse(assess(target, row.copy(primaryFingerprintPrefix = prefix.replace(":14/", ":11/"))).eligible)
+        assertFalse(assess(target, row.copy(primaryProductIdentity =
+            CleanYourTvReferenceDatabase.ProductIdentity("KTC", "Different", "hongkong"))).eligible)
+    }
+
     @Test fun explicitProductPropertiesMatchRetailAliasesOnlyWithFullIdentityAndFootprint() {
         val donor = report("Retail TV").copy(manufacturer = "Different retail brand",
             primaryProductIdentity = CleanYourTvReferenceDatabase.ProductIdentity("ODM", "Android TV", "board123"),

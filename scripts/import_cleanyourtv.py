@@ -213,6 +213,21 @@ def primary_firmware_identity(header: list[str]) -> dict[str, str] | None:
     return result
 
 
+def primary_fingerprint_prefix(header: list[str]) -> str | None:
+    """Preserve an explicitly recorded build prefix, never invent a fingerprint suffix."""
+    text = "\n".join(primary_header(header))
+    token = r"[A-Za-z0-9][A-Za-z0-9._-]*"
+    build = r"[A-Z][A-Z0-9]{2,9}\.\d{6}\.\d{3}(?:\.[A-Z0-9]+)*"
+    incremental = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
+    pattern = rf"(?<![A-Za-z0-9._/-])({token}/{token}/{token}:\d+(?:\.\d+){{0,2}}/{build}/{incremental})(?![A-Za-z0-9_:/-]|\.[A-Za-z0-9])(?=[\s,.)]|$)"
+    # Full fingerprints remain the responsibility of primary_firmware_identity.
+    # An ellipsis/missing incremental, a second primary identity, or an embedded
+    # fingerprint with a suffix is not a recorded prefix.
+    values = {m.group(1) for m in re.finditer(pattern, text)
+              if any(c.isdigit() for c in m.group(1).rsplit("/", 1)[-1])}
+    return next(iter(values)) if len(values) == 1 else None
+
+
 def primary_tagged_model(first: str, fingerprint: str) -> str | None:
     """An actual model string, bound to the product/device in the first report."""
     first = HARDWARE_BOUNDARY.split(first, maxsplit=1)[0]
@@ -309,6 +324,10 @@ def primary_report_evidence(path: Path) -> dict[str, Any]:
     firmware_identity = primary_firmware_identity(header)
     if firmware_identity:
         result["primaryFirmwareIdentity"] = firmware_identity
+    if not firmware_identity:
+        prefix = primary_fingerprint_prefix(header)
+        if prefix:
+            result["primaryFingerprintPrefix"] = prefix
     identity = {}
     for key in ("manufacturer", "model", "device"):
         # Values can contain blanks, but must end before a new property or prose separator.

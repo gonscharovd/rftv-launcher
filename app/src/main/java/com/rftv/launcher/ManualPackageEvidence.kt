@@ -20,7 +20,8 @@ internal object ManualPackageEvidence {
     ) {
         val eligible get() = !conflict && observations.isNotEmpty()
         val sparsePrimary get() = observations.any {
-            it.basis == DecisionTrace.MatchBasis.PRODUCT_REBOOT || it.basis == DecisionTrace.MatchBasis.OEM_REBOOT
+            it.basis == DecisionTrace.MatchBasis.PRODUCT_REBOOT || it.basis == DecisionTrace.MatchBasis.OEM_REBOOT ||
+                it.basis == DecisionTrace.MatchBasis.PREFIX_REBOOT
         }
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
         val variantEvidence get() = observations.any { it.basis == DecisionTrace.MatchBasis.VARIANT_REBOOT }
@@ -176,6 +177,33 @@ internal object ManualPackageEvidence {
             DecisionTrace.MatchBasis.OEM_REBOOT, count, primary.size, anchors)
     }
 
+    /** A truncated source fingerprint identifies a build, not a retail model.
+     * Even with the exact current prefix, use it only as strict manual evidence. */
+    private fun matchesRecordedPrefix(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Boolean {
+        val prefix = profile.primaryFingerprintPrefix ?: return false
+        if (!ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk)) return false
+        val parts = prefix.split('/')
+        if (parts.size != 5 || parts[2].substringBefore(':') != device.deviceCode ||
+            parts[3] != device.buildId || parts[4] != device.incremental ||
+            !ExactCatalogueProfilePolicy.androidMatches("Android " + parts[2].substringAfter(':'), device.sdk) ||
+            profile.device.isNullOrBlank() || profile.device != device.deviceCode ||
+            (!profile.board.isNullOrBlank() && !comparable(profile.board, device.board))) return false
+        if (profile.primaryProductIdentity != null && !sameProduct(profile, device)) return false
+        return Regex(Regex.escape(prefix) + ":(?:user|userdebug|eng)/(?:release-keys|test-keys|dev-keys)")
+            .matches(device.fingerprint)
+    }
+
+    private fun recordedPrefixEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
+                                       device: Device): Nearby? {
+        if (id !in profile.primaryPackages || id !in profile.rebootCheckedPackages ||
+            id in profile.conditionalBatchPackages || profile.provisional ||
+            id !in device.installedPackages || !matchesRecordedPrefix(profile, device) ||
+            id == "android" || platformPrefixes.any { id.lowercase(java.util.Locale.ROOT).startsWith(it) }) return null
+        return Nearby(11500, "совпадают записанные данные сборки; модель не подтверждена отдельно",
+            DecisionTrace.MatchBasis.PREFIX_REBOOT, profile.primaryPackages.count { it in device.installedPackages },
+            profile.primaryPackages.size)
+    }
+
     fun assess(
         packageId: String,
         rawProfiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
@@ -194,7 +222,7 @@ internal object ManualPackageEvidence {
                 // A related KEEP is negative evidence; an unrelated OEM preference
                 // does not veto an otherwise compatible owner observation. Unknown
                 // identity remains conservative, and explicit high risk always vetoes.
-                (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) || nearby(profile, device) != null)
+                (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) || matchesRecordedPrefix(profile, device) || nearby(profile, device) != null)
             }
         // An unconditional KEEP wins regardless of source order. A usage caveat
         // still vetoes automatic cleanup and cannot supply positive evidence.
@@ -234,7 +262,7 @@ internal object ManualPackageEvidence {
         }.ifEmpty { positives.mapNotNull { profile -> nearby(profile, device)?.let { profile to it } } }
             .ifEmpty {
                 if (conflict) emptyList() else positives.mapNotNull { profile ->
-                    primaryEvidence(packageId, profile, device)?.let { profile to it }
+                    (recordedPrefixEvidence(packageId, profile, device) ?: primaryEvidence(packageId, profile, device))?.let { profile to it }
                 }
             }
             .sortedByDescending { it.second.rank }
