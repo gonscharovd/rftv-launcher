@@ -327,4 +327,4 @@ jobs:
           disable-linux-hw-accel: false
           disable-animations: true
           emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
-          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.ManualEvidenceAndroidTest,com.rftv.launcher.LegacyAdbTransportTest,com.rftv.launcher.LocalDependencyEvidenceAndroidTest
+          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.ManualEvidenceAndroidTest,com.rftv.launcher.LegacyAdbTransportTest,com.rftv.launcher.LocalDependencyEvidenceAndroidTest,com.rftv.launcher.StandaloneMediaPreloadAndroidTest

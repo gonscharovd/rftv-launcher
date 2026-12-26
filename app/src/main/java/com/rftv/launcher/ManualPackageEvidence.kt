@@ -47,6 +47,7 @@ internal object ManualPackageEvidence {
         "com.google.android.play.games" to "Google Play Игры: игровой профиль, достижения и вход в некоторые игры.",
         "com.google.android.partnersetup" to "Компонент Google для учёта партнёрских приложений и их источников установки.",
         "com.google.android.videos" to "Google TV / Play Фильмы: каталог фильмов и покупок Google.",
+        "com.google.android.youtube.tvmusic" to "YouTube Music для ТВ: музыка, отдельный экран или ярлык музыкального сервиса YouTube.",
         "com.google.android.tvrecommendations" to "Рекомендации и подборки контента на штатном главном экране Android TV.",
         "com.google.android.tungsten.setupwraith" to "Первоначальная настройка Google TV и восстановление главного экрана. Может владеть сохранённой сетью Wi-Fi или данными трансляции; важный системный компонент.",
         "com.google.android.syncadapters.calendar" to "Синхронизация календаря Google с учётной записью.",
@@ -393,7 +394,7 @@ internal object ManualPackageEvidence {
                 // use this fallback to corroborate a dependency exception or automatic cleanup.
                 if (!standalonePreload || conflict || usage || device.sdk < 26 ||
                     packageId !in device.installedPackages || packageId == "android" ||
-                    platformPrefixes.any { packageId.startsWith(it, true) } || packageId.startsWith("com.google.", true)) emptyList()
+                    platformPrefixes.any { packageId.startsWith(it, true) } || (packageId.startsWith("com.google.", true) && !StandaloneMediaPreloadPolicy.isReviewedGoogleMedia(packageId))) emptyList()
                 else {
                     val sdkProfiles = profiles.filter { ExactCatalogueProfilePolicy.androidMatches(it.android, device.sdk) }
                     if (sdkProfiles.any { packageId in it.keepPackages }) emptyList()
