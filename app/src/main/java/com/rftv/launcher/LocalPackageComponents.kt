@@ -12,6 +12,28 @@ internal object LocalPackageComponents {
                           val platformPermissions: List<String> = emptyList())
     private const val JOB_CLASS = "androidx.work.impl.background.systemjob.SystemJobService"
     private const val JOB_PERMISSION = "android.permission.BIND_JOB_SERVICE"
+    private const val MEASUREMENT_JOB_CLASS = "com.google.android.gms.measurement.AppMeasurementJobService"
+    private const val COMPANION_PERMISSION = "android.permission.BIND_COMPANION_DEVICE_SERVICE"
+    private const val COMPANION_CLASS = "com.thingclips.smart.android.common.cdmbluetooth.CdmBleCompanionService"
+
+    // A SDK library can declare a newer Android callback on an older device.
+    // These are manual-only exceptions: do not relax exact-profile checks.
+    // The companion callback is not considered absent merely because its
+    // declaration lacks a matching role; runtime class AND permission must
+    // demonstrably be absent on pre-31 platforms (including OEM backports).
+    private fun isLegacyOptionalLibraryService(service: ServiceInfo, id: String,
+                                               sdk: Int, companionApiAbsent: () -> Boolean,
+                                               isPlatformPermission: (String) -> Boolean): Boolean {
+        if (service.packageName != id || service.flags and
+            (ServiceInfo.FLAG_ISOLATED_PROCESS or ServiceInfo.FLAG_EXTERNAL_SERVICE) != 0) return false
+        return when {
+            service.name == MEASUREMENT_JOB_CLASS && !service.exported &&
+                service.permission == JOB_PERMISSION -> isPlatformPermission(JOB_PERMISSION)
+            service.name == COMPANION_CLASS && service.exported &&
+                service.permission == COMPANION_PERMISSION && sdk in 24..30 -> companionApiAbsent()
+            else -> false
+        }
+    }
     private const val RECEIVER_SUFFIX = ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
     val CLEAR = Assessment(Kind.CLEAR)
     val HARD = Assessment(Kind.HARD_BLOCK, "Системный или общий UID либо защищённая роль.")
@@ -191,7 +213,9 @@ internal object LocalPackageComponents {
         uidOwners: (Int) -> Array<String>? = { null },
         declaredPermissionOwner: (String) -> String? = { null },
         isEssentialConsumer: (PackageInfo) -> Boolean = { false },
-        trace: TraceRecorder? = null
+        trace: TraceRecorder? = null,
+        sdk: Int = 0,
+        companionApiAbsent: () -> Boolean = { false }
     ): Assessment? {
         fun unknown(code: TraceCode, client: String? = null): Assessment? {
             trace?.note(code, client)
@@ -262,12 +286,18 @@ internal object LocalPackageComponents {
                 !ordinaryPermission(provider.readPermission) || !ordinaryPermission(provider.writePermission) ||
                 !provider.pathPermissions.isNullOrEmpty()) return unknown(TraceCode.EXPORTED_PROVIDER)
         }
+        var companionLibrary = false
         for (service in info.services.orEmpty()) {
             if (!service.exported && service.permission?.startsWith("android.permission.BIND_") != true) continue
             if (service.exported && service.packageName == id && service.name == JOB_CLASS &&
                 service.permission == JOB_PERMISSION &&
                 service.flags and (ServiceInfo.FLAG_ISOLATED_PROCESS or ServiceInfo.FLAG_EXTERNAL_SERVICE) == 0 &&
                 isPlatformPermission(JOB_PERMISSION)) continue
+            if (essentialRolesKnown && isLegacyOptionalLibraryService(service, id, sdk,
+                    companionApiAbsent, isPlatformPermission)) {
+                if (service.name == COMPANION_CLASS) companionLibrary = true
+                continue
+            }
             if (service.packageName != id || service.name.isNullOrBlank() ||
                 !ordinaryPermission(service.permission) ||
                 service.flags and (ServiceInfo.FLAG_ISOLATED_PROCESS or ServiceInfo.FLAG_EXTERNAL_SERVICE) != 0) return unknown(TraceCode.EXTERNAL_SERVICE)
@@ -276,6 +306,7 @@ internal object LocalPackageComponents {
             "На близких моделях пакет отключали. У этого ТВ есть обычные внешние функции; их работа не гарантирована." +
             (if (linked.isNotEmpty()) " Связанные приложения: ${linked.sorted().joinToString()}." else "") +
             (if (protectedLinks.isNotEmpty()) " Связь с защищёнными приложениями: ${protectedLinks.sorted().joinToString()}. Возможны сбои связанных функций." else "") +
+            (if (companionLibrary) " При отключении могут перестать работать подключение аксессуаров и связанные функции умного дома." else "") +
             (capabilityCheck.reason?.let { " $it" } ?: "") +
             " Только отдельное ручное отключение с возможностью восстановления.", TraceCode.NEARBY_WARNING)
     }
