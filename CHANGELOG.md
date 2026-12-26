@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.64 - precise legacy SDK dependency evaluation (versionCode 76)
+
+- Recognize two narrowly scoped optional SDK service contracts on the compatible-donor manual path: non-exported Google measurement JobService and the newer companion callback only when both the boot-framework class and declared permission are absent on pre-31 Android. Unknown roles, external/isolated components, protected permissions and newer or backported platform contracts remain blocked.
+- Preserve source corroboration, strict exact-profile automatic cleanup, warning, rollback and protected UID/role/capability checks. No device or package allowlist.
+- Add cross-brand recorded-identity regression coverage and positive/negative library-contract tests. PR #207 and merged Source/API28/API30/signed main CI and catalogue validation passed. Physical read-only acceptance of 0.9.64 remains pending.
+
 ## 0.9.63 - conditional source evidence and reviewed Sony firmware (versionCode 75)
 
 - Treat prerequisite-dependent and owner-choice package rows as device-footprint evidence, not independent positive disable or reboot observations. Preserve independently supported ordinary manual candidates and do not create a universal KEEP from a conditional row.
