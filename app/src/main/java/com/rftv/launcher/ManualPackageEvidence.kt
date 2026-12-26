@@ -398,11 +398,11 @@ internal object ManualPackageEvidence {
                     val sdkProfiles = profiles.filter { ExactCatalogueProfilePolicy.androidMatches(it.android, device.sdk) }
                     if (sdkProfiles.any { packageId in it.keepPackages }) emptyList()
                     else {
-                        val confirmed = positives.filter { profile ->
+                        val confirmed = (positives.filter { profile ->
                             profile in sdkProfiles && !profile.provisional && packageId in profile.primaryPackages &&
                                 profile.manufacturer?.isNotBlank() == true && profile.firmware?.any(Char::isDigit) == true &&
                                 profile.primaryPackages.size >= 2
-                        }.sortedByDescending { packageId in it.rebootCheckedPackages }
+                        } + ReviewedStandaloneMediaReports.reports(packageId, device.sdk)).sortedByDescending { packageId in it.rebootCheckedPackages }
                             .distinctBy { it.primaryFirmwareIdentity?.fingerprint ?: it.firmware!!.trim().lowercase(java.util.Locale.ROOT) }
                             .distinctBy { it.primaryPackages }
                             .distinctBy { it.manufacturer!!.trim().lowercase(java.util.Locale.ROOT) }
@@ -495,3 +495,4 @@ internal object ManualPackageEvidence {
             firmware.firstOrNull()?.isLetterOrDigit() == true && firmware.any { it.isDigit() } &&
             positiveOwnerRun.containsMatchIn(notes) && !adverse.containsMatchIn(notes)
 }
+

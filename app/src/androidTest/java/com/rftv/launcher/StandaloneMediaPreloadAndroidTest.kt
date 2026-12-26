@@ -56,4 +56,23 @@ class StandaloneMediaPreloadAndroidTest {
         assertTrue(media.observations.any { it.rebootChecked })
         assertFalse(id in ExactCatalogueProfilePolicy.trustedPackages(rows, target))
     }
+    @Test fun android9CatalogueHasIndependentNetflixAnchorFromReviewedReadback() {
+        val profiles = CleanYourTvReferenceDatabase.load(InstrumentationRegistry.getInstrumentation().targetContext)
+        val id = "com.netflix.ninja"
+        val rows = TvManagerReferenceIndex.profilesByPackage(profiles)[id].orEmpty()
+        val target = ManualPackageEvidence.Device("Unknown OEM", "Unknown Android 9 TV", "unknown",
+            listOf("Unknown1"), setOf(id), "unknown", 28)
+        val local = app().apply { packageName = id }
+        assertFalse(ManualPackageEvidence.assess(id, rows, target).eligible)
+        assertTrue(StandaloneMediaPreloadPolicy.matches(local, 28) { true })
+        val result = ManualPackageEvidence.assess(id, rows, target, standalonePreload = true)
+        assertTrue(result.eligible)
+        assertTrue(result.strictManual)
+        assertTrue(result.capabilityFirmwares.isEmpty())
+        assertTrue(result.observations.any { it.profileId == "external-alex777x-aquaman-2055-netflix" && it.rebootChecked })
+        assertFalse(id in ExactCatalogueProfilePolicy.trustedPackages(rows, target))
+        assertFalse(StandaloneMediaPreloadPolicy.matches(local.apply { sourceDir = "/system/priv-app/Netflix/Netflix.apk" }, 28) { true })
+    }
+
 }
+
