@@ -1,3 +1,9 @@
+## Legacy SDK library dependency gate (candidate; no release yet)
+
+- Stable 0.9.63/75 at 8adc4685f3e469f029307e75f8a5ec00e9163285 was physically installed and tested on Android 9; no package state changed. PR #206 regression-only merge 0b02b69c1de2654af6f1abe402c97bbe4948b502 passed main CI 51903097655 and catalogue 51903097647.
+- A donor-supported smart-home application was blocked by the local service gate even though its manifest contained a non-exported Google measurement JobService and a newer companion callback whose platform permission is absent on Android 9. Admit only these exact library contracts, with same-package ownership, no isolated/external-service flags, known current roles, verified platform job permission, and (for CompanionDeviceService) pre-31 SDK plus both absent boot-framework class and absent declared permission. See https://developer.android.com/reference/android/companion/CompanionDeviceService and https://developer.android.com/reference/android/app/job/JobService. Preserve dependency/UID/role/capability protections, ordinary unknowns, source corroboration, strict exact/auto gates and manual warning/rollback. No device or package allowlist. Warn explicitly about smart-home/accessory features.
+- Local Kotlin source/test compile (Android API35 stubs) and the new synthetic two-vendor contract regression pass; Android 9/11 CI and physical acceptance remain pending. No new release or claimed new real-device eligibility until those are verified.
+
 
 ## Conditional source rows and unit-scoped Sony evidence (merged; release candidate 0.9.63/75)
 
