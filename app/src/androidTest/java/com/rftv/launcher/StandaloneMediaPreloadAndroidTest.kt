@@ -74,5 +74,41 @@ class StandaloneMediaPreloadAndroidTest {
         assertFalse(StandaloneMediaPreloadPolicy.matches(local.apply { sourceDir = "/system/priv-app/Netflix/Netflix.apk" }, 28) { true })
     }
 
+    @Test fun reviewedGoogleMediaClientsAreNotAPlatformException() {
+        val movies = "com.google.android.videos"
+        val music = "com.google.android.youtube.tvmusic"
+        for (id in listOf(movies, music)) {
+            val info = app().apply { packageName = id; category = ApplicationInfo.CATEGORY_VIDEO }
+            assertTrue(StandaloneMediaPreloadPolicy.matches(info, 28) { true })
+            assertFalse(StandaloneMediaPreloadPolicy.matches(info, 28) { false })
+            assertFalse(StandaloneMediaPreloadPolicy.matches(info.apply { category = ApplicationInfo.CATEGORY_GAME }, 28) { true })
+            assertFalse(StandaloneMediaPreloadPolicy.matches(info.apply {
+                category = ApplicationInfo.CATEGORY_VIDEO; sourceDir = "/system/priv-app/Media/Media.apk"
+            }, 28) { true })
+        }
+        assertFalse(StandaloneMediaPreloadPolicy.matches(app().apply { packageName = "com.google.android.gms" }, 28) { true })
+        assertFalse(StandaloneMediaPreloadPolicy.matches(app().apply { packageName = "com.google.android.play.games" }, 28) { true })
+        assertFalse(StandaloneMediaPreloadPolicy.matches(app().apply { packageName = "com.google.android.youtube.tv" }, 28) { true })
+        val profiles = CleanYourTvReferenceDatabase.load(InstrumentationRegistry.getInstrumentation().targetContext)
+        val p = profiles.single { it.id == "dialog-viu-sei103dl" }
+        val sdk = (24..36).first { ExactCatalogueProfilePolicy.androidMatches(p.android, it) }
+        val fw = p.primaryFirmwareIdentity; val pr = p.primaryProductIdentity
+        val fp = fw?.fingerprint.orEmpty(); val build = fw?.buildId.orEmpty(); val inc = fw?.incremental.orEmpty()
+        val target = ManualPackageEvidence.Device(pr?.manufacturer ?: p.manufacturer.orEmpty(),
+            pr?.model ?: p.primaryAndroidModel ?: p.model.orEmpty(), p.board.orEmpty(),
+            listOf(fp, inc, "$build.$inc", "$build/$inc", p.firmware.orEmpty()), p.primaryPackages,
+            pr?.device ?: p.device.orEmpty(), sdk, build, inc, p.manufacturer.orEmpty(), fp, p.primaryProductCode.orEmpty())
+        for (id in listOf(movies, music)) {
+            val rows = TvManagerReferenceIndex.profilesByPackage(profiles)[id].orEmpty().filter { it.id != p.id }
+            assertFalse(ManualPackageEvidence.assess(id, rows, target).eligible)
+            val a = ManualPackageEvidence.assess(id, rows, target, standalonePreload = true)
+            assertTrue(a.eligible)
+            assertTrue(a.independentApp)
+            assertTrue(a.strictManual)
+            assertTrue(a.capabilityFirmwares.isEmpty())
+            assertFalse(ExactCatalogueProfilePolicy.trustedPackages(rows, target).contains(id))
+        }
+    }
+
 }
 
