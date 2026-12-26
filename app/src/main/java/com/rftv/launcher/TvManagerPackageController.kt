@@ -1384,7 +1384,20 @@ internal class TvManagerPackageController(
                                     isEssentialConsumer = { consumer ->
                                         consumer.packageName in roles.tvInputServicePackages.orEmpty() ||
                                             PackageAnalysisPolicy.isTvInputIdentity(consumer.packageName)
-                                    }, trace = trace
+                                    }, trace = trace, sdk = Build.VERSION.SDK_INT,
+                                    companionApiAbsent = {
+                                        // Android 12 added CompanionDeviceService. A fork may backport
+                                        // it, so do not waive a real component on the basis of SDK alone.
+                                        val absentClass = try {
+                                            Class.forName("android.companion.CompanionDeviceService", false, null)
+                                            false
+                                        } catch (_: ClassNotFoundException) { true }
+                                        val absentPermission = try {
+                                            packageManager.getPermissionInfo("android.permission.BIND_COMPANION_DEVICE_SERVICE", 0)
+                                            false
+                                        } catch (_: PackageManager.NameNotFoundException) { true }
+                                        absentClass && absentPermission
+                                    }
                                 )?.also { trace.note(TraceCode.NEARBY_WARNING) }
                             }).also { if (it.code == TraceCode.REVIEW_MISMATCH) trace.noteAssessment(it) }
                             if (capability.kind == LocalPackageComponents.Kind.OPTIONAL_WARNING &&
