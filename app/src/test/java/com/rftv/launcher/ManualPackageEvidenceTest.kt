@@ -432,4 +432,34 @@ class ManualPackageEvidenceTest {
         assertFalse(assess(unit = target.copy(sdk = 28)).eligible)
         assertFalse(assess(unit = target.copy(installedPackages = emptySet())).eligible)
     }
+    @Test fun reviewedExternalMediaReportOnlyCorroboratesManualNetflixOnApi28() {
+        val netflix = "com.netflix.ninja"
+        val target = device.copy(manufacturer = "UnknownVendor", model = "Unknown", board = "unknown",
+            installedPackages = setOf(netflix), sdk = 28)
+        fun source(n: Int) = report("Vendor$n").copy(
+            manufacturer = "Vendor$n", firmware = "Build$n", android = "Android TV 9",
+            primaryPackages = setOf(netflix, "org.vendor$n.other"),
+            packages = listOf(report("X").packages.single().copy(packageName = netflix)),
+            rebootCheckedPackages = emptySet(), ownerListedPackages = setOf(netflix),
+            ownerTestedPackages = emptySet(), primaryFirmwareIdentity = null,
+            exactOwnerProfile = false)
+        val rows = listOf(source(1), source(2))
+        val supported = ManualPackageEvidence.assess(netflix, rows, target, standalonePreload = true)
+        assertTrue(supported.eligible)
+        assertTrue(supported.independentApp)
+        assertTrue(supported.strictManual)
+        assertTrue(supported.capabilityFirmwares.isEmpty())
+        assertTrue(supported.observations.any { it.profileId == "external-alex777x-aquaman-2055-netflix" && it.rebootChecked })
+        assertFalse(ManualPackageEvidence.assess(netflix, rows, target, standalonePreload = false).eligible)
+        assertFalse(ManualPackageEvidence.assess(netflix, rows.take(1), target, standalonePreload = true).eligible)
+        assertFalse(ManualPackageEvidence.assess(netflix, rows, target.copy(sdk = 30), standalonePreload = true).eligible)
+        assertFalse(ManualPackageEvidence.assess(netflix, rows + source(3).copy(keepPackages = setOf(netflix)), target, standalonePreload = true).eligible)
+        val external = ReviewedStandaloneMediaReports.reports(netflix, 28).single()
+        assertFalse(external.exactOwnerProfile)
+        assertEquals(setOf(netflix), external.rebootCheckedPackages)
+        assertEquals(25, external.primaryPackages.size)
+        assertTrue(ReviewedStandaloneMediaReports.reports("com.amazon.amazonvideo.livingroom", 28).isEmpty())
+    }
+
 }
+
