@@ -397,4 +397,39 @@ class ManualPackageEvidenceTest {
             primaryPackages = footprint, rebootCheckedPackages = emptySet(), ownerListedPackages = setOf(candidate))
         assertFalse(ManualPackageEvidence.assess(candidate, listOf(donor), device.copy(installedPackages = footprint)).eligible)
     }
+
+    @Test fun crossBrandMediaPreloadRequiresThreeIndependentSourcesAndStrictLocalGate() {
+        val app = "org.example.streaming"
+        val target = device.copy(manufacturer = "UnknownVendor", model = "Unknown", board = "unknown",
+            installedPackages = setOf(app), sdk = 30)
+        fun source(n: Int, reboot: Boolean = false) = report("Vendor$n").copy(
+            manufacturer = "Vendor$n", firmware = "Build$n", android = "Android TV 11",
+            primaryPackages = setOf(app, "org.vendor$n.other"),
+            packages = listOf(report("X").packages.single().copy(packageName = app)),
+            rebootCheckedPackages = if (reboot) setOf(app) else emptySet(),
+            ownerListedPackages = setOf(app),
+            primaryFirmwareIdentity = if (reboot) CleanYourTvReferenceDatabase.FirmwareIdentity(
+                "Build$n", "1", "Vendor$n/device/device:11/Build$n/1:user/release-keys") else null)
+        val rows = listOf(source(1, true), source(2), source(3))
+        fun assess(testRows: List<CleanYourTvReferenceDatabase.ProfileReference> = rows,
+                   preload: Boolean = true, unit: ManualPackageEvidence.Device = target) =
+            ManualPackageEvidence.assess(app, testRows, unit, preload)
+        val supported = assess()
+        assertTrue(supported.eligible)
+        assertTrue(supported.independentApp)
+        assertTrue(supported.strictManual)
+        assertTrue(supported.capabilityFirmwares.isEmpty())
+        assertEquals(3, supported.observations.size)
+        assertEquals(supported, ManualPackageEvidence.Scan(target).assess(app, rows, standalonePreload = true))
+        assertFalse(assess(preload = false).eligible)
+        assertFalse(assess(rows.take(2)).eligible)
+        assertFalse(assess(listOf(source(1), source(2), source(3))).eligible)
+        assertFalse(assess(listOf(rows[0], rows[1], rows[2].copy(manufacturer = rows[1].manufacturer))).eligible)
+        assertFalse(assess(listOf(rows[0], rows[1], rows[2].copy(primaryPackages = rows[1].primaryPackages))).eligible)
+        assertFalse(assess(listOf(rows[0], rows[1], rows[2].copy(provisional = true))).eligible)
+        assertFalse(assess(listOf(rows[0], rows[1], rows[2].copy(conditionalBatchPackages = setOf(app)))).eligible)
+        assertFalse(assess(rows + source(4).copy(keepPackages = setOf(app))).eligible)
+        assertFalse(assess(unit = target.copy(sdk = 28)).eligible)
+        assertFalse(assess(unit = target.copy(installedPackages = emptySet())).eligible)
+    }
 }
