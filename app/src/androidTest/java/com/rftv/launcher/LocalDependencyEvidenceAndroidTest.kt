@@ -253,6 +253,57 @@ class LocalDependencyEvidenceAndroidTest {
         assertEquals(null, assess())
     }
 
+    @Test fun legacyCompanionAndMeasurementLibrariesAreNotEssentialTvServices() {
+        // Model the observed library combination, independently of OEM/package names.
+        for (packageId in listOf("org.example.smarthome", "org.another.home.control")) {
+            val info = PackageInfo().apply {
+                packageName = packageId
+                applicationInfo = ApplicationInfo().apply { packageName = packageId; uid = 12001; enabled = true }
+                val marker = "$packageId.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+                permissions = arrayOf(PermissionInfo().apply {
+                    packageName = packageId; name = marker; protectionLevel = PermissionInfo.PROTECTION_SIGNATURE
+                })
+                requestedPermissions = arrayOf(marker)
+                requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
+                providers = arrayOf(ProviderInfo().apply {
+                    packageName = packageId; name = "$packageId.Provider"; authority = "$packageId.provider"
+                    exported = true
+                })
+                services = arrayOf(ServiceInfo().apply {
+                    packageName = packageId; name = "com.google.android.gms.measurement.AppMeasurementJobService"
+                    permission = "android.permission.BIND_JOB_SERVICE"; exported = false
+                }, ServiceInfo().apply {
+                    packageName = packageId; name = "com.thingclips.smart.android.common.cdmbluetooth.CdmBleCompanionService"
+                    permission = "android.permission.BIND_COMPANION_DEVICE_SERVICE"; exported = true
+                })
+            }
+            fun nearby(sdk: Int = 28, absent: Boolean = true, platform: Boolean = true,
+                       roles: Boolean = true) = LocalPackageComponents.assessNearby(info, { listOf(info) },
+                { false }, { platform }, essentialRolesKnown = roles, sdk = sdk,
+                companionApiAbsent = { absent })?.kind
+            assertEquals(LocalPackageComponents.Kind.UNKNOWN,
+                LocalPackageComponents.assess(info, { listOf(info) }, { false }, { true }).kind)
+            assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, nearby())
+            assertEquals(LocalPackageComponents.Kind.OPTIONAL_WARNING, nearby(sdk = 30))
+            assertEquals(null, nearby(sdk = 31))
+            assertEquals(null, nearby(absent = false))
+            assertEquals(null, nearby(platform = false))
+            assertEquals(null, nearby(roles = false))
+            val jobs = requireNotNull(info.services)
+            jobs[0].exported = true
+            assertEquals(null, nearby())
+            jobs[0].exported = false
+            jobs[1].flags = ServiceInfo.FLAG_EXTERNAL_SERVICE
+            assertEquals(null, nearby())
+            jobs[1].flags = 0
+            jobs[1].permission = "android.permission.BIND_TV_INPUT"
+            assertEquals(null, nearby())
+            jobs[1].permission = "android.permission.BIND_COMPANION_DEVICE_SERVICE"
+            jobs[1].name = "$packageId.UnknownService"
+            assertEquals(null, nearby())
+        }
+    }
+
     @Test fun nearbyCapabilityGateAppliesEvenToOrdinaryClearManifest() {
         val info = candidate().apply { permissions = null }
         assertEquals(LocalPackageComponents.Kind.CLEAR, evaluate(info))
