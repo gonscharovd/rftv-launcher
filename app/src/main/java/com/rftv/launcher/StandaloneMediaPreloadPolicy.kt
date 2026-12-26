@@ -10,7 +10,9 @@ internal object StandaloneMediaPreloadPolicy {
     // cannot use this route by declaring a media category.
     private val reviewedMediaClients = setOf("com.amazon.amazonvideo.livingroom", "com.netflix.ninja",
         "com.disney.disneyplus", "com.apple.atve.androidtv.appletv", "com.spotify.tv.android",
-        "com.jio.media.stb.ondemand")
+        "com.jio.media.stb.ondemand", "com.google.android.videos", "com.google.android.youtube.tvmusic")
+    private val reviewedGoogleMedia = setOf("com.google.android.videos", "com.google.android.youtube.tvmusic")
+    fun isReviewedGoogleMedia(id: String) = id in reviewedGoogleMedia
     private val ordinaryPreloadPath = Regex("^/(?:system|product|system/product|system_ext|system/system_ext|vendor|odm)/app/[^/]+(?:/[^/]+)?\\.apk$")
     @android.annotation.TargetApi(26) // sdk is the current Build.VERSION.SDK_INT at the only production call site.
     fun matches(app: ApplicationInfo, sdk: Int, exportedLauncher: () -> Boolean): Boolean {
@@ -19,8 +21,10 @@ internal object StandaloneMediaPreloadPolicy {
             app.flags and ApplicationInfo.FLAG_SYSTEM == 0 ||
             app.flags and (ApplicationInfo.FLAG_PERSISTENT or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 ||
             !ordinaryPreloadPath.matches(app.sourceDir.orEmpty())) return false
+        if (isReviewedGoogleMedia(app.packageName) && app.category !in setOf(ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO)) return false
         if (app.category !in setOf(ApplicationInfo.CATEGORY_GAME, ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO))
             return false
         return runCatching { exportedLauncher() }.getOrDefault(false)
     }
 }
+
