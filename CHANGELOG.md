@@ -1,10 +1,17 @@
 # Changelog
 
+## 0.9.66 - broader reviewed media evidence (versionCode 78)
+
+- Review independent same-SDK evidence from additional public device reports, including the Android 9 aquaman Netflix report with before/after/reboot inventory; no broad import of unvalidated debloat lists.
+- Extend the existing strict individual manual-warning route to two reviewed ordinary media clients: Google TV / Play Movies and YouTube Music TV. Require real local nonprivileged media-app metadata, exported launcher and existing role, UID, dependency, access and warning gates; no general Google exception or automatic authority.
+- Held-out replay on 12,074 actual listed-package cases: 114 reviewed media source matches instead of 34 (+80, including five Android 9 cases); exact automatic sets unchanged. Source matches are not real-device switch counts.
+- PRs #212 and #213 passed Source/API28/API30 and merged-main signed APK and catalogue checks. Dynamic filter membership and locked-switch regression coverage strengthened. Physical acceptance pending.
+
 ## 0.9.65 - independent evidence for standalone media preloads (versionCode 77)
 
 - When ordinary model matching fails, consider reviewed standalone media preloads using three independent manufacturers, distinct primary firmware and inventory evidence on the same Android SDK, and at least one full-fingerprint reboot observation. Require local ordinary system-app installation, exported media launcher activity, application UID and absence of protected roles, conflicting sources or unsafe dependencies.
 - Strictly individual manual warning; no new automatic-cleanup authority or dependency exception corroboration. Held-out catalogue replay: 34 additional source matches for reviewed media clients across 12,074 scenarios, not real-device switch counts. Default matrix and exact automatic sets unchanged.
-- PR #210 and merged Source/API28/API30/signed main CI and catalogue validation passed. Physical acceptance of this release candidate remains pending.
+- PR #210 and merged Source/API28/API30/signed main CI and catalogue validation passed. Version 0.9.65 was published and independently verified; physical acceptance remains pending.
 
 ## 0.9.64 - precise legacy SDK dependency evaluation (versionCode 76)
 
