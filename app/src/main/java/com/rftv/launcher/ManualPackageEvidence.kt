@@ -25,7 +25,8 @@ internal object ManualPackageEvidence {
         }
         val onlyOwnerRun get() = observations.isNotEmpty() && observations.none { it.rebootChecked }
         val variantEvidence get() = observations.any { it.basis == DecisionTrace.MatchBasis.VARIANT_REBOOT }
-        val strictManual get() = sparsePrimary || keepIfUsed || variantEvidence
+        val independentApp get() = observations.any { it.basis == DecisionTrace.MatchBasis.INDEPENDENT_APP }
+        val strictManual get() = sparsePrimary || keepIfUsed || variantEvidence || independentApp
         val platformFeature get() = observations.any { it.basis == DecisionTrace.MatchBasis.PLATFORM_FEATURE_REBOOT }
         // Unqualified list entries do NOT provide independent corroboration for
         // dependencies on protected consumers, even if hundreds of lists mention them.
@@ -316,18 +317,18 @@ internal object ManualPackageEvidence {
 
 
         fun assess(packageId: String, profiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
-                   currentDevice: Device = device): Assessment =
-            assessInternal(packageId, profiles, currentDevice, if (currentDevice == device) this else null)
+                   currentDevice: Device = device, standalonePreload: Boolean = false): Assessment =
+            assessInternal(packageId, profiles, currentDevice, if (currentDevice == device) this else null, standalonePreload)
     }
 
     fun assess(
         packageId: String,
         rawProfiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
-        device: Device
-    ): Assessment = assessInternal(packageId, rawProfiles, device, null)
+        device: Device, standalonePreload: Boolean = false
+    ): Assessment = assessInternal(packageId, rawProfiles, device, null, standalonePreload)
 
     private fun assessInternal(packageId: String, rawProfiles: List<CleanYourTvReferenceDatabase.ProfileReference>,
-                               device: Device, scan: Scan?): Assessment {
+                               device: Device, scan: Scan?, standalonePreload: Boolean): Assessment {
         val profiles = rawProfiles.map { if (scan != null) scan.project(it) else it.forDevice(device) }
         val matchedVariants = profiles.flatMap { profile -> (if (scan != null) scan.variants(profile) else profile.variantManualReports.filter { it.matches(device) }).map { profile to it } }
         val variantVeto = matchedVariants.firstOrNull { (_, variant) -> packageId in variant.negative }?.second
@@ -384,6 +385,34 @@ internal object ManualPackageEvidence {
             .ifEmpty {
                 if (conflict) emptyList() else positives.mapNotNull { profile ->
                     (recordedPrefixEvidence(packageId, profile, device) ?: recordedProductEvidence(packageId, profile, device) ?: primaryEvidence(packageId, profile, device))?.let { profile to it }
+                }
+            }
+            .ifEmpty {
+                // Only a locally identified, non-privileged media/game preload may use
+                // independent package evidence instead of a device-level match. Never
+                // use this fallback to corroborate a dependency exception or automatic cleanup.
+                if (!standalonePreload || conflict || usage || device.sdk < 26 ||
+                    packageId !in device.installedPackages || packageId == "android" ||
+                    platformPrefixes.any { packageId.startsWith(it, true) } || packageId.startsWith("com.google.", true)) emptyList()
+                else {
+                    val sdkProfiles = profiles.filter { ExactCatalogueProfilePolicy.androidMatches(it.android, device.sdk) }
+                    if (sdkProfiles.any { packageId in it.keepPackages }) emptyList()
+                    else {
+                        val confirmed = positives.filter { profile ->
+                            profile in sdkProfiles && !profile.provisional && packageId in profile.primaryPackages &&
+                                profile.manufacturer?.isNotBlank() == true && profile.firmware?.any(Char::isDigit) == true &&
+                                profile.primaryPackages.size >= 2
+                        }.sortedByDescending { packageId in it.rebootCheckedPackages }
+                            .distinctBy { it.primaryFirmwareIdentity?.fingerprint ?: it.firmware!!.trim().lowercase(java.util.Locale.ROOT) }
+                            .distinctBy { it.primaryPackages }
+                            .distinctBy { it.manufacturer!!.trim().lowercase(java.util.Locale.ROOT) }
+                        if (confirmed.size < 3 || confirmed.none { packageId in it.rebootCheckedPackages &&
+                                it.primaryFirmwareIdentity?.fingerprint?.isNotBlank() == true }) emptyList()
+                        else confirmed.map { profile -> profile to Nearby(300,
+                            "независимые отчёты разных производителей с той же версией Android; отдельное приложение",
+                            DecisionTrace.MatchBasis.INDEPENDENT_APP, profile.primaryPackages.count { it in device.installedPackages },
+                            profile.primaryPackages.size) }
+                    }
                 }
             }
             .sortedByDescending { it.second.rank }
