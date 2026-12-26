@@ -1,10 +1,16 @@
 # Changelog
 
+## 0.9.65 - independent evidence for standalone media preloads (versionCode 77)
+
+- When ordinary model matching fails, consider reviewed standalone media preloads using three independent manufacturers, distinct primary firmware and inventory evidence on the same Android SDK, and at least one full-fingerprint reboot observation. Require local ordinary system-app installation, exported media launcher activity, application UID and absence of protected roles, conflicting sources or unsafe dependencies.
+- Strictly individual manual warning; no new automatic-cleanup authority or dependency exception corroboration. Held-out catalogue replay: 34 additional source matches for reviewed media clients across 12,074 scenarios, not real-device switch counts. Default matrix and exact automatic sets unchanged.
+- PR #210 and merged Source/API28/API30/signed main CI and catalogue validation passed. Physical acceptance of this release candidate remains pending.
+
 ## 0.9.64 - precise legacy SDK dependency evaluation (versionCode 76)
 
 - Recognize two narrowly scoped optional SDK service contracts on the compatible-donor manual path: non-exported Google measurement JobService and the newer companion callback only when both the boot-framework class and declared permission are absent on pre-31 Android. Unknown roles, external/isolated components, protected permissions and newer or backported platform contracts remain blocked.
 - Preserve source corroboration, strict exact-profile automatic cleanup, warning, rollback and protected UID/role/capability checks. No device or package allowlist.
-- Add cross-brand recorded-identity regression coverage and positive/negative library-contract tests. PR #207 and merged Source/API28/API30/signed main CI and catalogue validation passed. Physical read-only acceptance of 0.9.64 remains pending.
+- Add cross-brand recorded-identity regression coverage and positive/negative library-contract tests. PR #207 and merged Source/API28/API30/signed main CI and catalogue validation passed. Partial physical read-only acceptance of 0.9.64 confirmed the optional SDK contract correction without changing package state.
 
 ## 0.9.63 - conditional source evidence and reviewed Sony firmware (versionCode 75)
 
