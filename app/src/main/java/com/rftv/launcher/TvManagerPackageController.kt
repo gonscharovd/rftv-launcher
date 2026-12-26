@@ -1,6 +1,7 @@
 package com.rftv.launcher
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -383,8 +384,20 @@ internal class TvManagerPackageController(
         val currentInventory = displayPermissionInventory(permissionInventory)
         val currentDevice = if (device.installedPackages.isNotEmpty()) device else device.copy(
             installedPackages = runCatching { currentInventory().mapTo(mutableSetOf()) { it.packageName } }.getOrDefault(emptySet()))
-        val evidence = evidenceScan?.assess(packageName, referenceProfilesForPackage, currentDevice)
-            ?: ManualPackageEvidence.assess(packageName, referenceProfilesForPackage, currentDevice)
+        val standalonePreload = StandaloneMediaPreloadPolicy.matches(app, Build.VERSION.SDK_INT) {
+            // Include disabled activities as a previously confirmed app must remain
+            // eligible for restoration. Only actual local exported launcher entries count.
+            listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER).any { category ->
+                packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(packageName),
+                    PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_DIRECT_BOOT_AWARE or
+                        PackageManager.MATCH_DIRECT_BOOT_UNAWARE).any { result ->
+                    val activity = result.activityInfo
+                    activity?.packageName == packageName && activity.exported && activity.applicationInfo?.uid == app.uid
+                }
+            }
+        }
+        val evidence = evidenceScan?.assess(packageName, referenceProfilesForPackage, currentDevice, standalonePreload)
+            ?: ManualPackageEvidence.assess(packageName, referenceProfilesForPackage, currentDevice, standalonePreload)
         val rolesKnown = roles.dynamicRolesKnown && roles.tvInputServicePackages != null
         val protectedByPlatform = isHardProtected(packageName, app, packageInfo, roles) ||
             LocalAdbShellBridge.isHardProtectedPackage(packageName)
@@ -429,6 +442,8 @@ internal class TvManagerPackageController(
                 LocalPackageComponents.Assessment(LocalPackageComponents.Kind.OPTIONAL_WARNING,
                     if (evidence.keepIfUsed)
                         "Оставьте приложение включённым, если пользуетесь его функциями. На совместимом ТВ отключение проверили после перезагрузки. Только отдельное ручное отключение."
+                    else if (evidence.independentApp)
+                        "На нескольких ТВ разных производителей с той же версией Android отключение этого приложения подтверждено; системных связей здесь не найдено. Если пользуетесь приложением, оставьте включённым: его отдельная кнопка на пульте может перестать открывать его. Только ручное отключение."
                     else if (evidence.variantEvidence)
                         "Есть отдельный отчёт для этой прошивки: отключение проверили после перезагрузки. Только ручное отключение с предупреждением."
                     else "На совместимом ТВ отключение проверили после перезагрузки. Точного подтверждения для этой прошивки нет. Только отдельное ручное отключение.")
