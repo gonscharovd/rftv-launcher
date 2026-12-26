@@ -904,9 +904,11 @@ class MainActivityRemoteInputSmokeTest {
             waitForView(decor, "manual-package-count")
             instrumentation.runOnMainSync {
                 assertFalse(inventory.isAttachedToWindow)
-                val ids = (0 until reopened.childCount).map { reopened.getChildAt(it).tag.toString() }
-                    .filter { it.startsWith("package-row:") }.map { it.substringAfterLast(':') }.toSet()
-                assertEquals(installed.keys, ids)
+                // The inventory can contain untagged section/divider views between colour groups.
+                val ids = (0 until reopened.childCount).mapNotNull { reopened.getChildAt(it).tag?.toString() }
+                    .filter { it.startsWith("package-row:") }.map { it.substringAfterLast(':') }
+                assertEquals("Reopened inventory must contain each installed package once", installed.size, ids.size)
+                assertEquals(installed.keys, ids.toSet())
             }
         }
     }
