@@ -775,8 +775,12 @@ class MainActivityRemoteInputSmokeTest {
                     listOf(heading, status, action) + (0 until filters.childCount).map(filters::getChildAt) +
                         listOf(count) + fullRows)
             }
+            // The catalogue can legitimately recommend preloaded clients on emulator images.
+            // ADB denial locks every switch; it does not erase the recommendation colour.
+            val initialRowsByColour = AtomicReference<Map<String, List<String>>>()
             instrumentation.runOnMainSync {
                 val rows = visibleRows()
+                initialRowsByColour.set(rows.map { it.tag.toString() }.groupBy { it.split(':')[1] })
                 assertEquals(installed.keys, rows.map { it.tag.toString().substringAfterLast(':') }.toSet())
                 assertEquals(installed.size, rows.size)
                 val green = rows.count { it.tag.toString().startsWith("package-row:GREEN:") }
@@ -821,7 +825,18 @@ class MainActivityRemoteInputSmokeTest {
             repeat(5) {
                 focus(yellowFilter)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
-                instrumentation.runOnMainSync { assertTrue(visibleRows().isEmpty()) }
+                instrumentation.runOnMainSync {
+                    val rows = visibleRows()
+                    assertEquals("Yellow filter must retain exactly the initial yellow recommendations",
+                        initialRowsByColour.get()["YELLOW"].orEmpty(), rows.map { it.tag.toString() })
+                    assertTrue(yellowFilter.isSelected)
+                    assertFalse(allFilter.isSelected)
+                    for (row in rows) {
+                        val state = row.getChildAt(row.childCount - 2) as android.widget.Switch
+                        assertFalse("ADB denial must lock yellow switches", state.isEnabled || state.isClickable || state.isFocusable)
+                        assertEquals(installed.getValue(row.tag.toString().substringAfterLast(':')).enabled, state.isChecked)
+                    }
+                }
                 focus(allFilter)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 instrumentation.runOnMainSync {
@@ -835,7 +850,8 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             instrumentation.runOnMainSync {
                 assertTrue(visibleRows().isNotEmpty())
-                assertTrue(visibleRows().all { it.tag.toString().startsWith("package-row:RED:") })
+                assertEquals("Red filter must retain exactly the initial red rows",
+                    initialRowsByColour.get()["RED"].orEmpty(), visibleRows().map { it.tag.toString() })
                 assertTrue(redFilter.isSelected)
                 assertFalse(allFilter.isSelected)
                 assertTrue((redFilter as android.widget.TextView).text.startsWith("✓"))
