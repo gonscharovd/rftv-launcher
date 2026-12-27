@@ -738,7 +738,9 @@ class MainActivityRemoteInputSmokeTest {
                 val message = (evidence as ViewGroup).getChildAt(2) as android.widget.TextView
                 assertTrue(message.lineCount > 0)
                 for (line in 0 until message.lineCount) assertEquals(0, message.layout.getEllipsisCount(line))
-                assertFalse(decor.findViewWithTag<View>("package-scan-codes").isShown)
+                assertNull("Collapsed diagnostics must not eagerly allocate the detail cards",
+                    decor.findViewWithTag<View>("package-scan-codes"))
+                assertEquals(0, (decor.findViewWithTag<View>("package-diagnostics") as ViewGroup).childCount)
             }
             focus(toggle)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -747,6 +749,15 @@ class MainActivityRemoteInputSmokeTest {
                     it is android.widget.TextView && it.isShown && it.text.contains("NO_PREVIEW")
                 } != null
             }
+            val firstCard = waitForView(decor, "package-scan-codes")
+            focus(toggle)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertFalse(firstCard.isShown)
+            focus(toggle)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertSame("Reopening details must reuse the constructed cards", firstCard,
+                waitForView(decor, "package-scan-codes"))
+            assertTrue(firstCard.isShown)
             press(KeyEvent.KEYCODE_BACK)
             waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
         }
@@ -1751,7 +1762,7 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(parent.indexOfChild(purpose) < parent.indexOfChild(availability))
                 assertTrue(parent.indexOfChild(availability) < parent.indexOfChild(evidence))
                 assertTrue(parent.indexOfChild(evidence) < parent.indexOfChild(diagnostics))
-                assertFalse(decor.findViewWithTag<View>("package-scan-codes").isShown)
+                assertNull(decor.findViewWithTag<View>("package-scan-codes"))
                 assertNull(findView(parent) { it is android.widget.Switch })
             }
             focus(diagnostics)
