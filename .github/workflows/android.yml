@@ -98,7 +98,8 @@ jobs:
               assert len(names) == 20, f"Expected 20 bundled wallpapers, found {len(names)}"
               for legal in ("assets/third_party/tvos-launcher/LICENSE",
                             "assets/third_party/tvos-launcher/NOTICE",
-                            "assets/third_party/THIRD_PARTY_NOTICES.md"):
+                            "assets/third_party/THIRD_PARTY_NOTICES.md",
+                            "assets/third_party/lucide/LICENSE"):
                   assert legal in archive.namelist(), f"Missing packaged legal notice: {legal}"
               for name in names:
                   data = archive.read(name)
@@ -183,7 +184,8 @@ jobs:
               assert len(names) == 20, f"Expected 20 bundled wallpapers, found {len(names)}"
               for legal in ("assets/third_party/tvos-launcher/LICENSE",
                             "assets/third_party/tvos-launcher/NOTICE",
-                            "assets/third_party/THIRD_PARTY_NOTICES.md"):
+                            "assets/third_party/THIRD_PARTY_NOTICES.md",
+                            "assets/third_party/lucide/LICENSE"):
                   assert legal in archive.namelist(), f"Missing packaged legal notice: {legal}"
               for name in names:
                   data = archive.read(name)
@@ -327,4 +329,4 @@ jobs:
           disable-linux-hw-accel: false
           disable-animations: true
           emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
-          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.ManualEvidenceAndroidTest,com.rftv.launcher.LegacyAdbTransportTest,com.rftv.launcher.LocalDependencyEvidenceAndroidTest,com.rftv.launcher.StandaloneMediaPreloadAndroidTest
+          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.ManualEvidenceAndroidTest,com.rftv.launcher.LegacyAdbTransportTest,com.rftv.launcher.LocalDependencyEvidenceAndroidTest,com.rftv.launcher.StandaloneMediaPreloadAndroidTest,com.rftv.launcher.LucideGlyphAndroidTest

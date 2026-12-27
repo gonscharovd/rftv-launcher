@@ -1248,10 +1248,10 @@ class MainActivity : Activity() {
             RftvDesignSystem.homeActionSurface(this, focused = weatherFocused, dark = dark)
         val weatherTextColor = if (weatherFocused) colors.focusedText else colors.restingText
         if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(weatherTextColor)
-        root.findViewWithTag<RftvControlIconView>("rftv-home-weather-icon")?.setTint(weatherTextColor)
-        root.findViewWithTag<TextView>("rftv-control-center-trigger")?.let { button ->
+        root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setTint(weatherTextColor)
+        root.findViewWithTag<RftvControlIconView>("rftv-control-center-trigger")?.let { button ->
             button.background = RftvDesignSystem.homeActionSurface(this, focused = button.isFocused, dark = dark)
-            button.setTextColor(if (button.isFocused) colors.focusedText else colors.restingText)
+            button.setTint(if (button.isFocused) colors.focusedText else colors.restingText)
         }
         dockTooltip?.let { tooltip ->
             val tooltipColors = RftvDesignSystem.dockTooltipColors(dark)
@@ -1658,9 +1658,8 @@ class MainActivity : Activity() {
         }
 
         val weatherPillColors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
-        val weatherIcon = RftvControlIconView(this, "weather").apply {
+        val weatherIcon = RftvWeatherIconView(this, null, weatherPillColors.restingText).apply {
             tag = "rftv-home-weather-icon"
-            setTint(weatherPillColors.restingText)
         }
         val weatherPill = LinearLayout(this).apply {
             tag = "rftv-home-weather-pill"
@@ -1709,7 +1708,7 @@ class MainActivity : Activity() {
         top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)).apply {
             rightMargin = dp(12)
         })
-        top.addView(homeGlassActionButton("⚙") { showControlCenter() }.apply {
+        top.addView(homeGlassActionButton { showControlCenter() }.apply {
             tag = "rftv-control-center-trigger"
         }, LinearLayout.LayoutParams(dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT),
             dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)))
@@ -2266,6 +2265,7 @@ class MainActivity : Activity() {
     private fun refreshHomeWeather() {
         if (!::homeWeatherText.isInitialized) return
         val cached = RftvWeatherRepository.cached(this)
+        root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode(cached?.code)
         homeWeatherText.text = cached?.summary ?: (RftvWeatherRepository.shortPlace(RftvWeatherRepository.selectedLocation(this).name) + "\nПолучаем погоду…")
         networkExecutor.execute {
             val result = try {
@@ -2276,6 +2276,7 @@ class MainActivity : Activity() {
             }
             handler.post {
                 if (!isFinishing && page == "home" && ::homeWeatherText.isInitialized) {
+                    root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode((result ?: cached)?.code)
                     homeWeatherText.text = result?.summary ?: cached?.summary
                         ?: (RftvWeatherRepository.shortPlace(RftvWeatherRepository.selectedLocation(this@MainActivity).name) + "\nПогода временно недоступна")
                 }
@@ -2295,7 +2296,7 @@ class MainActivity : Activity() {
                 setPadding(dp(24), dp(20), dp(24), dp(20))
                 minimumHeight = dp(150)
             }
-            val weatherIcon = RftvWeatherIconView(this, 3, primary)
+            val weatherIcon = RftvWeatherIconView(this, null, primary)
             hero.addView(weatherIcon, LinearLayout.LayoutParams(dp(96), dp(96)).apply {
                 rightMargin = dp(24)
             })
@@ -3346,6 +3347,7 @@ class MainActivity : Activity() {
 
     private fun homeWeatherTextSafeUpdate(snapshot: RftvWeatherRepository.Snapshot?, fallbackName: String) {
         if (::homeWeatherText.isInitialized) {
+            root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode(snapshot?.code)
             homeWeatherText.text = snapshot?.summary ?: (RftvWeatherRepository.shortPlace(fallbackName) + "\nПогода временно недоступна")
         }
     }
@@ -4505,11 +4507,8 @@ class MainActivity : Activity() {
                             ellipsize = android.text.TextUtils.TruncateAt.END
                         }, LinearLayout.LayoutParams(-1, -2))
                         appButton.addView(textColumn, LinearLayout.LayoutParams(0, -1, 1f))
-                        val settings = TextView(this).apply {
+                        val settings = RftvControlIconView(this, "settings", dp(28)).apply {
                             id = View.generateViewId()
-                            text = "⚙"
-                            textSize = sp(23f)
-                            gravity = Gravity.CENTER
                             contentDescription = "Системные настройки приложения ${app.label}"
                             isFocusable = true
                             isFocusableInTouchMode = true
@@ -4518,11 +4517,12 @@ class MainActivity : Activity() {
                             background = RftvDesignSystem.interactiveSurface(
                                 this@MainActivity, false, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
                             )
-                            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                            setTint(RftvDesignSystem.primaryText(isDarkTheme()))
                             setOnFocusChangeListener { view, focused ->
                                 view.background = RftvDesignSystem.interactiveSurface(
                                     this@MainActivity, focused, RftvDesignSystem.Radius.CONTROL, isDarkTheme()
                                 )
+                                (view as RftvControlIconView).setTint(if (focused) RftvDesignSystem.focusedText(isDarkTheme()) else RftvDesignSystem.primaryText(isDarkTheme()))
                             }
                             setOnClickListener { openAppDetails(app) }
                         }
@@ -6821,14 +6821,12 @@ class MainActivity : Activity() {
         return tile
     }
 
-    private fun homeGlassActionButton(label: String, action: () -> Unit): TextView {
+    private fun homeGlassActionButton(action: () -> Unit): RftvControlIconView {
         val colors = RftvDesignSystem.homeWeatherPillColors(isDarkTheme())
         var confirmLongPressConsumed = false
-        return TextView(this).apply {
-            text = label
-            textSize = sp(21f)
-            gravity = Gravity.CENTER
-            setTextColor(colors.restingText)
+        return RftvControlIconView(this, "settings", dp(28)).apply {
+            contentDescription = "Пункт управления"
+            setTint(colors.restingText)
             background = RftvDesignSystem.homeActionSurface(
                 this@MainActivity, focused = false, dark = isDarkTheme()
             )
@@ -6873,7 +6871,7 @@ class MainActivity : Activity() {
                 view.background = RftvDesignSystem.homeActionSurface(
                     this@MainActivity, focused, isDarkTheme()
                 )
-                (view as TextView).setTextColor(if (focused) state.focusedText else state.restingText)
+                (view as RftvControlIconView).setTint(if (focused) state.focusedText else state.restingText)
                 RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
             }
         }
