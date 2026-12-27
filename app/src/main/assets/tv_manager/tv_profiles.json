@@ -2,12 +2,12 @@
   "schemaVersion": 2,
   "source": "https://github.com/Gathin23/cleanyourtv",
   "sourceBranch": "main",
-  "sourceRevision": "d91ee8b08864e39164218bc880ddebe323ac41c1",
+  "sourceRevision": "eb7624ec0eaea2a2d255b114655594d25deb7d63",
   "license": "MIT",
   "copyright": "Copyright (c) 2026 Gathin",
-  "importedAt": "2026-12-25",
-  "profileCount": 562,
-  "packageCount": 1992,
+  "importedAt": "2026-12-27",
+  "profileCount": 565,
+  "packageCount": 1995,
   "safetyNote": "Все данные CleanYourTV — справочные наблюдения владельцев конкретных устройств. Попадание пакета в список отключения на одной модели не означает безопасность на другой. Импортированные записи никогда не устанавливают verifiedOptional, confidenceHigh или dependenciesVerified; они остаются false. GREEN требует отдельного точного профиля и независимой проверки RFTV. RED-защита платформы всегда имеет приоритет.",
   "profiles": [
     {
@@ -1200,9 +1200,9 @@
     },
     {
       "id": "artel-cvte-mt5863",
-      "title": "Artel smart TV (CVTE TP.MT5510S.PB782, cvt_mt5863_eu, SMART_TV), Uzbekistan",
+      "title": "Artel smart TV (CVTE TP.MT5510S.PB782, cvt_mt5863_eu, SMART_TV; also AH90G / AF90G / AU90G), Uzbekistan",
       "manufacturer": "Artel",
-      "model": "smart TV (CVTE TP.MT5510S.PB782, cvt_mt5863_eu, SMART_TV), Uzbekistan",
+      "model": "smart TV (CVTE TP.MT5510S.PB782, cvt_mt5863_eu, SMART_TV; also AH90G / AF90G / AU90G), Uzbekistan",
       "board": "TP.MT5510S.PB782",
       "soc": "MediaTek MT5863",
       "device": null,
@@ -1210,9 +1210,11 @@
       "androidVersion": "Android 7.0",
       "firmware": "20190423_144224",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/artel-cvte-mt5863",
-      "notes": "Seven preinstalled apps, TalkBack and voice services; no Developer options, ADB comes from the full CVTE factory menu; do not disable com.talents.huanclientauth; Live TV is com.cvte.tv.androidsetting/.TvSettingActivity",
+      "notes": "Ten preinstalled apps, TalkBack and voice services; no Developer options, ADB comes from the full CVTE factory menu; do not disable com.talents.huanclientauth; Live TV is com.cvte.tv.androidsetting/.TvSettingActivity",
       "packages": [
         "ag.kinom",
+        "com.apps.timeclock",
+        "com.creative.fastscreen.tv",
         "com.fgl27.twitch",
         "com.fgol.HungrySharkEvolution",
         "com.google.android.marvin.talkback",
@@ -1221,7 +1223,8 @@
         "com.svox.pico",
         "net.megogo.tv",
         "uz.allplay.apptv",
-        "uz.i_tv.player"
+        "uz.i_tv.player",
+        "uz.yangi.smart"
       ],
       "primaryProductCode": "cvt_mt5863_eu",
       "additionalLists": [],
@@ -2429,6 +2432,9 @@
         "com.google.android.tvrecommendations",
         "com.vewd.core.service"
       ],
+      "keepPackages": [
+        "com.realtek.leanbacklauncher.partnercustomizer"
+      ],
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -3503,6 +3509,10 @@
         "tv.formuler.helpcenter",
         "tv.formuler.service.networkstorage.real",
         "tv.formuler.siptv.leanbacklauncher.real"
+      ],
+      "keepPackages": [
+        "tv.formuler.productservice",
+        "tv.formuler.service.real"
       ],
       "additionalLists": [],
       "packageListFiles": [
@@ -4946,6 +4956,9 @@
         "com.amazon.wirelessmetrics.service",
         "com.tubitv.ott"
       ],
+      "keepPackages": [
+        "com.amazon.providers.contentsupport"
+      ],
       "additionalLists": [
         {
           "id": "43qd65qfc",
@@ -5001,6 +5014,9 @@
             "com.amazon.whisperjoin.middleware.v2.np",
             "com.amazon.wifilocker",
             "com.amazon.wirelessmetrics.service"
+          ],
+          "keepPackages": [
+            "com.amazon.providers.contentsupport"
           ]
         }
       ],
@@ -7166,9 +7182,9 @@
     },
     {
       "id": "kodak-55ca0909",
-      "title": "Kodak 55CA0909 (SPPL-built, Skyworth SW3_ATV, MediaTek MT5886), India",
+      "title": "Kodak 55CA0909 (SPPL-built, Skyworth SW3_ATV, MediaTek MT5886), India; also a Coocaa 50S6G on the same build, Indonesia",
       "manufacturer": "Kodak",
-      "model": "55CA0909 (SPPL-built, Skyworth SW3_ATV, MediaTek MT5886), India",
+      "model": "55CA0909 (SPPL-built, Skyworth SW3_ATV, MediaTek MT5886), India; also a Coocaa 50S6G on the same build, Indonesia",
       "board": null,
       "soc": "MediaTek MT5886",
       "device": "SW3_ATV",
@@ -7176,7 +7192,7 @@
       "androidVersion": "Android TV 9",
       "firmware": "flavor open_uhd_ap",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/kodak-55ca0909",
-      "notes": "Alphonso and Skyworth ACR, Google feedback, retail demo, e-manual, Backdrop, recommendation rows and partner auto-install/Leanback hooks; Assistant, Chromecast, Play apps, TTS and USB player off by choice; no network debugging toggle, opened over a USB A-to-A cable; three persistent Skyworth/MediaTek services return at boot even when disabled; ~1.2 GB; reboot-checked same day",
+      "notes": "Alphonso and Skyworth ACR, Google feedback, retail demo, e-manual, Backdrop, recommendation rows and partner auto-install/Leanback hooks; Assistant, Chromecast, Play apps, TTS and USB player off by choice; no network debugging toggle, opened over a USB A-to-A cable; three persistent Skyworth/MediaTek services return at boot even when disabled; ~1.2 GB; reboot-checked same day; a second unit (Coocaa) also has TalkBack and calendar storage off",
       "packages": [
         "android.autoinstalls.config.SW",
         "com.Smartdevice.emanual",
@@ -8823,6 +8839,9 @@
         "tv.airtel.xstream.tvapp",
         "video.laminar.tv.chaupal.android"
       ],
+      "keepPackages": [
+        "com.mediatek.android.leanbacklauncher.partnercustomizer"
+      ],
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -8917,7 +8936,7 @@
       "androidVersion": "Android TV 11",
       "firmware": "RTO9.231122.002",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/oneplus-tv-y1",
-      "notes": "Skyworth telemetry, ad rows, demos, preloaded bloat; voice & Chromecast preserved; 32-inch Model Y variant tested separately; see debloat-32-inch.txt",
+      "notes": "Skyworth telemetry, ad rows, demos, preloaded bloat; voice & Chromecast preserved; 32-inch Model Y variant tested separately; see debloat-32-inch.txt; a Motorola-badged Flipkart TV 43SAFHDM on the same shibuya board and firmware ran a narrower set, debloat-flipkart-tv.txt, with Play Games and streaming kept",
       "packages": [
         "android.autoinstalls.config.skyworth",
         "com.Smartdevice.emanual",
@@ -8957,10 +8976,26 @@
             "com.google.android.tvrecommendations",
             "com.smartdevice.common.demonow"
           ]
+        },
+        {
+          "id": "flipkart-tv",
+          "sourceFile": "debloat-flipkart-tv.txt",
+          "packages": [
+            "android.autoinstalls.config.skyworth",
+            "com.Smartdevice.emanual",
+            "com.google.android.feedback",
+            "com.google.android.syncadapters.calendar",
+            "com.google.android.tvrecommendations",
+            "com.mediatek.testpq",
+            "com.mstar.android.tv.disclaimercustomization",
+            "com.smartdevice.common.demonow",
+            "fusion.android.tv.demo"
+          ]
         }
       ],
       "packageListFiles": [
         "debloat-32-inch.txt",
+        "debloat-flipkart-tv.txt",
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
@@ -10168,6 +10203,9 @@
         "tv.samba.ssm",
         "tv.twitch.android.app"
       ],
+      "keepPackages": [
+        "org.droidtv.tv.playFiAudioService"
+      ],
       "primaryFirmwareIdentity": {
         "buildId": "STT2.230831.001",
         "incremental": "20803",
@@ -11166,9 +11204,9 @@
     },
     {
       "id": "philips-tpm191e",
-      "title": "Philips TPM191E / 50PUS8505 / 55OLED854 / 65OLED804 / 50PUS7354 / 43PUS7304 / 50PUS7304/12 / 65PUS8204 / 65PUS7354 / 70PUS8545 / 58PUS8505 / 65OLED894 (TP Vision, PH9M_EA_5599, MediaTek MT5887), Europe",
+      "title": "Philips TPM191E / 50PUS8505 / 55OLED854 / 65OLED804 / 50PUS7354 / 43PUS7304 / 50PUS7304/12 / 65PUS8204 / 65PUS7354 / 70PUS8545 / 58PUS8505 / 65OLED894 / 65OLED855 (TP Vision, PH9M_EA_5599, MediaTek MT5887), Europe",
       "manufacturer": "Philips",
-      "model": "TPM191E / 50PUS8505 / 55OLED854 / 65OLED804 / 50PUS7354 / 43PUS7304 / 50PUS7304/12 / 65PUS8204 / 65PUS7354 / 70PUS8545 / 58PUS8505 / 65OLED894 (TP Vision, PH9M_EA_5599, MediaTek MT5887), Europe",
+      "model": "TPM191E / 50PUS8505 / 55OLED854 / 65OLED804 / 50PUS7354 / 43PUS7304 / 50PUS7304/12 / 65PUS8204 / 65PUS7354 / 70PUS8545 / 58PUS8505 / 65OLED894 / 65OLED855 (TP Vision, PH9M_EA_5599, MediaTek MT5887), Europe",
       "board": null,
       "soc": "MediaTek MT5887",
       "device": "PH9M_EA_5599",
@@ -11176,7 +11214,7 @@
       "androidVersion": "Android TV 12",
       "firmware": "STT2.230526.001",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/philips-tpm191e",
-      "notes": "`org.droidtv` TP Vision list on Android 12: DAC analytics uploader, usage logging, demo mode, Top Picks, app gallery; voice, Prime Video, DLNA off by choice; Alexa, Chromecast and updates kept; DTS Play-Fi is re-enabled at every boot by the audio service, so it is left on; `eum`, `nettvbrowser`, `menudataapp` and `nettvregistration` kept, as on the 50PUS8517; for the 50PUS8505 and the 55OLED854, only an owner-selected subset and launcher handover were checked in one session, not the full list; the 55OLED854 found its remote's Settings button (scancode 357) and the OLED screensaver logo also seen on a different board; on one 65OLED804 tvrecommendations stayed off through restarts, and a held Home press needs `home_long_press_home`; another 65OLED804/12-reported unit had stock Home at observation and was not subjected to this list ([notes](philips-tpm191e/README.md)); a 50PUS7354 with the original remote needed `home_long_press_home` too, and had its Netflix (632) and Rakuten (779) keys remapped by scancode; a 43PUS7304 on Wi-Fi opened port 5555 with USB debugging alone (no Network debugging entry), kept Ambilight working, mapped the same 632/779 keys, and got a channel-list tile from `launch_actions` `org.droidtv.intent.action.CHANLIST`; a 65PUS8204 in the UK found that the remote's App Gallery (butterfly) button, scancode 695, does nothing once `org.droidtv.nettv.market` is disabled, and remapped it with `app_keys`; a 65PUS7354 in Portugal, on Ethernet, matched the 50PUS7354: the same 632/779/695 keys remapped, Home at power-on with `power_on_home_always`; a 70PUS8545 in France, on Wi-Fi, also disabled Fitness, Rakuten TV, FilmoTV, Whale Live, TED, Boosteroid and four web-app tiles over two weeks, and lost DNS after a power cut with Private DNS in hostname mode, as the 65PUS7354 did; a 58PUS8505 in Spain, on Wi-Fi, ran the list for two weeks with `home_long_press_home` replaced by an `app_keys` Home entry, remapped the TV button (`KEYCODE_TV`) and Rakuten (779), and found the Bluetooth remote's microphone (scancode 217) never reaches the key helper, so it cannot be remapped; on a 50PUS7304/12 session, the main DTS Play-Fi app re-enabled after reboot and was hidden by launcher settings; Guide and How-to tiles were hidden while tuner and HDMI services stayed registered; TCP 5555 answered with wireless debugging off (see [the unit note](philips-tpm191e/README.md)); a second 50PUS7354/12, in the Czech Republic on Ethernet, remapped the same 632/779/695 keys and found that some Philips-store tiles are stubs: the Sky tile only opens a Play Store page and was uninstalled by the Play Store seconds after it was opened (see [the unit note](philips-tpm191e/README.md)); a 65OLED894/12 in Austria, on Ethernet, kept the recommendation rows and Prime Video, saw Home Assistant's Android TV Remote and notifications keep working with the reference launcher, and found the OLED logo drawn over the launcher's own idle clock (see the header)",
+      "notes": "`org.droidtv` TP Vision list on Android 12: DAC analytics uploader, usage logging, demo mode, Top Picks, app gallery; voice, Prime Video, DLNA off by choice; Alexa, Chromecast and updates kept; DTS Play-Fi is re-enabled at every boot by the audio service, so it is left on; `eum`, `nettvbrowser`, `menudataapp` and `nettvregistration` kept, as on the 50PUS8517; for the 50PUS8505 and the 55OLED854, only an owner-selected subset and launcher handover were checked in one session, not the full list; the 55OLED854 found its remote's Settings button (scancode 357) and the OLED screensaver logo also seen on a different board; on one 65OLED804 tvrecommendations stayed off through restarts, and a held Home press needs `home_long_press_home`; another 65OLED804/12-reported unit had stock Home at observation and was not subjected to this list ([notes](philips-tpm191e/README.md)); a 50PUS7354 with the original remote needed `home_long_press_home` too, and had its Netflix (632) and Rakuten (779) keys remapped by scancode; a 43PUS7304 on Wi-Fi opened port 5555 with USB debugging alone (no Network debugging entry), kept Ambilight working, mapped the same 632/779 keys, and got a channel-list tile from `launch_actions` `org.droidtv.intent.action.CHANLIST`; a 65PUS8204 in the UK found that the remote's App Gallery (butterfly) button, scancode 695, does nothing once `org.droidtv.nettv.market` is disabled, and remapped it with `app_keys`; a 65PUS7354 in Portugal, on Ethernet, matched the 50PUS7354: the same 632/779/695 keys remapped, Home at power-on with `power_on_home_always`; a 70PUS8545 in France, on Wi-Fi, also disabled Fitness, Rakuten TV, FilmoTV, Whale Live, TED, Boosteroid and four web-app tiles over two weeks, and lost DNS after a power cut with Private DNS in hostname mode, as the 65PUS7354 did; a 58PUS8505 in Spain, on Wi-Fi, ran the list for two weeks with `home_long_press_home` replaced by an `app_keys` Home entry, remapped the TV button (`KEYCODE_TV`) and Rakuten (779), and found the Bluetooth remote's microphone (scancode 217) never reaches the key helper, so it cannot be remapped; on a 50PUS7304/12 session, the main DTS Play-Fi app re-enabled after reboot and was hidden by launcher settings; Guide and How-to tiles were hidden while tuner and HDMI services stayed registered; TCP 5555 answered with wireless debugging off (see [the unit note](philips-tpm191e/README.md)); a second 50PUS7354/12, in the Czech Republic on Ethernet, remapped the same 632/779/695 keys and found that some Philips-store tiles are stubs: the Sky tile only opens a Play Store page and was uninstalled by the Play Store seconds after it was opened (see [the unit note](philips-tpm191e/README.md)); a 65OLED894/12 in Austria, on Ethernet, kept the recommendation rows and Prime Video, saw Home Assistant's Android TV Remote and notifications keep working with the reference launcher, and found the OLED logo drawn over the launcher's own idle clock (see the header); a 65OLED855/12, on Ethernet, ran the reference launcher without its key helpers so that held volume keys keep repeating, and starts in Live TV with the new Home on the Home key (one session, see the header)",
       "packages": [
         "com.amazon.amazonvideo.livingroom",
         "com.google.android.feedback",
@@ -12545,7 +12583,7 @@
       "androidVersion": "Android TV 14",
       "firmware": "UKNV.260324.001",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/sharp-2k-eu",
-      "notes": "Anoki ACR, Android 14 ad services, partner rows, retail demo, e-manual; Assistant off by choice, Chromecast kept; setupwraith owned a saved Wi-Fi (Ethernet + `FORCE_SETUPWRAITH=1` on this unit); stock HOME is `tvlauncher`; Live TV `com.mediatek.wwtv.tvcenter`; ~1 GB",
+      "notes": "Anoki ACR, Android 14 ad services, partner rows, retail demo, e-manual; Assistant off by choice, Chromecast kept; setupwraith owned a saved Wi-Fi (Ethernet + `FORCE_SETUPWRAITH=1` on this unit); stock HOME is `tvlauncher`; Live TV `com.mediatek.wwtv.tvcenter`; `partnercustomizer` kept while the stock Home stays, or Live TV and Inputs leave it; ~1 GB",
       "packages": [
         "com.android.adservices.api",
         "com.android.federatedcompute.services",
@@ -12565,11 +12603,13 @@
         "com.google.android.tvrecommendations",
         "com.google.android.videos",
         "com.google.android.youtube.tvmusic",
-        "com.mediatek.android.leanbacklauncher.partnercustomizer",
         "com.mediatek.androidbox",
         "fusion.android.tv.demo",
         "tv.anoki.acr.anokiacroptin",
         "umc.com.emanual"
+      ],
+      "keepPackages": [
+        "com.mediatek.android.leanbacklauncher.partnercustomizer"
       ],
       "primaryFingerprintPrefix": "SHARP/SHARP_2K_ATV2/martin:14/UKNV.260324.001/15080168",
       "primaryProductCode": "SHARP_2K_ATV2",
@@ -13834,7 +13874,7 @@
       "androidVersion": "Android TV 14",
       "firmware": "UKNV.260528.001",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/smarttech-apollo-premium-4k",
-      "notes": "Anoki ACR, Android ad services and personalisation, feedback, store demo, factory test; Chromecast, voice, Play Store and OTA kept; debloat-launcher.txt (second unit, Onvo-branded) disables setupwraith so the launcher can take Home, and phone casting still works",
+      "notes": "Anoki ACR, Android ad services and personalisation, feedback, store demo, factory test; Chromecast, voice, Play Store and OTA kept; debloat-launcher.txt (second unit, Onvo-branded) disables setupwraith so the launcher can take Home, and phone casting still works; a third Caixun-badged C65VAUG unit on the same build stayed off over a reboot with tools/disable.ps1, launcher not tried there (Projectivy)",
       "packages": [
         "com.android.adservices.api",
         "com.android.federatedcompute.services",
@@ -14072,9 +14112,9 @@
     },
     {
       "id": "sony-bravia-4k-ur3",
-      "title": "Sony BRAVIA 4K UR3 / KD-55X8000H / KD-65A8 / XBR-55A8H / KD-43XH8196 / KD-65XH8096 / KJ-48A9S / KD-55XH9505 (BRAVIA_UR3, MediaTek mt5893), EU, TW, US and Japan",
+      "title": "Sony BRAVIA 4K UR3 / KD-55X8000H / KD-65A8 / XBR-55A8H / KD-43XH8196 / KD-65XH8096 / KJ-48A9S / KD-55XH9505 / KD-55A87 (BRAVIA_UR3, MediaTek mt5893), EU, TW, US and Japan",
       "manufacturer": "Sony",
-      "model": "BRAVIA 4K UR3 / KD-55X8000H / KD-65A8 / XBR-55A8H / KD-43XH8196 / KD-65XH8096 / KJ-48A9S / KD-55XH9505 (BRAVIA_UR3, MediaTek mt5893), EU, TW, US and Japan",
+      "model": "BRAVIA 4K UR3 / KD-55X8000H / KD-65A8 / XBR-55A8H / KD-43XH8196 / KD-65XH8096 / KJ-48A9S / KD-55XH9505 / KD-55A87 (BRAVIA_UR3, MediaTek mt5893), EU, TW, US and Japan",
       "board": null,
       "soc": "MediaTek mt5893",
       "device": "BRAVIA_UR3",
@@ -14082,7 +14122,7 @@
       "androidVersion": "Android TV 10",
       "firmware": "BRAVIA_UR3_EU-user 10 QTG3.200305.006.S97 662301",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/sony-bravia-4k-ur3",
-      "notes": "First UR3 list: Samba TV ACR, Sony/Qterics agents, Sony promos/Select, demo mode, assistant; YouTube Music/Play Games/Play Movies off by choice; Chromecast, AirPlay/HomeKit and the Apple TV app kept; FallbackHome is the only other HOME claimant; screnmirroring.com typo is genuine; also confirmed on KD-55X8000H (TW, BRAVIA_UR3_TW, adds bugreportsender, reference launcher verified); also confirmed on KD-65A8 (A8 OLED 2020, EU/UK build, one evening so far): adds usercontext, Sony bug-report uploader, hotel mode, RS-232 support (commented), reference launcher verified on the real remote; reboot-checked; XBR-55A8H (US OLED) as a display for an Apple TV: [debloat-display-only.txt](sony-bravia-4k-ur3/debloat-display-only.txt) adds AirPlay/HomeKit, Chromecast, DLNA, the Sony Alexa/Google Home links, `videoframeserver` (reads Samba TV data and the EPG) and the USB players, with streaming and the phone-remote service left as a choice; keep `com.vewd.core.service`, which the persistent AirPlay app crash-loops without; also confirmed on KD-43XH8196 (XH81 2020, EU build, two days so far): the 14 list lines not already off, plus usercontext and the Sony bug-report uploader, reboot-checked, reference launcher verified on the real remote; Chromecast, AirPlay/HomeKit and videoframeserver off there by choice (commented in the list); also confirmed on KD-65XH8096 (XH80 2020, EU build, one day so far): the 13 list lines its owner did not keep, plus usercontext, the Sony bug-report uploader, hotel mode, RS-232 support, AirPlay/HomeKit and videoframeserver, and a commented block of its own (Discover feeds, partner auto-installs, the stock launcher customiser, the Sony Alexa/Google Home links), reboot-checked, reference launcher verified on the real remote; its RMF-TX500E sends the Netflix button over IR as scancode 490, which Sony's own partner-key table gives to Prime Video, so app_keys scan:490 with INPUT_KEY_SERVICE maps it back (held volume then steps once per press); also confirmed on KJ-48A9S (A9S OLED, Japan build): in daily use since 2026-11-17, with a commented block of its own; USB HDD recording needs `com.mediatek.dmagent` kept; five more restart-checked there on 2026-12-01 (videoframeserver, interactivetvutil and its output, notificationcenter, HomeKit; the persistent two keep running with less in memory); also confirmed on KE48A9BU (A9 OLED 2020, UK, one evening so far): its menus are under Settings > System, the entry to press is \"Android TV OS build\", and Developer options shows only \"ADB debugging\"; reboot-checked, reference launcher verified on the real remote; also confirmed on KD-55XH9505 (XH95 2020, EU, older S63 build): every active line plus 14 from the commented blocks and six of its own (firmware update checks, Help, the recorded-title list, the Vewd browser tile, Freeview Play), two restarts, reference-launcher build verified on the real remote; its [README](sony-bravia-4k-ur3/README.md) covers the remote keys (REC LIST is the one key any app can claim), Sony’s PipMonitor closing picture-in-picture on HDMI inputs, standby, and video and sound behaviour",
+      "notes": "First UR3 list: Samba TV ACR, Sony/Qterics agents, Sony promos/Select, demo mode, assistant; YouTube Music/Play Games/Play Movies off by choice; Chromecast, AirPlay/HomeKit and the Apple TV app kept; FallbackHome is the only other HOME claimant; screnmirroring.com typo is genuine; also confirmed on KD-55X8000H (TW, BRAVIA_UR3_TW, adds bugreportsender, reference launcher verified); also confirmed on KD-65A8 (A8 OLED 2020, EU/UK build, one evening so far): adds usercontext, Sony bug-report uploader, hotel mode, RS-232 support (commented), reference launcher verified on the real remote; reboot-checked; XBR-55A8H (US OLED) as a display for an Apple TV: [debloat-display-only.txt](sony-bravia-4k-ur3/debloat-display-only.txt) adds AirPlay/HomeKit, Chromecast, DLNA, the Sony Alexa/Google Home links, `videoframeserver` (reads Samba TV data and the EPG) and the USB players, with streaming and the phone-remote service left as a choice; keep `com.vewd.core.service`, which the persistent AirPlay app crash-loops without; also confirmed on KD-43XH8196 (XH81 2020, EU build, two days so far): the 14 list lines not already off, plus usercontext and the Sony bug-report uploader, reboot-checked, reference launcher verified on the real remote; Chromecast, AirPlay/HomeKit and videoframeserver off there by choice (commented in the list); also confirmed on KD-65XH8096 (XH80 2020, EU build, one day so far): the 13 list lines its owner did not keep, plus usercontext, the Sony bug-report uploader, hotel mode, RS-232 support, AirPlay/HomeKit and videoframeserver, and a commented block of its own (Discover feeds, partner auto-installs, the stock launcher customiser, the Sony Alexa/Google Home links), reboot-checked, reference launcher verified on the real remote; its RMF-TX500E sends the Netflix button over IR as scancode 490, which Sony's own partner-key table gives to Prime Video, so app_keys scan:490 with INPUT_KEY_SERVICE maps it back (held volume then steps once per press); also confirmed on KJ-48A9S (A9S OLED, Japan build): in daily use since 2026-11-17, with a commented block of its own; USB HDD recording needs `com.mediatek.dmagent` kept; five more restart-checked there on 2026-12-01 (videoframeserver, interactivetvutil and its output, notificationcenter, HomeKit; the persistent two keep running with less in memory); also confirmed on KE48A9BU (A9 OLED 2020, UK, one evening so far): its menus are under Settings > System, the entry to press is \"Android TV OS build\", and Developer options shows only \"ADB debugging\"; reboot-checked, reference launcher verified on the real remote; also confirmed on KD-55XH9505 (XH95 2020, EU, older S63 build): every active line plus 14 from the commented blocks and six of its own (firmware update checks, Help, the recorded-title list, the Vewd browser tile, Freeview Play), two restarts, reference-launcher build verified on the real remote; its [README](sony-bravia-4k-ur3/README.md) covers the remote keys (REC LIST is the one key any app can claim), Sony’s PipMonitor closing picture-in-picture on HDMI inputs, standby, and video and sound behaviour; also confirmed on KD-55A87 (A8 OLED 2020, Germany, EU build, in daily use since 2026-12-12): the 13 list lines its owner did not keep, plus eight from the commented blocks, Miracast and Wi-Fi Direct among them; reboot-checked, reference launcher verified on the real remote",
       "packages": [
         "com.google.android.feedback",
         "com.google.android.katniss",
@@ -15089,7 +15129,6 @@
         "com.google.android.tvrecommendations",
         "com.google.android.videos",
         "com.google.android.youtube.tvmusic",
-        "com.mediatek.agent",
         "com.mediatek.dmagent",
         "com.qterics.da.product",
         "com.sony.dtv.b2b.frameworkextension",
@@ -15123,6 +15162,9 @@
         "com.sony.dtv.tvlaunchercustomizer.overlay.apporder",
         "com.uei.quicksetsdk.sony",
         "tv.samba.ssm"
+      ],
+      "keepPackages": [
+        "com.mediatek.agent"
       ],
       "additionalLists": [],
       "packageListFiles": [
@@ -15228,6 +15270,9 @@
         "com.sony.dtv.tvlaunchercustomizer",
         "tv.samba.ssm"
       ],
+      "keepPackages": [
+        "com.mediatek.agent"
+      ],
       "primaryFirmwareIdentity": {
         "buildId": "PTT1.190515.001.S54",
         "incremental": "672201",
@@ -15262,7 +15307,6 @@
         "com.google.android.feedback",
         "com.google.android.tv.bugreportsender",
         "com.google.android.tvrecommendations",
-        "com.mediatek.agent",
         "com.mediatek.dmagent",
         "com.nero.swiftlink.mirror.tv",
         "com.qterics.da.product",
@@ -15302,6 +15346,9 @@
         "com.tcl.browser",
         "screnmirroring.com",
         "tv.samba.ssm"
+      ],
+      "keepPackages": [
+        "com.mediatek.agent"
       ],
       "additionalLists": [],
       "packageListFiles": [
@@ -16656,7 +16703,6 @@
         "com.google.android.tvrecommendations",
         "com.google.android.videos",
         "com.google.android.youtube.tvmusic",
-        "com.mediatek.agent",
         "com.mediatek.dmagent",
         "com.qterics.da.product",
         "com.sony.dtv.QuickSetupCustomizer",
@@ -16698,6 +16744,9 @@
         "com.vewd.core.integration.dia",
         "screnmirroring.com",
         "tv.samba.ssm"
+      ],
+      "keepPackages": [
+        "com.mediatek.agent"
       ],
       "primaryProductCode": "BRAVIA_ATV3_4K_SA",
       "additionalLists": [],
@@ -16764,9 +16813,9 @@
     },
     {
       "id": "sony-xr-65a80j",
-      "title": "Sony XR-65A80J / XR-55A80J (OLED, 2021, BRAVIA_VH2), EU",
+      "title": "Sony XR-65A80J / XR-55A80J / XR-77A80J (OLED, 2021, BRAVIA_VH2), EU and UC",
       "manufacturer": "Sony",
-      "model": "XR-65A80J / XR-55A80J (OLED, 2021, BRAVIA_VH2), EU",
+      "model": "XR-65A80J / XR-55A80J / XR-77A80J (OLED, 2021, BRAVIA_VH2), EU and UC",
       "board": null,
       "soc": null,
       "device": "BRAVIA_VH2",
@@ -16774,7 +16823,7 @@
       "androidVersion": "Android 12",
       "firmware": "# Android 12 (Google TV",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/sony-xr-65a80j",
-      "notes": "Samba TV ACR, Sony/Google telemetry, Sony promos, hotel mode and unused AirPlay/DLNA/HbbTV/BRAVIA CAM; voice, Chromecast, Miracast, updates and Ambient mode kept; custom Cosy Home-based launcher on Ethernet; used for a few days on Ethernet; second unit (XR-55A80J, Wi-Fi) kept the stock Google TV launcher, AirPlay and DLNA, used it in Apps-only mode",
+      "notes": "Samba TV ACR, Sony/Google telemetry, Sony promos, hotel mode and unused AirPlay/DLNA/HbbTV/BRAVIA CAM; voice, Chromecast, Miracast, updates and Ambient mode kept; custom Cosy Home-based launcher on Ethernet; used for a few days on Ethernet; second unit (XR-55A80J, Wi-Fi) kept the stock Google TV launcher, AirPlay and DLNA, used it in Apps-only mode; third unit (XR-77A80J, UC S158 then S176, Wi-Fi) kept the stock Google TV launcher, AirPlay and DLNA, and stayed debloated through the firmware update",
       "packages": [
         "android.autoinstalls.config.sony.bravia",
         "com.android.printspooler",
@@ -16929,6 +16978,9 @@
         "com.vewd.core.service",
         "tv.samba.ssm",
         "tv.samba.ssm.ui"
+      ],
+      "keepPackages": [
+        "com.sony.dtv.seeds.iot.remotestart"
       ],
       "additionalLists": [],
       "packageListFiles": [
@@ -18875,6 +18927,9 @@
         "tv.twitch.android.app",
         "tv.wuaki.apptv"
       ],
+      "keepPackages": [
+        "com.mediatek.backgrounddetection"
+      ],
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
         "incremental": "AU02"
@@ -18928,6 +18983,9 @@
         "com.tcl.tv.tclhome_passive",
         "com.tcl.usercenter",
         "com.tcl.waterfall.overseas"
+      ],
+      "keepPackages": [
+        "com.mediatek.backgrounddetection"
       ],
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
@@ -21504,7 +21562,7 @@
       "androidVersion": "Android 11",
       "firmware": "RP1A.200622.001 AR09",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/tcl-g03-google-tv",
-      "notes": "Same platform as tcl-43c645: TCL BI analytics and logkit, promo rows (TCL Channel, BrowseHere), dashboard, messages, partner auto-installs; streaming apps, voice, Chromecast, Miracast/T-Cast, USB player, game bar, TCL Live off by choice, firmware updates kept; launcherx, setupwraith and dreamx off (setupwraith owned the Wi-Fi: forget and re-join first), reboot-checked; Input key works without InputKeyService, gear is keycode 4077 (`settings_key_keycodes`), config.json sets Live TV to com.tcl.tv; a second unit on the same build ships a Bluetooth TCL_RC902V_M1 remote whose Netflix/YouTube/Prime buttons die with launcherx and come back from `app_keys` (in config.json, verified with the real remote); a US unit (GTV93) shows dreamx also hosts the Google Home panel and TCL's updater needs StartandroidService for its device number, so it stays on; a TCL 50C641 on EU firmware AR11 has an infrared remote whose Netflix (scancode 758, unmapped), YouTube, Prime Video and Web buttons come back from `scan:` entries in `app_keys`, needs `consume_volume_keys` against the double volume step, and keeps Google Photos ambient mode working with dreamx re-enabled and launcherx off; a Latin America firmware unit (TCL_RC902V_M2 remote) needed `consume_volume_keys` to keep a held volume ramping with the key helper on; a TCL 50S546 (TCL_RC902N_M1 remote) shows gallery, USB player and t_solo holding TV_INPUT_HARDWARE on AR09, so they stay on, and maps its star button with `scan:227`; a TCL 43P739 (Italy, AR11, Bluetooth TCL_RC902V_U1 remote) needed `scan:` entries for Netflix (242), YouTube (245), Prime Video (752) and Live TV (365, KEY_EPG), 233 in `settings_key_scancodes`, `consume_volume_keys`, and `hidden_apps` for the TCL CHANNEL tile that com.tcl.partnercustomizer shows; a TCL 65P735 (Kuwait, AR11) had ttvs, hearaid, MagiConnect, smart connect, t_solo and TalkBack off too (commented out in the list), with the Guard button on keycode 4140 and the Game Master behaviour in the header; a TCL 65S45G (US, AR24) turns dreamx back on at every boot (the screensaver setting holds), keeping voice search there means keeping com.tcl.assistant and the tv.assistant LED service too, and its Input key stopped opening the source panel after another launcher was installed and removed, which an `app_keys` entry for com.tcl.suspension brought back; an Asia-Pacific unit (Indonesia, AR09, TCL_RC902V_ME remote) has the same Netflix, YouTube and gear HID usages as the M1/M2 remotes, brought back by this folder's config.json with `consume_volume_keys` keeping a held volume ramping; a TCL 43P735 (EU firmware, AR09, infrared remote) ran the tcl-50p735 list plus setupwraith, launcherx and dreamx with suspension, gallery and t_solo off: the inputs stayed listed, the remote's buttons worked with no key helper (owner's report), and a standby with usercenter off did not reboot it; a US unit on AR37 (G03_4K_US_NF_DB) ran this list minus logkit, overseasappshow, tclhome_passive, waterfall.overseas, Netflix, Prime Video, the USB player, gamebar, the browser, micmanager, Chromecast, Miracast and T-Cast, plus tclchannel, tv.plus and launcherx; 29 disabled on that unit, nothing re-enabled over 16 days; a TCL 43P755 (Brazil, Latin America firmware AR11, Bluetooth BT_RC813_M4 remote) keeps the gallery, USB player and t_solo, which hold TV_INPUT_HARDWARE there, gets its Netflix, YouTube, Prime Video and gear buttons back from this folder's config.json, and maps its TCL logo button with `scan:227`; an Australian firmware unit (TCL-AU-RTD51M-S1, AR09, board RTD2851M) ran this list minus Netflix, Prime Video, the USB player, the game bar, voice and Chromecast, plus setupwraith, launcherx and dreamx (31 disabled on that unit), and, like the infrared-remote 43P735, needed no key helper: its Bluetooth TCL_RC802VEU4 is not one of the RC902 remotes, and Netflix, YouTube, Prime Video and the gear all kept working with launcherx off and no accessibility service, so settings_key_keycodes and app_keys were not used; gallery and gtvpai were both disabled without a skip, setupwraith owned only an unused phone hotspot, and a standby with usercenter off did not reboot it; a second TCL 43P735 (LF1V620) kept launcherx and disabled only com.tcl.bi and overseasappshow; its TCL Channel button needs partnercustomizer and waterfall.overseas)",
+      "notes": "Same platform as tcl-43c645: TCL BI analytics and logkit, promo rows (TCL Channel, BrowseHere), dashboard, messages, partner auto-installs; streaming apps, voice, Chromecast, Miracast/T-Cast, USB player, game bar, TCL Live off by choice, firmware updates kept; launcherx, setupwraith and dreamx off (setupwraith owned the Wi-Fi: forget and re-join first), reboot-checked; Input key works without InputKeyService, gear is keycode 4077 (`settings_key_keycodes`), config.json sets Live TV to com.tcl.tv; a second unit on the same build ships a Bluetooth TCL_RC902V_M1 remote whose Netflix/YouTube/Prime buttons die with launcherx and come back from `app_keys` (in config.json, verified with the real remote); a US unit (GTV93) shows dreamx also hosts the Google Home panel and TCL's updater needs StartandroidService for its device number, so it stays on; a TCL 50C641 on EU firmware AR11 has an infrared remote whose Netflix (scancode 758, unmapped), YouTube, Prime Video and Web buttons come back from `scan:` entries in `app_keys`, needs `consume_volume_keys` against the double volume step, and keeps Google Photos ambient mode working with dreamx re-enabled and launcherx off; a Latin America firmware unit (TCL_RC902V_M2 remote) needed `consume_volume_keys` to keep a held volume ramping with the key helper on; a TCL 50S546 (TCL_RC902N_M1 remote) shows gallery, USB player and t_solo holding TV_INPUT_HARDWARE on AR09, so they stay on, and maps its star button with `scan:227`; a TCL 43P739 (Italy, AR11, Bluetooth TCL_RC902V_U1 remote) needed `scan:` entries for Netflix (242), YouTube (245), Prime Video (752) and Live TV (365, KEY_EPG, with `front:scan:365:guide:com.tcl.tv` for the guide), 233 in `settings_key_scancodes`, com.tcl.keyhelp left on for the keypad button, `consume_volume_keys`, and `hidden_apps` for the TCL CHANNEL tile that com.tcl.partnercustomizer shows; a TCL 65P735 (Kuwait, AR11) had ttvs, hearaid, MagiConnect, smart connect, t_solo and TalkBack off too (commented out in the list), with the Guard button on keycode 4140 and the Game Master behaviour in the header; a TCL 65S45G (US, AR24) turns dreamx back on at every boot (the screensaver setting holds), keeping voice search there means keeping com.tcl.assistant and the tv.assistant LED service too, and its Input key stopped opening the source panel after another launcher was installed and removed, which an `app_keys` entry for com.tcl.suspension brought back; an Asia-Pacific unit (Indonesia, AR09, TCL_RC902V_ME remote) has the same Netflix, YouTube and gear HID usages as the M1/M2 remotes, brought back by this folder's config.json with `consume_volume_keys` keeping a held volume ramping; a TCL 43P735 (EU firmware, AR09, infrared remote) ran the tcl-50p735 list plus setupwraith, launcherx and dreamx with suspension, gallery and t_solo off: the inputs stayed listed, the remote's buttons worked with no key helper (owner's report), and a standby with usercenter off did not reboot it; a US unit on AR37 (G03_4K_US_NF_DB) ran this list minus logkit, overseasappshow, tclhome_passive, waterfall.overseas, Netflix, Prime Video, the USB player, gamebar, the browser, micmanager, Chromecast, Miracast and T-Cast, plus tclchannel, tv.plus and launcherx; 29 disabled on that unit, nothing re-enabled over 16 days; a TCL 43P755 (Brazil, Latin America firmware AR11, Bluetooth BT_RC813_M4 remote) keeps the gallery, USB player and t_solo, which hold TV_INPUT_HARDWARE there, gets its Netflix, YouTube, Prime Video and gear buttons back from this folder's config.json, and maps its TCL logo button with `scan:227`; an Australian firmware unit (TCL-AU-RTD51M-S1, AR09, board RTD2851M) ran this list minus Netflix, Prime Video, the USB player, the game bar, voice and Chromecast, plus setupwraith, launcherx and dreamx (31 disabled on that unit), and, like the infrared-remote 43P735, needed no key helper: its Bluetooth TCL_RC802VEU4 is not one of the RC902 remotes, and Netflix, YouTube, Prime Video and the gear all kept working with launcherx off and no accessibility service, so settings_key_keycodes and app_keys were not used; gallery and gtvpai were both disabled without a skip, setupwraith owned only an unused phone hotspot, and a standby with usercenter off did not reboot it; a second TCL 43P735 (LF1V620) kept launcherx and disabled only com.tcl.bi and overseasappshow; its TCL Channel button needs partnercustomizer and waterfall.overseas)",
       "packages": [
         "android.autoinstalls.config.google.gtvpai",
         "com.amazon.amazonvideo.livingroom",
@@ -21576,7 +21634,7 @@
       "androidVersion": "Android 11",
       "firmware": "AR2101",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/tcl-g05-google-tv",
-      "notes": "TCL Channel, waterfall, ttvs BI (also the firmware updater on AR71), TGuard; Quick Panel off by choice (the 55Q750G keeps it for the Input key); usercenter and smartalexa come back at every boot; setupwraith returned after a reboot on AR68, launcher half unverified there, but on a 55Q750G (AR71) build-and-install.sh worked and Home held after a reboot, once the setup Wi-Fi was forgotten and re-joined, and on AR65 too (Wi-Fi, one reboot, the network forgotten over ADB); remote buttons work without the key services (the G05_4K_GB units kept it off too, see the [55C728 note](../docs/devices/tcl-55c728-g05-4k-gb.md))",
+      "notes": "TCL Channel, waterfall, ttvs BI (also the firmware updater on AR71), TGuard; Quick Panel off by choice (the 55Q750G keeps it for the Input key); usercenter and smartalexa come back at every boot; setupwraith returned after a reboot on AR68, launcher half unverified there, but on a 55Q750G (AR71) build-and-install.sh worked and Home held after a reboot, once the setup Wi-Fi was forgotten and re-joined, and on AR65 too (Wi-Fi, one reboot, the network forgotten over ADB) and on AR70 too (Ethernet, two reboots, setupwraith first then build-and-install.sh, the way back also tested); remote buttons work without the key services (the G05_4K_GB units kept it off too, see the [55C728 note](../docs/devices/tcl-55c728-g05-4k-gb.md))",
       "packages": [
         "android.autoinstalls.config.google.gtvpai",
         "com.google.android.apps.mediashell",
@@ -21828,6 +21886,9 @@
         "com.tcl.t_solo",
         "com.tcl.waterfall.overseas"
       ],
+      "keepPackages": [
+        "com.mediatek.backgrounddetection"
+      ],
       "primaryFirmwareIdentity": {
         "buildId": "STT2.221228.001",
         "incremental": "AS34",
@@ -21880,6 +21941,9 @@
         "com.tcl.t_solo",
         "com.tcl.tv.tclhome_passive",
         "com.tcl.usercenter"
+      ],
+      "keepPackages": [
+        "com.mediatek.backgrounddetection"
       ],
       "primaryFirmwareIdentity": {
         "buildId": "UTT2.250416.001",
@@ -21939,6 +22003,9 @@
         "com.tcl.t_solo",
         "com.tcl.usercenter",
         "com.tcl.waterfall.overseas"
+      ],
+      "keepPackages": [
+        "com.mediatek.backgrounddetection"
       ],
       "primaryFirmwareIdentity": {
         "buildId": "STT2.221228.001",
@@ -22268,6 +22335,38 @@
         "com.tcl.xian.StartandroidService"
       ],
       "primaryProductCode": "MT9655_4K_CN",
+      "additionalLists": [],
+      "packageListFiles": [
+        "debloat.txt"
+      ],
+      "evidenceType": "upstream_owner_debloat_record",
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+    },
+    {
+      "id": "tcl-projectorc1",
+      "title": "TCL C1 projector (SDMC, TCL_ProjectorC1, himalaya, MediaTek m7332)",
+      "manufacturer": "TCL",
+      "model": "C1 projector (SDMC, TCL_ProjectorC1, himalaya, MediaTek m7332)",
+      "board": null,
+      "soc": "MediaTek m7332",
+      "device": "himalaya",
+      "android": "Google TV 14",
+      "androidVersion": null,
+      "firmware": "UKNV.260928.001.",
+      "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/tcl-projectorc1",
+      "notes": "Short first TCL projector list on the SDMC himalaya board of `benq-gv32` and `epson-ef21`: Android ad services, Google feedback, partner setup and the feedback consent screen; this build carries no com.tcl.* package; focus, keystone and zoom (`com.sdmc.kt`), remote pairing and the MediaTek input services kept; setupwraith owns the saved Wi-Fi, so it and launcherx stay enabled and Home is redirected with stock_home_redirect; Inputs lists HDMI 1, no tuner; port 5555 with USB debugging; one session, reboot-checked",
+      "packages": [
+        "com.android.adservices.api",
+        "com.android.tv.feedbackconsent",
+        "com.google.android.feedback",
+        "com.google.android.partnersetup"
+      ],
+      "primaryFirmwareIdentity": {
+        "buildId": "UKNV.260928.001",
+        "incremental": "16461313",
+        "fingerprint": "TCL/TCL_ProjectorC1/himalaya:14/UKNV.260928.001/16461313:user/release-keys"
+      },
+      "primaryProductCode": "TCL_ProjectorC1",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -22681,6 +22780,49 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
     },
     {
+      "id": "telia-tv-sdmc-dv8919x",
+      "title": "Telia TV box (SDMC DV8919X-LT, Amlogic S905X4, 4 GB), Lithuania",
+      "manufacturer": "Telia",
+      "model": "TV box (SDMC DV8919X-LT, Amlogic S905X4, 4 GB), Lithuania",
+      "board": "ohm",
+      "soc": "Amlogic S905X4",
+      "device": "DV8919-KLT",
+      "android": "Google TV 14",
+      "androidVersion": null,
+      "firmware": "20260909 release-keys. Product Telia-LT-STB",
+      "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/telia-tv-sdmc-dv8919x",
+      "notes": "Telia TV operator streaming box (shown as Telia TV 984): Google feedback, partner setup, onetime initializer, calendar sync, Android 14 ad services and Health Connect, printing and unused calendar/contacts/user-dictionary providers, stock recommendation rows, Play Games, SDMC device data export / bug tracker / stock-launcher partner customiser, and the Play auto-install stub; stock launcher com.google.android.tvlauncher is disabled by the installer after the new Home is verified; no tuner or HDMI inputs; streaming apps, Assistant/TTS/TalkBack, DLNA, hardware info, the ABUpdater and the boot auto-run hook left commented out; SDMC middleware, remote bridge and Chromecast kept; reboot-checked",
+      "packages": [
+        "android.autoinstalls.config.sdmc",
+        "com.android.adservices.api",
+        "com.android.federatedcompute.services",
+        "com.android.health.connect.backuprestore",
+        "com.android.healthconnect.controller",
+        "com.android.ondevicepersonalization.services",
+        "com.android.printspooler",
+        "com.android.providers.calendar",
+        "com.android.providers.contacts",
+        "com.android.providers.userdictionary",
+        "com.android.tv.feedbackconsent",
+        "com.google.android.feedback",
+        "com.google.android.onetimeinitializer",
+        "com.google.android.partnersetup",
+        "com.google.android.play.games",
+        "com.google.android.syncadapters.calendar",
+        "com.google.android.tvrecommendations",
+        "com.ref.devicedataexport",
+        "com.sdmc.bugtracker",
+        "com.sdmc.leakbackcustomer"
+      ],
+      "primaryProductCode": "Telia-LT-STB",
+      "additionalLists": [],
+      "packageListFiles": [
+        "debloat.txt"
+      ],
+      "evidenceType": "upstream_owner_debloat_record",
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+    },
+    {
       "id": "tesla-q55e655gus",
       "title": "Tesla Smart TV Q55E655GUS (Expressluck, sepolia, mt5896)",
       "manufacturer": "Tesla",
@@ -22790,6 +22932,9 @@
         "com.rtk.mediabrowser",
         "com.vewd.core.service",
         "tv.anoki.acr.anokiacroptin"
+      ],
+      "keepPackages": [
+        "com.google.android.tv.remote.service"
       ],
       "primaryFirmwareIdentity": {
         "buildId": "UKRE.260524.055",
@@ -23246,6 +23391,49 @@
         "fingerprint": "Toshiba/huashan_emT/hayward:11/RTMA.250416.097/13725141:user/release-keys"
       },
       "primaryProductCode": "huashan_emT",
+      "additionalLists": [],
+      "packageListFiles": [
+        "debloat.txt"
+      ],
+      "evidenceType": "upstream_owner_debloat_record",
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+    },
+    {
+      "id": "toshiba-55m550",
+      "title": "Toshiba 55M550 (Hisense-built, songshan, MediaTek m7632), India",
+      "manufacturer": "Toshiba",
+      "model": "55M550 (Hisense-built, songshan, MediaTek m7632), India",
+      "board": null,
+      "soc": "MediaTek m7632",
+      "device": "songshan",
+      "android": "Android 11 (SDK 30)",
+      "androidVersion": "Android 11",
+      "firmware": "RTT2.220118.001 / 01.03.05.04 (security patch 2026-04-01)",
+      "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/toshiba-55m550",
+      "notes": "Same `songshan_emT_FFM` board as `toshiba-55m550lp/` and `hisense-smarttv-4k-ffm-android11/` on build `01.03.05.04`: disables store demo, first-time experience, Google partner auto-install/setup/feedback, disclaimer, print/calendar/contacts, `com.hisense.uifac` disabled, `com.hisense.tv.protector` disabled, `com.hisense.tv.customerlauncher` disabled, and `com.google.android.tungsten.setupwraith` disabled (forget and re-join active Wi-Fi in Settings first so it moves off setupwraith); lived with for 2+ months; OTA, voice, Chromecast, AirPlay, Miracast and DLNA kept",
+      "packages": [
+        "android.autoinstalls.config.google.gtvpai",
+        "com.android.printspooler",
+        "com.android.providers.calendar",
+        "com.android.providers.contacts",
+        "com.google.android.feedback",
+        "com.google.android.partnersetup",
+        "com.google.android.syncadapters.calendar",
+        "com.google.android.tungsten.setupwraith",
+        "com.hisense.fte",
+        "com.hisense.storemode",
+        "com.hisense.tv.customerlauncher",
+        "com.hisense.tv.protector",
+        "com.hisense.uifac",
+        "com.mstar.android.tv.disclaimercustomization",
+        "fusion.android.tv.demo"
+      ],
+      "primaryFirmwareIdentity": {
+        "buildId": "RTT2.220118.001",
+        "incremental": "01.03.05.04",
+        "fingerprint": "Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.05.04:user/release-keys"
+      },
+      "primaryProductCode": "songshan_emT_FFM",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -23740,7 +23928,6 @@
         "com.hisense.tv.foodmanage",
         "com.hisense.tv.videoconference",
         "com.hisense.tv.weather",
-        "com.hisense.usbupgrade",
         "com.hisense.widget.pro",
         "com.jamdeo.calendar",
         "com.jamdeo.screensaver",
@@ -23748,6 +23935,9 @@
         "com.keylab.speech.view.vidaa",
         "com.meetingroom",
         "com.vision.aibook"
+      ],
+      "keepPackages": [
+        "com.hisense.usbupgrade"
       ],
       "additionalLists": [],
       "packageListFiles": [
@@ -25624,6 +25814,9 @@
         "com.xiaomi.wfdsinkhelperservice",
         "com.xiaomo.tv.milegal"
       ],
+      "keepPackages": [
+        "com.mitv.overseaservice"
+      ],
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -27163,7 +27356,7 @@
       "label": "android.autoinstalls.config.google.gtvpai",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 68,
+      "observedInModelCount": 69,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -27283,7 +27476,7 @@
       "label": "android.autoinstalls.config.sdmc",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 6,
+      "observedInModelCount": 7,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -28955,7 +29148,7 @@
       "label": "com.android.adservices.api",
       "description": "Реклама, промо-материалы или рекомендательные блоки.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 103,
+      "observedInModelCount": 105,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29195,7 +29388,7 @@
       "label": "com.android.federatedcompute.services",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 92,
+      "observedInModelCount": 93,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29211,7 +29404,7 @@
       "label": "com.android.health.connect.backuprestore",
       "description": "Магазин или каталог приложений.",
       "group": "Магазин",
-      "observedInModelCount": 42,
+      "observedInModelCount": 43,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29219,7 +29412,7 @@
       "label": "com.android.healthconnect.controller",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 41,
+      "observedInModelCount": 42,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29371,7 +29564,7 @@
       "label": "com.android.ondevicepersonalization.services",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 95,
+      "observedInModelCount": 96,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29411,7 +29604,7 @@
       "label": "com.android.printspooler",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 177,
+      "observedInModelCount": 179,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29435,7 +29628,7 @@
       "label": "com.android.providers.calendar",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 49,
+      "observedInModelCount": 51,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29443,7 +29636,7 @@
       "label": "com.android.providers.contacts",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 18,
+      "observedInModelCount": 20,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29451,7 +29644,7 @@
       "label": "com.android.providers.userdictionary",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 12,
+      "observedInModelCount": 13,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29571,7 +29764,7 @@
       "label": "com.android.tv.feedbackconsent",
       "description": "Обратная связь, опросы или отправка диагностических отчётов.",
       "group": "Диагностика",
-      "observedInModelCount": 118,
+      "observedInModelCount": 120,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29899,7 +30092,7 @@
       "label": "WorldClock",
       "description": "Компонент пульта, Bluetooth или ввода текста.",
       "group": "Пульт и ввод",
-      "observedInModelCount": 4,
+      "observedInModelCount": 5,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -30667,7 +30860,7 @@
       "label": "FastCast / Miracast screen mirroring",
       "description": "Приём или передача изображения и медиаконтента.",
       "group": "Трансляция",
-      "observedInModelCount": 4,
+      "observedInModelCount": 5,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -31891,7 +32084,7 @@
       "label": "com.google.android.feedback",
       "description": "Обратная связь, опросы или отправка диагностических отчётов.",
       "group": "Диагностика",
-      "observedInModelCount": 422,
+      "observedInModelCount": 425,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32011,7 +32204,7 @@
       "label": "first-setup leftover",
       "description": "Компонент пульта, Bluetooth или ввода текста.",
       "group": "Пульт и ввод",
-      "observedInModelCount": 99,
+      "observedInModelCount": 100,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32019,7 +32212,7 @@
       "label": "Google partner setup / RLZ pings",
       "description": "Мастер первоначальной настройки устройства.",
       "group": "Настройка",
-      "observedInModelCount": 222,
+      "observedInModelCount": 225,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32027,7 +32220,7 @@
       "label": "Google Play Games app & sync",
       "description": "Игровое приложение или служба игрового контроллера.",
       "group": "Игры",
-      "observedInModelCount": 326,
+      "observedInModelCount": 327,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32067,7 +32260,7 @@
       "label": "com.google.android.syncadapters.calendar",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 185,
+      "observedInModelCount": 187,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32091,7 +32284,7 @@
       "label": "its RecoveryActivity otherwise takes over Home",
       "description": "Мастер первоначальной настройки устройства.",
       "group": "Настройка",
-      "observedInModelCount": 190,
+      "observedInModelCount": 191,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32179,7 +32372,7 @@
       "label": "sponsored and recommendation rows on the stock Home",
       "description": "Реклама, промо-материалы или рекомендательные блоки.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 210,
+      "observedInModelCount": 211,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -33011,7 +33204,7 @@
       "label": "first-time setup hooks",
       "description": "Компонент пульта, Bluetooth или ввода текста.",
       "group": "Пульт и ввод",
-      "observedInModelCount": 4,
+      "observedInModelCount": 5,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -33211,7 +33404,7 @@
       "label": "shop demo loop",
       "description": "Магазин или каталог приложений.",
       "group": "Магазин",
-      "observedInModelCount": 7,
+      "observedInModelCount": 8,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -33235,7 +33428,7 @@
       "label": "CustomerLauncher home-screen tweaks",
       "description": "Штатный главный экран телевизора.",
       "group": "Оболочка",
-      "observedInModelCount": 1,
+      "observedInModelCount": 2,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -33307,7 +33500,7 @@
       "label": "DeviceAssistant cleaner and \"turbo mode\"",
       "description": "Голосовой помощник или компонент распознавания речи.",
       "group": "Голос",
-      "observedInModelCount": 2,
+      "observedInModelCount": 3,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -33367,9 +33560,9 @@
       "status": "reference_only_not_universally_safe"
     },
     {
-      "packageName": "com.hisense.usbupgrade",
-      "label": "com.hisense.usbupgrade",
-      "description": "Назначение не установлено по открытым заметкам источника.",
+      "packageName": "com.hisense.uifac",
+      "label": "com.hisense.uifac",
+      "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
       "observedInModelCount": 1,
       "status": "reference_only_not_universally_safe"
@@ -34522,8 +34715,8 @@
       "packageName": "com.mediatek.agent",
       "label": "com.mediatek.agent",
       "description": "Назначение не установлено по открытым заметкам источника.",
-      "group": "Диагностика",
-      "observedInModelCount": 4,
+      "group": "Другое",
+      "observedInModelCount": 1,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -34539,7 +34732,7 @@
       "label": "com.mediatek.android.leanbacklauncher.partnercustomizer",
       "description": "Штатный главный экран телевизора.",
       "group": "Оболочка",
-      "observedInModelCount": 28,
+      "observedInModelCount": 27,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -35131,7 +35324,7 @@
       "label": "disclaimer popups",
       "description": "Компонент пульта, Bluetooth или ввода текста.",
       "group": "Пульт и ввод",
-      "observedInModelCount": 64,
+      "observedInModelCount": 65,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -36079,6 +36272,14 @@
       "status": "reference_only_not_universally_safe"
     },
     {
+      "packageName": "com.ref.devicedataexport",
+      "label": "com.ref.devicedataexport",
+      "description": "Назначение не установлено по открытым заметкам источника.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
       "packageName": "com.rjil.podlogservice",
       "label": "com.rjil.podlogservice",
       "description": "Назначение не установлено по открытым заметкам источника.",
@@ -36263,6 +36464,14 @@
       "status": "reference_only_not_universally_safe"
     },
     {
+      "packageName": "com.sdmc.bugtracker",
+      "label": "com.sdmc.bugtracker",
+      "description": "Назначение не установлено по открытым заметкам источника.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
       "packageName": "com.sdmc.facTest",
       "label": "com.sdmc.facTest",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
@@ -36283,7 +36492,7 @@
       "label": "tvlauncher partner configuration and a partner widget",
       "description": "Штатный главный экран телевизора.",
       "group": "Оболочка",
-      "observedInModelCount": 3,
+      "observedInModelCount": 4,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -40995,7 +41204,7 @@
       "label": "fusion.android.tv.demo",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Магазин",
-      "observedInModelCount": 103,
+      "observedInModelCount": 104,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -42913,6 +43122,14 @@
     {
       "packageName": "uz.i_tv.player",
       "label": "uz.i_tv.player",
+      "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "uz.yangi.smart",
+      "label": "uz.yangi.smart",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
       "observedInModelCount": 1,
