@@ -1011,6 +1011,36 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun wallpaperPickerDefersOffscreenThumbnailRequestsUntilRemoteScroll() {
+        withMainActivity(themeMode = 0, launcherScale = 100) { activity ->
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_ENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            focus(waitUntil("Open launcher settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            })
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val first = waitForView(decor, "wallpaper-select-light-0")
+            val last = waitForView(decor, "wallpaper-select-light-9")
+            val firstImage = (waitForView(decor, "wallpaper-preview-light-0") as ViewGroup).getChildAt(0) as android.widget.ImageView
+            val lastImage = (waitForView(decor, "wallpaper-preview-light-9") as ViewGroup).getChildAt(0) as android.widget.ImageView
+            focus(first)
+            waitUntilTrue("Visible wallpaper thumbnail must be requested") {
+                firstImage.tag != null
+            }
+            instrumentation.runOnMainSync {
+                assertNull("Offscreen wallpaper must not enqueue a decode", lastImage.tag)
+                assertNull(lastImage.drawable)
+            }
+            repeat(9) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            waitUntilTrue("Remote scroll must reach the last wallpaper") { focusedView(decor) === last }
+            waitUntilTrue("The newly visible wallpaper must be requested") { lastImage.tag != null }
+        }
+    }
+
+    @Test
     fun leavingAppearanceCancelsUnneededWallpaperThumbnailWork() {
         withMainActivity(themeMode = 0) { activity ->
             val launcher = activity as MainActivity
@@ -1038,7 +1068,7 @@ class MainActivityRemoteInputSmokeTest {
                     findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
                 })
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
-                waitForView(decor, "wallpaper-preview-light-0")
+                focus(waitForView(decor, "wallpaper-select-light-0"))
                 assertTrue(entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
                 focus(waitForView(decor, "settings-nav-TV_MANAGER"))
                 waitForView(decor, SettingsNavigationSpec.RETURN_TV_DEVICE_INFO)
