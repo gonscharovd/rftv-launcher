@@ -22,14 +22,17 @@ class WallpaperCarouselPolicyTest {
     }
 
     @Test
-    fun missingPreferenceDefaultsToAllWallpapers() {
-        assertEquals((0 until 10).toSet(), WallpaperCarouselPolicy.parseEnabledIndices(null, 10))
+    fun missingPreferenceDefaultsToAllOnlyForPreviouslyRunningCarousel() {
+        assertEquals((0 until 10).toSet(), WallpaperCarouselPolicy.initialEnabledIndices(null, true, 4, 10))
+        assertEquals(setOf(4), WallpaperCarouselPolicy.initialEnabledIndices(null, false, 4, 10))
     }
 
     @Test
-    fun emptyOrInvalidPreferenceAlsoFallsBackToAllWallpapers() {
-        assertEquals((0 until 10).toSet(), WallpaperCarouselPolicy.parseEnabledIndices(emptySet(), 10))
-        assertEquals((0 until 10).toSet(), WallpaperCarouselPolicy.parseEnabledIndices(setOf("bad", "20"), 10))
+    fun emptyOrInvalidStoredSetPreservesTheActualStaticSelection() {
+        assertEquals(setOf(4), WallpaperCarouselPolicy.initialEnabledIndices(emptySet(), false, 4, 10))
+        assertEquals(setOf(4), WallpaperCarouselPolicy.initialEnabledIndices(setOf("bad", "20"), false, 4, 10))
+        assertEquals((0 until 10).toSet(),
+            WallpaperCarouselPolicy.initialEnabledIndices(setOf("bad", "20"), true, 4, 10))
     }
 
     @Test
