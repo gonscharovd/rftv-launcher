@@ -135,3 +135,39 @@ internal class TvManagerScreenOperationGate {
         return true
     }
 }
+
+/** UI-thread gate for one recovery preview and its explicit confirmation.
+ * Dismissing an accepted operation must not permit another request until it ends.
+ */
+internal class TvManagerRecoveryScreenGate {
+    private enum class Phase { IDLE, PREVIEW, CONFIRMATION, APPLYING }
+    private var phase = Phase.IDLE
+
+    fun tryPreview(currentScreen: Boolean): Boolean {
+        if (!currentScreen || phase != Phase.IDLE) return false
+        phase = Phase.PREVIEW
+        return true
+    }
+
+    fun previewReady(currentScreen: Boolean): Boolean {
+        if (!currentScreen || phase != Phase.PREVIEW) return false
+        phase = Phase.CONFIRMATION
+        return true
+    }
+
+    fun tryApply(currentScreen: Boolean): Boolean {
+        if (!currentScreen || phase != Phase.CONFIRMATION) return false
+        phase = Phase.APPLYING
+        return true
+    }
+
+    fun dismissPreview(): Boolean {
+        if (phase != Phase.PREVIEW && phase != Phase.CONFIRMATION) return false
+        phase = Phase.IDLE
+        return true
+    }
+
+    fun finishApply() {
+        if (phase == Phase.APPLYING) phase = Phase.IDLE
+    }
+}
