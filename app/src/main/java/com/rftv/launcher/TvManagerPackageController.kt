@@ -722,12 +722,9 @@ internal class TvManagerPackageController(
         for (candidate in candidates) {
             val result = disable(candidate.packageName, mode, warningConfirmed, expectedTraffic, expectedIndividualWarning = false)
             if (!result.success) {
-                val rollbackTargets = buildList {
-                    result.snapshot?.packageName
-                        ?.takeIf { runCatching { store.activeSnapshot(it) != null }.getOrDefault(true) }
-                        ?.let(::add)
-                    addAll(applied.asReversed())
-                }
+                val failedActiveSnapshot = result.snapshot?.packageName
+                    ?.takeIf { runCatching { store.activeSnapshot(it) != null }.getOrDefault(true) }
+                val rollbackTargets = PackageOperationPolicy.rollbackTargets(applied, failedActiveSnapshot)
                 val rollback = rollbackTargets.map { packageId ->
                     val restored = restore(packageId)
                     "$packageId: ${restored.message}"

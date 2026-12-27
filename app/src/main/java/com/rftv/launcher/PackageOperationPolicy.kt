@@ -130,8 +130,13 @@ internal object PackageOperationPolicy {
         confirmed.isNotEmpty() && confirmed.size == confirmed.toSet().size &&
             current.size == current.toSet().size && confirmed.toSet() == current.toSet()
 
-    fun shouldRollbackBatch(appliedCount: Int, failed: Boolean): Boolean =
-        appliedCount > 0 && failed
+    /** A failed package may already have an active snapshot. Restore it first,
+     * then undo the earlier successful changes in reverse order. */
+    fun rollbackTargets(applied: List<String>, failedActiveSnapshot: String?): List<String> =
+        buildList {
+            failedActiveSnapshot?.let(::add)
+            addAll(applied.asReversed())
+        }.distinct()
 
     private fun allow(reason: String) = Decision(true, reason)
     private fun deny(reason: String) = Decision(false, reason)

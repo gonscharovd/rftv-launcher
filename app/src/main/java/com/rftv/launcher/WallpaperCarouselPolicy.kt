@@ -34,8 +34,4 @@ internal object WallpaperCarouselPolicy {
             else setOf(selected.coerceIn(0, itemCount - 1))
     }
 
-    fun parseEnabledIndices(raw: Set<String>?, itemCount: Int): Set<Int> {
-        val parsed = raw?.mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0 until itemCount } }?.toSet()
-        return parsed?.takeIf { it.isNotEmpty() } ?: (0 until itemCount).toSet()
-    }
 }

@@ -45,11 +45,11 @@ class TvManagerReferenceIndexTest {
 
         assertEquals(
             setOf("com.example.one"),
-            TvManagerReferenceIndex.packageNames(listOf(first))
+            TvManagerReferenceIndex.profilesByPackage(listOf(first)).keys
         )
         assertEquals(
-            setOf("com.example.one", "com.example.two"),
-            TvManagerReferenceIndex.packageNames(listOf(first, second))
+            setOf("com.example.one", "com.example.two", "com.example.keep"),
+            TvManagerReferenceIndex.profilesByPackage(listOf(first, second.copy(keepPackages = setOf("com.example.keep")))).keys
         )
     }
 

@@ -2,6 +2,7 @@ package com.rftv.launcher
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PackageOperationPolicyTest {
@@ -239,10 +240,13 @@ class PackageOperationPolicyTest {
     }
 
     @Test
-    fun batchFailureRequiresRollbackOnlyAfterAtLeastOneAppliedChange() {
-        assertFalse(PackageOperationPolicy.shouldRollbackBatch(0, true))
-        assertFalse(PackageOperationPolicy.shouldRollbackBatch(3, false))
-        assertTrue(PackageOperationPolicy.shouldRollbackBatch(3, true))
+    fun actualBatchRollbackRestoresFailedActiveSnapshotFirstThenReversesEarlierChanges() {
+        assertEquals(emptyList<String>(), PackageOperationPolicy.rollbackTargets(emptyList(), null))
+        assertEquals(listOf("failed"), PackageOperationPolicy.rollbackTargets(emptyList(), "failed"))
+        assertEquals(listOf("c", "b", "a"), PackageOperationPolicy.rollbackTargets(listOf("a", "b", "c"), null))
+        assertEquals(listOf("failed", "c", "b", "a"),
+            PackageOperationPolicy.rollbackTargets(listOf("a", "b", "c"), "failed"))
+        assertEquals(listOf("b", "a"), PackageOperationPolicy.rollbackTargets(listOf("a", "b"), "b"))
     }
 
     @Test

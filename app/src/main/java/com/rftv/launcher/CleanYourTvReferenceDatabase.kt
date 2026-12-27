@@ -91,26 +91,7 @@ internal object CleanYourTvReferenceDatabase {
          * A donor profile matches only when its explicit manufacturer, model and firmware
          * are present on this device. Missing profile metadata fails closed.
          */
-        fun matchesDevice(
-            deviceManufacturer: String,
-            deviceModel: String,
-            deviceBoard: String,
-            firmwareCandidates: List<String>
-        ): Boolean {
-            val expectedManufacturer = manufacturer?.takeIf { it.isNotBlank() } ?: return false
-            val expectedModel = model?.takeIf { it.isNotBlank() } ?: return false
-            val expectedFirmware = firmware?.takeIf { it.isNotBlank() } ?: return false
-            if (!expectedManufacturer.equals(deviceManufacturer.trim(), ignoreCase = true)) return false
-            if (!expectedModel.equals(deviceModel.trim(), ignoreCase = true)) return false
-            if (!board.isNullOrBlank() && !board.equals(deviceBoard.trim(), ignoreCase = true)) return false
-            val firmwareToken = Regex(
-                "(?<![A-Za-z0-9._-])${Regex.escape(expectedFirmware)}(?![A-Za-z0-9._-])",
-                RegexOption.IGNORE_CASE
-            )
-            return firmwareCandidates.any { candidate ->
-                candidate.isNotBlank() && firmwareToken.containsMatchIn(candidate)
-            }
-        }
+
     }
 
     fun load(context: Context, onRevision: (String) -> Unit = {}): List<ProfileReference> {

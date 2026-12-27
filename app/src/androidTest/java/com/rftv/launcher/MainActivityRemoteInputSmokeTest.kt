@@ -2890,10 +2890,13 @@ class MainActivityRemoteInputSmokeTest {
     @Test
     fun printSpoolerRemainsBlockedWithoutConclusiveServiceEvidence() {
         val info = PackageInfo().apply { packageName = "com.android.printspooler" }
-        val reason = LocalPackageComponents.blockedReason(info,
-            { error("Missing print proof must block before component exceptions") },
-            { error("Missing print proof must block before component exceptions") })
-        assertTrue(reason.orEmpty().contains("печать"))
+        val decision = LocalPackageComponents.assess(info,
+            { error("Missing print proof must block before inventory reads") },
+            { error("Missing print proof must block before consumer exceptions") },
+            { error("Missing print proof must block before permission exceptions") })
+        assertEquals(LocalPackageComponents.Kind.UNKNOWN, decision.kind)
+        assertEquals(TraceCode.PRINT_UNVERIFIED, decision.code)
+        assertTrue(decision.reason.orEmpty().contains("печать"))
     }
 
     @Test

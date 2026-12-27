@@ -1,6 +1,8 @@
 package com.rftv.launcher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class PackageTrafficLightPolicyTest {
@@ -129,82 +131,26 @@ class PackageTrafficLightPolicyTest {
         assertEquals("Зелёный", PackageTrafficLightPolicy.label(PackageTrafficLightPolicy.Status.GREEN))
     }
     @Test
-    fun generatedProfileRequiresExactManufacturerModelFirmwareAndKnownBoard() {
+    fun generatedProfileRequiresRealExactOwnerEvidenceAndCorrectIdentity() {
+        val id = "com.acme.demo"
         val profile = CleanYourTvReferenceDatabase.ProfileReference(
-            id = "test-tv",
-            title = "Test TV",
-            manufacturer = "Acme",
-            model = "Model X",
-            board = "board-x",
-            firmware = "FW-2026.12",
-            android = "Android TV 14",
+            id = "test-tv", title = "Test TV", manufacturer = "Acme", model = "Model X",
+            board = "board-x", firmware = "FW-2026.12", android = "Android TV 14",
             source = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/test-tv",
-            packages = emptyList()
+            packages = emptyList(), primaryPackages = setOf(id),
+            rebootCheckedPackages = setOf(id), exactOwnerProfile = true
         )
-
-        assertEquals(
-            true,
-            profile.matchesDevice(
-                deviceManufacturer = "Acme",
-                deviceModel = "Model X",
-                deviceBoard = "board-x",
-                firmwareCandidates = listOf("FW-2026.12 release-keys")
-            )
-        )
-        assertEquals(
-            false,
-            profile.matchesDevice(
-                deviceManufacturer = "Acme",
-                deviceModel = "Model Y",
-                deviceBoard = "board-x",
-                firmwareCandidates = listOf("FW-2026.12")
-            )
-        )
-        assertEquals(
-            false,
-            profile.matchesDevice(
-                deviceManufacturer = "Acme",
-                deviceModel = "Model X",
-                deviceBoard = "board-x",
-                firmwareCandidates = listOf("FW-2026.11")
-            )
-        )
-        assertEquals(
-            false,
-            profile.matchesDevice(
-                deviceManufacturer = "Acme",
-                deviceModel = "Model X",
-                deviceBoard = "board-other",
-                firmwareCandidates = listOf("FW-2026.12")
-            )
-        )
+        val target = ManualPackageEvidence.Device("Acme", "Model X", "board-x",
+            listOf("FW-2026.12 release-keys"), setOf(id), sdk = 34)
+        assertTrue(ExactCatalogueProfilePolicy.matches(profile, target))
+        assertEquals(setOf(id), ExactCatalogueProfilePolicy.trustedPackages(listOf(profile), target))
+        for (wrong in listOf(target.copy(manufacturer = "Other"), target.copy(model = "Model Y"),
+            target.copy(firmware = listOf("FW-2026.11")), target.copy(board = "board-other"),
+            target.copy(sdk = 30))) assertFalse(ExactCatalogueProfilePolicy.matches(profile, wrong))
+        assertFalse(ExactCatalogueProfilePolicy.matches(profile.copy(exactOwnerProfile = false), target))
+        assertFalse(ExactCatalogueProfilePolicy.matches(profile.copy(rebootCheckedPackages = emptySet()), target))
+        assertFalse(ExactCatalogueProfilePolicy.matches(profile.copy(firmware = null), target))
     }
-
-    @Test
-    fun generatedProfileWithMissingFirmwareCannotMatch() {
-        val profile = CleanYourTvReferenceDatabase.ProfileReference(
-            id = "incomplete",
-            title = "Incomplete",
-            manufacturer = "Acme",
-            model = "Model X",
-            board = null,
-            firmware = null,
-            android = "Android TV 14",
-            source = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/incomplete",
-            packages = emptyList()
-        )
-
-        assertEquals(
-            false,
-            profile.matchesDevice(
-                deviceManufacturer = "Acme",
-                deviceModel = "Model X",
-                deviceBoard = "board-x",
-                firmwareCandidates = listOf("FW-2026.12")
-            )
-        )
-    }
-
 
     @Test fun displayRetainsEvidenceColorIndependentOfAuthorization() {
         val yellow = PackageTrafficLightPolicy.Status.YELLOW
