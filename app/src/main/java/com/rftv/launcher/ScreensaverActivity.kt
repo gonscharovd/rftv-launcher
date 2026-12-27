@@ -33,7 +33,7 @@ class ScreensaverActivity : Activity() {
         override fun run() {
             if (!alive) return
             dashboardView.updateClock()
-            handler.postDelayed(this, 15_000L)
+            if (alive) handler.postDelayed(this, MinuteClockPolicy.nextDelay(System.currentTimeMillis()))
         }
     }
 
@@ -70,6 +70,7 @@ class ScreensaverActivity : Activity() {
         if (!sessionAcquired || isFinishing || !::dashboardView.isInitialized) return
         alive = true
         applyScreensaverBrightness()
+        handler.removeCallbacks(tick)
         tick.run()
         if (dashboardView.wallpaper.drawable == null && wallpaperFuture?.isDone != false && pendingWallpaperBitmaps.size() == 0) loadCurrentWallpaper()
         loadDashboard(force = true)
