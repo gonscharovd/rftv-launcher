@@ -145,7 +145,26 @@ internal object ManualPackageEvidence {
         "com.yandex.tv.videoplayer" to "Видеоплеер Яндекс ТВ, на Artel 43D1200B также для потоков камер умного дома.",
         "com.yandex.tv.input.efir" to "Интернет-каналы Эфир Яндекс и программа передач. Роль источника ТВ зависит от прошивки.",
         "com.cultraview.newfilemanager" to "На Artel 43D1200B — файловый менеджер и воспроизведение медиа с USB.",
-        "com.mediatek.androidbox" to "На Artel 43D1200B и Sber PB766 — приёмник Miracast (WFDSinkTest), трансляция экрана."
+        "com.mediatek.androidbox" to "На Artel 43D1200B и Sber PB766 — приёмник Miracast (WFDSinkTest), трансляция экрана.",
+        // Pinned upstream eb7624: actual Telia DV8919X and TCL C1 reports plus
+        // explicit Sony/Sharp/Vidda KEEP comments. These are descriptions only.
+        "com.ref.devicedataexport" to "На Telia DV8919X — экспорт данных устройства. Назначение на других моделях не подтверждено.",
+        "com.sdmc.bugtracker" to "На Telia DV8919X — компонент сбора данных об ошибках и диагностике.",
+        "com.sdmc.leakbackcustomer" to "На Telia DV8919X — настройка партнёрского содержимого штатного лаунчера.",
+        "android.autoinstalls.config.sdmc" to "Конфигурация предложений и автоматической установки приложений SDMC через Google Play.",
+        "com.sdmc.autorunapp" to "На Telia DV8919X запускает приложение оператора при включении ТВ-приставки.",
+        "com.sdmc.hwinfo" to "На Telia DV8919X — заводская диагностика и сведения об оборудовании; содержит FactoryReceiver. Не открывай заводские меню.",
+        "com.sdmc.GlobalKey" to "На приставках SDMC обрабатывает фирменные кнопки приложений на пульте. Их работа может зависеть от установленного приложения.",
+        "com.sdmc.tms" to "На Telia DV8919X — системное управление приставкой и сетевые/сервисные операции, включая обновления.",
+        "com.sdmc.tms.daemon" to "На Telia DV8919X — фоновая часть системного управления оборудованием и обновлениями.",
+        "com.sdmc.kt" to "На TCL C1 — управление проекцией: фокус, автофокус, коррекция трапеции, зум и защита глаз.",
+        "com.sdmc.service" to "На TCL C1 — обработка глобальных кнопок пульта и событий питания.",
+        "com.sdmc.btservice" to "На TCL C1 — сопряжение Bluetooth-пульта.",
+        "com.sdmc.remotecontrolservice" to "На TCL C1 — системная служба ввода с пульта.",
+        "com.google.android.tv.remote.service" to "На Google TV 14 — связь с физическим пультом, микрофоном и средствами ввода. Важная системная функция.",
+        "com.mediatek.agent" to "На проверенных Sony синхронизирует часовой пояс Android с эфирным ТВ. На других моделях назначение может отличаться.",
+        "com.mediatek.android.leanbacklauncher.partnercustomizer" to "На Sharp 2K EU связан с иконками источников сигнала и Wi-Fi штатного главного экрана.",
+        "com.hisense.usbupgrade" to "На Vidda MT9653 — компонент обновления прошивки; в отчёте владельца оставлен включённым."
     )
 
     fun reviewedPurpose(packageId: String): String? = reviewedPurposes[packageId]
