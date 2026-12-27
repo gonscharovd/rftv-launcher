@@ -279,7 +279,7 @@ class MainActivityRemoteInputSmokeTest {
             waitUntilTrue("Visible Dock icon must be requested") {
                 icon.tag?.toString()?.startsWith("rftv-app-icon:$packageId@") == true
             }
-            val pixels = icon.tag.toString().substringAfterLast('@').toInt()
+            val pixels = icon.tag.toString().substringAfterLast('@').removeSuffix("px").toInt()
             val expected = android.graphics.Bitmap.createBitmap(pixels, pixels, android.graphics.Bitmap.Config.ARGB_8888)
             try {
                 activity.packageManager.getApplicationIcon(packageId).apply {
