@@ -688,7 +688,11 @@ class ManualEvidenceAndroidTest {
             "tcl-projectorc1" to setOf("com.sdmc.kt", "com.sdmc.service", "com.sdmc.btservice", "com.sdmc.remotecontrolservice", "fusion.android.tv.demo", "com.google.android.tungsten.setupwraith", "com.google.android.apps.tv.launcherx", "com.dangs.factorytest", "com.sdmc.sdmcfactory", "com.sdmc.keyburn", "mediatek.factorymenu.ui", "com.mediatek.tvinput", "com.mediatek.tv.service", "com.google.android.tv.inputplayer"),
             "kagis-4k-android-tv-yeongdeungpo" to setOf("com.google.android.leanbacklauncher.partnercustomizer", "com.mediatek.hotkey.dispatcher", "com.mediatek.tvinput", "com.mediatek.tv.service", "com.mediatek.wwtv.tvcenter", "com.cvte.overlay.liveTV", "com.cvte.overlay.TvSettings", "com.mediatek.network", "com.cvte.fac.menu", "com.cvte.tv.at", "com.cvte.caixun.factory.at", "com.at.factory.factorymanager", "com.mediatek.testpq"),
             "jvc-uk-4k-sadang" to setOf("fusion.android.tv.demo", "com.google.android.leanbacklauncher.partnercustomizer"),
-            "telia-tv-sdmc-dv8919x" to setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey", "com.sdmc.tms", "com.sdmc.tms.daemon"))
+            "telia-tv-sdmc-dv8919x" to setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey", "com.sdmc.tms", "com.sdmc.tms.daemon"),
+            "sony-kd-43x8200e" to setOf("com.sony.dtv.tvx", "com.sony.dtv.tvinput.external", "com.sony.dtv.tvinput.tuner", "com.sony.dtv.scrums.action", "com.google.android.tv.remote.service"),
+            "jvc-4k-isdb-ktc-hongkong" to setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair",
+                "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.apps.mediashell",
+                "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith"))
         for ((id, ids) in expected) {
             val p = profiles.single { it.id == id }
             assertEquals(id, ids, p.identityScopedKeepPackages)
@@ -703,6 +707,19 @@ class ManualEvidenceAndroidTest {
                 p.primaryPackages + p.keepPackages, p.device.orEmpty(), sdk,
                 fw?.buildId.orEmpty(), fw?.incremental.orEmpty(), p.manufacturer.orEmpty(),
                 fw?.fingerprint.orEmpty(), p.primaryProductCode.orEmpty())
+        }
+        for ((profileId, packageId, sdk) in listOf(
+                Triple("sony-kd-43x8200e", "com.sony.dtv.scrums.action", 28),
+                Triple("jvc-4k-isdb-ktc-hongkong", "fusion.android.tv.demo", 30))) {
+            val p = profiles.single { it.id == profileId }
+            val exactUnit = unit(p, sdk)
+            val actual = ManualPackageEvidence.assess(packageId, index[packageId].orEmpty(), exactUnit)
+            assertTrue(profileId, actual.conflict)
+            // Confirm the reviewed row itself is identity-scoped, not a blanket
+            // veto from this donor on an unrelated TV using the same package ID.
+            val unrelatedDevice = exactUnit.copy(deviceCode = "OTHER_DEVICE", product = "OTHER_PRODUCT",
+                fingerprint = "", buildId = "other", incremental = "other")
+            assertFalse(profileId, ManualPackageEvidence.assess(packageId, listOf(p), unrelatedDevice).conflict)
         }
         // Two primary reports explicitly disagree about the same retail-demo
         // package: JVC needs Input key functionality; KAGIS tested StoreMode.
@@ -747,12 +764,38 @@ class ManualEvidenceAndroidTest {
             "tcl-es560" to setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.tv.bugreportsender", "com.tcl.esticker", "com.tcl.cyberui", "com.google.android.music"),
             "tcl-55c815" to setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.partnersetup", "com.tcl.messagebox", "com.google.android.videos", "com.google.android.play.games", "com.google.android.onetimeinitializer", "com.google.android.syncadapters.calendar", "com.hbo_android_tv", "com.hbo.hbonow"),
             "tcl-beyondtv2-android-11" to setOf("com.tcl.bi", "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.feedback", "com.google.android.partnersetup"),
-            "kagis-4k-android-tv-yeongdeungpo" to setOf("tv.anoki.acr.controller", "com.google.android.feedback", "com.google.android.partnersetup", "android.autoinstalls.config.caixun", "com.google.android.syncadapters.calendar", "com.android.printspooler", "com.google.android.play.games", "com.google.android.videos", "com.cvte.tv.cvte_help", "com.google.android.onetimeinitializer"))
+            "kagis-4k-android-tv-yeongdeungpo" to setOf("tv.anoki.acr.controller", "com.google.android.feedback", "com.google.android.partnersetup", "android.autoinstalls.config.caixun", "com.google.android.syncadapters.calendar", "com.android.printspooler", "com.google.android.play.games", "com.google.android.videos", "com.cvte.tv.cvte_help", "com.google.android.onetimeinitializer"),
+            "sony-kd-43x8200e" to setOf("tv.samba.ssm", "com.sony.dtv.sonyselect", "com.sony.dtv.discovery", "com.sony.dtv.bivlinfo",
+                "android.autoinstalls.config.sony.bravia", "com.sony.dtv.sonybugreportsys", "com.google.android.tv.bugreportsender",
+                "com.google.android.feedback", "com.sony.dtv.customersupport", "com.sony.dtv.smarthelp", "com.sony.dtv.imanual",
+                "com.google.android.youtube.tvmusic", "com.google.android.videos", "com.google.android.play.games"),
+            "jvc-4k-isdb-ktc-hongkong" to setOf("com.google.android.play.games", "com.google.android.videos"))
         for ((id, ids) in expected) {
             val p = profiles.single { it.id == id }
             assertEquals(id, ids, p.rebootCheckedPackages)
             assertFalse(id, p.exactOwnerProfile)
             assertTrue(id, p.primaryFirmwareIdentity?.fingerprint?.isNotBlank() == true)
+        }
+        for ((profileId, packageId, sdk) in listOf(
+                Triple("sony-kd-43x8200e", "com.sony.dtv.discovery", 28),
+                Triple("jvc-4k-isdb-ktc-hongkong", "com.google.android.videos", 30))) {
+            val report = profiles.single { it.id == profileId }
+            val fw = requireNotNull(report.primaryFirmwareIdentity)
+            val fingerprint = requireNotNull(fw.fingerprint)
+            val unit = ManualPackageEvidence.Device("ODM alias", "Unknown retail model", report.board.orEmpty(),
+                listOf(fingerprint, fw.buildId, fw.incremental), setOf(packageId), requireNotNull(report.device), sdk,
+                fw.buildId, fw.incremental, "ODM alias", fingerprint, requireNotNull(report.primaryProductCode))
+            fun assess(d: ManualPackageEvidence.Device = unit, row: CleanYourTvReferenceDatabase.ProfileReference = report) =
+                ManualPackageEvidence.assess(packageId, listOf(row), d)
+            val assessment = assess()
+            assertTrue(profileId + ": " + assessment, assessment.eligible && assessment.strictManual)
+            assertEquals(DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, assessment.observations.single().basis)
+            assertTrue(assessment.capabilityFirmwares.isEmpty())
+            assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(report), unit).isEmpty())
+            assertFalse(assess(row = report.copy(rebootCheckedPackages = emptySet())).eligible)
+            for (wrong in listOf(unit.copy(product = "OTHER_PRODUCT_999"), unit.copy(deviceCode = "other"),
+                unit.copy(sdk = if (sdk == 28) 30 else 28), unit.copy(incremental = "other")))
+                assertFalse(profileId, assess(wrong).eligible)
         }
         // Actual recorded product codes let sparse RFTV inventory fixtures bridge
         // a different marketing/OEM label, but only after explicit reboot evidence.
