@@ -1044,13 +1044,25 @@ class MainActivityRemoteInputSmokeTest {
                 entered.countDown()
                 check(release.await(20, java.util.concurrent.TimeUnit.SECONDS))
             }
+            val settingsIntent = Intent(android.provider.Settings.ACTION_SETTINGS)
+            val systemSettingsPackage = requireNotNull(settingsIntent.resolveActivity(activity.packageManager)).packageName
+            val remote = UiDevice.getInstance(instrumentation)
             try {
-                instrumentation.runOnMainSync {
-                    activity.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                instrumentation.runOnMainSync { activity.startActivity(settingsIntent) }
+                // Losing the launcher's focus alone can happen before the system
+                // Settings window has actually received input. Send Back only
+                // when the resolved external window is the real foreground.
+                waitUntilTrue("Resolved System Settings window receives focus") {
+                    !activity.hasWindowFocus() && remote.currentPackageName == systemSettingsPackage
                 }
-                waitUntilTrue("System Settings takes activity focus") { !activity.hasWindowFocus() }
                 press(KeyEvent.KEYCODE_BACK)
-                waitUntilTrue("RFTV returns to foreground") { activity.hasWindowFocus() }
+                try {
+                    waitUntilTrue("RFTV returns to foreground") {
+                        activity.hasWindowFocus() && remote.currentPackageName == activity.packageName
+                    }
+                } catch (failure: AssertionError) {
+                    throw AssertionError("${failure.message}; foreground=${remote.currentPackageName}", failure)
+                }
                 assertTrue("A new authoritative scan starts on resume", entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
                 val refreshed = waitForView(decor, "manual-packages")
                 assertNotSame(oldList, refreshed)
