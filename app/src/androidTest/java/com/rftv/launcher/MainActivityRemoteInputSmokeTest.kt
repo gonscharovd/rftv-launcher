@@ -721,6 +721,46 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun leavingPackageDetailsStopsObsoletePermissionQueries() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val finished = java.util.concurrent.CountDownLatch(1)
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforePackageDetailsPermissionReadForTest = {
+                attempts.incrementAndGet()
+                entered.countDown()
+                check(release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            launcher.afterPackageDetailsScanForTest = { finished.countDown() }
+            val trace = DecisionTrace.unavailable(activity.packageName, null, TraceCode.NO_PREVIEW)
+            try {
+                instrumentation.runOnMainSync { launcher.showTvPackageDetails(activity.applicationInfo, trace) }
+                waitForView(decor, "package-details-loading")
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                release.countDown()
+                assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals("No obsolete permission reads after Back", 1, attempts.get())
+                assertNull(findViewOnMain(decor) { it.tag == "package-details-loading" })
+                launcher.beforePackageDetailsPermissionReadForTest = null
+                launcher.afterPackageDetailsScanForTest = null
+                instrumentation.runOnMainSync { launcher.showTvPackageDetails(activity.applicationInfo, trace) }
+                waitForView(decor, "package-purpose")
+                waitForView(decor, "package-availability")
+            } finally {
+                release.countDown()
+                launcher.beforePackageDetailsPermissionReadForTest = null
+                launcher.afterPackageDetailsScanForTest = null
+            }
+        }
+    }
+
+    @Test
     fun packageDetailsOverviewAndDiagnosticsFitAtEveryScale() {
         for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
             val launcher = activity as MainActivity
