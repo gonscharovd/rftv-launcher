@@ -267,6 +267,7 @@ class MainActivity : Activity() {
     // Do not focus the temporary All Apps-only Dock before the async package inventory arrives.
     private var appCatalogLoaded = false
     private var userInteractedBeforeAppCatalogLoad = false
+    private var homeFocusInputGeneration = 0L
     private val dockConfirmGesture = DockConfirmGesture()
     private data class DockPress(val keyCode: Int, val downTime: Long, val target: View)
     private var dockPress: DockPress? = null
@@ -534,11 +535,12 @@ class MainActivity : Activity() {
         }
         if (appDetailsPendingRefresh) {
             appDetailsPendingRefresh = false
+            val inputGeneration = homeFocusInputGeneration
             loadInstalledApps {
                 val returnPackage = appDetailsReturnFocusPackage
                 appDetailsReturnFocusPackage = null
-                if (page == "home" && ::dockContent.isInitialized) {
-                    dockContent.post {
+                if (page == "home" && ::dockContent.isInitialized && homeFocusInputGeneration == inputGeneration) {
+                    postDockFocus {
                         val target = returnPackage?.let { dockContent.findViewWithTag<View>(it) }
                         if (target?.requestFocus() != true) focusFirstApp()
                     }
@@ -688,6 +690,7 @@ class MainActivity : Activity() {
     override fun onUserInteraction() {
         super.onUserInteraction()
         if (!appCatalogLoaded) userInteractedBeforeAppCatalogLoad = true
+        homeFocusInputGeneration++
         resetIdleScreensaverTimer()
     }
 
@@ -1074,7 +1077,7 @@ class MainActivity : Activity() {
         return false
     }
 
-    private fun loadInstalledApps(onLoaded: (() -> Unit)? = null) {
+    internal fun loadInstalledApps(onLoaded: (() -> Unit)? = null) {
         if (activityDestroyed) return
         if (onLoaded != null) pendingAppCatalogCompletion = onLoaded
 
@@ -1147,7 +1150,7 @@ class MainActivity : Activity() {
             wasHome = wasHome,
             previousInventoryEmpty = previousApps.isEmpty(),
             userInteractedBeforeLoad = userInteractedBeforeAppCatalogLoad
-        )
+        ) && ::dockContent.isInitialized && canRestoreDockFocus(dockContent)
         val focusWasInDock = wasHome && focusedView != null &&
             ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
         val catalogWasVisible = page == "panel" && activePanelTitle == "Каталог приложений"
@@ -1180,11 +1183,11 @@ class MainActivity : Activity() {
                 // focus. That is not user navigation: once the first inventory arrives,
                 // move to the first favorite. onUserInteraction() disables this path as
                 // soon as the user actually operates the Home screen during loading.
-                dockContent.post { focusFirstApp() }
+                postDockFocus { focusFirstApp() }
             } else if (focusWasInDock) {
                 // Preserve an intentional Dock selection across asynchronous catalog
                 // refreshes, including a user-selected All Apps tile.
-                dockContent.post {
+                postDockFocus {
                     val availableDockOrder = favoritePackages.filter { it !in hiddenPackages }
                     val targetTag = if (focusedPackage == CatalogReturnPolicy.ALL_APPS_DOCK_TAG) {
                         CatalogReturnPolicy.ALL_APPS_DOCK_TAG
@@ -1227,9 +1230,29 @@ class MainActivity : Activity() {
                         userInteractedBeforeLoad = userInteractedBeforeAppCatalogLoad
                     ) && ::dockContent.isInitialized
                 ) {
-                    dockContent.post { focusFirstApp() }
+                    postDockFocus { focusFirstApp() }
                 }
             }
+        }
+    }
+
+    // A background app scan must never redirect an OK gesture from a top action,
+    // Control Center, or an already selected modal to a newly rebuilt Dock tile.
+    private fun canRestoreDockFocus(expectedDock: View): Boolean {
+        if (activityDestroyed || isFinishing || page != "home" ||
+            !::dockContent.isInitialized || dockContent !== expectedDock ||
+            root.findViewWithTag<View>("rftv-control-center") != null || dockActionsModal != null) return false
+        val focused = currentFocus
+        return focused == null || focused === root || isDescendantOf(focused, expectedDock)
+    }
+
+    private fun postDockFocus(action: () -> Unit) {
+        val expectedDock = dockContent
+        val expectedRoot = root
+        val inputGeneration = homeFocusInputGeneration
+        expectedDock.post {
+            if (root === expectedRoot && homeFocusInputGeneration == inputGeneration &&
+                canRestoreDockFocus(expectedDock)) action()
         }
     }
 
