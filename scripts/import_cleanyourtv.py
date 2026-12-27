@@ -248,6 +248,9 @@ def primary_product_code(header: list[str], fingerprint: str | None) -> str | No
     token = HARDWARE_TOKEN
     values = set(re.findall(rf'(?:^|[(,;:/])\s*product[ \t]+"?({token})"?(?=[ \t]*[,;)\n]|$)', text, re.M | re.I))
     values.update(re.findall(rf'\bro\.product\.name[ \t]*=[ \t]*"?({token})"?(?=[ \t]+ro\.|[,;) \t\n]|$)', text, re.I | re.M))
+    # A primary description can begin a labelled sentence, as in Telia DV8919X.
+    # Require the paired device label; ordinary prose and retail aliases are not IDs.
+    values.update(re.findall(rf'(?<=\.)[ \t]+product[ \t]+"?({token})"?[ \t]*,[ \t]*device[ \t]+"?{token}"?(?=[ \t]*[,;)]|$)', text, re.I | re.M))
     if fingerprint:
         parts = fingerprint.split("/")
         if len(parts) >= 5:
