@@ -173,7 +173,6 @@ internal object CleanYourTvReferenceDatabase {
                                 profile.optString("evidenceType") == "upstream_owner_debloat_record")
                                 ManualPackageEvidence.reviewedSonyPrimaryPackages(profile.optString("id"), primaryFirmwareIdentity?.fingerprint)
                                 else emptySet()
-                            val conditionalOnly = mutableSetOf<String>()
                             val primaryExcluded = excluded.toMutableSet()
                             val primaryKeep = keep.toMutableSet()
                             val primaryUsage = usage.toMutableSet()
@@ -206,20 +205,12 @@ internal object CleanYourTvReferenceDatabase {
                                 for (variantIndex in 0 until (variants?.length() ?: 0)) {
                                     val variant = variants?.optJSONObject(variantIndex) ?: continue
                                     appendPackages(variant.optJSONArray("packages"), entries, commonPackages)
-                                    // A display-only HDMI configuration intentionally removes casting, voice,
-                                    // streaming and USB functions. It is not generic manual evidence.
-                                    if (variant.optString("id").equals("display-only", ignoreCase = true))
-                                        conditionalOnly += variant.packageIds("packages") - primary
+                                    // Additional lists remain visible as references; their positive
+                                    // rows do not belong to the primary model/firmware. A separately
+                                    // verified variant has its own identity-bound manual route.
                                     val variantExcluded = variant.packageIds("nonPositivePrimaryPackages")
                                     val variantKeep = variant.packageIds("keepPackages")
                                     val variantId = variant.optionalString("id")
-                                    // A version-specific list (including a provisional first-use
-                                    // report) must not supply new primary/manual donor evidence
-                                    // merely because its filename is present. Negative evidence
-                                    // remains conservative; verified variants have their own route.
-                                    if (revisioned && variantId?.matches(Regex("android[0-9]+")) == true &&
-                                        variant.optString("sourceFile") == "debloat-$variantId.txt")
-                                        conditionalOnly += variant.packageIds("packages") - primary
                                     val proof = if (revisioned) variant.optJSONObject("manualEvidence") else null
                                     if (variantId != null && variantId.matches(Regex("[A-Za-z0-9_-]+")) && proof != null &&
                                         variant.optString("sourceFile") == "debloat-$variantId.txt") {
@@ -235,8 +226,6 @@ internal object CleanYourTvReferenceDatabase {
                                             combined.matches(Regex("[A-Za-z0-9._-]{12,120}")) && positive.isNotEmpty()) {
                                             variantManualReports += VariantManualReport("${profile.optString("id")}--$variantId", maker,
                                                 model, code, sdk, combined, fingerprint, positive, variantExcluded + variantKeep)
-                                            // Variant-only positives cannot spread via the parent's loose donor footprint.
-                                            conditionalOnly += variant.packageIds("packages") - primary
                                         }
                                     }
                                     // Require revisioned provenance, the exact primary fingerprint and a
@@ -247,7 +236,6 @@ internal object CleanYourTvReferenceDatabase {
                                         separateSdk in 24..36 && !ExactCatalogueProfilePolicy.androidMatches(profile.optString("android"), separateSdk) &&
                                         variant.optString("sourceFile").matches(Regex("debloat-android[0-9]+\\.txt"))
                                     if (separate) {
-                                        conditionalOnly += variant.packageIds("packages") - primary
                                         separatedVariant = true
                                     } else {
                                         primaryExcluded += variantExcluded
@@ -268,7 +256,9 @@ internal object CleanYourTvReferenceDatabase {
                             val ownerListAccepted = schemaVersion == 2 &&
                                 ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved)
                             val ownerRunAccepted = schemaVersion == 2 && ManualPackageEvidence.acceptsOwnerRun(id, source, kind, firmware, notes)
-                            val listedIds = if (ownerListAccepted) entries.mapTo(mutableSetOf()) { it.packageName } - conditionalOnly else emptySet()
+                            // Never let an unverified alternate retail model, firmware or
+                            // owner-choice list provide positive evidence for the primary.
+                            val listedIds = if (ownerListAccepted) primary else emptySet()
                             val listed = listedIds - excluded - keep - conditionalBatch
                             val projection = if (separatedVariant) PrimaryEvidenceProjection(
                                 checked - primaryExcluded - primaryKeep - manualOnly - conditionalBatch,
