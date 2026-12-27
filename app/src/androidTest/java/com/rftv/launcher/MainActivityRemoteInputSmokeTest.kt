@@ -32,6 +32,33 @@ class MainActivityRemoteInputSmokeTest {
         get() = InstrumentationRegistry.getInstrumentation()
 
     @Test
+    fun firstRunCanSelectCityOrSkipWithRemoteAtEveryScale() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, firstRunPending = true) { activity ->
+                val decor = activity.window.decorView
+                val city = waitForView(decor, "first-run-city")
+                val home = waitForView(decor, "first-run-home")
+                val finish = waitForView(decor, "first-run-finish")
+                assertTrue(home.isFocusable && finish.isFocusable)
+                focus(city)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val device = UiDevice.getInstance(instrumentation)
+                assertTrue(device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
+                press(KeyEvent.KEYCODE_BACK)
+                if (device.hasObject(By.text("Выбрать город"))) press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("City dialog must close back to setup") { activity.hasWindowFocus() }
+                focus(finish)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "rftv-control-center-trigger")
+                assertEquals(FirstRunSetupPolicy.DONE, activity.getSharedPreferences(
+                    "rftv_preferences", android.content.Context.MODE_PRIVATE)
+                    .getString(FirstRunSetupPolicy.KEY, null))
+                assertNull(findViewOnMain(decor) { it.tag == "first-run-city" })
+            }
+        }
+    }
+
+    @Test
     fun explicitNativeDialogThemesKeepMessageAndButtonsReadableInBothThemes() {
         withMainActivity(themeMode = 0) { activity ->
             instrumentation.runOnMainSync {
@@ -710,10 +737,25 @@ class MainActivityRemoteInputSmokeTest {
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitForText("Получить доступ")
-            val enable = waitForView(decor, "tv-enable-all")
+            val recovery = waitForView(decor, "tv-restore-rftv")
             recordBounds("Настройки менеджера", listOf(waitForView(decor, "tv-panel-heading"),
-                waitForView(decor, "tv-adb-status"), waitForView(decor, "tv-adb-connect"), enable))
+                waitForView(decor, "tv-adb-status"), waitForView(decor, "tv-adb-connect"), recovery))
+            focus(recovery)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue(UiDevice.getInstance(instrumentation).wait(
+                Until.hasObject(By.text(Pattern.compile("(?s)Можно включить: 0.*Другие отключённые пакеты не изменятся.*"))), 5000))
+            press(KeyEvent.KEYCODE_BACK)
+            val enable = waitForView(decor, "tv-enable-all")
             focus(enable)
+            waitUntilTrue("Broad enable remains fully visible after scrolling") {
+                val visible = java.util.concurrent.atomic.AtomicBoolean(false)
+                instrumentation.runOnMainSync {
+                    val rect = android.graphics.Rect()
+                    visible.set(enable.getGlobalVisibleRect(rect) && rect.height() == enable.height && rect.width() == enable.width)
+                }
+                visible.get()
+            }
+            recordBounds("Общее включение", listOf(waitForView(decor, "tv-panel-heading"), enable))
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertTrue(UiDevice.getInstance(instrumentation).wait(
                 Until.hasObject(By.text(Pattern.compile("(?s)Можно включить: 0.*Заблокировано:.*"))), 5000))
@@ -1712,7 +1754,7 @@ class MainActivityRemoteInputSmokeTest {
         android.util.Log.i("RFTV_TV_BOUNDS", "$label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
     }
 
-    private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, block: (Activity) -> Unit) {
+    private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -1723,6 +1765,8 @@ class MainActivityRemoteInputSmokeTest {
         var activity: Activity? = null
         try {
             seedLaunchableFavorites(context)
+            check(preferences.edit().putString(FirstRunSetupPolicy.KEY,
+                if (firstRunPending) FirstRunSetupPolicy.PENDING else FirstRunSetupPolicy.DONE).commit())
             if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
             if (launcherScale != null) check(preferences.edit().putInt("launcher_scale_percent", launcherScale).commit())
             val intent = Intent(context, MainActivity::class.java).apply {

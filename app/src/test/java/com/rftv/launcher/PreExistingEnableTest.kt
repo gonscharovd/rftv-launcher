@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PreExistingEnableTest {
+    @Test fun familyRecoveryScopeExcludesPreviouslyDisabledPackages() {
+        for (missing in listOf(null, "", " ")) {
+            assertFalse(PackageOperationPolicy.matchesRestoreScope(true, missing))
+            assertTrue(PackageOperationPolicy.matchesRestoreScope(false, missing))
+        }
+        assertTrue(PackageOperationPolicy.matchesRestoreScope(true, "verified-operation"))
+        assertTrue(PackageOperationPolicy.matchesRestoreScope(false, "verified-operation"))
+    }
+
     @Test fun onlyVerifiedGreenOrYellowAndExplicitDisabledStatesAreEligible() {
         fun allowed(color: PackageTrafficLightPolicy.Status, state: Int, suspended: Boolean = false,
                     checked: Boolean = true, access: Boolean = true, pending: Boolean = false) =

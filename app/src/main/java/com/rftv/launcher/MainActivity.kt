@@ -414,6 +414,13 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
+        val installInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        val showSetup = FirstRunSetupPolicy.shouldShow(prefs.getString(FirstRunSetupPolicy.KEY, null),
+            prefs.all.isNotEmpty(), installInfo?.firstInstallTime ?: 0L, installInfo?.lastUpdateTime ?: -1L)
+        if (!prefs.contains(FirstRunSetupPolicy.KEY)) {
+            prefs.edit().putString(FirstRunSetupPolicy.KEY,
+                if (showSetup) FirstRunSetupPolicy.PENDING else FirstRunSetupPolicy.DONE).apply()
+        }
         themeMode = prefs.getInt("theme_mode", 2)
         wallpaperLight = prefs.getInt("wallpaper_light", 0)
         wallpaperDark = prefs.getInt("wallpaper_dark", 0)
@@ -457,7 +464,7 @@ class MainActivity : Activity() {
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 
         loadInstalledApps()
-        showHome()
+        if (showSetup) showFirstRunSetup() else showHome()
         registerPackageChangeReceiver()
     }
 
@@ -520,6 +527,7 @@ class MainActivity : Activity() {
             }
         }
         screensaverModeStatusView?.text = currentScreensaverSummary()
+        if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
         if (page == "home") {
             startClock()
             resetIdleScreensaverTimer()
@@ -1612,6 +1620,9 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        if (activePanelTitle == FirstRunSetupPolicy.TITLE) {
+            prefs.edit().putString(FirstRunSetupPolicy.KEY, FirstRunSetupPolicy.DONE).apply()
+        }
         dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         panelBackStack.clear()
@@ -3177,6 +3188,46 @@ class MainActivity : Activity() {
     }
 
 
+    private fun showFirstRunSetup() {
+        showPanel(FirstRunSetupPolicy.TITLE, fullScreen = true, compactHeader = true,
+            preferredFocusTag = "first-run-city") { body ->
+            body.addView(tvNote("Два необязательных шага, и телевизор готов к работе. Всё можно изменить позже в настройках."))
+            fun add(view: View) = body.addView(view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            add(controlTile("1. Выбрать город", "Погода на главном экране и заставке") {
+                showWeatherCitySearchDialog()
+            }.apply { tag = "first-run-city" })
+            body.addView(tvNote("").apply { tag = "first-run-city-status" })
+            add(controlTile("2. Сделать RFTV главным экраном", "Выбрать в системных настройках ТВ") {
+                openHomeLauncherSettings()
+            }.apply { tag = "first-run-home" })
+            body.addView(tvNote("").apply { tag = "first-run-home-status" })
+            add(controlTile("Начать пользоваться", "Пропустить оставшиеся шаги") {
+                showHome()
+            }.apply { tag = "first-run-finish" })
+            body.addView(tvNote("Ничего не отключается автоматически. ТВ-менеджер доступен отдельно в настройках."))
+        }
+        root.setBackgroundColor(RftvDesignSystem.ColorTokens.HOME_BACKDROP)
+        refreshFirstRunSummary()
+    }
+
+    private fun refreshFirstRunSummary() {
+        if (!::root.isInitialized || activePanelTitle != FirstRunSetupPolicy.TITLE) return
+        root.findViewWithTag<TextView>("first-run-city-status")?.text =
+            "Город погоды: " + RftvWeatherRepository.selectedLocation(this).name
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val selected = runCatching {
+            val installed = packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .mapNotNull { it.activityInfo?.packageName }.toSet()
+            packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName?.takeIf { it in installed }
+        }.getOrNull()
+        root.findViewWithTag<TextView>("first-run-home-status")?.text = when (selected) {
+            packageName -> "RFTV уже выбран главным экраном."
+            null -> "Статус главного экрана неизвестен. Выбор зависит от прошивки ТВ."
+            else -> "Сейчас выбран другой главный экран. Выбор выполняется в настройках ТВ."
+        }
+    }
+
     private fun addWeatherSettings(body: LinearLayout) {
         val selected = RftvWeatherRepository.selectedLocation(this)
         body.addView(sectionLabel("ПОГОДА"))
@@ -3231,6 +3282,7 @@ class MainActivity : Activity() {
     }
 
     private fun showWeatherCitySearchDialog() {
+        val fromFirstRun = activePanelTitle == FirstRunSetupPolicy.TITLE
         val input = android.widget.EditText(this).apply {
             hint = "Например, Екатеринбург"
             setSingleLine(true)
@@ -3259,7 +3311,8 @@ class MainActivity : Activity() {
                         emptyList()
                     }
                     handler.post {
-                        if (activityDestroyed || isFinishing) return@post
+                        if (activityDestroyed || isFinishing ||
+                            (fromFirstRun && activePanelTitle != FirstRunSetupPolicy.TITLE)) return@post
                         if (results.isEmpty()) {
                             Toast.makeText(this, "Город не найден или нет подключения", Toast.LENGTH_LONG).show()
                             return@post
@@ -3395,6 +3448,7 @@ class MainActivity : Activity() {
                 }
                 homeWeatherTextSafeUpdate(snapshot, location.name)
                 Toast.makeText(this, "Город погоды: " + location.name, Toast.LENGTH_SHORT).show()
+                if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
                 if (settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.SCREENSAVER_WEATHER) {
                     settingsReturnFocusTag = "system-weather-city"
                     refreshSettingsDetail()
@@ -5120,23 +5174,24 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun restoreAllTvManagerPackagesFromSettings() {
+    private fun restoreAllTvManagerPackagesFromSettings(ownedOnly: Boolean = false) {
         val screenGeneration = tvManagerInventoryGeneration
         tvManagerExecutor.execute {
-            val plan = runCatching { tvManagerController.previewEnableAll() }.getOrNull()
+            val plan = runCatching { tvManagerController.previewEnableAll(ownedOnly) }.getOrNull()
             runOnUiThread {
                 if (activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
                     activePanelTitle != "Настройки менеджера" || screenGeneration != tvManagerInventoryGeneration
                 ) return@runOnUiThread
                 val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
-                    .setTitle("Включить все отключённые пакеты")
+                    .setTitle(if (ownedOnly) "Отменить очистку RFTV" else "Включить все отключённые пакеты")
                 if (plan == null) {
                     dialog.setMessage("Не удалось проверить список пакетов.").setPositiveButton("Закрыть", null)
                 } else {
                     dialog.setMessage(
                         "Можно включить: ${plan.ready.size}\n" +
                         "Вернуть состояние до RFTV: ${plan.ready.values.count { it.operationId != null }}\n" +
-                        "Включить ранее отключённые: ${plan.ready.values.count { it.operationId == null }}\n" +
+                        (if (ownedOnly) "Другие отключённые пакеты не изменятся.\n"
+                        else "Включить ранее отключённые: ${plan.ready.values.count { it.operationId == null }}\n") +
                         "Заблокировано: ${plan.blocked.values.sum()}\n" +
                         plan.blocked.entries.joinToString("") { (reason, count) -> "$reason: $count\n" } +
                         "Состояние не прочитано: ${plan.unreadable}\n\n" +
@@ -5144,7 +5199,7 @@ class MainActivity : Activity() {
                         "Красный переключатель в ручной очистке останется заблокирован."
                     )
                     if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
-                    else dialog.setNegativeButton("Отмена", null).setPositiveButton("Включить") { _, _ ->
+                    else dialog.setNegativeButton("Отмена", null).setPositiveButton(if (ownedOnly) "Восстановить" else "Включить") { _, _ ->
                         tvManagerExecutor.execute {
                             val results = runCatching { tvManagerController.enableConfirmed(plan) }.getOrNull()
                             runOnUiThread {
@@ -5174,6 +5229,9 @@ class MainActivity : Activity() {
             preferredFocusTag = if (restoreJournalFocus) "tv-manager-journal" else null) { body ->
             fun addSetting(view: View) = body.addView(view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             addSetting(adbButton(managerSettings = true))
+            addSetting(tvButton("Отменить очистку RFTV") {
+                restoreAllTvManagerPackagesFromSettings(ownedOnly = true)
+            }.apply { tag = "tv-restore-rftv" })
             addSetting(tvButton("Включить все отключённые пакеты") {
                 restoreAllTvManagerPackagesFromSettings()
             }.apply { tag = "tv-enable-all" })

@@ -1089,7 +1089,10 @@ internal class TvManagerPackageController(
         store.activeSnapshots().sortedByDescending { it.createdAt }
 
     data class EnableTarget(val state: Int, val installedAt: Long, val signer: String, val operationId: String?)
-    data class EnablePlan(val ready: Map<String, EnableTarget>, val blocked: Map<String, Int>, val unreadable: Int)
+    data class EnablePlan(
+        val ready: Map<String, EnableTarget>, val blocked: Map<String, Int>, val unreadable: Int,
+        val ownedOnly: Boolean
+    )
 
     private fun enableTarget(preview: Preview, info: PackageInfo, operationId: String?): EnableTarget? {
         val digest = packageSigningDigest(info) ?: return null
@@ -1097,7 +1100,7 @@ internal class TvManagerPackageController(
         return EnableTarget(preview.enabledSetting, info.firstInstallTime, digest, operationId)
     }
 
-    fun previewEnableAll(): EnablePlan {
+    fun previewEnableAll(ownedOnly: Boolean = false): EnablePlan {
         val integrity = store.integrityStatus()
         val snapshots = if (restoreAvailable()) activeSnapshots().associateBy { it.packageName } else emptyMap()
         val ready = linkedMapOf<String, EnableTarget>()
@@ -1107,6 +1110,12 @@ internal class TvManagerPackageController(
         refreshProtectionSnapshot()
         for (app in packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)) {
             val id = app.packageName
+            // Recovery for a family's TV must leave packages changed outside RFTV alone.
+            // If integrity is unknown, keep the existing diagnostic block instead of
+            // falsely claiming that no RFTV operations exist.
+            val snapshot = snapshots[id]
+            if (integrity == TvManagerOperationStore.IntegrityStatus.VERIFIED &&
+                !PackageOperationPolicy.matchesRestoreScope(ownedOnly, snapshot?.operationId)) continue
             val disabled = when (currentState(id)) {
                 0 -> !app.enabled
                 1 -> false
@@ -1119,7 +1128,6 @@ internal class TvManagerPackageController(
                 block("Журнал не подтверждён")
                 continue
             }
-            val snapshot = snapshots[id]
             val preview = previewWithVerifiedStore(id, PackageOperationPolicy.Mode.MANUAL, snapshot != null)
             val shouldEnable = when {
                 preview == null -> { block("Пакет не проверен"); false }
@@ -1142,11 +1150,13 @@ internal class TvManagerPackageController(
             }
         }
         val order = (snapshots.keys + ready.keys).mapNotNull { id -> ready[id]?.let { id to it } }
-        return EnablePlan(order.toMap(), blocked, unreadable)
+        return EnablePlan(order.toMap(), blocked, unreadable, ownedOnly)
     }
 
     fun enableConfirmed(plan: EnablePlan): List<OperationResult>? {
-        if (plan.ready.isEmpty() || previewEnableAll() != plan) return null
+        if (plan.ready.isEmpty() ||
+            plan.ready.values.any { !PackageOperationPolicy.matchesRestoreScope(plan.ownedOnly, it.operationId) } ||
+            previewEnableAll(plan.ownedOnly) != plan) return null
         return plan.ready.map { (id, target) ->
             if (target.operationId == null) enablePreExisting(id, target)
             else if (runCatching { store.activeSnapshot(id)?.operationId == target.operationId }.getOrDefault(false))
