@@ -71,7 +71,7 @@ class MainActivityRemoteInputSmokeTest {
         try {
             for (useHome in listOf(false, true)) {
                 val before = failures.get()
-                withMainActivity(firstRunPending = true) { activity ->
+                withMainActivity(firstRunPending = true, seedFavorites = false) { activity ->
                     val decor = activity.window.decorView
                     val adbAttempt = MainActivity::class.java.getDeclaredField("adbAttempt").apply {
                         isAccessible = true
@@ -115,7 +115,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun legacyTvSmokeManualCleanupWithoutAdbAndBack() {
-        withMainActivity { activity ->
+        withMainActivity(seedFavorites = false) { activity ->
             val decor = activity.window.decorView
             val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
             focus(trigger)
@@ -1942,7 +1942,8 @@ class MainActivityRemoteInputSmokeTest {
         android.util.Log.i("RFTV_TV_BOUNDS", "$label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
     }
 
-    private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false, block: (Activity) -> Unit) {
+    private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
+                                 seedFavorites: Boolean = true, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -1952,7 +1953,7 @@ class MainActivityRemoteInputSmokeTest {
         val originalPreferences = preferences.all
         var activity: Activity? = null
         try {
-            seedLaunchableFavorites(context)
+            if (seedFavorites) seedLaunchableFavorites(context)
             check(preferences.edit().putString(FirstRunSetupPolicy.KEY,
                 if (firstRunPending) FirstRunSetupPolicy.PENDING else FirstRunSetupPolicy.DONE).commit())
             if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
