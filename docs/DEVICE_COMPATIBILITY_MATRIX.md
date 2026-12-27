@@ -1,6 +1,6 @@
 # RFTV Launcher — матрица совместимости устройств
 
-Дата среза: 2026-12-27. Независимо проверенный stable: v0.9.70 / versionCode 82; кандидат v0.9.71 / 83. Цель: Android TV / TV boxes, API 24+.
+Дата среза: 2026-12-27. Независимо проверенный stable: v0.9.71 / versionCode 83. Цель: Android TV / TV boxes, API 24+.
 
 > Матрица разделяет требования платформы, автоматические проверки и физическую приёмку. Реализация кода и успешная сборка не доказывают совместимость конкретной OEM-прошивки.
 
@@ -21,8 +21,8 @@
 
 | API | Android | Код и ограничения | Автоматическая проверка | Физический статус |
 |---:|---|---|---|---|
-| 24–27 | 7.0–8.1 | minSdk baseline; legacy ADB loopback probe; DreamService доступен платформенно, но системный выбор зависит от OEM | Compile/minSdk checks, JVM tests | Не проверено |
-| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API 28: офлайн первый запуск (#225, CI 52133941615); подпись RAM, read-only список и фокус после Back из «i» (#226, CI 52137777974) | Владелец проверил 0.9.70 на Sber; 0.9.71 ожидает проверки |
+| 24–27 | 7.0–8.1 | minSdk baseline; legacy ADB loopback probe; DreamService доступен платформенно, но системный выбор зависит от OEM | Compile/minSdk checks, JVM tests; API24 Android TV x86: 2 smoke tests (офлайн первый запуск, ручная очистка без ADB/Back), [CI 52143301294](https://github.com/gonscharovd/rftv-launcher/actions/runs/52143301294); API25–27 runtime не проверен | Не проверено |
+| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API 28: офлайн первый запуск (#225, CI 52133941615); подпись RAM, read-only список и фокус после Back из «i» (#226, CI 52137777974) | Sber Android 9: частично проверена 0.9.71 (OTA, HOME, RAM-подпись, возврат из i; без мутаций) |
 | 30–32 | 11–12L | Wireless debugging pairing path; требует NSD/multicast и ручного pairing | API 30 TV Manager / ADB instrumentation CI 52137777974, JVM tests | Не проверено |
 | 33–34 | 13–14 | Проверять OEM settings panels, package enumeration, installer handoff и permissions; targetSdk остаётся 28 | API guards, JVM tests, build/lint | Не проверено |
 | 35 | 15 | Современная runtime-среда при targetSdk 28; важны OEM activities и системные ограничения | compileSdk 35 build/lint/APK checks | Не проверено |
@@ -33,7 +33,7 @@
 |---|---|---|
 | AOSP / Android TV reference | HOME role, Dream settings, NSD, PackageManager, installer | Не проверено физически |
 | Google TV | HOME/default launcher policy, system panels, screen saver settings | Не проверено физически |
-| Sber Salute TV / StarOS | HOME picker, location providers, DreamService settings, MediaTek services, local adbd endpoint | Частичный read-only прогон 0.9.64 (92 пакета, 11 жёлтых, 10 ранее отключённых, один активный доступен, без изменений пакетов); приёмка 0.9.65–0.9.70 ожидается |
+| Sber Salute TV / StarOS | HOME picker, location providers, DreamService settings, MediaTek services, local adbd endpoint | Частичный read-only прогон 0.9.71 (92 пакета, 11 жёлтых уже отключены, 81 красный, 0 новых отключений, без изменений пакетов); см. DEVICE_TESTING.md |
 | Xiaomi / TCL / Hisense / Philips Android TV | Vendor settings, remote key mapping, background limits, screensaver policy | Не проверено физически |
 | Generic AOSP-based TV boxes | Firmware fragmentation, remote mappings, missing location/GMS, low memory | Не проверено физически |
 
