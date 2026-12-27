@@ -15,10 +15,10 @@ class DecisionReportTest(unittest.TestCase):
                     canDisable=disable, canEnable=enable, canRestore=False, reviewRequirements=[],
                     checks=[dict(stage="fixture", source="fixture", code=code) for code in codes])
 
-    def load(self, rows, count=None, channel=True):
+    def load(self, rows, count=None, channel=True, policy="0.9.51-63"):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "report.jsonl"
-            header = dict(schema=1, policy="0.9.51-63", channelReady=channel,
+            header = dict(schema=1, policy=policy, channelReady=channel,
                           count=len(rows) if count is None else count)
             path.write_text("".join(json.dumps(x) + "\n" for x in [header] + rows), encoding="utf-8")
             return report.read_report(path)
@@ -50,6 +50,14 @@ class DecisionReportTest(unittest.TestCase):
                             ([dict(locked, canDisable=True)], 1)):
             with self.assertRaises(ValueError):
                 self.load(rows, count)
+
+    def test_new_scoped_policy_replays_real_conflict_and_rejects_false_yellow(self):
+        locked = self.row("org.fixture.input", "RED", "RAW_MATCH", "RELATED_KEEP", "DONOR_ELIGIBLE")
+        result = report.summary(*self.load([locked], policy="scoped-reboot-evidence-v2"))
+        self.assertTrue(result["replayed"])
+        self.assertEqual(1, result["counts"]["RED"])
+        with self.assertRaises(ValueError):
+            self.load([dict(locked, status="YELLOW")], policy="scoped-reboot-evidence-v2")
 
     def test_compares_facts_even_if_colour_is_unchanged(self):
         old = self.row("org.fixture", "RED", "PROTECTED", "TV_INPUT")
