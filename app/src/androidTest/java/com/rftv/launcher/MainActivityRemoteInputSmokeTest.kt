@@ -433,6 +433,35 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun packageDetailsOverviewAndDiagnosticsFitAtEveryScale() {
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            instrumentation.runOnMainSync {
+                launcher.showTvPackageDetails(activity.applicationInfo,
+                    DecisionTrace.unavailable(activity.packageName, null, TraceCode.NO_PREVIEW))
+            }
+            val toggle = waitForView(decor, "package-diagnostics-toggle")
+            val evidence = waitForView(decor, "package-evidence")
+            instrumentation.runOnMainSync {
+                val message = (evidence as ViewGroup).getChildAt(2) as android.widget.TextView
+                assertTrue(message.lineCount > 0)
+                for (line in 0 until message.lineCount) assertEquals(0, message.layout.getEllipsisCount(line))
+                assertFalse(decor.findViewWithTag<View>("package-scan-codes").isShown)
+            }
+            focus(toggle)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Diagnostic code is shown at $scale%") {
+                findViewOnMain(decor) {
+                    it is android.widget.TextView && it.isShown && it.text.contains("NO_PREVIEW")
+                } != null
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+        }
+    }
+
+    @Test
     fun automaticThemeChangeRetainsDockAndControlCenterFocus() {
         withMainActivity(themeMode = 2) { activity ->
             val launcher = activity as MainActivity
@@ -1150,9 +1179,26 @@ class MainActivityRemoteInputSmokeTest {
             val selectedInfo = focusedView(decor)?.contentDescription
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must show package details without leaving the launcher") {
-                findViewOnMain(decor) { it is android.widget.TextView && it.text == "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ" }
+                findViewOnMain(decor) { it.tag == "package-diagnostics-toggle" }
             }
             assertTrue("Package details must remain in the launcher", !activity.isFinishing && !activity.isDestroyed)
+            val diagnostics = waitForView(decor, "package-diagnostics-toggle")
+            val purpose = waitForView(decor, "package-purpose")
+            val availability = waitForView(decor, "package-availability")
+            val evidence = waitForView(decor, "package-evidence")
+            instrumentation.runOnMainSync {
+                val parent = purpose.parent as ViewGroup
+                assertTrue(parent.indexOfChild(purpose) < parent.indexOfChild(availability))
+                assertTrue(parent.indexOfChild(availability) < parent.indexOfChild(evidence))
+                assertTrue(parent.indexOfChild(evidence) < parent.indexOfChild(diagnostics))
+                assertFalse(decor.findViewWithTag<View>("package-scan-codes").isShown)
+                assertNull(findView(parent) { it is android.widget.Switch })
+            }
+            focus(diagnostics)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Technical codes remain available by remote") {
+                findViewOnMain(decor) { it.tag == "package-scan-codes" && it.isShown } != null
+            }
             val releaseScan = java.util.concurrent.CountDownLatch(1)
             val launcher = activity as MainActivity
             launcher.beforeManualInventoryScan = {
@@ -1207,7 +1253,7 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Package details open before injecting a failed refresh") {
                 findViewOnMain(decor) {
-                    it is android.widget.TextView && it.text == "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ"
+                    it.tag == "package-diagnostics-toggle"
                 }
             }
             val failScan = java.util.concurrent.CountDownLatch(1)

@@ -5466,7 +5466,7 @@ class MainActivity : Activity() {
             contentDescription = "$label · ${if (disabled) "Отключено" else "Включено"} · Только просмотр"
         }
 
-    private fun showTvPackageDetails(app: ApplicationInfo, scan: DecisionTrace) {
+    internal fun showTvPackageDetails(app: ApplicationInfo, scan: DecisionTrace) {
         val generation = ++tvManagerInventoryGeneration
         showPanel("Пакет · ${app.packageName}") { body ->
             body.addView(infoCard("АНАЛИЗ ПАКЕТА", "Получаем сведения…",
@@ -5563,53 +5563,68 @@ class MainActivity : Activity() {
 
         runOnUiThread {
             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
-            showPanel("Пакет · $appLabel") { body ->
+            showPanel("Пакет · $appLabel", fullScreen = true, compactHeader = true) { body ->
             val purpose = ManualPackageEvidence.reviewedPurpose(app.packageName) ?: packagePreview?.evidence?.purpose ?: matchedProfileEntry?.note ?: if (packagePreview?.evidence?.eligible == true)
                 "$appLabel · назначение не подтверждено" else analysis.purpose
-            body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", purpose, ""))
+            body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", appLabel, purpose).apply {
+                tag = "package-purpose"
+            })
             val status = inventoryStatus(app, packagePreview)
             val statusLabel = PackageTrafficLightPolicy.label(status)
             body.addView(infoCard("СВЕТОФОР · $statusLabel",
-                operationStatus.first, operationStatus.second))
-            body.addView(infoCard("ПРОВЕРКИ ПРИ СКАНИРОВАНИИ", scan.packageId,
-                scan.codes.joinToString(" · ") { it.name }))
-            if (packagePreview != null && packagePreview.referenceModels.isNotEmpty()) {
-                body.addView(infoCard("СПРАВОЧНИК CLEANYOURTV",
-                    if (packagePreview.profileMatched) "Пакет встречается и на других устройствах"
-                    else "Опыт других ТВ",
-                    if (packagePreview.evidence.conflict) {
-                        "В справочнике есть предупреждение или указание оставить пакет включённым."
-                    } else if (packagePreview.evidence.eligible) {
-                        "Сведения владельцев:\n${packagePreview.evidence.examples}\n" + TvManagerPresentation.evidenceCaution(packagePreview.evidence.variantEvidence)
-                    } else "Упоминаний в профилях: ${packagePreview.referenceModels.size}. Одного совпадения названия недостаточно."))
+                operationStatus.first, operationStatus.second).apply { tag = "package-availability" })
+            val evidence = packagePreview?.evidence
+            val source = when {
+                evidence?.conflict == true -> "В справочнике есть предупреждение или указание оставить пакет включённым."
+                evidence?.eligible == true -> "Сведения владельцев:\n${evidence.examples}\n" +
+                    TvManagerPresentation.evidenceCaution(evidence.variantEvidence)
+                packagePreview != null && packagePreview.referenceModels.isNotEmpty() ->
+                    "Упоминаний в профилях: ${packagePreview.referenceModels.size}. Одного совпадения названия недостаточно."
+                else -> "Для этой модели и прошивки нет доступных сведений о проверке по справочнику."
             }
-            body.addView(infoCard(
+            body.addView(infoCard("СВИДЕТЕЛЬСТВА", "Модели и прошивки", source).apply { tag = "package-evidence" })
+            val diagnostics = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+                tag = "package-diagnostics"
+            }
+            val toggleDiagnostics = tvButton("Показать технические подробности") {
+                val expanded = diagnostics.visibility != View.VISIBLE
+                diagnostics.visibility = if (expanded) View.VISIBLE else View.GONE
+                body.findViewWithTag<TextView>("package-diagnostics-toggle")?.text =
+                    if (expanded) "Скрыть технические подробности" else "Показать технические подробности"
+            }.apply { tag = "package-diagnostics-toggle" }
+            body.addView(toggleDiagnostics, LinearLayout.LayoutParams(-1, -2))
+            body.addView(diagnostics, LinearLayout.LayoutParams(-1, -2))
+            diagnostics.addView(infoCard("ПРОВЕРКИ ПРИ СКАНИРОВАНИИ", scan.packageId,
+                scan.codes.joinToString(" · ") { it.name }).apply { tag = "package-scan-codes" })
+            diagnostics.addView(infoCard(
                 app.packageName,
                 when (isDisabled) { true -> "Отключено"; false -> "Включено"; null -> "Не удалось определить" },
                 (if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное приложение" else "Пользовательское приложение") +
                     "\nUID: ${app.uid}\nУстановлено: $installTime\nОбновлено: $updateTime"
             ))
-            body.addView(infoCard(
+            diagnostics.addView(infoCard(
                 "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ",
                 analysis.category,
                 "Название пакета, компоненты и разрешения дают справочную подсказку. Решение об изменении показано выше.\n" +
                     analysis.limitation
             ))
-            body.addView(infoCard(
+            diagnostics.addView(infoCard(
                 "КОМПОНЕНТЫ",
                 "Служб: ${packageInfo.services?.size ?: 0} · Приёмников: ${packageInfo.receivers?.size ?: 0} · Activity: ${packageInfo.activities?.size ?: 0}",
                 "Это декларации из PackageManager. Они не подтверждают, что компонент сейчас запущен или использует разрешения."
             ))
-            body.addView(infoCard(
+            diagnostics.addView(infoCard(
                 "РАЗРЕШЕНИЯ",
                 "${permissions.size} запрошено · $grantedCount выдано · $deniedCount не выдано",
                 "Статус рассчитан по фактической проверке PackageManager. Отсутствие разрешения не означает ошибку приложения."
             ))
             if (permissions.isEmpty()) {
-                body.addView(infoCard("Разрешения не запрошены", "Список пуст", "Пакет не объявил permissions в манифесте."))
+                diagnostics.addView(infoCard("Разрешения не запрошены", "Список пуст", "Пакет не объявил permissions в манифесте."))
             } else {
                 permissions.forEach { (permission, granted, label) ->
-                    body.addView(infoCard(
+                    diagnostics.addView(infoCard(
                         if (granted) "ВЫДАНО" else "НЕ ВЫДАНО",
                         label,
                         permission
