@@ -18,9 +18,16 @@ class ReviewedPrimaryRebootReportsTest {
             Expected("tcl-beyondtv2-android-11", "TCL/BeyondTV2/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys",
                 setOf("com.tcl.bi", "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.feedback", "com.google.android.partnersetup")),
             Expected("kagis-4k-android-tv-yeongdeungpo", "KAGIS/KAGIS_4K_ATV/yeongdeungpo:11/RTO3.250807.001/13896893:user/release-keys",
-                setOf("tv.anoki.acr.controller", "com.google.android.feedback", "com.google.android.partnersetup", "android.autoinstalls.config.caixun", "com.google.android.syncadapters.calendar", "com.android.printspooler", "com.google.android.play.games", "com.google.android.videos", "com.cvte.tv.cvte_help", "com.google.android.onetimeinitializer"))
+                setOf("tv.anoki.acr.controller", "com.google.android.feedback", "com.google.android.partnersetup", "android.autoinstalls.config.caixun", "com.google.android.syncadapters.calendar", "com.android.printspooler", "com.google.android.play.games", "com.google.android.videos", "com.cvte.tv.cvte_help", "com.google.android.onetimeinitializer")),
+            Expected("sony-kd-43x8200e", "Sony/BRAVIA_ATV2_PA/BRAVIA_ATV2:9/PTT1.190515.001.S54/672201:user/release-keys",
+                setOf("tv.samba.ssm", "com.sony.dtv.sonyselect", "com.sony.dtv.discovery", "com.sony.dtv.bivlinfo",
+                    "android.autoinstalls.config.sony.bravia", "com.sony.dtv.sonybugreportsys", "com.google.android.tv.bugreportsender",
+                    "com.google.android.feedback", "com.sony.dtv.customersupport", "com.sony.dtv.smarthelp", "com.sony.dtv.imanual",
+                    "com.google.android.youtube.tvmusic", "com.google.android.videos", "com.google.android.play.games")),
+            Expected("jvc-4k-isdb-ktc-hongkong", "JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
+                setOf("com.google.android.play.games", "com.google.android.videos"))
         )
-        assertEquals(31, expected.sumOf { it.ids.size })
+        assertEquals(47, expected.sumOf { it.ids.size })
         for (row in expected) {
             val result = ReviewedPrimaryRebootReports.packages(revision, row.id, source + row.id, kind, row.fp)
             assertEquals(row.id, row.ids, result)
@@ -33,7 +40,10 @@ class ReviewedPrimaryRebootReportsTest {
             for (excluded in setOf("com.tcl.usercenter", "com.tcl.overseasappshow",
                 "com.tcl.waterfall.overseas", "com.tcl.tv.tclhome_master", "com.google.android.katniss",
                 "com.google.android.tvlauncher", "com.google.android.tungsten.setupwraith",
-                "com.google.android.apps.nbu.smartconnect.tv", "fusion.android.tv.demo", "com.mediatek.testpq"))
+                "com.google.android.apps.nbu.smartconnect.tv", "fusion.android.tv.demo", "com.mediatek.testpq",
+                "com.google.android.apps.tv.dreamx", "com.google.android.backdrop", "com.sony.dtv.da.service",
+                "com.qterics.da.product", "com.sony.dtv.b2b.vendorprotocol", "com.sony.dtv.tvlaunchercustomizer",
+                "com.google.android.tv.remote.service", "com.google.android.marvin.talkback"))
                 assertFalse(excluded, excluded in result)
         }
     }
