@@ -6699,35 +6699,46 @@ class MainActivity : Activity() {
             }.show()
     }
 
+    @Volatile internal var beforeOperationJournalReadForTest: (() -> Unit)? = null
+
     private fun showTvOperationLog() {
-        val journalRead = try {
-            tvManagerController.journal() to null
-        } catch (error: Exception) {
-            Log.e("RFTVManager", "Operation journal is unreadable; keeping TV Manager mutations blocked", error)
-            emptyList<TvManagerOperationStore.JournalEntry>() to error
-        }
-        val entries = journalRead.first
-        val journalError = journalRead.second
-        showPanel("Журнал операций") { body ->
-            if (journalError != null) {
-                body.addView(infoCard(
-                    "Журнал недоступен",
-                    "Операции TV Manager заблокированы",
-                    "Не удалось проверить целостность журнала. Он не считается пустым; восстановление и новые изменения заблокированы."
-                ))
-            } else {
-                body.addView(infoCard("ИСТОРИЯ", "${entries.size} записей",
-                    "Журнал содержит сохранение исходного состояния, отключение, восстановление и результаты отката."))
-                if (entries.isEmpty()) body.addView(infoCard("История пуста", "Операций пока нет", ""))
+        val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        resultContainer.addView(tvNote("Читаем журнал операций…").apply { tag = "tv-journal-loading" })
+        showPanel("Журнал операций") { body -> body.addView(resultContainer) }
+        tvManagerExecutor.execute {
+            val journalRead = runCatching {
+                beforeOperationJournalReadForTest?.invoke()
+                tvManagerController.journal()
             }
-            entries.forEach { entry ->
-                body.addView(infoCard(
-                    "${TvManagerJournalLabels.action(entry.action)} · ${entry.packageName}",
-                    SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date(entry.timestamp)),
-                    "${entry.result}\nСостояние: ${TvManagerJournalLabels.state(entry.beforeState)} → " +
-                        "${TvManagerJournalLabels.state(entry.afterState)}\n" +
-                        "Код: ${entry.action} (${entry.beforeState ?: "—"} → ${entry.afterState ?: "—"}) · ${entry.provider}"
-                ))
+            journalRead.exceptionOrNull()?.let { error ->
+                Log.e("RFTVManager", "Operation journal is unreadable; keeping TV Manager mutations blocked", error)
+            }
+            runOnUiThread {
+                if (activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
+                    activePanelTitle != "Журнал операций" || !resultContainer.isAttachedToWindow) return@runOnUiThread
+                resultContainer.removeAllViews()
+                if (journalRead.isFailure) {
+                    resultContainer.addView(infoCard(
+                        "Журнал недоступен",
+                        "Операции TV Manager заблокированы",
+                        "Не удалось проверить целостность журнала. Он не считается пустым; восстановление и новые изменения заблокированы."
+                    ).apply { tag = "tv-journal-error" })
+                } else {
+                    val entries = journalRead.getOrThrow()
+                    resultContainer.addView(infoCard("ИСТОРИЯ", "${entries.size} записей",
+                        "Журнал содержит сохранение исходного состояния, отключение, восстановление и результаты отката.")
+                        .apply { tag = "tv-journal-history" })
+                    if (entries.isEmpty()) resultContainer.addView(infoCard("История пуста", "Операций пока нет", ""))
+                    entries.forEach { entry ->
+                        resultContainer.addView(infoCard(
+                            "${TvManagerJournalLabels.action(entry.action)} · ${entry.packageName}",
+                            SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date(entry.timestamp)),
+                            "${entry.result}\nСостояние: ${TvManagerJournalLabels.state(entry.beforeState)} → " +
+                                "${TvManagerJournalLabels.state(entry.afterState)}\n" +
+                                "Код: ${entry.action} (${entry.beforeState ?: "—"} → ${entry.afterState ?: "—"}) · ${entry.provider}"
+                        ))
+                    }
+                }
             }
         }
     }
