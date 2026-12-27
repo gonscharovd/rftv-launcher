@@ -791,6 +791,77 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun leavingAutomaticCleanupDoesNotReadObsoleteCandidates() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val stopped = java.util.concurrent.CountDownLatch(1)
+            val candidateReads = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeAutomaticIntegrityReadForTest = {
+                entered.countDown()
+                check(release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            launcher.beforeAutomaticCandidatesReadForTest = { candidateReads.incrementAndGet() }
+            launcher.afterAutomaticScanForTest = { stopped.countDown() }
+            try {
+                instrumentation.runOnMainSync { launcher.showTvAutomaticCleanup() }
+                waitForView(decor, "automatic-cleanup-loading")
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                release.countDown()
+                assertTrue(stopped.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals("No obsolete candidate scan after Back", 0, candidateReads.get())
+                assertNull(findViewOnMain(decor) { it.tag == "automatic-cleanup-loading" })
+                launcher.beforeAutomaticIntegrityReadForTest = null
+                launcher.afterAutomaticScanForTest = null
+                instrumentation.runOnMainSync { launcher.showTvAutomaticCleanup() }
+                waitForView(decor, "automatic-cleanup-results")
+                waitUntil("Fresh automatic preview") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text == "Открыть ручную очистку" }
+                }
+                assertEquals(1, candidateReads.get())
+            } finally {
+                release.countDown()
+                launcher.beforeAutomaticIntegrityReadForTest = null
+                launcher.beforeAutomaticCandidatesReadForTest = null
+                launcher.afterAutomaticScanForTest = null
+            }
+        }
+    }
+
+    @Test
+    fun automaticPreviewFailureOffersRetryWithoutAnyMutationAction() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            launcher.beforeAutomaticCandidatesReadForTest = { throw IllegalStateException() }
+            try {
+                instrumentation.runOnMainSync { launcher.showTvAutomaticCleanup() }
+                val retry = waitUntil("A read failure must offer retry") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text == "Повторить проверку" }
+                }
+                assertNotNull(findViewOnMain(decor) {
+                    it is android.widget.TextView && it.text == "Проверка недоступна. Только просмотр."
+                })
+                assertNull(findViewOnMain(decor) {
+                    it is android.widget.TextView && it.text == "Отключить безопасные пакеты"
+                })
+                launcher.beforeAutomaticCandidatesReadForTest = null
+                focus(retry)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntil("Retry must open a new automatic preview") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text == "Открыть ручную очистку" }
+                }
+            } finally { launcher.beforeAutomaticCandidatesReadForTest = null }
+        }
+    }
+
+    @Test
     fun leavingPackageDetailsStopsObsoletePermissionQueries() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity

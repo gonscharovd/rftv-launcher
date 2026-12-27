@@ -6195,36 +6195,62 @@ class MainActivity : Activity() {
             }
     }
 
-    private fun showTvAutomaticCleanup() {
+    @Volatile internal var beforeAutomaticIntegrityReadForTest: (() -> Unit)? = null
+    @Volatile internal var beforeAutomaticCandidatesReadForTest: (() -> Unit)? = null
+    @Volatile internal var afterAutomaticScanForTest: (() -> Unit)? = null
+
+    internal fun showTvAutomaticCleanup() {
         val generation = ++tvManagerInventoryGeneration
         val channelReady = verifiedAdbAccessReady()
         val operationGate = TvManagerScreenOperationGate()
-        val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        resultContainer.addView(tvNote("Проверяем приложения…"))
+        val detached = java.util.concurrent.atomic.AtomicBoolean()
+        val resultContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "automatic-cleanup-results"
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) { detached.set(true) }
+            })
+        }
+        resultContainer.addView(tvNote("Проверяем приложения…").apply { tag = "automatic-cleanup-loading" })
         showPanel("Автоматическая очистка", fullScreen = true, compactHeader = true) { body ->
             body.addView(resultContainer)
         }
+        fun obsolete() = detached.get() || generation != tvManagerInventoryGeneration || activityDestroyed
         tvManagerExecutor.execute {
-            val integrityOk = tvManagerController.integrityVerified()
-            val scanResult = if (integrityOk) {
-                runCatching { tvManagerController.automaticCandidates() }
-            } else {
-                Result.failure(IllegalStateException(
+            try {
+            if (obsolete()) return@execute
+            beforeAutomaticIntegrityReadForTest?.invoke()
+            if (obsolete()) return@execute
+            var profileSupported = false
+            val scanResult = runCatching {
+                check(tvManagerController.integrityVerified()) {
                     "Хранилище snapshot/journal не прошло проверку целостности. Автоматическая очистка заблокирована; открой «Журнал операций» для диагностики."
-                ))
+                }
+                if (obsolete()) return@execute
+                profileSupported = tvManagerController.hasExactCleanupProfile()
+                if (obsolete()) return@execute
+                beforeAutomaticCandidatesReadForTest?.invoke()
+                if (obsolete()) return@execute
+                tvManagerController.automaticCandidates()
             }
-            val profileSupported = tvManagerController.hasExactCleanupProfile()
+            if (obsolete()) return@execute
             val candidates = scanResult.getOrDefault(emptyList())
-            val scanError = scanResult.exceptionOrNull()?.message
+            val scanFailed = scanResult.isFailure
+            scanResult.exceptionOrNull()?.let { Log.w("RFTVManager", "Automatic cleanup preview unavailable", it) }
             runOnUiThread {
-                if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                if (obsolete() || isFinishing || isDestroyed ||
                     page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
                 resultContainer.removeAllViews()
                 resultContainer.addView(tvNote(TvManagerPresentation.automaticStatus(
-                    scanError != null, profileSupported, channelReady, candidates.size)))
-                if (scanError == null && !profileSupported) resultContainer.addView(tvNote(
+                    scanFailed, profileSupported, channelReady, candidates.size)))
+                if (scanFailed) {
+                    resultContainer.addView(tvNote("Проверь журнал операций и повтори проверку. Пакеты не изменены."))
+                    resultContainer.addView(tvButton("Повторить проверку") { showTvAutomaticCleanup() })
+                }
+                if (!scanFailed && !profileSupported) resultContainer.addView(tvNote(
                     "Автоматическая очистка недоступна. В ручной очистке можно проверить рекомендации для похожих ТВ."))
-                if (scanError == null && candidates.isNotEmpty()) {
+                if (!scanFailed && candidates.isNotEmpty()) {
                     candidates.forEach { candidate ->
                         resultContainer.addView(infoCard(
                             candidate.label,
@@ -6267,7 +6293,7 @@ class MainActivity : Activity() {
                                 }
                             }.show()
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
-                } else if (scanError == null) {
+                } else if (!scanFailed) {
                     if (profileSupported && !channelReady) {
                         resultContainer.addView(adbButton(), LinearLayout.LayoutParams(-1, -2))
                     }
@@ -6278,6 +6304,7 @@ class MainActivity : Activity() {
                 // The initial loading note has no controls; request focus when real actions arrive.
                 if (currentFocus == null || currentFocus is ScrollView) requestFirstFocusable(resultContainer)
             }
+            } finally { afterAutomaticScanForTest?.invoke() }
         }
         maybeReconnectTvManagerAdb()
     }
