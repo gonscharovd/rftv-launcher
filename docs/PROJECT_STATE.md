@@ -1,3 +1,9 @@
+## Lucide icon refresh (candidate, version unchanged)
+
+- Stable 0.9.66/78 at dac86f4d463522aab1c3e4f0ac3d6c9738b097a0, signed APK SHA-256 443620292043c4656d52c5d36dbe4292a91fd90f656d55d817f9d3945445d596. Main CI 52022766345 and catalogue 52022766470, publisher 52023475826 verified. PR #215 regression-only main 8a6f7f9575e8a2645e428d7c3b9dc09438d5c563 passed main CI 52064112866 and catalogue 52064112876. No physical acceptance since 0.9.64.
+- Owner approved Lucide UI and weather glyphs on 27 Dec. Pinned 18 upstream vectors, complete ISC/MIT license in the APK, deterministic conversion and source inventory check. Replaces hand-drawn settings/control/dock icons and the text gear; installed app icons, dimensions, focus/navigation, weather provider, package analysis and automatic cleanup rules stay unchanged. Home weather uses the actual cached/refreshed WMO code rather than a static cloud/sun; forecast uses the same mapping including a no-observation placeholder.
+- Verify vector rendering/tint at 50/75/100/125% equivalent pixel sizes and 96px forecast, real home theme/focus and complete existing Android 9 emulator suite, Android 11 glyph and TV Manager tests. Require main CI before incrementing version or publishing; physical TV remains pending.
+ 
 ## Expanded independent media evidence (merged; release candidate 0.9.66/78)
 
 - Stable 0.9.65/77, source 27aaea7c252dd072d4f49548f21f09ce219e565e, CI 51953588462 all four jobs and catalogue 51953588424 passed, publisher 51954255735 passed. Independently verified APK SHA-256 bf2baae4b278b143b14909edac613de6c8b9689a4ef61d8b97e22e7990f2e7ec, persistent certificate. Last physical read-only test remains 0.9.64; no physical result claimed for newer versions.

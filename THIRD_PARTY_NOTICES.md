@@ -143,3 +143,10 @@ Kadb 1.2.1 uses the SPAKE2 API for Android Wireless debugging pairing. RFTV excl
 - Upstream source: the tagged dependency source in the linked repository.
 
 RFTV does not modify SPAKE2-Java. The RFTV project source and Gradle build are provided so the app can be rebuilt with an interface-compatible modified SPAKE2-Java implementation. The selected `spake2` artifact is the pure-Java implementation, not the optional JNI/native variant. No native ADB or SPAKE2 `.so` is intended to be packaged.
+
+## Lucide UI and weather icons
+
+- Project: [Lucide](https://github.com/lucide-icons/lucide), pinned source revision `d12716834ef2abe45c351e72f023ab69b6738fe2`.
+- License: ISC; specified Feather-derived icons are additionally covered by the MIT License.
+- The 18 original selected SVGs are preserved in `third_party/lucide/icons/`. `scripts/generate_lucide_drawables.py` deterministically converts their original path geometry to native Android vector XML (24×24 viewport, two-unit rounded strokes). No icon font, runtime SVG library, network requests or app-brand icon replacements.
+- The complete upstream LICENSE (including the Feather notice) is retained in `app/src/main/assets/third_party/lucide/LICENSE` and packaged directly in the APK.

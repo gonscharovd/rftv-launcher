@@ -208,9 +208,10 @@ class MainActivityRemoteInputSmokeTest {
             val launcher = activity as MainActivity
             val decor = activity.window.decorView
             val (_, favorite) = waitForDockFavorite(decor)
-            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG) as android.widget.TextView
+            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG) as RftvControlIconView
             val weather = waitForView(decor, "rftv-home-weather-pill")
             val weatherText = findViewOnMain(weather) { it is android.widget.TextView } as android.widget.TextView
+            val weatherIcon = waitForView(decor, "rftv-home-weather-icon") as RftvWeatherIconView
             focus(favorite)
 
             instrumentation.runOnMainSync {
@@ -226,11 +227,15 @@ class MainActivityRemoteInputSmokeTest {
                 launcher.homeThemeHourProvider = { 12 }
                 launcher.refreshHomeThemeForClock()
                 assertEquals(RftvDesignSystem.homeWeatherPillColors(false).restingText, weatherText.currentTextColor)
+                assertEquals(weatherText.currentTextColor, weatherIcon.glyphTint)
+                assertEquals(weatherText.currentTextColor, trigger.glyphTint)
                 assertMatchingPhotoWidgetSurfaces(false)
                 assertSame(favorite, decor.findFocus())
                 launcher.homeThemeHourProvider = { 21 }
                 launcher.refreshHomeThemeForClock()
                 assertEquals(RftvDesignSystem.homeWeatherPillColors(true).restingText, weatherText.currentTextColor)
+                assertEquals(weatherText.currentTextColor, weatherIcon.glyphTint)
+                assertEquals(weatherText.currentTextColor, trigger.glyphTint)
                 assertMatchingPhotoWidgetSurfaces(true)
                 assertSame(favorite, decor.findFocus())
                 val unchangedSurface = weather.background
