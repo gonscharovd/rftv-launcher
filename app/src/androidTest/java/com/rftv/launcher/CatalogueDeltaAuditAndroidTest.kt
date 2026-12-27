@@ -1,0 +1,160 @@
+package com.rftv.launcher
+
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.AndroidJUnit4
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Source-stage fixtures, not a physical TV scan. Evaluate the identical
+ * baseline inputs on both catalogue revisions, then new source inputs separately.
+ */
+@RunWith(AndroidJUnit4::class)
+class CatalogueDeltaAuditAndroidTest {
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private data class Fixture(val id: String, val device: ManualPackageEvidence.Device)
+
+    private fun fixture(p: CleanYourTvReferenceDatabase.ProfileReference): Fixture? {
+        val sdk = (24..36).firstOrNull { ExactCatalogueProfilePolicy.androidMatches(p.android, it) } ?: return null
+        val fw = p.primaryFirmwareIdentity
+        val fp = fw?.fingerprint ?: p.primaryFingerprintPrefix?.plus(":user/release-keys").orEmpty()
+        val build = fw?.buildId ?: fp.split('/').getOrNull(3).orEmpty()
+        val inc = fw?.incremental ?: fp.split('/').getOrNull(4)?.substringBefore(':').orEmpty()
+        return Fixture(p.id, ManualPackageEvidence.Device(
+            manufacturer = p.primaryProductIdentity?.manufacturer ?: p.manufacturer.orEmpty(),
+            model = p.primaryProductIdentity?.model ?: p.primaryAndroidModel ?: p.model.orEmpty(),
+            board = p.board.orEmpty(), firmware = listOf(fp, build, inc, p.firmware.orEmpty()).filter { it.isNotBlank() },
+            installedPackages = p.primaryPackages + p.keepPackages,
+            deviceCode = p.primaryProductIdentity?.device ?: p.device.orEmpty(), sdk = sdk,
+            buildId = build, incremental = inc, brand = p.manufacturer.orEmpty(),
+            fingerprint = fp, product = p.primaryProductCode.orEmpty()))
+    }
+    private fun strings(a: JSONArray): List<String> = (0 until a.length()).map { a.getString(it) }
+    private fun encode(f: Fixture): JSONObject {
+        val d = f.device
+        return JSONObject().put("id", f.id).put("manufacturer", d.manufacturer).put("model", d.model)
+            .put("board", d.board).put("firmware", JSONArray(d.firmware))
+            .put("installed", JSONArray(d.installedPackages.sorted())).put("device", d.deviceCode)
+            .put("sdk", d.sdk).put("build", d.buildId).put("incremental", d.incremental)
+            .put("brand", d.brand).put("fingerprint", d.fingerprint).put("product", d.product)
+    }
+    private fun decode(o: JSONObject): Fixture = Fixture(o.getString("id"), ManualPackageEvidence.Device(
+        o.getString("manufacturer"), o.getString("model"), o.getString("board"),
+        strings(o.getJSONArray("firmware")), strings(o.getJSONArray("installed")).toSet(),
+        o.getString("device"), o.getInt("sdk"), o.getString("build"), o.getString("incremental"),
+        o.getString("brand"), o.getString("fingerprint"), o.getString("product")))
+
+    /** Direct ADB instrumentation leaves target APK installed for strict artifact retrieval. */
+    private fun emit(kind: String, data: String) {
+        val file = java.io.File(instrumentation.targetContext.filesDir, "catalogue-$kind.json")
+        file.writeText(data, Charsets.UTF_8)
+        assertTrue(file.length() > 0L)
+    }
+
+    @Test fun snapshotSameInventoriesBeforeAndAfter() {
+        val context = instrumentation.targetContext
+        var revision = ""
+        val profiles = CleanYourTvReferenceDatabase.load(context) { revision = it }
+        assertTrue(profiles.size >= 500)
+        val current = profiles.mapNotNull(::fixture).sortedBy { it.id }
+        val baselineAsset = runCatching {
+            instrumentation.context.assets.open("catalogue-review-fixtures.json")
+                .bufferedReader().use { JSONArray(it.readText()) }
+        }.getOrNull()
+        val expectedRevision = InstrumentationRegistry.getArguments().getString("catalogueRevision")
+        if (expectedRevision != null) assertEquals(expectedRevision, revision)
+        if (expectedRevision == "eb7624ec0eaea2a2d255b114655594d25deb7d63")
+            assertNotNull("Candidate must reuse the exported baseline fixture asset", baselineAsset)
+        val baseline = baselineAsset?.let { a -> (0 until a.length()).map { decode(a.getJSONObject(it)) } } ?: current
+        assertTrue(baseline.size >= 400)
+        val index = TvManagerReferenceIndex.profilesByPackage(profiles)
+        fun evaluate(fixtures: List<Fixture>): JSONArray = JSONArray(fixtures.map { f ->
+            val d = f.device
+            val scan = ManualPackageEvidence.Scan(d)
+            val exact = ExactCatalogueProfilePolicy.trustedPackages(profiles, d).sorted()
+            val manual = d.installedPackages.sorted().filter { id -> scan.assess(id, index[id].orEmpty()).eligible }
+            JSONObject().put("id", f.id).put("exact", JSONArray(exact)).put("manual", JSONArray(manual))
+        })
+        if (baselineAsset == null) emit("FIXTURE", JSONArray(baseline.map(::encode)).toString())
+        val response = JSONObject().put("revision", revision).put("baseline", evaluate(baseline))
+        if (baselineAsset != null) response.put("current", evaluate(current))
+        emit("SNAPSHOT", response.toString())
+        if (expectedRevision == "eb7624ec0eaea2a2d255b114655594d25deb7d63") {
+            assertNotNull(baselineAsset)
+            assertEquals("eb7624ec0eaea2a2d255b114655594d25deb7d63", revision)
+            val keeps = mapOf(
+                "sony-kd-43x8000g" to "com.mediatek.agent",
+                "sony-kd-43x8200e" to "com.mediatek.agent",
+                "sony-kd-49x8000g-hk" to "com.mediatek.agent",
+                "sony-xbr-x805g-sa" to "com.mediatek.agent",
+                "sharp-2k-eu" to "com.mediatek.android.leanbacklauncher.partnercustomizer",
+                "vidda-mt9653" to "com.hisense.usbupgrade",
+                "tcl-g08-au-android14" to "com.mediatek.backgrounddetection"
+            )
+            keeps.forEach { (profileId, packageId) ->
+                val p = profiles.single { it.id == profileId }
+                assertTrue(profileId, packageId in p.keepPackages)
+                val d = requireNotNull(fixture(p)).device
+                val result = ManualPackageEvidence.assess(packageId, index[packageId].orEmpty(), d)
+                assertFalse(profileId, result.eligible)
+                assertTrue(profileId, result.conflict)
+                assertFalse(profileId, packageId in ExactCatalogueProfilePolicy.trustedPackages(profiles, d))
+            }
+            assertEquals(9, profiles.single { it.id == "sber-salute-tv-pb766" }.rebootCheckedPackages.size)
+            assertEquals(setOf("com.sony.dtv.discovery", "com.sony.dtv.bivlinfo"),
+                profiles.single { it.id == "sony-kd-55xf7596" }.rebootCheckedPackages)
+
+            // Actual pinned new Telia profile. Source-only sparse ODM alias
+            // fixture: exactly the product/codename/board/SDK and two anchors.
+            val telia = profiles.single { it.id == "telia-tv-sdmc-dv8919x" }
+            assertEquals("Telia-LT-STB", telia.primaryProductCode)
+            assertEquals("DV8919-KLT", telia.device)
+            assertEquals("ohm", telia.board)
+            val target = "com.google.android.feedback"
+            val anchors = setOf("com.ref.devicedataexport", "com.sdmc.bugtracker")
+            val teliaUnit = ManualPackageEvidence.Device("SDMC alias", "Android TV", "ohm",
+                listOf("20260909"), setOf(target) + anchors, "DV8919-KLT", 34,
+                "20260909", "", "SDMC alias", "", "Telia-LT-STB")
+            fun teliaEvidence(d: ManualPackageEvidence.Device) =
+                ManualPackageEvidence.assess(target, listOf(telia), d)
+            val teliaResult = teliaEvidence(teliaUnit)
+            assertTrue(teliaResult.toString(), teliaResult.eligible && teliaResult.strictManual)
+            assertEquals(DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, teliaResult.observations.single().basis)
+            assertTrue(teliaResult.capabilityFirmwares.isEmpty())
+            assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(telia), teliaUnit).isEmpty())
+            for (wrong in listOf(teliaUnit.copy(product = "OTHER_PRODUCT_999"),
+                teliaUnit.copy(deviceCode = "other"), teliaUnit.copy(board = "wrong"),
+                teliaUnit.copy(sdk = 30), teliaUnit.copy(installedPackages = setOf(target, anchors.first())))) {
+                assertFalse(wrong.toString(), teliaEvidence(wrong).eligible)
+            }
+
+            // Toshiba's owner explicitly verified the active list after reboots.
+            // Five reviewed ordinary rows only; no exact-auto profile.
+            val toshiba = profiles.single { it.id == "toshiba-55m550" }
+            assertEquals(setOf("com.google.android.feedback", "com.google.android.partnersetup",
+                "com.android.printspooler", "com.google.android.syncadapters.calendar",
+                "com.hisense.storemode"), toshiba.rebootCheckedPackages)
+            assertFalse(toshiba.exactOwnerProfile)
+            val fw = requireNotNull(toshiba.primaryFirmwareIdentity)
+            val fp = requireNotNull(fw.fingerprint)
+            val toshibaUnit = ManualPackageEvidence.Device("ODM alias", "Android TV", toshiba.board.orEmpty(),
+                listOf(fp, fw.buildId, fw.incremental), setOf(target), "songshan", 30,
+                fw.buildId, fw.incremental, "ODM alias", fp, "songshan_emT_FFM")
+            fun toshibaEvidence(d: ManualPackageEvidence.Device) =
+                ManualPackageEvidence.assess(target, listOf(toshiba), d)
+            val tResult = toshibaEvidence(toshibaUnit)
+            assertTrue(tResult.toString(), tResult.eligible && tResult.strictManual)
+            assertEquals(DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, tResult.observations.single().basis)
+            assertTrue(tResult.capabilityFirmwares.isEmpty())
+            assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(toshiba), toshibaUnit).isEmpty())
+            for (wrong in listOf(toshibaUnit.copy(product = "OTHER_PRODUCT_999"),
+                toshibaUnit.copy(deviceCode = "other"), toshibaUnit.copy(sdk = 28),
+                toshibaUnit.copy(incremental = "different"))) {
+                assertFalse(wrong.toString(), toshibaEvidence(wrong).eligible)
+            }
+        }
+    }
+}
