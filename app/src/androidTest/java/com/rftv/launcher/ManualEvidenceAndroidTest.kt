@@ -401,6 +401,11 @@ class ManualEvidenceAndroidTest {
         report.write(writer)
         val lines = writer.toString().trimEnd().lines().map { org.json.JSONObject(it) }
         assertEquals(1, lines.first().getInt("schema"))
+        assertEquals("scoped-reboot-evidence-v2", lines.first().getString("policy"))
+        assertTrue(report.visibleContext().contains("База CleanYourTV: eb7624e"))
+        assertTrue(report.visibleContext().contains("Доступ для очистки: получен"))
+        assertTrue(PackageDecisionReport(emptyList(), 28, null, false).visibleContext().contains("только просмотр"))
+        assertTrue(PackageDecisionReport(emptyList(), 28, "invalid", false).visibleContext().contains("версия неизвестна"))
         assertEquals(ids.size, lines.first().getInt("count"))
         assertEquals(ids.sorted(), lines.drop(1).map { it.getString("id") })
         assertEquals(setOf("schema", "policy", "sdk", "catalogue", "channelReady", "count"),
