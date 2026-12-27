@@ -182,8 +182,14 @@ class MainActivity : Activity() {
     private val appIconCache = object : LruCache<AppIconKey, Bitmap>(4 * 1024) {
         override fun sizeOf(key: AppIconKey, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
-    private val appIconRequests = ConcurrentHashMap<AppIconKey, Any>()
+    private class AppIconRequest {
+        // Access only under appIconRequestLock. Weak references never keep old
+        // overlay/catalog views alive while the worker is decoding.
+        val targets = mutableListOf<WeakReference<ImageView>>()
+    }
+    private val appIconRequests = ConcurrentHashMap<AppIconKey, AppIconRequest>()
     private val appIconRequestLock = Any()
+    @Volatile internal var beforeAppIconDecodeForTest: ((String, Int) -> Unit)? = null
     private var glassBackdropBitmap: Bitmap? = null
     private var overlayBlurBitmap: Bitmap? = null
     private var overlayBlurGeneration = 0
@@ -4820,20 +4826,28 @@ class MainActivity : Activity() {
         val iconKey = AppIconKey(packageId, iconSize)
         val imageTag = iconKey.imageTag
         target.tag = imageTag
-        val cached = appIconCache.get(iconKey)
-        if (cached != null && !cached.isRecycled) {
-            target.setImageBitmap(cached)
-            return
+        val requestToken = synchronized(appIconRequestLock) {
+            val cached = appIconCache.get(iconKey)
+            if (cached != null && !cached.isRecycled) {
+                target.setImageBitmap(cached)
+                return
+            }
+            // One raster per package/size, but every still-attached requester
+            // must receive it, including multiple tiles in different windows.
+            val pending = appIconRequests[iconKey]
+            if (pending != null) {
+                pending.targets.removeAll { it.get() == null }
+                if (pending.targets.none { it.get() === target }) pending.targets.add(WeakReference(target))
+                return
+            }
+            AppIconRequest().also {
+                it.targets.add(WeakReference(target))
+                appIconRequests[iconKey] = it
+            }
         }
-
-        // A catalog can be opened repeatedly while icons are still decoding. Keep one
-        // in-flight decode per package and route its result to the currently attached tile.
-        val requestToken = Any()
-        if (appIconRequests.putIfAbsent(iconKey, requestToken) != null) return
         val appContext = applicationContext
         val appPackageManager = appContext.packageManager
         val activityReference = WeakReference(this)
-        val targetReference = WeakReference(target)
         try {
             appIconExecutor.execute {
                 // Invalidation can happen while this task waits in the worker
@@ -4842,6 +4856,7 @@ class MainActivity : Activity() {
                 if (owner == null || owner.activityDestroyed ||
                     owner.appIconRequests[iconKey] !== requestToken) return@execute
                 val bitmap = try {
+                    owner.beforeAppIconDecodeForTest?.invoke(packageId, iconSize)
                     val drawable = appPackageManager.getApplicationIcon(packageId)
                     Bitmap.createBitmap(iconSize, iconSize, Bitmap.Config.ARGB_8888).also { output ->
                         val canvas = Canvas(output)
@@ -4875,20 +4890,27 @@ class MainActivity : Activity() {
 
                 val posted = activity!!.handler.post {
                     val currentActivity = activityReference.get() ?: return@post
-                    if (currentActivity.activityDestroyed || bitmap.isRecycled ||
-                        currentActivity.appIconRequests[iconKey] !== requestToken
-                    ) {
+                    val targets = synchronized(currentActivity.appIconRequestLock) {
+                        if (currentActivity.activityDestroyed || bitmap.isRecycled ||
+                            currentActivity.appIconRequests[iconKey] !== requestToken
+                        ) {
+                            currentActivity.appIconRequests.remove(iconKey, requestToken)
+                            return@post
+                        }
                         currentActivity.appIconRequests.remove(iconKey, requestToken)
-                        return@post
+                        requestToken.targets.mapNotNull { it.get() }
                     }
-                    val attachedTarget = targetReference.get()
-                        ?.takeIf { it.isAttachedToWindow && it.tag == imageTag }
-                        ?: if (currentActivity::root.isInitialized) {
-                            currentActivity.root.findViewWithTag<ImageView>(imageTag)
-                                ?.takeIf { it.isAttachedToWindow }
-                        } else null
-                    attachedTarget?.setImageBitmap(bitmap)
-                    currentActivity.appIconRequests.remove(iconKey, requestToken)
+                    var delivered = false
+                    targets.forEach { image ->
+                        if (image.isAttachedToWindow && image.tag == imageTag) {
+                            image.setImageBitmap(bitmap)
+                            delivered = true
+                        }
+                    }
+                    if (!delivered && currentActivity::root.isInitialized) {
+                        currentActivity.root.findViewWithTag<ImageView>(imageTag)
+                            ?.takeIf { it.isAttachedToWindow }?.setImageBitmap(bitmap)
+                    }
                 }
                 if (!posted) activity.appIconRequests.remove(iconKey, requestToken)
             }
