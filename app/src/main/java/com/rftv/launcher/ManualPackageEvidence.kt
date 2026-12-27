@@ -7,7 +7,8 @@ internal object ManualPackageEvidence {
                       val brand: String = "", val fingerprint: String = "", val product: String = "")
     data class Observation(val model: String, val firmware: String, val compatibility: String = "", val rebootChecked: Boolean = true, val ownerRunConfirmed: Boolean = true,
                            val profileId: String = "", val basis: DecisionTrace.MatchBasis = DecisionTrace.MatchBasis.UNSPECIFIED,
-                           val overlap: Int = 0, val total: Int = 0, val vendorMatches: Int? = null)
+                           val overlap: Int = 0, val total: Int = 0, val vendorMatches: Int? = null,
+                           val firmwareKey: String = firmware)
     data class Assessment(
         val purpose: String? = null,
         val observations: List<Observation> = emptyList(),
@@ -31,7 +32,10 @@ internal object ManualPackageEvidence {
         // Unqualified list entries do NOT provide independent corroboration for
         // dependencies on protected consumers, even if hundreds of lists mention them.
         val capabilityFirmwares get() = if (strictManual || platformFeature) emptySet() else observations.filter { it.ownerRunConfirmed || it.rebootChecked }
-            .map { it.firmware }.toSet().ifEmpty { if (eligible) setOf("owner-list-only") else emptySet() }
+            // Retail siblings can have different display labels for the same
+            // recorded fingerprint. Count a proven firmware once, not once per SKU.
+            .map { it.firmwareKey.trim() }.filter { it.isNotBlank() }.toSet()
+            .ifEmpty { if (eligible) setOf("owner-list-only") else emptySet() }
         val examples get() = observations.take(2).joinToString("\n") { "• ${it.model} · ${it.firmware} (${it.compatibility}; ${if (it.rebootChecked) "с перезагрузкой" else if (it.ownerRunConfirmed) "проверка владельцем" else "список владельца"})" }
     }
 
@@ -494,7 +498,9 @@ internal object ManualPackageEvidence {
             Observation(profile.title, profile.firmware?.takeIf { it.any(Char::isDigit) } ?: "прошивка не уточнена",
                 match.reason, !profile.firmware.isNullOrBlank() && packageId in profile.rebootCheckedPackages,
                 !profile.firmware.isNullOrBlank() && (packageId in profile.rebootCheckedPackages || packageId in profile.ownerTestedPackages),
-                profile.id, match.basis, match.overlap, match.total, match.vendorMatches)
+                profile.id, match.basis, match.overlap, match.total, match.vendorMatches,
+                profile.primaryFirmwareIdentity?.fingerprint?.takeIf { it.isNotBlank() }
+                    ?: profile.firmware.orEmpty())
         }, conflict, conflict || keep != null, risk?.id, keep?.id ?: variantVeto?.id, usage, variantVeto != null)
     }
 
