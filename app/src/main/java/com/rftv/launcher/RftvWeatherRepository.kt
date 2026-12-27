@@ -140,10 +140,16 @@ internal object RftvWeatherRepository {
         return snapshot.takeIf { cacheMatchesLocation(it.locationKey, location.key) }
     }
 
-    fun load(context: Context, force: Boolean = false): Snapshot =
+    data class LoadResult(val snapshot: Snapshot, val refreshed: Boolean)
+
+    fun load(context: Context, force: Boolean = false): Snapshot = loadResult(context, force).snapshot
+
+    // A provider failure may still produce a valid saved forecast. Callers that
+    // explicitly request a refresh must distinguish that from a new response.
+    fun loadResult(context: Context, force: Boolean = false): LoadResult =
         refreshGate.run { loadLocked(context, force) }
 
-    private fun loadLocked(context: Context, force: Boolean): Snapshot {
+    private fun loadLocked(context: Context, force: Boolean): LoadResult {
         // Home, forecast and screensaver may request weather concurrently. Serialize
         // refreshes so a caller rechecks the cache after the active request completes.
         val appContext = context.applicationContext
@@ -155,11 +161,11 @@ internal object RftvWeatherRepository {
         }
         requireCurrentLocation()
         if (Thread.currentThread().isInterrupted) {
-            return cached ?: throw InterruptedException("Weather refresh cancelled")
+            return cached?.let { LoadResult(it, refreshed = false) } ?: throw InterruptedException("Weather refresh cancelled")
         }
         val now = System.currentTimeMillis()
         if (!force && cached != null && now >= cached.fetchedAt && now - cached.fetchedAt < FRESH_MS) {
-            return cached
+            return LoadResult(cached, refreshed = false)
         }
 
         val sources: List<Pair<String, () -> Snapshot>> = listOf(
@@ -178,20 +184,20 @@ internal object RftvWeatherRepository {
                     requireCurrentLocation()
                     prefs.edit().putString(CACHE_KEY, encoded).apply()
                 }
-                return result
+                return LoadResult(result, refreshed = true)
             } catch (error: Exception) {
                 if (error is LocationChanged) throw error
                 requireCurrentLocation()
                 if (error is InterruptedException || Thread.currentThread().isInterrupted) {
                     Thread.currentThread().interrupt()
-                    if (cached != null) return cached
+                    if (cached != null) return LoadResult(cached, refreshed = false)
                     throw error
                 }
                 errors += "$name: ${error.message ?: error.javaClass.simpleName}"
             }
         }
         requireCurrentLocation()
-        if (cached != null) return cached
+        if (cached != null) return LoadResult(cached, refreshed = false)
         throw IllegalStateException("Не удалось получить погоду. " + errors.joinToString("; "))
     }
 
