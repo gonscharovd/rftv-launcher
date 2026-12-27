@@ -204,6 +204,18 @@ class MainActivity : Activity() {
     private val otaConnection = AtomicReference<HttpURLConnection?>()
     private val tvManagerExecutor = Executors.newSingleThreadExecutor()
     private val tvManagerAdbExecutor = Executors.newSingleThreadExecutor()
+    private var ramCleanupInFlight = false
+    internal var ramCleanupOperation: () -> RamCleanupPolicy.Outcome = {
+        if (!verifiedAdbAccessReady()) RamCleanupPolicy.Outcome.NO_ACCESS
+        else if (localAdbShellBridge.clearCachedProcesses()) RamCleanupPolicy.Outcome.COMPLETED
+        else RamCleanupPolicy.Outcome.FAILED
+    }
+    internal var ramMemoryReader: () -> RamCleanupPolicy.Memory = { readRamMemory() }
+    internal var ramShouldReconnect: () -> Boolean = {
+        !verifiedAdbAccessReady() && !tvManagerAdbInFlight &&
+            prefs.getBoolean("tv_manager_adb_previously_authorized", false) &&
+            localAdbShellBridge.hasPersistentIdentity()
+    }
     private val tvManagerController by lazy {
         TvManagerPackageController(
             this,
@@ -2821,15 +2833,14 @@ class MainActivity : Activity() {
             refreshHomeThemeSurfaces()
             showControlCenter()
         }.apply { tag = "control-center-theme" }
-        val ramInfo = readRamUsage()
-        val ram = makeTile("memory", "RAM · ${ramInfo.first}%", ramInfo.second, ramInfo.first) {
-            // Refresh the metric without forcing a stop-the-world GC on a low-power TV.
-            // The stable tag lets showControlCenter restore focus to this tile after rebuilding.
-            controlCenterFocusRestoreTag = "control-center-ram"
-            handler.postDelayed({
-                if (root.findViewWithTag<View>("rftv-control-center") != null) showControlCenter()
-            }, 500)
-        }.apply { tag = "control-center-ram" }
+        val ramInfo = ramMemoryReader()
+        val ram = makeTile("memory", ramTitle(ramInfo),
+            if (ramCleanupInFlight) "Очистка…" else "Очистить память", ramInfo.usedPercent) {
+            startRamCleanup()
+        }.apply {
+            tag = "control-center-ram"
+            contentDescription = ramDescription(ramInfo, ramCleanupInFlight)
+        }
         val saver = makeTile("clock", "Заставка", "") { showScreensaver() }
         val launcherSettings = makeTile("settings", "Настройки\nлаунчера", "") { showLauncherSettings() }
         val tvSettings = makeTile("tv", "Настройки ТВ", "") { openSettings(Settings.ACTION_SETTINGS) }
@@ -2980,16 +2991,78 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun readRamUsage(): Pair<Int, String> {
+    private fun readRamMemory(): RamCleanupPolicy.Memory {
         val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo()
         manager.getMemoryInfo(memory)
-        val total = memory.totalMem.coerceAtLeast(1L)
-        val used = (total - memory.availMem).coerceAtLeast(0L)
-        val percent = ((used * 100L) / total).toInt().coerceIn(0, 100)
-        val usedGb = String.format(Locale.getDefault(), "%.1f", used / 1024.0 / 1024.0 / 1024.0)
-        val totalGb = String.format(Locale.getDefault(), "%.1f", total / 1024.0 / 1024.0 / 1024.0)
-        return percent to "$usedGb / $totalGb ГБ"
+        return RamCleanupPolicy.Memory(memory.totalMem, memory.availMem)
+    }
+
+    private fun ramTitle(memory: RamCleanupPolicy.Memory) =
+        if (memory.totalBytes > 0) "RAM · ${memory.usedPercent}%" else "RAM · —"
+
+    private fun ramDescription(memory: RamCleanupPolicy.Memory, busy: Boolean): String =
+        "${ramTitle(memory)}. ${formatBytes(memory.usedBytes)} из ${formatBytes(memory.totalBytes)}. " +
+            if (busy) "Очистка…" else "Очистить память"
+
+    private fun updateRamTile(memory: RamCleanupPolicy.Memory, busy: Boolean) {
+        val tile = root.findViewWithTag<LinearLayout>("control-center-ram") ?: return
+        val labels = tile.getChildAt(1) as? LinearLayout ?: return
+        labels.findViewWithTag<TextView>("metric")?.text = ramTitle(memory)
+        labels.findViewWithTag<TextView>("subtitle")?.text = if (busy) "Очистка…" else "Очистить память"
+        (labels.getChildAt(2) as? android.widget.ProgressBar)?.progress = memory.usedPercent
+        tile.contentDescription = ramDescription(memory, busy)
+    }
+
+    private fun startRamCleanup() {
+        if (ramCleanupInFlight || activityDestroyed || isFinishing || isDestroyed) return
+        ramCleanupInFlight = true
+        updateRamTile(ramMemoryReader(), true)
+        if (ramShouldReconnect()) {
+            // Explicit click only; re-use an existing granted identity, never request pairing here.
+            val requestingOverlay = root.findViewWithTag<View>("rftv-control-center")
+            startAdbAttempt(onComplete = { ready ->
+                if (ready && requestingOverlay != null &&
+                    root.findViewWithTag<View>("rftv-control-center") === requestingOverlay && hasWindowFocus()) {
+                    runRamCleanup()
+                } else {
+                    ramCleanupInFlight = false
+                    updateRamTile(ramMemoryReader(), false)
+                    if (!ready && root.findViewWithTag<View>("rftv-control-center") === requestingOverlay) {
+                        Toast.makeText(this, "Для очистки памяти подключи ADB в настройках ТВ-менеджера.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }) { if (Build.VERSION.SDK_INT < 30) legacyAdbConnect() else localAdbShellBridge.connectAvailable() }
+            return
+        }
+        runRamCleanup()
+    }
+
+    private fun runRamCleanup() {
+        // Serialize with TV Manager operations, never block the remote/UI thread.
+        tvManagerExecutor.execute {
+            val result = RamCleanupPolicy.run(ramMemoryReader, ramCleanupOperation) {
+                Thread.sleep(500) // Allow Android to settle after clearing cached processes.
+            }
+            runOnUiThread {
+                ramCleanupInFlight = false
+                if (activityDestroyed || isFinishing || isDestroyed) return@runOnUiThread
+                result.after?.let { updateRamTile(it, false) }
+                    ?: runCatching { updateRamTile(ramMemoryReader(), false) }
+                if (root.findViewWithTag<View>("rftv-control-center") == null) return@runOnUiThread
+                val delta = result.deltaBytes
+                val message = when (result.outcome) {
+                    RamCleanupPolicy.Outcome.NO_ACCESS -> "Для очистки памяти подключи ADB в настройках ТВ-менеджера."
+                    RamCleanupPolicy.Outcome.FAILED -> "Не удалось очистить память. Проверь доступ ADB."
+                    RamCleanupPolicy.Outcome.COMPLETED -> when {
+                        delta == null -> "Очистка выполнена. RAM не удалось измерить."
+                        delta > 0L -> "Доступно на ${if (delta < 1024L * 1024L) "< 1 МБ" else "${delta / (1024L * 1024L)} МБ"} больше после очистки."
+                        else -> "Очистка выполнена. Доступная память не увеличилась."
+                    }
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun openBluetoothPairing() {
@@ -5587,7 +5660,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startAdbAttempt(repairOnFailure: Boolean = false, connect: () -> Boolean) {
+    private fun startAdbAttempt(repairOnFailure: Boolean = false, onComplete: ((Boolean) -> Unit)? = null, connect: () -> Boolean) {
         if (tvManagerAdbInFlight || activityDestroyed || isFinishing || isDestroyed) return
         val attempt = ++adbAttempt
         val requestingRoot = java.lang.ref.WeakReference(root)
@@ -5601,6 +5674,7 @@ class MainActivity : Activity() {
             if (attempt != adbAttempt || !tvManagerAdbInFlight) return@Runnable
             cancelAdbAttempt("ТВ не подтвердил доступ вовремя. Открой настройки отладки.")
             if (reconnect && root === requestingRoot.get()) refreshTvManagerScreen()
+            onComplete?.invoke(false)
         }
         handler.postDelayed(timeout, 90_000L)
         // Serialize attempts. A timed-out transport must never grant package access.
@@ -5637,6 +5711,7 @@ class MainActivity : Activity() {
                 if (promptForCode) {
                     showTvManagerAdbPairingDialog()
                 }
+                onComplete?.invoke(ready)
             }
         }
     }
@@ -5772,9 +5847,40 @@ class MainActivity : Activity() {
                 tag = "manual-packages"
             }
             val detached = java.util.concurrent.atomic.AtomicBoolean()
+            val pendingIcons = mutableListOf<Pair<String, ImageView>>()
+            val visibleBounds = android.graphics.Rect()
+            val loadVisibleIcons = Runnable {
+                if (list.isAttachedToWindow && !detached.get()) {
+                    val iterator = pendingIcons.iterator()
+                    while (iterator.hasNext()) {
+                        val (id, icon) = iterator.next()
+                        if (icon.isShown && icon.getGlobalVisibleRect(visibleBounds) &&
+                            visibleBounds.width() > 0 && visibleBounds.height() > 0) {
+                            iterator.remove()
+                            loadCatalogIcon(id, icon, sizeDp = 42)
+                        }
+                    }
+                }
+            }
+            fun scheduleVisibleIcons() {
+                list.removeCallbacks(loadVisibleIcons)
+                list.postOnAnimation(loadVisibleIcons)
+            }
+            val iconScrollListener = android.view.ViewTreeObserver.OnScrollChangedListener { scheduleVisibleIcons() }
+            var iconObserver: android.view.ViewTreeObserver? = null
+            list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> scheduleVisibleIcons() }
             list.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(view: View) = Unit
-                override fun onViewDetachedFromWindow(view: View) { detached.set(true) }
+                override fun onViewAttachedToWindow(view: View) {
+                    iconObserver = list.viewTreeObserver.also { it.addOnScrollChangedListener(iconScrollListener) }
+                    scheduleVisibleIcons()
+                }
+                override fun onViewDetachedFromWindow(view: View) {
+                    detached.set(true)
+                    iconObserver?.takeIf { it.isAlive }?.removeOnScrollChangedListener(iconScrollListener)
+                    iconObserver = null
+                    list.removeCallbacks(loadVisibleIcons)
+                    pendingIcons.clear()
+                }
             })
             fun scanObsolete() = detached.get() || activityDestroyed || generation != tvManagerInventoryGeneration
             // The panel already owns the vertical ScrollView. Keep the package list
@@ -5795,6 +5901,8 @@ class MainActivity : Activity() {
                 !item.disabled && editable(item)
 
             fun render() {
+                list.removeCallbacks(loadVisibleIcons)
+                pendingIcons.clear()
                 list.removeAllViews()
                 if (batchInFlight) {
                     list.addView(tvNote("Проверяем и отключаем выбранные пакеты…"))
@@ -6026,7 +6134,7 @@ class MainActivity : Activity() {
                     val info = manualPackageControls(row, toggle, label) { openDetails() }
                     row.tag = "package-row:${trafficLight.name}:${app.packageName}"
                     list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-                    loadCatalogIcon(app.packageName, packageIcon, sizeDp = 42)
+                    pendingIcons.add(app.packageName to packageIcon)
                     if (tvManagerFocusPackage == app.packageName) {
                         titleView.post {
                             (if (returnInfo == app.packageName || !toggleEnabled) info else toggle).requestFocus()
@@ -6062,6 +6170,7 @@ class MainActivity : Activity() {
                         }, LinearLayout.LayoutParams(-2, dp(42)).apply { bottomMargin = dp(8) })
                     }
                 }
+                scheduleVisibleIcons()
             }
 
             val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

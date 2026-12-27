@@ -203,6 +203,52 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun ramTileRunsCleanupOnceOffMainThreadAndUpdatesWithoutRebuilding() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val calls = java.util.concurrent.atomic.AtomicInteger()
+            val workerWasMain = java.util.concurrent.atomic.AtomicBoolean(true)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val memory = java.util.concurrent.atomic.AtomicLong(200L)
+            instrumentation.runOnMainSync {
+                launcher.ramShouldReconnect = { false }
+                launcher.ramMemoryReader = { RamCleanupPolicy.Memory(1000L, memory.get()) }
+                launcher.ramCleanupOperation = {
+                    calls.incrementAndGet()
+                    workerWasMain.set(android.os.Looper.myLooper() == android.os.Looper.getMainLooper())
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    memory.set(400L)
+                    RamCleanupPolicy.Outcome.COMPLETED
+                }
+            }
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val ram = waitForView(overlay, "control-center-ram")
+            try {
+                focus(ram)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("RAM must show busy state and invoke cleanup") {
+                    calls.get() == 1 && ram.contentDescription.toString().contains("Очистка")
+                }
+                press(KeyEvent.KEYCODE_ENTER)
+                assertEquals(1, calls.get())
+            } finally { release.countDown() }
+            waitUntilTrue("RAM must update the metric after cleanup without changing focus") {
+                ram.contentDescription.toString().contains("RAM · 60%") && ram.hasFocus()
+            }
+            assertEquals(1, calls.get())
+            assertFalse(workerWasMain.get())
+            assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+            assertSame(ram, focusedView(decor))
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back closes control center") { findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } == null }
+        }
+    }
+
+    @Test
     fun automaticThemeChangeRetainsDockAndControlCenterFocus() {
         withMainActivity(themeMode = 2) { activity ->
             val launcher = activity as MainActivity
@@ -780,6 +826,24 @@ class MainActivityRemoteInputSmokeTest {
                     listOf(heading, status, action) + (0 until filters.childCount).map(filters::getChildAt) +
                         listOf(count) + fullRows)
             }
+            // All rows exist for DPAD and filter semantics, but offscreen app icons must not
+            // enqueue PackageManager icon rasterization until the user scrolls toward them.
+            val lastId = AtomicReference<String>()
+            instrumentation.runOnMainSync {
+                val rows = visibleRows()
+                val last = rows.last()
+                val bounds = android.graphics.Rect()
+                assertFalse("Last package must initially be outside the viewport", last.getGlobalVisibleRect(bounds))
+                lastId.set(last.tag.toString().substringAfterLast(':'))
+                assertNull("Do not request icons for offscreen packages",
+                    findView(last) { it.tag?.toString()?.startsWith("rftv-app-icon:${lastId.get()}@") == true })
+                val scroll = inventory.parent.parent as android.widget.ScrollView
+                scroll.scrollTo(0, inventory.bottom)
+            }
+            waitUntilTrue("Scrolling requests the now-visible last package icon") {
+                findViewOnMain(inventory) { it.tag?.toString()?.startsWith("rftv-app-icon:${lastId.get()}@") == true } != null
+            }
+            instrumentation.runOnMainSync { (inventory.parent.parent as android.widget.ScrollView).scrollTo(0, 0) }
             // The catalogue can legitimately recommend preloaded clients on emulator images.
             // ADB denial locks every switch; it does not erase the recommendation colour.
             val initialRowsByColour = AtomicReference<Map<String, List<String>>>()
