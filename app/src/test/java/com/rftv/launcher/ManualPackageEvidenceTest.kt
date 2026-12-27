@@ -29,6 +29,27 @@ class ManualPackageEvidenceTest {
         assertEquals(independent, ManualPackageEvidence.Scan(device).assess(id, listOf(conditional, ordinary)))
     }
 
+    @Test fun sharedExactFingerprintCannotCountAsTwoIndependentCapabilityFirmwares() {
+        val fp = "TCL/UnionTV/UnionTV:9/PPR2.180905.006.A1/builder.20201115.105034:user/release-keys"
+        val same = CleanYourTvReferenceDatabase.FirmwareIdentity("PPR2.180905.006.A1",
+            "builder.20201115.105034", fp)
+        val a = report("A").copy(firmware = "PPR2.180905.006.A1 (builder.20201115.105034)",
+            primaryFirmwareIdentity = same)
+        val b = report("B").copy(firmware = "PPR2.180905.006.A1 (2020-11-15)",
+            primaryFirmwareIdentity = same)
+        val e = ManualPackageEvidence.assess(id, listOf(a, b), device)
+        assertTrue(e.eligible)
+        assertEquals(setOf("A", "B"), e.observations.map { it.profileId }.toSet())
+        assertEquals(setOf(a.firmware, b.firmware), e.observations.map { it.firmware }.toSet())
+        assertEquals(setOf(fp), e.capabilityFirmwares)
+        val otherFp = fp.replace("builder.20201115.105034", "builder.20210125")
+        val c = report("C").copy(firmware = "another build 2021",
+            primaryFirmwareIdentity = same.copy(incremental = "builder.20210125", fingerprint = otherFp))
+        assertEquals(setOf(fp, otherFp), ManualPackageEvidence.assess(id, listOf(a, b, c), device).capabilityFirmwares)
+        assertEquals(e, ManualPackageEvidence.Scan(device).assess(id, listOf(a, b)))
+        assertFalse(ManualPackageEvidence.assess(id, listOf(a, b.copy(keepPackages = setOf(id))), device).eligible)
+    }
+
     @Test fun reviewedToshibaPrimaryIsLimitedToExactFingerprintAndFiveOrdinaryPackages() {
         val fp = "Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.05.04:user/release-keys"
         val expected = setOf("com.google.android.feedback", "com.google.android.partnersetup",
