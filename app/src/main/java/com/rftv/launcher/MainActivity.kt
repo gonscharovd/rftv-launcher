@@ -5733,15 +5733,26 @@ class MainActivity : Activity() {
             contentDescription = "$label · ${if (disabled) "Отключено" else "Включено"} · Только просмотр"
         }
 
+    @Volatile internal var beforePackageDetailsPermissionReadForTest: ((String) -> Unit)? = null
+    @Volatile internal var afterPackageDetailsScanForTest: (() -> Unit)? = null
+
     internal fun showTvPackageDetails(app: ApplicationInfo, scan: DecisionTrace) {
         val generation = ++tvManagerInventoryGeneration
+        val detached = java.util.concurrent.atomic.AtomicBoolean()
         showPanel("Пакет · ${app.packageName}") { body ->
             body.addView(infoCard("АНАЛИЗ ПАКЕТА", "Получаем сведения…",
-                "Чтение деклараций и разрешений PackageManager выполняется в фоне."))
+                "Чтение деклараций и разрешений PackageManager выполняется в фоне.").apply { tag = "package-details-loading" })
+            body.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) { detached.set(true) }
+            })
         }
+        fun obsolete() = detached.get() || generation != tvManagerInventoryGeneration || activityDestroyed
         tvManagerExecutor.execute {
             try {
+        if (obsolete()) return@execute
         tvManagerController.refreshProtectionSnapshot()
+        if (obsolete()) return@execute
         val packageInfo = try {
             packageManager.getPackageInfo(
                 app.packageName,
@@ -5751,8 +5762,8 @@ class MainActivity : Activity() {
         } catch (error: Exception) {
             Log.w("RFTVManager", "Unable to read package details for ${app.packageName}", error)
             runOnUiThread {
-                if (generation == tvManagerInventoryGeneration && !activityDestroyed &&
-                    !isFinishing && !isDestroyed && page == "panel" && activePanelTitle.startsWith("Пакет ·")) {
+                if (!obsolete() && !isFinishing && !isDestroyed &&
+                    page == "panel" && activePanelTitle.startsWith("Пакет ·")) {
                     showPanel("Пакет · ${app.packageName}") { body ->
                         body.addView(infoCard("ОШИБКА ЧТЕНИЯ", "Сведения о пакете недоступны",
                             error.message ?: "PackageManager не вернул сведения. Изменения заблокированы."))
@@ -5761,16 +5772,22 @@ class MainActivity : Activity() {
             }
             return@execute
         }
+        if (obsolete()) return@execute
         val requested = packageInfo.requestedPermissions ?: emptyArray()
-        val permissions = requested.map { permission ->
+        val permissions = mutableListOf<Triple<String, Boolean, String>>()
+        for (permission in requested) {
+            if (obsolete()) return@execute
+            beforePackageDetailsPermissionReadForTest?.invoke(permission)
+            if (obsolete()) return@execute
             val granted = packageManager.checkPermission(permission, app.packageName) == PackageManager.PERMISSION_GRANTED
             val permissionLabel = try {
                 packageManager.getPermissionInfo(permission, 0).loadLabel(packageManager).toString()
             } catch (_: Exception) {
                 permission.substringAfterLast(".")
             }
-            Triple(permission, granted, permissionLabel)
+            permissions.add(Triple(permission, granted, permissionLabel))
         }
+        if (obsolete()) return@execute
         val grantedCount = permissions.count { it.second }
         val deniedCount = permissions.size - grantedCount
         val appLabel = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
@@ -5783,9 +5800,11 @@ class MainActivity : Activity() {
         val matchedProfileEntry = TvManagerProfiles.matchingProfiles()
             .flatMap { it.packages }
             .firstOrNull { it.packageId == app.packageName }
+        if (obsolete()) return@execute
         val packagePreview = tvManagerController.preview(
             app.packageName, PackageOperationPolicy.Mode.MANUAL
         )
+        if (obsolete()) return@execute
         val analysis = PackageAnalysisPolicy.analyze(
             PackageAnalysisPolicy.Signals(
                 packageName = app.packageName,
@@ -5839,7 +5858,7 @@ class MainActivity : Activity() {
         }
 
         runOnUiThread {
-            if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
+            if (obsolete() || isFinishing || isDestroyed || page != "panel" || !activePanelTitle.startsWith("Пакет ·")) return@runOnUiThread
             showPanel("Пакет · $appLabel", fullScreen = true, compactHeader = true) { body ->
             val purpose = ManualPackageEvidence.reviewedPurpose(app.packageName) ?: packagePreview?.evidence?.purpose ?: matchedProfileEntry?.note ?: if (packagePreview?.evidence?.eligible == true)
                 "$appLabel · назначение не подтверждено" else analysis.purpose
@@ -5927,13 +5946,15 @@ class MainActivity : Activity() {
             }
         } catch (error: Exception) {
             runOnUiThread {
-                if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel") {
+                if (!obsolete() && !isFinishing && !isDestroyed && page == "panel" && activePanelTitle.startsWith("Пакет ·")) {
                     showPanel("Пакет · ${app.packageName}") { body ->
                         body.addView(infoCard("ОШИБКА АНАЛИЗА", "Не удалось получить сведения",
                             error.message ?: "PackageManager недоступен"))
                     }
                 }
             }
+        } finally {
+            afterPackageDetailsScanForTest?.invoke()
         }
         }
     }
