@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   tv720:
-    if: github.head_ref == 'test/tv-720p-layout-pilot'
+    if: github.head_ref == 'test/tv-720p-layout-pilot' || github.head_ref == 'fix/catalog-grid-width'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -41,4 +41,4 @@ jobs:
           emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
           script: |
             bash -e -o pipefail -c 'adb shell getprop ro.build.fingerprint; adb shell getprop ro.build.version.sdk | tr -d "\r" | grep -Fx 28; adb shell pm list features | tr -d "\r" | grep -Fx feature:android.software.leanback; adb shell wm size | tr -d "\r" | grep -Fx "Physical size: 1280x720"; adb shell wm density'
-            timeout 9m gradle --no-daemon --stacktrace connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#appearanceScaleChoicesChangeActualSizeAndKeepRoundedWallpaperFrames,com.rftv.launcher.MainActivityRemoteInputSmokeTest#homeWeatherKeepsCityAndConditionsReadableAtEveryScale'
+            timeout 9m gradle --no-daemon --stacktrace connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#appearanceScaleChoicesChangeActualSizeAndKeepRoundedWallpaperFrames,com.rftv.launcher.MainActivityRemoteInputSmokeTest#homeWeatherKeepsCityAndConditionsReadableAtEveryScale,com.rftv.launcher.MainActivityRemoteInputSmokeTest#catalogGridFitsPanelAtEveryScale'
