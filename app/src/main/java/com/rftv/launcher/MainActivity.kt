@@ -543,6 +543,7 @@ class MainActivity : Activity() {
                 }
             }
         }
+        refreshTvManagerAfterResume()
         screensaverModeStatusView?.text = currentScreensaverSummary()
         if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
         if (page == "home") {
@@ -575,6 +576,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        rememberTvManagerBeforePause()
         super.onPause()
         cancelInputSourceRequest()
         invalidateManualDisplay()
@@ -603,6 +605,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        tvManagerResumeRefresh = null
         cancelDockPress()
         dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
@@ -6375,29 +6378,81 @@ class MainActivity : Activity() {
     private var manualDisplayRows: List<ManualDisplayRow> = emptyList()
     private var manualDisplayEpoch = 0
 
+    private data class TvManagerResumeRefresh(
+        val title: String, val panel: View, val filter: String,
+        val focusTag: String?, val packageId: String?, val scrollY: Int?,
+        val rows: List<ManualDisplayRow>
+    )
+    private var tvManagerResumeRefresh: TvManagerResumeRefresh? = null
+
+    private fun rememberTvManagerBeforePause() {
+        tvManagerResumeRefresh = null
+        if (!::root.isInitialized || isFinishing || activityDestroyed || page != "panel" ||
+            activePanelTitle !in setOf("Ручная очистка", "Автоматическая очистка", "Данные по ТВ", "Журнал операций")) return
+        val focused = currentFocus
+        val focusTag = focused?.tag as? String
+        var packageId: String? = null
+        var scrollY: Int? = null
+        var ancestor: View? = focused
+        while (ancestor != null) {
+            val tag = ancestor.tag as? String
+            if (tag?.startsWith("package-row:") == true) packageId = tag.substringAfter(':').substringAfter(':')
+            if (ancestor is ScrollView) scrollY = ancestor.scrollY
+            ancestor = ancestor.parent as? View
+        }
+        tvManagerResumeRefresh = TvManagerResumeRefresh(activePanelTitle, root, tvManagerManualFilter,
+            focusTag, packageId, scrollY, manualDisplayRows.toList())
+        // Reject stale previews/dialog actions from the paused screen. Already
+        // accepted operations keep running on the serialized controller executor.
+        tvManagerInventoryGeneration++
+    }
+
+    private fun refreshTvManagerAfterResume() {
+        val saved = tvManagerResumeRefresh ?: return
+        tvManagerResumeRefresh = null
+        // A HOME intent or other navigation while paused wins; never reopen a
+        // panel the user left. The resumed inventory is authoritative again.
+        if (page != "panel" || activePanelTitle != saved.title || root !== saved.panel ||
+            activityDestroyed || isFinishing || isDestroyed) return
+        when (saved.title) {
+            "Ручная очистка" -> {
+                val infoId = saved.focusTag?.takeIf { it.startsWith("manual-info:") }?.removePrefix("manual-info:")
+                if (infoId == null) tvManagerFocusPackage = saved.packageId
+                val filterFocus = saved.focusTag?.takeIf { it.startsWith("manual-filter:") || it == "manual-report" }
+                showTvManualCleanup(saved.filter, infoId, saved.scrollY, neutralManualRows(saved.rows), filterFocus)
+            }
+            "Автоматическая очистка" -> showTvAutomaticCleanup()
+            "Данные по ТВ" -> showTvDeviceInfo()
+            "Журнал операций" -> showTvOperationLog()
+        }
+    }
+
     private fun invalidateManualDisplay() {
         manualDisplayRows = emptyList()
         manualDisplayEpoch++
     }
 
+    private fun neutralManualRows(rows: List<ManualDisplayRow>) = rows.map {
+        ManualPackageRow(it.app, it.label, null, it.disabled, null, it.status,
+            DecisionTrace.unavailable(it.app.packageName, null, TraceCode.NO_PREVIEW))
+    }
+
     private fun openManualInventoryFromSettings() {
-        val rows = manualDisplayRows.map {
-            ManualPackageRow(it.app, it.label, null, it.disabled, null, it.status,
-                DecisionTrace.unavailable(it.app.packageName, null, TraceCode.NO_PREVIEW))
-        }
+        val rows = neutralManualRows(manualDisplayRows)
         showTvManualCleanup(if (rows.isEmpty()) "Все" else tvManagerManualFilter, previousRows = rows)
     }
 
     @Volatile internal var beforeManualInventoryScan: (() -> Unit)? = null
 
     private fun showTvManualCleanup(initialFilter: String = "Все", returnInfo: String? = null,
-                                    scrollY: Int? = null, previousRows: List<ManualPackageRow> = emptyList()) {
+                                    scrollY: Int? = null, previousRows: List<ManualPackageRow> = emptyList(),
+                                    focusTag: String? = null) {
         val generation = ++tvManagerInventoryGeneration
         val displayEpoch = manualDisplayEpoch
         tvManagerManualFilter = initialFilter
         val channelReady = verifiedAdbAccessReady()
         showPanel("Ручная очистка", fullScreen = true, compactHeader = true,
-            preferredFocusTag = returnInfo?.let { "manual-info:$it" }) { body ->
+            preferredFocusTag = returnInfo?.let { "manual-info:$it" } ?: focusTag) { body ->
             if (!channelReady) {
                 body.addView(tvNote("Цвет показывает данные базы. Изменения доступны после проверки безопасности и подключения ADB."))
                 body.addView(adbButton())
