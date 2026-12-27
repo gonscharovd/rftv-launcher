@@ -5898,7 +5898,8 @@ class MainActivity : Activity() {
         val generation = ++tvManagerInventoryGeneration
         tvManagerManualFilter = initialFilter
         val channelReady = verifiedAdbAccessReady()
-        showPanel("Ручная очистка", fullScreen = true, compactHeader = true) { body ->
+        showPanel("Ручная очистка", fullScreen = true, compactHeader = true,
+            preferredFocusTag = returnInfo?.let { "manual-info:$it" }) { body ->
             if (!channelReady) {
                 body.addView(tvNote("Цвет показывает данные базы. Изменения доступны после проверки безопасности и подключения ADB."))
                 body.addView(adbButton())
