@@ -32,7 +32,9 @@ jobs:
         id: image
         shell: bash
         run: |
-          timeout 90s sdkmanager --list --channel=0 > "$RUNNER_TEMP/rftv-sdk-images.txt"
+          manager="$(find "${ANDROID_HOME:?}/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          test -x "$manager"
+          timeout 90s "$manager" --list --channel=0 > "$RUNNER_TEMP/rftv-sdk-images.txt"
           for api in 34 35; do
             for target in android-tv google-tv; do
               for arch in x86_64 x86; do
