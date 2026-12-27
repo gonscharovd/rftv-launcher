@@ -32,8 +32,7 @@ internal object ReviewedPrimaryKeepReports {
         // network/USB playback, casting and the stock Google HOME/recovery.
         "jvc-4k-isdb-ktc-hongkong" to Report("JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
             setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair",
-                "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.apps.mediashell",
-                "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx",
+                "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx",
                 "com.google.android.tungsten.setupwraith"))
     )
 
