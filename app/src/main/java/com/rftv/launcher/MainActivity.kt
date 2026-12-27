@@ -213,6 +213,8 @@ class MainActivity : Activity() {
     private val tvManagerExecutor = Executors.newSingleThreadExecutor()
     private val tvManagerAdbExecutor = Executors.newSingleThreadExecutor()
     private var ramCleanupInFlight = false
+    @Volatile private var ramDisplayGeneration = 0
+    private var lastRamDisplayMeasurement = RamCleanupPolicy.Memory(0L, 0L)
     internal var ramCleanupOperation: () -> RamCleanupPolicy.Outcome = {
         if (!verifiedAdbAccessReady()) RamCleanupPolicy.Outcome.NO_ACCESS
         else if (localAdbShellBridge.clearCachedProcesses()) RamCleanupPolicy.Outcome.COMPLETED
@@ -2911,7 +2913,9 @@ class MainActivity : Activity() {
             refreshHomeThemeSurfaces()
             showControlCenter()
         }.apply { tag = "control-center-theme" }
-        val ramInfo = readRamForDisplay()
+        // Render the Control Center immediately. The memory service is read
+        // on the worker; keep the last measured value or a neutral unknown.
+        val ramInfo = lastRamDisplayMeasurement
         val ram = makeTile("memory", ramTitle(ramInfo),
             if (ramCleanupInFlight) "Очистка…" else "Очистить", ramInfo.usedPercent) {
             startRamCleanup()
@@ -2987,6 +2991,7 @@ class MainActivity : Activity() {
         perf.buildMs = SystemClock.elapsedRealtime() - buildStartedAt
         val layoutStartedAt = SystemClock.elapsedRealtime()
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        requestRamDisplay(overlay)
         recordOverlayLayout(perf, overlay, layoutStartedAt)
         overlay.post { logOverlayOpen(perf) }
         card.animate().alpha(1f).translationX(0f)
@@ -3136,6 +3141,27 @@ class MainActivity : Activity() {
     private fun readRamForDisplay(): RamCleanupPolicy.Memory =
         runCatching(ramMemoryReader).getOrElse { RamCleanupPolicy.Memory(0L, 0L) }
 
+    private fun requestRamDisplay(overlay: View) {
+        val generation = ++ramDisplayGeneration
+        if (ramCleanupInFlight || activityDestroyed || isFinishing || isDestroyed) return
+        overlay.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+            override fun onViewDetachedFromWindow(view: View) {
+                if (generation == ramDisplayGeneration) ramDisplayGeneration++
+                view.removeOnAttachStateChangeListener(this)
+            }
+        })
+        tvManagerExecutor.execute {
+            if (generation != ramDisplayGeneration || activityDestroyed) return@execute
+            val measurement = readRamForDisplay()
+            handler.post {
+                if (generation != ramDisplayGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                    ramCleanupInFlight || root.findViewWithTag<View>("rftv-control-center") !== overlay) return@post
+                updateRamTile(measurement, false)
+            }
+        }
+    }
+
     private fun ramTitle(memory: RamCleanupPolicy.Memory) =
         if (memory.hasValidMeasurement) "RAM · ${memory.usedPercent}%" else "RAM · —"
 
@@ -3147,6 +3173,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateRamTile(memory: RamCleanupPolicy.Memory, busy: Boolean) {
+        lastRamDisplayMeasurement = memory
         val tile = root.findViewWithTag<LinearLayout>("control-center-ram") ?: return
         val labels = tile.getChildAt(1) as? LinearLayout ?: return
         labels.findViewWithTag<TextView>("metric")?.text = ramTitle(memory)
@@ -3161,7 +3188,8 @@ class MainActivity : Activity() {
     private fun startRamCleanup() {
         if (ramCleanupInFlight || activityDestroyed || isFinishing || isDestroyed) return
         ramCleanupInFlight = true
-        updateRamTile(readRamForDisplay(), true)
+        ramDisplayGeneration++
+        updateRamTile(lastRamDisplayMeasurement, true)
         if (ramShouldReconnect()) {
             // Explicit click only; re-use an existing granted identity, never request pairing here.
             val requestingOverlay = root.findViewWithTag<View>("rftv-control-center")
@@ -3171,7 +3199,7 @@ class MainActivity : Activity() {
                     runRamCleanup()
                 } else {
                     ramCleanupInFlight = false
-                    updateRamTile(readRamForDisplay(), false)
+                    updateRamTile(lastRamDisplayMeasurement, false)
                     if (!ready && root.findViewWithTag<View>("rftv-control-center") === requestingOverlay) {
                         Toast.makeText(this, "Для очистки памяти подключи ADB в настройках ТВ-менеджера.", Toast.LENGTH_LONG).show()
                     }
@@ -3191,7 +3219,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 ramCleanupInFlight = false
                 if (activityDestroyed || isFinishing || isDestroyed) return@runOnUiThread
-                updateRamTile(result.after ?: readRamForDisplay(), false)
+                updateRamTile(result.after ?: RamCleanupPolicy.Memory(0L, 0L), false)
                 if (root.findViewWithTag<View>("rftv-control-center") == null) return@runOnUiThread
                 val delta = result.deltaBytes
                 val message = when (result.outcome) {
