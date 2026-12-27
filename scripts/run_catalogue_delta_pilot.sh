@@ -21,7 +21,10 @@ adb -e exec-out run-as "$target" cat files/catalogue-FIXTURE.json > app/src/andr
 adb -e exec-out run-as "$target" cat files/catalogue-SNAPSHOT.json > "$RUNNER_TEMP/rftv-stable.json"
 python -m json.tool app/src/androidTest/assets/catalogue-review-fixtures.json >/dev/null
 python -m json.tool "$RUNNER_TEMP/rftv-stable.json" >/dev/null
-# Same inputs, post-night code but original embedded data.
+# Same inputs, post-night code but original embedded data. Re-running after
+# a catalogue merge must deliberately restore the baseline asset in this
+# disposable CI checkout, never accidentally compare candidate against itself.
+cp "$RUNNER_TEMP/rftv-pre-night/app/src/main/assets/tv_manager/tv_profiles.json" app/src/main/assets/tv_manager/tv_profiles.json
 audit d91ee8b08864e39164218bc880ddebe323ac41c1
 adb -e exec-out run-as "$target" cat files/catalogue-SNAPSHOT.json > "$RUNNER_TEMP/rftv-before.json"
 python -m json.tool "$RUNNER_TEMP/rftv-before.json" >/dev/null
