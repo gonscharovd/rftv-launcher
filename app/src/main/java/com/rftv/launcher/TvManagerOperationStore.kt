@@ -121,8 +121,9 @@ internal class TvManagerOperationStore(context: Context) {
         }
 
         val key = loadMacKey(createIfMissing = false) ?: return IntegrityStatus.INVALID
-        val valid = TvManagerStoreMac.verify(activeRaw, activeMac, key) &&
-            TvManagerStoreMac.verify(journalRaw, journalMac, key)
+        val valid = TvManagerStoreIntegrityPolicy.canMutate(
+            { TvManagerStoreMac.verify(activeRaw, activeMac, key) },
+            { TvManagerStoreMac.verify(journalRaw, journalMac, key) })
         return if (valid) IntegrityStatus.VERIFIED else IntegrityStatus.INVALID
     }
 
