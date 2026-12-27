@@ -27,7 +27,6 @@ import android.util.LruCache
 import android.widget.GridLayout
 import android.graphics.Typeface
 import android.media.tv.TvContract
-import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.BitmapDrawable
@@ -2915,16 +2914,11 @@ class MainActivity : Activity() {
         val manager = getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
         val candidates = try {
             manager?.tvInputList.orEmpty().mapNotNull { input ->
-                val uri = if (input.isPassthroughInput) {
-                    TvContract.buildChannelUriForPassthroughInput(input.id)
-                } else {
-                    TvContract.buildChannelsUriForInput(input.id)
-                }
-                val mimeType = if (input.isPassthroughInput) {
-                    "vnd.android.cursor.item/channel"
-                } else {
-                    "vnd.android.cursor.dir/channel"
-                }
+                val typeLabel = TvInputSourcePolicy.physicalKind(
+                    input.type, input.isPassthroughInput, input.parentId
+                ) ?: return@mapNotNull null
+                val uri = TvContract.buildChannelUriForPassthroughInput(input.id)
+                val mimeType = "vnd.android.cursor.item/channel"
                 val viewIntent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType)
                 val resolved = packageManager.resolveActivity(
                     viewIntent, PackageManager.MATCH_DEFAULT_ONLY
@@ -2935,21 +2929,9 @@ class MainActivity : Activity() {
                             it.packageName != "android" &&
                             !it.name.endsWith("ResolverActivity")
                     }?.packageName ?: return@mapNotNull null
-                val title = input.loadLabel(this@MainActivity)?.toString()?.trim()
-                    ?.takeIf { it.isNotBlank() } ?: when (input.type) {
-                        TvInputInfo.TYPE_TUNER -> "Эфир / антенна"
-                        TvInputInfo.TYPE_HDMI -> "HDMI"
-                        else -> "ТВ-вход"
-                    }
-                val typeLabel = when (input.type) {
-                    TvInputInfo.TYPE_TUNER -> "Эфир / антенна"
-                    TvInputInfo.TYPE_HDMI -> "HDMI"
-                    TvInputInfo.TYPE_COMPOSITE,
-                    TvInputInfo.TYPE_COMPONENT,
-                    TvInputInfo.TYPE_SVIDEO,
-                    TvInputInfo.TYPE_SCART -> "AV"
-                    else -> "Вход телевизора"
-                }
+                val title = TvInputSourcePolicy.portTitle(
+                    typeLabel, input.loadLabel(this@MainActivity)?.toString()
+                )
                 val state = try {
                     manager?.getInputState(input.id) ?: TvInputManager.INPUT_STATE_DISCONNECTED
                 } catch (_: Exception) {
@@ -2964,7 +2946,10 @@ class MainActivity : Activity() {
                     uri = uri.toString(),
                     mimeType = mimeType,
                     handlerPackage = handlerPackage,
-                    connected = connected
+                    connected = connected,
+                    inputType = input.type,
+                    passthrough = input.isPassthroughInput,
+                    parentId = input.parentId
                 )
             }
         } catch (error: Exception) {

@@ -1,6 +1,8 @@
 package com.rftv.launcher
 
-/** A TV input is exposed only when Android resolves a real handler for its source URI. */
+import android.media.tv.TvInputInfo
+
+/** Only physical HDMI/analogue video inputs, with an available handler for the exact URI. */
 internal data class TvInputSourceCandidate(
     val inputId: String,
     val title: String,
@@ -8,22 +10,48 @@ internal data class TvInputSourceCandidate(
     val uri: String,
     val mimeType: String,
     val handlerPackage: String,
-    val connected: Boolean
+    val connected: Boolean,
+    val inputType: Int,
+    val passthrough: Boolean,
+    val parentId: String?
 )
 
 internal object TvInputSourcePolicy {
+    fun physicalKind(inputType: Int, passthrough: Boolean, parentId: String?): String? {
+        // A logical HDMI-CEC device is not an additional physical socket.
+        if (!passthrough || !parentId.isNullOrBlank()) return null
+        return when (inputType) {
+            TvInputInfo.TYPE_HDMI -> "HDMI"
+            TvInputInfo.TYPE_COMPOSITE, TvInputInfo.TYPE_COMPONENT,
+            TvInputInfo.TYPE_SVIDEO, TvInputInfo.TYPE_SCART -> "AV"
+            else -> null
+        }
+    }
+
+    /** Do not display a service/app name as if it were the socket name. */
+    fun portTitle(kind: String, reportedLabel: String?): String {
+        val label = reportedLabel?.trim().orEmpty()
+        val knownLabel = Regex("^" + Regex.escape(kind) + """\s*[-:#]?\s*(\d{1,2})?(?:\s*\((?:e?ARC|CEC)\))?$""", RegexOption.IGNORE_CASE)
+            .matchEntire(label)
+        val number = knownLabel?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+        // Never derive a socket number from a hardware ID or invent a port.
+        return if (number != null) "$kind $number" else kind
+    }
+
     fun selectable(candidates: List<TvInputSourceCandidate>): List<TvInputSourceCandidate> =
         candidates
             .filter {
-                it.inputId.isNotBlank() &&
+                physicalKind(it.inputType, it.passthrough, it.parentId) != null &&
+                    it.inputId.isNotBlank() &&
                     it.title.isNotBlank() &&
                     it.uri.isNotBlank() &&
-                    it.mimeType.isNotBlank() &&
+                    it.mimeType == "vnd.android.cursor.item/channel" &&
                     it.handlerPackage.isNotBlank()
             }
             .distinctBy { it.inputId }
             .sortedWith(
                 compareByDescending<TvInputSourceCandidate> { it.connected }
                     .thenBy { it.title.lowercase() }
+                    .thenBy { it.inputId }
             )
 }
