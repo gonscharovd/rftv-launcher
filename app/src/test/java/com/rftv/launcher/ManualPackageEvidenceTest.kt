@@ -422,7 +422,7 @@ class ManualPackageEvidenceTest {
             evidence.observations.map { it.firmware }.toSet())
         assertFalse(evidence.onlyOwnerRun)
         assertTrue(evidence.observations.all { it.basis == DecisionTrace.MatchBasis.IDENTITY })
-        assertFalse(reports.any { it.matchesDevice(unit.manufacturer, unit.model, unit.board, unit.firmware) })
+        assertTrue(ExactCatalogueProfilePolicy.trustedPackages(reports, unit.copy(sdk = 30)).isEmpty())
         assertEquals(23, known.size)
         assertTrue(known.all { ManualPackageEvidence.assess(it, reports, unit).eligible })
         assertFalse(ManualPackageEvidence.assess("com.xiaomi.mitv.updateservice", reports, unit).eligible)
