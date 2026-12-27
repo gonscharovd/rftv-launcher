@@ -848,6 +848,57 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun catalogIconQueueDefersOffscreenImagesUntilScrollMakesThemVisible() {
+        withMainActivity(launcherScale = 100) { activity ->
+            val launcher = activity as MainActivity
+            val window = AtomicReference<android.app.Dialog>()
+            val scroll = AtomicReference<android.widget.ScrollView>()
+            val views = AtomicReference<List<android.widget.ImageView>>()
+            try {
+                instrumentation.runOnMainSync {
+                    val fixture = android.app.Dialog(launcher)
+                    val viewport = android.widget.ScrollView(launcher)
+                    val column = android.widget.LinearLayout(launcher).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                    }
+                    val images = List(8) { android.widget.ImageView(launcher) }
+                    val cell = RftvDesignSystem.px(launcher, 64)
+                    images.forEach { column.addView(it, android.widget.LinearLayout.LayoutParams(cell, cell)) }
+                    viewport.addView(column)
+                    fixture.setContentView(viewport, ViewGroup.LayoutParams(
+                        RftvDesignSystem.px(launcher, 160), RftvDesignSystem.px(launcher, 130)))
+                    launcher.loadVisibleCatalogIcons(column, images.map { launcher.packageName to it }, 42)
+                    fixture.show()
+                    window.set(fixture)
+                    scroll.set(viewport)
+                    views.set(images)
+                }
+                waitUntilTrue("First visible catalog icon must load") {
+                    val loaded = java.util.concurrent.atomic.AtomicBoolean()
+                    instrumentation.runOnMainSync { loaded.set(views.get().first().drawable is android.graphics.drawable.BitmapDrawable) }
+                    loaded.get()
+                }
+                instrumentation.runOnMainSync {
+                    val last = views.get().last()
+                    assertFalse(last.getGlobalVisibleRect(android.graphics.Rect()))
+                    assertNull("Offscreen icon must not even be requested", last.tag)
+                    assertNull(last.drawable)
+                    scroll.get().scrollTo(0, scroll.get().getChildAt(0).height)
+                }
+                waitUntilTrue("Scrolled catalog icon must be requested and loaded") {
+                    val loaded = java.util.concurrent.atomic.AtomicBoolean()
+                    instrumentation.runOnMainSync {
+                        val last = views.get().last()
+                        loaded.set(last.tag?.toString()?.startsWith("rftv-app-icon:") == true &&
+                            last.drawable is android.graphics.drawable.BitmapDrawable)
+                    }
+                    loaded.get()
+                }
+            } finally { instrumentation.runOnMainSync { window.get()?.dismiss() } }
+        }
+    }
+
+    @Test
     fun packageIconCacheUsesActualRasterSizeAcrossScales() {
         withMainActivity(themeMode = 1, launcherScale = 100) { activity ->
             val launcher = activity as MainActivity
