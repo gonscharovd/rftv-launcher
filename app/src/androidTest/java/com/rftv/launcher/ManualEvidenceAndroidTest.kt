@@ -56,6 +56,19 @@ class ManualEvidenceAndroidTest {
         }
     }
 
+    @Test fun unmatchedFirmwareDoesNotReadRolesForImpossibleAutomaticCleanup() {
+        val controller = TvManagerPackageController(instrumentation.targetContext,
+            { null }, { -1 }, { PackageOperationPolicy.AccessMode.NONE })
+        assertTrue(controller.integrityVerified())
+        assertFalse("Reference emulator has no exact owner profile", controller.hasExactCleanupProfile())
+        var roleReads = 0
+        controller.beforeProtectionSnapshotReadForTest = { roleReads++ }
+        try {
+            assertTrue(controller.automaticCandidates().isEmpty())
+            assertEquals("No possible automatic action needs no role inventory", 0, roleReads)
+        } finally { controller.beforeProtectionSnapshotReadForTest = null }
+    }
+
     @Test fun recordedIdentitiesAcrossRealCatalogueRequireStrictManualEvidence() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val result = CatalogueIdentityRegression.verify(profiles)
