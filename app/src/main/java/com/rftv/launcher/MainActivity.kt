@@ -2298,8 +2298,10 @@ class MainActivity : Activity() {
 
     private fun refreshHomeWeather() {
         if (!::homeWeatherText.isInitialized) return
+        val location = RftvWeatherRepository.selectedLocation(this)
+        val weatherView = homeWeatherText
         val cached = RftvWeatherRepository.cached(this)
-        homeWeatherTextSafeUpdate(cached, RftvWeatherRepository.selectedLocation(this).name, loading = true)
+        homeWeatherTextSafeUpdate(cached, location.name, loading = true)
         networkExecutor.execute {
             val result = try {
                 RftvWeatherRepository.load(this@MainActivity, force = false)
@@ -2308,8 +2310,9 @@ class MainActivity : Activity() {
                 null
             }
             handler.post {
-                if (!isFinishing && page == "home" && ::homeWeatherText.isInitialized) {
-                    homeWeatherTextSafeUpdate(result ?: cached, RftvWeatherRepository.selectedLocation(this).name)
+                if (!activityDestroyed && !isFinishing && page == "home" && homeWeatherText === weatherView &&
+                    RftvWeatherRepository.selectedLocation(this) == location) {
+                    homeWeatherTextSafeUpdate(result ?: cached, location.name)
                 }
             }
         }
@@ -2317,6 +2320,7 @@ class MainActivity : Activity() {
 
     private fun showWeather() {
         showPanel("Погода", fullScreen = true, showHeader = false) { body ->
+            val location = RftvWeatherRepository.selectedLocation(this)
             val darkTheme = isDarkTheme()
             val primary = RftvDesignSystem.primaryText(darkTheme)
             val secondary = RftvDesignSystem.secondaryText(darkTheme)
@@ -2477,8 +2481,10 @@ class MainActivity : Activity() {
                     null
                 }
                 handler.post {
-                    if (isFinishing || page != "panel" || activePanelTitle != "Погода") return@post
-                    if (result != null) {
+                    if (activityDestroyed || isFinishing || !body.isAttachedToWindow ||
+                        page != "panel" || activePanelTitle != "Погода" ||
+                        RftvWeatherRepository.selectedLocation(this) != location) return@post
+                    if (result != null && RftvWeatherRepository.cacheMatchesLocation(result.locationKey, location.key)) {
                         render(result)
                     } else if (cached == null) {
                         conditionText.text = "Погода временно недоступна"
@@ -3438,24 +3444,18 @@ class MainActivity : Activity() {
         saveWeatherLocationAndRefresh(location)
     }
 
-    private fun saveWeatherLocationAndRefresh(location: RftvWeatherRepository.Location) {
+    internal fun saveWeatherLocationAndRefresh(location: RftvWeatherRepository.Location) {
         val appContext = applicationContext
         networkExecutor.execute {
             val saved = RftvWeatherRepository.setLocation(appContext, location)
-            if (saved) ScreensaverDashboardRepository.invalidateWeather(appContext)
-            val snapshot = if (saved) try {
-                RftvWeatherRepository.load(appContext, force = true)
-            } catch (error: Exception) {
-                Log.w("RFTVWeather", "Weather refresh after location change failed", error)
-                null
-            } else null
             handler.post {
                 if (activityDestroyed || isFinishing) return@post
                 if (!saved) {
                     Toast.makeText(this, "Не удалось сохранить город", Toast.LENGTH_LONG).show()
                     return@post
                 }
-                homeWeatherTextSafeUpdate(snapshot, location.name)
+                if (RftvWeatherRepository.selectedLocation(this).key != location.key) return@post
+                homeWeatherTextSafeUpdate(RftvWeatherRepository.cached(this), location.name, loading = true)
                 Toast.makeText(this, "Город погоды: " + location.name, Toast.LENGTH_SHORT).show()
                 if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
                 if (settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.SCREENSAVER_WEATHER) {
@@ -3463,14 +3463,28 @@ class MainActivity : Activity() {
                     refreshSettingsDetail()
                 }
             }
+            if (!saved) return@execute
+            ScreensaverDashboardRepository.invalidateWeather(appContext)
+            val snapshot = try {
+                RftvWeatherRepository.load(appContext, force = true)
+            } catch (error: Exception) {
+                Log.w("RFTVWeather", "Weather refresh after location change failed", error)
+                null
+            }
+            handler.post {
+                if (activityDestroyed || isFinishing || RftvWeatherRepository.selectedLocation(this).key != location.key) return@post
+                homeWeatherTextSafeUpdate(snapshot ?: RftvWeatherRepository.cached(this), location.name)
+            }
         }
     }
 
     private fun homeWeatherTextSafeUpdate(
-        snapshot: RftvWeatherRepository.Snapshot?, fallbackName: String, loading: Boolean = false
+        candidate: RftvWeatherRepository.Snapshot?, fallbackName: String, loading: Boolean = false
     ) {
         if (!::homeWeatherText.isInitialized || page != "home") return
         val pill = root.findViewWithTag<View>("rftv-home-weather-pill") ?: return
+        val key = RftvWeatherRepository.selectedLocation(this).key
+        val snapshot = candidate?.takeIf { RftvWeatherRepository.cacheMatchesLocation(it.locationKey, key) }
         val city = RftvWeatherRepository.shortPlace(snapshot?.place ?: fallbackName)
         val unavailable = if (loading) "Получаем погоду…" else "Погода временно недоступна"
         val fullStatus = snapshot?.let { "${it.temperature}° · ${RftvWeatherRepository.weatherDescription(it.code)}" }
@@ -3488,7 +3502,9 @@ class MainActivity : Activity() {
 
     private fun refreshSelectedWeather() {
         val appContext = applicationContext
+        val location = RftvWeatherRepository.selectedLocation(this)
         networkExecutor.execute {
+            if (RftvWeatherRepository.selectedLocation(appContext) != location) return@execute
             val result = try { RftvWeatherRepository.load(appContext, force = true) }
             catch (error: Exception) {
                 Log.w("RFTVWeather", "Manual weather refresh failed", error)
@@ -3496,8 +3512,10 @@ class MainActivity : Activity() {
             }
             handler.post {
                 if (activityDestroyed || isFinishing) return@post
-                homeWeatherTextSafeUpdate(result, RftvWeatherRepository.selectedLocation(this).name)
-                Toast.makeText(this, if (result != null) "Погода обновлена" else "Не удалось обновить погоду", Toast.LENGTH_SHORT).show()
+                if (RftvWeatherRepository.selectedLocation(this) != location) return@post
+                val current = result?.takeIf { RftvWeatherRepository.cacheMatchesLocation(it.locationKey, location.key) }
+                homeWeatherTextSafeUpdate(current ?: RftvWeatherRepository.cached(this), location.name)
+                Toast.makeText(this, if (current != null) "Погода обновлена" else "Не удалось обновить погоду", Toast.LENGTH_SHORT).show()
             }
         }
     }

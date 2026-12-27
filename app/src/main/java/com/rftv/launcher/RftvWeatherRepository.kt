@@ -44,6 +44,8 @@ internal object RftvWeatherRepository {
     private const val LOCATION_TZ_KEY = "location_timezone"
     private const val MAX_BYTES = 2 * 1024 * 1024
     private val refreshGate = RequestExecutionGate()
+    private val locationWriteLock = Any()
+    private class LocationChanged : IllegalStateException("Город погоды изменился")
     @Volatile internal var providerFailureForTest: (() -> Unit)? = null
 
     data class Location(val name: String, val latitude: Double, val longitude: Double, val timeZoneId: String) {
@@ -65,11 +67,13 @@ internal object RftvWeatherRepository {
     fun setLocation(context: Context, location: Location): Boolean {
         if (location.name.isBlank() || !location.latitude.isFinite() || !location.longitude.isFinite() ||
             location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0) return false
-        return context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(LOCATION_NAME_KEY, location.name.trim())
-            .putString(LOCATION_LAT_KEY, location.latitude.toString())
-            .putString(LOCATION_LON_KEY, location.longitude.toString())
-            .putString(LOCATION_TZ_KEY, location.timeZoneId.ifBlank { DEFAULT_TIME_ZONE }).commit()
+        return synchronized(locationWriteLock) {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(LOCATION_NAME_KEY, location.name.trim())
+                .putString(LOCATION_LAT_KEY, location.latitude.toString())
+                .putString(LOCATION_LON_KEY, location.longitude.toString())
+                .putString(LOCATION_TZ_KEY, location.timeZoneId.ifBlank { DEFAULT_TIME_ZONE }).commit()
+        }
     }
 
     internal fun locationKey(latitude: Double, longitude: Double): String =
@@ -127,11 +131,13 @@ internal object RftvWeatherRepository {
             get() = "$temperature° · ${weatherDescription(code)}\n${shortPlace(place)}"
     }
 
-    fun cached(context: Context): Snapshot? {
+    fun cached(context: Context): Snapshot? = cachedFor(context, selectedLocation(context))
+
+    private fun cachedFor(context: Context, location: Location): Snapshot? {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CACHE_KEY, null)
             ?: return null
         val snapshot = decode(raw) ?: return null
-        return snapshot.takeIf { cacheMatchesLocation(it.locationKey, selectedLocation(context).key) }
+        return snapshot.takeIf { cacheMatchesLocation(it.locationKey, location.key) }
     }
 
     fun load(context: Context, force: Boolean = false): Snapshot =
@@ -143,7 +149,11 @@ internal object RftvWeatherRepository {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val location = selectedLocation(appContext)
-        val cached = cached(appContext)
+        val cached = cachedFor(appContext, location)
+        fun requireCurrentLocation() {
+            if (selectedLocation(appContext) != location) throw LocationChanged()
+        }
+        requireCurrentLocation()
         if (Thread.currentThread().isInterrupted) {
             return cached ?: throw InterruptedException("Weather refresh cancelled")
         }
@@ -160,11 +170,18 @@ internal object RftvWeatherRepository {
         val errors = mutableListOf<String>()
         for ((name, fetch) in sources) {
             try {
+                requireCurrentLocation()
                 providerFailureForTest?.invoke()
                 val result = fetch().copy(provider = name, fetchedAt = System.currentTimeMillis(), locationKey = location.key)
-                prefs.edit().putString(CACHE_KEY, encode(result)).apply()
+                val encoded = encode(result)
+                synchronized(locationWriteLock) {
+                    requireCurrentLocation()
+                    prefs.edit().putString(CACHE_KEY, encoded).apply()
+                }
                 return result
             } catch (error: Exception) {
+                if (error is LocationChanged) throw error
+                requireCurrentLocation()
                 if (error is InterruptedException || Thread.currentThread().isInterrupted) {
                     Thread.currentThread().interrupt()
                     if (cached != null) return cached
@@ -173,6 +190,7 @@ internal object RftvWeatherRepository {
                 errors += "$name: ${error.message ?: error.javaClass.simpleName}"
             }
         }
+        requireCurrentLocation()
         if (cached != null) return cached
         throw IllegalStateException("Не удалось получить погоду. " + errors.joinToString("; "))
     }

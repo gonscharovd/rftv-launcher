@@ -155,6 +155,75 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun citySelectionIsVisibleBeforeSlowOfflineRefreshCompletes() {
+        val context = instrumentation.targetContext
+        val cache = context.getSharedPreferences("rftv_weather_cache", 0)
+        val before = cache.all.toMap()
+        val started = java.util.concurrent.CountDownLatch(1)
+        val offlineProviders = java.util.concurrent.CountDownLatch(3)
+        val release = java.util.concurrent.CountDownLatch(1)
+        try {
+            check(cache.edit().clear().commit())
+            RftvWeatherRepository.providerFailureForTest = {
+                started.countDown()
+                release.await(15, java.util.concurrent.TimeUnit.SECONDS)
+                offlineProviders.countDown()
+                throw java.io.IOException("Offline fixture")
+            }
+            withMainActivity(firstRunPending = true) { activity ->
+                val city = RftvWeatherRepository.Location("Томск", 56.5, 84.95, "Asia/Tomsk")
+                instrumentation.runOnMainSync { (activity as MainActivity).saveWeatherLocationAndRefresh(city) }
+                try {
+                    assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    val label = waitForView(activity.window.decorView, "first-run-city-status") as android.widget.TextView
+                    waitUntilTrue("Saved city is shown while weather request is blocked") { label.text.contains("Томск") }
+                } finally {
+                    release.countDown()
+                    assertTrue(offlineProviders.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                }
+            }
+        } finally {
+            release.countDown()
+            RftvWeatherRepository.providerFailureForTest = null
+            val restore = cache.edit().clear()
+            before.forEach { (key, value) -> restore.putString(key, value as String) }
+            check(restore.commit())
+        }
+    }
+
+    @Test
+    fun offlineRequestCannotReturnAnotherCityAfterLocationChanges() {
+        val context = instrumentation.targetContext
+        val cache = context.getSharedPreferences("rftv_weather_cache", 0)
+        val before = cache.all.toMap()
+        val old = RftvWeatherRepository.Location("Томск", 56.5, 84.95, "Asia/Tomsk")
+        val current = RftvWeatherRepository.Location("Казань", 55.8, 49.1, "Europe/Moscow")
+        try {
+            check(RftvWeatherRepository.setLocation(context, old))
+            val snapshot = org.json.JSONObject()
+                .put("place", old.name).put("temperature", -5).put("code", 0)
+                .put("fetchedAt", 0L).put("locationKey", old.key).put("days", org.json.JSONArray())
+            check(cache.edit().putString("snapshot", snapshot.toString()).commit())
+            RftvWeatherRepository.providerFailureForTest = { throw java.io.IOException("Offline fixture") }
+            assertEquals(old.key, RftvWeatherRepository.load(context, force = true).locationKey)
+            RftvWeatherRepository.providerFailureForTest = {
+                check(RftvWeatherRepository.setLocation(context, current))
+                throw java.io.IOException("Offline after selecting another city")
+            }
+            val result = runCatching { RftvWeatherRepository.load(context, force = true) }
+            assertTrue(result.isFailure)
+            assertEquals(current, RftvWeatherRepository.selectedLocation(context))
+            assertNull(RftvWeatherRepository.cached(context))
+            assertEquals(snapshot.toString(), cache.getString("snapshot", null))
+        } finally {
+            RftvWeatherRepository.providerFailureForTest = null
+            val restore = cache.edit().clear()
+            before.forEach { (key, value) -> restore.putString(key, value as String) }
+            check(restore.commit())
+        }
+    }
+
+    @Test
     fun explicitNativeDialogThemesKeepMessageAndButtonsReadableInBothThemes() {
         withMainActivity(themeMode = 0) { activity ->
             instrumentation.runOnMainSync {
