@@ -31,6 +31,31 @@ class ManualEvidenceAndroidTest {
             "com.salute.star"), pb766.rebootCheckedPackages)
     }
 
+    @Test fun alternateOnlyPackagesRemainReferenceOnlyUnlessSeparatelyVerified() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        for (profile in profiles.filter { it.source.startsWith("https://github.com/Gathin23/cleanyourtv/tree/main/examples/") }) {
+            assertTrue(profile.id, profile.ownerListedPackages.all { it in profile.primaryPackages })
+            assertTrue(profile.id, profile.rebootCheckedPackages.all { it in profile.primaryPackages })
+            assertTrue(profile.id, profile.ownerTestedPackages.all { it in profile.primaryPackages })
+        }
+        // Real alternative retail-model lists used to be folded into the
+        // parent manual donor set. Keep their reference rows, never grant.
+        for ((profileId, packageId) in listOf(
+                "oneplus-tv-y1" to "com.google.android.tvlauncher",
+                "tcl-65c7k-google-tv" to "com.mediatek.backgrounddetection",
+                "hikeen-smart-rtd285o" to "com.android.cts.ctsshim")) {
+            val p = profiles.single { it.id == profileId }
+            assertTrue(profileId, p.packages.any { it.packageName == packageId })
+            assertFalse(profileId, packageId in p.primaryPackages)
+            assertFalse(profileId, packageId in p.ownerListedPackages)
+            val sdk = (24..36).first { ExactCatalogueProfilePolicy.androidMatches(p.android, it) }
+            val unit = ManualPackageEvidence.Device(p.manufacturer.orEmpty(), p.model.orEmpty(),
+                p.board.orEmpty(), listOf(p.firmware.orEmpty()), p.primaryPackages + packageId,
+                p.device.orEmpty(), sdk)
+            assertFalse(profileId, ManualPackageEvidence.assess(packageId, listOf(p), unit).eligible)
+        }
+    }
+
     @Test fun recordedIdentitiesAcrossRealCatalogueRequireStrictManualEvidence() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val result = CatalogueIdentityRegression.verify(profiles)
