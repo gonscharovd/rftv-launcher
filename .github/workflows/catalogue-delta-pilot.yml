@@ -1,0 +1,55 @@
+name: Catalogue upstream delta pilot
+on:
+  pull_request:
+    paths:
+      - .github/workflows/catalogue-delta-pilot.yml
+      - app/src/androidTest/java/com/rftv/launcher/CatalogueDeltaAuditAndroidTest.kt
+      - scripts/review_catalogue_snapshot.py
+      - scripts/run_catalogue_delta_pilot.sh
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.head_ref == 'test/catalogue-upstream-delta-pilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Fetch exact reviewed public upstream data only
+        run: |
+          git clone --no-checkout --filter=blob:none https://github.com/Gathin23/cleanyourtv.git "$RUNNER_TEMP/rftv-upstream"
+          git -C "$RUNNER_TEMP/rftv-upstream" checkout --detach eb7624ec0eaea2a2d255b114655594d25deb7d63
+          test "$(git -C "$RUNNER_TEMP/rftv-upstream" rev-parse HEAD)" = eb7624ec0eaea2a2d255b114655594d25deb7d63
+          python scripts/import_cleanyourtv.py --source-dir "$RUNNER_TEMP/rftv-upstream" --output "$RUNNER_TEMP/reviewed-candidate.json" --license-output "$RUNNER_TEMP/LICENSE" --notice-output "$RUNNER_TEMP/NOTICE" --min-profiles 400
+      - name: Prepare exact pre-night baseline in a separate worktree
+        run: |
+          git fetch --depth=1 origin refs/heads/backup/pre-night-20261227
+          test "$(git rev-parse FETCH_HEAD)" = 88ebf013b23e949df83df47c6aea8b07847c1067
+          git worktree add --detach "$RUNNER_TEMP/rftv-pre-night" FETCH_HEAD
+          cp app/src/androidTest/java/com/rftv/launcher/CatalogueDeltaAuditAndroidTest.kt "$RUNNER_TEMP/rftv-pre-night/app/src/androidTest/java/com/rftv/launcher/"
+      - name: Require KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Evaluate both revisions on the same fixtures, then compare
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: tv_1080p
+          emulator-boot-timeout: 360
+          disable-linux-hw-accel: false
+          disable-animations: true
+          emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
+          script: bash scripts/run_catalogue_delta_pilot.sh
