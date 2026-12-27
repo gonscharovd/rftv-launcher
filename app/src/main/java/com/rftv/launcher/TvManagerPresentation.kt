@@ -70,6 +70,40 @@ internal object TvManagerPresentation {
         else -> "Похожие ТВ · с предупреждением"
     }
 
+    // Explanations use already observed trace codes. They do not classify a
+    // package or establish a new permission, and a name-only rule describes
+    // a conservative precaution rather than claiming the actual system role.
+    fun protectedExplanation(codes: List<TraceCode>): String? {
+        val reason = when {
+            TraceCode.OWN_PACKAGE in codes -> "Это сам RFTV Launcher."
+            TraceCode.NON_APPLICATION_UID in codes -> "Идентификатор пакета находится вне диапазона обычных приложений Android."
+            TraceCode.SHARED_USER_ID in codes || TraceCode.UID_MULTIPLE_OWNERS in codes ->
+                "Пакет использует общий идентификатор. Отключение может затронуть связанные компоненты."
+            TraceCode.TV_INPUT in codes -> "Пакет предоставляет вход сигнала или ТВ-тюнер."
+            TraceCode.HOME in codes -> "Пакет зарегистрирован как приложение главного экрана."
+            TraceCode.SETTINGS in codes -> "Пакет связан с системными настройками телевизора."
+            TraceCode.IME in codes -> "Пакет предоставляет системное средство ввода, например клавиатуру."
+            TraceCode.INSTALLER in codes || TraceCode.VERIFIER in codes -> "Пакет участвует в установке или проверке приложений."
+            TraceCode.AUTHENTICATOR in codes -> "Пакет предоставляет механизм входа в учётные записи."
+            TraceCode.VPN in codes -> "Пакет предоставляет службу VPN."
+            TraceCode.SCREENSAVER in codes -> "Пакет связан с системной заставкой."
+            TraceCode.ACTIVE_ADMIN in codes -> "Пакет зарегистрирован как администратор устройства."
+            TraceCode.ACCESSIBILITY in codes -> "Пакет связан со включённой службой специальных возможностей."
+            TraceCode.PERSISTENT in codes -> "Пакет помечен Android как постоянный системный компонент."
+            TraceCode.CORE_GRANT in codes -> "Пакету выданы критичные системные полномочия."
+            TraceCode.PROTECTED_CONSUMER in codes || TraceCode.ESSENTIAL_CONSUMER in codes ->
+                "Обнаружена связь с защищённым компонентом телевизора."
+            TraceCode.DYNAMIC_ROLE in codes -> "Телевизор зарегистрировал пакет в защищённой системной роли."
+            TraceCode.EXACT_PROTECTED_ID in codes || TraceCode.BRIDGE_DENY in codes ->
+                "Идентификатор пакета входит в защищённый список системы."
+            TraceCode.PROTECTED_PREFIX in codes || TraceCode.NETWORK_NAME in codes ||
+                TraceCode.BLUETOOTH_NAME in codes || TraceCode.REMOTE_INPUT_NAME in codes || TraceCode.IME_NAME in codes ->
+                "Идентификатор похож на системную категорию. Безопасность отключения не подтверждена."
+            else -> null
+        }
+        return reason?.let { "$it Отключение запрещено." }
+    }
+
     fun evidenceCaution(variant: Boolean): String =
         if (variant) "Есть отчёт владельца для этой прошивки. Автоматическое отключение не подтверждено. Связанные функции могут перестать работать."
         else "На этой прошивке результат неизвестен. Связанные функции могут перестать работать."
