@@ -173,6 +173,12 @@ internal object CleanYourTvReferenceDatabase {
                                 profile.optString("evidenceType") == "upstream_owner_debloat_record")
                                 ManualPackageEvidence.reviewedSonyPrimaryPackages(profile.optString("id"), primaryFirmwareIdentity?.fingerprint)
                                 else emptySet()
+                            val reviewedToshibaPrimary = if (revisioned && root.optString("sourceRevision") ==
+                                "eb7624ec0eaea2a2d255b114655594d25deb7d63" &&
+                                profile.optString("source") == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/toshiba-55m550" &&
+                                profile.optString("evidenceType") == "upstream_owner_debloat_record")
+                                ManualPackageEvidence.reviewedToshibaPrimaryPackages(profile.optString("id"), primaryFirmwareIdentity?.fingerprint)
+                                else emptySet()
                             val primaryExcluded = excluded.toMutableSet()
                             val primaryKeep = keep.toMutableSet()
                             val primaryUsage = usage.toMutableSet()
@@ -198,7 +204,7 @@ internal object CleanYourTvReferenceDatabase {
                                             "eb7624ec0eaea2a2d255b114655594d25deb7d63") ->
                                         primary.intersect(ManualPackageEvidence.reviewedReportPackages(id, firmware, notes))
                                     else -> emptySet()
-                                } + primary.intersect(reviewedSonyPrimary)
+                                } + primary.intersect(reviewedSonyPrimary + reviewedToshibaPrimary)
                             } else emptySet()
                             if (schemaVersion >= 2) {
                                 val variants = profile.optJSONArray("additionalLists")
@@ -276,7 +282,8 @@ internal object CleanYourTvReferenceDatabase {
                                 // generic importer display value is a product line, not a
                                 // firmware. Use the same key as the sibling report so it
                                 // cannot count as a second independent firmware.
-                                firmware = if (reviewedSonyPrimary.isNotEmpty()) primaryFirmwareIdentity?.fingerprint else firmware,
+                                firmware = if (reviewedSonyPrimary.isNotEmpty() || reviewedToshibaPrimary.isNotEmpty())
+                                    primaryFirmwareIdentity?.fingerprint else firmware,
                                 android = profile.optString("android"),
                                 source = profile.optString("source"),
                                 packages = entries.distinctBy { it.packageName },
