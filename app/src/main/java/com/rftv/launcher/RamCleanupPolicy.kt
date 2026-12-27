@@ -4,13 +4,13 @@ package com.rftv.launcher
 internal object RamCleanupPolicy {
     enum class Outcome { COMPLETED, NO_ACCESS, FAILED }
     data class Memory(val totalBytes: Long, val availableBytes: Long) {
+        val hasValidMeasurement: Boolean get() = totalBytes > 0L && availableBytes in 0L..totalBytes
         val usedBytes: Long get() = (totalBytes.coerceAtLeast(0L) - availableBytes.coerceIn(0L, totalBytes.coerceAtLeast(0L)))
         val usedPercent: Int get() = if (totalBytes > 0L) (usedBytes.toDouble() * 100.0 / totalBytes).toInt().coerceIn(0, 100) else 0
     }
     data class Result(val outcome: Outcome, val before: Memory?, val after: Memory?) {
         val deltaBytes: Long? get() = if (outcome == Outcome.COMPLETED && before != null && after != null &&
-            before.totalBytes > 0L && before.totalBytes == after.totalBytes &&
-            before.availableBytes in 0L..before.totalBytes && after.availableBytes in 0L..after.totalBytes)
+            before.hasValidMeasurement && after.hasValidMeasurement && before.totalBytes == after.totalBytes)
             after.availableBytes - before.availableBytes else null
     }
 
