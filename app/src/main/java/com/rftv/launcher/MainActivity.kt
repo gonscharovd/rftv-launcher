@@ -228,6 +228,7 @@ class MainActivity : Activity() {
     private val packageRefreshTask = Runnable { refreshInstalledAppsAfterPackageChange() }
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            invalidateManualDisplay()
             val changedPackage = intent?.data?.schemeSpecificPart
             changedPackage?.let {
                 synchronized(appIconRequestLock) {
@@ -560,6 +561,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        invalidateManualDisplay()
         cancelDockPress()
         dismissDockActionsOverlay(restoreFocus = true)
         handler.removeCallbacks(clockTask)
@@ -1622,6 +1624,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        invalidateManualDisplay()
         if (activePanelTitle == FirstRunSetupPolicy.TITLE) {
             prefs.edit().putString(FirstRunSetupPolicy.KEY, FirstRunSetupPolicy.DONE).apply()
         }
@@ -4218,6 +4221,7 @@ class MainActivity : Activity() {
         }
         fun renderSection(index: Int) {
             if (selectedIndex != index) {
+                invalidateManualDisplay()
                 settingsReturnFocusTag = null
                 settingsDetailScrollY = 0
                 detailScroll.scrollTo(0, 0)
@@ -4266,7 +4270,7 @@ class MainActivity : Activity() {
                         SettingsNavigationSpec.RETURN_TV_DISABLED,
                         "Ручная очистка",
                         "Все приложения, их назначение и доступные действия"
-                    ) { showTvManualCleanup() }, LinearLayout.LayoutParams(-1, -2))
+                    ) { openManualInventoryFromSettings() }, LinearLayout.LayoutParams(-1, -2))
                 }
                 SettingsNavigationSpec.Section.ABOUT -> addAboutSystemSettings(detail)
                 SettingsNavigationSpec.Section.SYSTEM -> addSystemSettings(detail)
@@ -5219,6 +5223,7 @@ class MainActivity : Activity() {
                     )
                     if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
                     else dialog.setNegativeButton("Отмена", null).setPositiveButton(if (ownedOnly) "Восстановить" else "Включить") { _, _ ->
+                        invalidateManualDisplay()
                         tvManagerExecutor.execute {
                             val results = runCatching { tvManagerController.enableConfirmed(plan) }.getOrNull()
                             runOnUiThread {
@@ -5739,6 +5744,7 @@ class MainActivity : Activity() {
 
     private fun startAdbAttempt(repairOnFailure: Boolean = false, onComplete: ((Boolean) -> Unit)? = null, connect: () -> Boolean) {
         if (tvManagerAdbInFlight || activityDestroyed || isFinishing || isDestroyed) return
+        invalidateManualDisplay()
         val attempt = ++adbAttempt
         val requestingRoot = java.lang.ref.WeakReference(root)
         val reconnect = tvManagerShellService != null
@@ -5874,6 +5880,7 @@ class MainActivity : Activity() {
                             .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
                             .setNegativeButton("Отмена", null)
                             .setPositiveButton("Запустить") { _, _ ->
+                                invalidateManualDisplay()
                                 tvManagerExecutor.execute {
                                     val result = tvManagerController.disableAutomaticBatch(true, candidates.map { it.packageName })
                                     runOnUiThread {
@@ -5910,11 +5917,33 @@ class MainActivity : Activity() {
         val trace: DecisionTrace
     )
 
+    private data class ManualDisplayRow(
+        val app: ApplicationInfo, val label: String, val disabled: Boolean,
+        val status: PackageTrafficLightPolicy.Status
+    )
+
+    private var manualDisplayRows: List<ManualDisplayRow> = emptyList()
+    private var manualDisplayEpoch = 0
+
+    private fun invalidateManualDisplay() {
+        manualDisplayRows = emptyList()
+        manualDisplayEpoch++
+    }
+
+    private fun openManualInventoryFromSettings() {
+        val rows = manualDisplayRows.map {
+            ManualPackageRow(it.app, it.label, null, it.disabled, null, it.status,
+                DecisionTrace.unavailable(it.app.packageName, null, TraceCode.NO_PREVIEW))
+        }
+        showTvManualCleanup(if (rows.isEmpty()) "Все" else tvManagerManualFilter, previousRows = rows)
+    }
+
     @Volatile internal var beforeManualInventoryScan: (() -> Unit)? = null
 
     private fun showTvManualCleanup(initialFilter: String = "Все", returnInfo: String? = null,
                                     scrollY: Int? = null, previousRows: List<ManualPackageRow> = emptyList()) {
         val generation = ++tvManagerInventoryGeneration
+        val displayEpoch = manualDisplayEpoch
         tvManagerManualFilter = initialFilter
         val channelReady = verifiedAdbAccessReady()
         showPanel("Ручная очистка", fullScreen = true, compactHeader = true,
@@ -6059,6 +6088,7 @@ class MainActivity : Activity() {
                                             if (generation == tvManagerInventoryGeneration && !activityDestroyed &&
                                                 !isFinishing && !isDestroyed && page == "panel" &&
                                                 activePanelTitle == "Ручная очистка" && !batchInFlight) {
+                                                invalidateManualDisplay()
                                                 batchInFlight = true
                                                 render()
                                                 tvManagerExecutor.execute {
@@ -6142,7 +6172,11 @@ class MainActivity : Activity() {
                         val viewport = body.parent as? ScrollView
                         val offset = viewport?.scrollY
                         val readOnly = rows.map { it.copy(app = ApplicationInfo(it.app), preview = null, snapshot = null) }
-                        navigateToNestedPanel({ showTvManualCleanup(filter, id, offset, readOnly) }) { showTvPackageDetails(app, item.trace) }
+                        val detailsEpoch = manualDisplayEpoch
+                        navigateToNestedPanel({
+                            showTvManualCleanup(filter, id, offset,
+                                if (detailsEpoch == manualDisplayEpoch) readOnly else emptyList())
+                        }) { showTvPackageDetails(app, item.trace) }
                     }
                     val titleView = tvNote(label).apply {
                         maxLines = 1
@@ -6191,6 +6225,7 @@ class MainActivity : Activity() {
                     toggle.bindPackageRequest(!disabled, toggleEnabled) { button ->
                         tvManagerFocusPackage = app.packageName
                         fun applyChange(confirmedWarning: Boolean) {
+                            invalidateManualDisplay()
                             tvManagerExecutor.execute {
                                 val result = when {
                                     enablingPreExisting -> tvManagerController.enablePreExisting(app.packageName)
@@ -6248,6 +6283,7 @@ class MainActivity : Activity() {
                                     else "$label\nRFTV проверит снимок и попытается вернуть исходное состояние.")
                                 .setNegativeButton("Отмена", null)
                                 .setPositiveButton(if (canReconcile) "Сверить" else "Восстановить") { _, _ ->
+                                    invalidateManualDisplay()
                                     tvManagerExecutor.execute {
                                         val result = if (canReconcile) tvManagerController.reconcileAlreadyRestored(owned)
                                         else tvManagerController.restore(app.packageName)
@@ -6353,6 +6389,11 @@ class MainActivity : Activity() {
                             scrollToRestore = if (focusedInfo != null) (body.parent as? ScrollView)?.scrollY else null
                             tvManagerFocusPackage = null
                         }
+                        if (integrityOk && displayEpoch == manualDisplayEpoch) {
+                            manualDisplayRows = loadedRows.map {
+                                ManualDisplayRow(ApplicationInfo(it.app), it.label, it.disabled, it.status)
+                            }
+                        }
                         rows = loadedRows
                         report.isEnabled = loadedRows.isNotEmpty()
                         storeBlocked = !integrityOk
@@ -6363,6 +6404,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         if (scanObsolete() || isFinishing || isDestroyed ||
                             page != "panel" || activePanelTitle != "Ручная очистка") return@runOnUiThread
+                        invalidateManualDisplay()
                         scanError = error.message ?: "PackageManager недоступен"
                         inventoryLoaded = true
                         render()
