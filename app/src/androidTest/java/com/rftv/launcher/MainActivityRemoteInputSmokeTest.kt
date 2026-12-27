@@ -905,6 +905,37 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun backgroundInventoryRefreshPreservesTopActionAndControlCenterFocus() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = launcher.window.decorView
+            waitForDockFavorite(decor)
+            val gear = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            focus(gear)
+            val loaded = java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync { launcher.loadInstalledApps { loaded.countDown() } }
+            assertTrue("Actual inventory refresh completes", loaded.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            assertSame("Background inventory must retain the selected top action", gear, focusedView(decor))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val settings = waitUntil("Control Center exposes settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            }
+            focus(settings)
+            val refreshed = java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync { launcher.loadInstalledApps { refreshed.countDown() } }
+            assertTrue("Actual inventory refresh completes with Control Center open", refreshed.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            assertSame("Inventory must not redirect Control Center focus to Dock", settings, focusedView(decor))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Settings exposes TV Manager") {
+                findViewOnMain(decor) { view -> view is android.widget.TextView && view.text == "TV Manager" }
+            }
+        }
+    }
+
+    @Test
     fun manualPackageControlsAndTrafficFiltersFitAtEveryScale() {
         for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
             val decor = activity.window.decorView
