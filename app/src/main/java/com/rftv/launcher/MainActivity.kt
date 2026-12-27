@@ -5223,6 +5223,7 @@ class MainActivity : Activity() {
                     )
                     if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
                     else dialog.setNegativeButton("Отмена", null).setPositiveButton(if (ownedOnly) "Восстановить" else "Включить") { _, _ ->
+                        invalidateManualDisplay()
                         tvManagerExecutor.execute {
                             val results = runCatching { tvManagerController.enableConfirmed(plan) }.getOrNull()
                             runOnUiThread {
@@ -5879,6 +5880,7 @@ class MainActivity : Activity() {
                             .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
                             .setNegativeButton("Отмена", null)
                             .setPositiveButton("Запустить") { _, _ ->
+                                invalidateManualDisplay()
                                 tvManagerExecutor.execute {
                                     val result = tvManagerController.disableAutomaticBatch(true, candidates.map { it.packageName })
                                     runOnUiThread {
