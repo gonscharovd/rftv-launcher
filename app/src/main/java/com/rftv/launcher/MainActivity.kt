@@ -4594,15 +4594,30 @@ class MainActivity : Activity() {
             container.postOnAnimation(loadVisible)
         }
         val onScroll = android.view.ViewTreeObserver.OnScrollChangedListener { schedule() }
+        // Showing an unchanged INVISIBLE/GONE ancestor may not resize the row
+        // or scroll it. Observe that visibility edge, not every global layout.
+        var wasShown = false
+        val onVisibility = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            val shown = container.isShown
+            if (shown && !wasShown) schedule()
+            wasShown = shown
+        }
         fun attached() {
-            observer = container.viewTreeObserver.also { it.addOnScrollChangedListener(onScroll) }
+            wasShown = container.isShown
+            observer = container.viewTreeObserver.also {
+                it.addOnScrollChangedListener(onScroll)
+                it.addOnGlobalLayoutListener(onVisibility)
+            }
             schedule()
         }
         container.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedule() }
         container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) { attached() }
             override fun onViewDetachedFromWindow(view: View) {
-                observer?.takeIf { it.isAlive }?.removeOnScrollChangedListener(onScroll)
+                observer?.takeIf { it.isAlive }?.let {
+                    it.removeOnScrollChangedListener(onScroll)
+                    it.removeOnGlobalLayoutListener(onVisibility)
+                }
                 observer = null
                 container.removeCallbacks(loadVisible)
                 pending.clear()
