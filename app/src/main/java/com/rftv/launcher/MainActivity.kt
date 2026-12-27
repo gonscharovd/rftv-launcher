@@ -7008,7 +7008,7 @@ class MainActivity : Activity() {
         val unknown = rows.count { TraceCode.NO_PREVIEW in it.codes }
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Отчёт о проверках")
-            .setMessage("Все пакеты · ${rows.size}   В основных списках · $raw\n" +
+            .setMessage(report.visibleContext() + "\n\nВсе пакеты · ${rows.size}   В основных списках · $raw\n" +
                 "Жёлтые · $yellow   Доступно из них · $eligible   Без оценки · $unknown\n\n" +
                 TvManagerPresentation.sourceSummaryText(summary) + "\n\n" +
                 "Файл содержит идентификаторы всех приложений и причины решений. " +
