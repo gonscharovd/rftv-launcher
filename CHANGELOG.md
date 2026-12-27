@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.67 - unified Lucide icons (versionCode 79)
+
+- Replace hand-drawn launcher controls, settings, Dock and information glyphs with 18 pinned Lucide vector icons. Installed application logos remain unchanged; no new runtime library or network dependency.
+- Home weather now reflects the actual cached or refreshed WMO observation; forecast uses the same eight weather glyphs. Preserve existing layout, focus, tint and navigation at all four appearance scales.
+- Bundle the complete upstream ISC/Feather MIT license, deterministic drawable generation and vector-rendering regression tests. PR #216 and merged-main Android 9/11, source, signed build and catalogue checks passed. Physical TV acceptance remains pending; TV Manager classification and package operations are unchanged.
+
 ## 0.9.66 - broader reviewed media evidence (versionCode 78)
 
 - Review independent same-SDK evidence from additional public device reports, including the Android 9 aquaman Netflix report with before/after/reboot inventory; no broad import of unvalidated debloat lists.

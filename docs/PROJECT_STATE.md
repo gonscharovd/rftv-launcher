@@ -1,8 +1,8 @@
-## Lucide icon refresh (candidate, version unchanged)
+## Lucide icon refresh (release candidate 0.9.67/79)
 
 - Stable 0.9.66/78 at dac86f4d463522aab1c3e4f0ac3d6c9738b097a0, signed APK SHA-256 443620292043c4656d52c5d36dbe4292a91fd90f656d55d817f9d3945445d596. Main CI 52022766345 and catalogue 52022766470, publisher 52023475826 verified. PR #215 regression-only main 8a6f7f9575e8a2645e428d7c3b9dc09438d5c563 passed main CI 52064112866 and catalogue 52064112876. No physical acceptance since 0.9.64.
 - Owner approved Lucide UI and weather glyphs on 27 Dec. Pinned 18 upstream vectors, complete ISC/MIT license in the APK, deterministic conversion and source inventory check. Replaces hand-drawn settings/control/dock icons and the text gear; installed app icons, dimensions, focus/navigation, weather provider, package analysis and automatic cleanup rules stay unchanged. Home weather uses the actual cached/refreshed WMO code rather than a static cloud/sun; forecast uses the same mapping including a no-observation placeholder.
-- Verify vector rendering/tint at 50/75/100/125% equivalent pixel sizes and 96px forecast, real home theme/focus and complete existing Android 9 emulator suite, Android 11 glyph and TV Manager tests. Require main CI before incrementing version or publishing; physical TV remains pending.
+- PR #216 head fc1b4077fbd531c097fb5de35ffd5210c5cd26ab passed Source/API28/API30 CI 52067633975. Merged eee3e5b1b607c35aec5015ff8de08882e824277e; tree a18dd401c8db1b80a95ba017446bd66de907b36b equals the verified 48-file PR tree. All four main jobs 52069754994 and catalogue 52069754981 passed, including signed APK, vector rendering/tint and Android 9/11 regression checks. Release candidate 0.9.67/79 awaits its own CI and publication; physical TV remains pending.
  
 ## Expanded independent media evidence (merged; release candidate 0.9.66/78)
 
