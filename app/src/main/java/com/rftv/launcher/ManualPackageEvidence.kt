@@ -505,6 +505,17 @@ internal object ManualPackageEvidence {
             "Sony/BRAVIA_ATV3_4K_EU/BRAVIA_ATV3_4K:9/PTT1.190515.001.S54/672201:user/release-keys")
             setOf("com.sony.dtv.discovery", "com.sony.dtv.bivlinfo") else emptySet()
 
+    // The pinned Toshiba 55M550 India report explicitly read back every
+    // active package after 2+ months and reboots (2026-12-26). Review only
+    // ordinary feedback/partner/print/calendar-sync/store-demo rows. Do not
+    // corroborate setupwraith, factory UI, system providers or launcher swaps.
+    fun reviewedToshibaPrimaryPackages(id: String, fingerprint: String?): Set<String> =
+        if (id == "toshiba-55m550" && fingerprint ==
+            "Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.05.04:user/release-keys")
+            setOf("com.google.android.feedback", "com.google.android.partnersetup",
+                "com.android.printspooler", "com.google.android.syncadapters.calendar",
+                "com.hisense.storemode") else emptySet()
+
     private val checked = Regex("(^|[;,.]\\s*)reboot-checked([;,.]|$)", RegexOption.IGNORE_CASE)
     private val positiveOwnerRun = Regex("\\b(?:tested the day of the debloat|tested after debloat|tested and working|debloat (?:works|working|was tested)|debloat and (?:the )?launcher work|confirmed working after debloat)\\b", RegexOption.IGNORE_CASE)
     private val adverse = Regex("untested|not tested|re-enabled|bootloop|boot loop|breaks? |failed|unsafe|do not disable", RegexOption.IGNORE_CASE)
