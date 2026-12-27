@@ -2846,7 +2846,7 @@ class MainActivity : Activity() {
         }.apply { tag = "control-center-theme" }
         val ramInfo = ramMemoryReader()
         val ram = makeTile("memory", ramTitle(ramInfo),
-            if (ramCleanupInFlight) "Очистка…" else "Очистить память", ramInfo.usedPercent) {
+            if (ramCleanupInFlight) "Очистка…" else "Очистить", ramInfo.usedPercent) {
             startRamCleanup()
         }.apply {
             tag = "control-center-ram"
@@ -3020,7 +3020,7 @@ class MainActivity : Activity() {
         val tile = root.findViewWithTag<LinearLayout>("control-center-ram") ?: return
         val labels = tile.getChildAt(1) as? LinearLayout ?: return
         labels.findViewWithTag<TextView>("metric")?.text = ramTitle(memory)
-        labels.findViewWithTag<TextView>("subtitle")?.text = if (busy) "Очистка…" else "Очистить память"
+        labels.findViewWithTag<TextView>("subtitle")?.text = if (busy) "Очистка…" else "Очистить"
         (labels.getChildAt(2) as? android.widget.ProgressBar)?.progress = memory.usedPercent
         tile.contentDescription = ramDescription(memory, busy)
     }
@@ -5881,21 +5881,25 @@ class MainActivity : Activity() {
         }
         maybeReconnectTvManagerAdb()
     }
-    private fun showTvManualCleanup(initialFilter: String = "Все", returnInfo: String? = null, scrollY: Int? = null) {
-        data class PackageRow(
-            val app: ApplicationInfo,
-            val label: String,
-            val preview: TvManagerPackageController.Preview?,
-            val disabled: Boolean,
-            val snapshot: TvManagerOperationStore.Snapshot?,
-            val status: PackageTrafficLightPolicy.Status,
-            val trace: DecisionTrace
-        )
+    private data class ManualPackageRow(
+        val app: ApplicationInfo,
+        val label: String,
+        val preview: TvManagerPackageController.Preview?,
+        val disabled: Boolean,
+        val snapshot: TvManagerOperationStore.Snapshot?,
+        val status: PackageTrafficLightPolicy.Status,
+        val trace: DecisionTrace
+    )
 
+    @Volatile internal var beforeManualInventoryScan: (() -> Unit)? = null
+
+    private fun showTvManualCleanup(initialFilter: String = "Все", returnInfo: String? = null,
+                                    scrollY: Int? = null, previousRows: List<ManualPackageRow> = emptyList()) {
         val generation = ++tvManagerInventoryGeneration
         tvManagerManualFilter = initialFilter
         val channelReady = verifiedAdbAccessReady()
-        showPanel("Ручная очистка", fullScreen = true, compactHeader = true) { body ->
+        showPanel("Ручная очистка", fullScreen = true, compactHeader = true,
+            preferredFocusTag = returnInfo?.let { "manual-info:$it" }) { body ->
             if (!channelReady) {
                 body.addView(tvNote("Цвет показывает данные базы. Изменения доступны после проверки безопасности и подключения ADB."))
                 body.addView(adbButton())
@@ -5944,7 +5948,9 @@ class MainActivity : Activity() {
             // The panel already owns the vertical ScrollView. Keep the package list
             // in that same scroll hierarchy to avoid a fixed-height nested scroller
             // fighting the outer panel on TV resolutions.
-            var rows: List<PackageRow> = emptyList()
+            var rows = previousRows
+            var infoToRestore = returnInfo
+            var scrollToRestore = scrollY
             var inventoryLoaded = false
             var storeBlocked = false
             var scanError: String? = null
@@ -5952,10 +5958,10 @@ class MainActivity : Activity() {
 
             var selectedTrafficFilter = initialFilter
 
-            fun editable(item: PackageRow) = manualSwitchEditable(item.app, item.preview,
-                channelReady && !storeBlocked, item.disabled, item.snapshot != null) &&
+            fun editable(item: ManualPackageRow) = manualSwitchEditable(item.app, item.preview,
+                inventoryLoaded && channelReady && !storeBlocked, item.disabled, item.snapshot != null) &&
                 item.snapshot?.enableRollback != true
-            fun availableYellow(item: PackageRow) = item.status == PackageTrafficLightPolicy.Status.YELLOW &&
+            fun availableYellow(item: ManualPackageRow) = item.status == PackageTrafficLightPolicy.Status.YELLOW &&
                 !item.disabled && editable(item)
 
             fun render() {
@@ -5966,7 +5972,7 @@ class MainActivity : Activity() {
                     list.addView(tvNote("Проверяем и отключаем выбранные пакеты…"))
                     return
                 }
-                if (!inventoryLoaded) {
+                if (!inventoryLoaded && rows.isEmpty()) {
                     list.addView(tvNote("Читаем список приложений…"))
                     return
                 }
@@ -5978,6 +5984,7 @@ class MainActivity : Activity() {
                     list.addView(infoCard("ПРОВЕРКА НЕДОСТУПНА", "Журнал не прошёл проверку",
                         "Доступен только просмотр. Все изменения заблокированы."))
                 }
+                if (!inventoryLoaded) list.addView(tvNote("Обновляем список…").apply { tag = "manual-refreshing" })
                 val filtered = rows.filter { item ->
                     val status = item.status
                     PackageTrafficLightPolicy.matchesFilter(status, selectedTrafficFilter)
@@ -5989,7 +5996,8 @@ class MainActivity : Activity() {
                 val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
                 val yellowAvailable = rows.count(::availableYellow)
-                val description = if (selectedTrafficFilter == "Жёлтые")
+                val description = if (!inventoryLoaded) " · Обновляем сведения"
+                else if (selectedTrafficFilter == "Жёлтые")
                     "\nСовпало с базой: $rawMatches · есть рекомендации: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
                 else if (selectedTrafficFilter == "Все") {
                     val green = rows.count { it.status == PackageTrafficLightPolicy.Status.GREEN }
@@ -6004,7 +6012,7 @@ class MainActivity : Activity() {
                     it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled &&
                         editable(it) && it.preview?.requiresIndividualWarning == false
                 }
-                if (!storeBlocked && channelReady && selectedTrafficFilter == "Жёлтые" && yellowCandidates.isNotEmpty()) {
+                if (inventoryLoaded && !storeBlocked && channelReady && selectedTrafficFilter == "Жёлтые" && yellowCandidates.isNotEmpty()) {
                     list.addView(tvButton("Выбрать для отключения (${yellowCandidates.size})") {
                         val checked = BooleanArray(yellowCandidates.size)
                         val darkDialog = isDarkTheme()
@@ -6108,12 +6116,14 @@ class MainActivity : Activity() {
                     })
                     val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     fun openDetails() {
+                        if (!inventoryLoaded) return
                         val id = app.packageName
                         val filter = selectedTrafficFilter
                         tvManagerFocusPackage = id
                         val viewport = body.parent as? ScrollView
                         val offset = viewport?.scrollY
-                        navigateToNestedPanel({ showTvManualCleanup(filter, id, offset) }) { showTvPackageDetails(app, item.trace) }
+                        val readOnly = rows.map { it.copy(app = ApplicationInfo(it.app), preview = null, snapshot = null) }
+                        navigateToNestedPanel({ showTvManualCleanup(filter, id, offset, readOnly) }) { showTvPackageDetails(app, item.trace) }
                     }
                     val titleView = tvNote(label).apply {
                         maxLines = 1
@@ -6121,7 +6131,8 @@ class MainActivity : Activity() {
                         setPadding(0, 0, 0, 0)
                     }
                     val detailView = TextView(this).apply {
-                        text = "${if (suspended) "Приостановлено" else if (disabled) "Отключено" else "Включено"} · $trafficLabel · $trafficContext"
+                        text = if (!inventoryLoaded) "Обновляем сведения"
+                        else "${if (suspended) "Приостановлено" else if (disabled) "Отключено" else "Включено"} · $trafficLabel · $trafficContext"
                         textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP)
                         ellipsize = android.text.TextUtils.TruncateAt.END
                         maxLines = 2
@@ -6132,7 +6143,7 @@ class MainActivity : Activity() {
                     row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
                     val toggleAction = ManualPackageTogglePolicy.action(disabled, owned != null)
                     val enablingPreExisting = disabled && owned == null && preview?.canEnablePreExisting == true
-                    val toggle = manualSwitch(app, label, preview, channelReady && !storeBlocked, disabled, owned != null)
+                    val toggle = manualSwitch(app, label, preview, inventoryLoaded && channelReady && !storeBlocked, disabled, owned != null)
                     if (owned?.enableRollback == true) {
                         toggle.isEnabled = false
                         toggle.isClickable = false
@@ -6141,6 +6152,7 @@ class MainActivity : Activity() {
                     val toggleEnabled = toggle.isEnabled
                     toggle.apply {
                         contentDescription = when {
+                            !inventoryLoaded -> "Обновляем сведения. Изменение недоступно: ${app.packageName}"
                             owned?.enableRollback == true -> "Требуется откат включения ${app.packageName}"
                             enablingPreExisting && toggleEnabled -> "Включить ${app.packageName}"
                             toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
@@ -6190,15 +6202,18 @@ class MainActivity : Activity() {
                         }
                     }
                     val info = manualPackageControls(row, toggle, label) { openDetails() }
+                    info.tag = "manual-info:${app.packageName}"
                     row.tag = "package-row:${trafficLight.name}:${app.packageName}"
                     list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     pendingIcons.add(app.packageName to packageIcon)
-                    if (tvManagerFocusPackage == app.packageName) {
+                    if (infoToRestore == app.packageName || (inventoryLoaded && tvManagerFocusPackage == app.packageName)) {
+                        val restoreInfo = infoToRestore == app.packageName
+                        val offset = scrollToRestore
                         titleView.post {
-                            (if (returnInfo == app.packageName || !toggleEnabled) info else toggle).requestFocus()
-                            if (returnInfo == app.packageName && scrollY != null) {
-                                (body.parent as? ScrollView)?.scrollTo(0, scrollY)
-                            }
+                            if (scanObsolete() || !info.isAttachedToWindow) return@post
+                            (if (restoreInfo || !toggleEnabled) info else toggle).requestFocus()
+                            if (restoreInfo && offset != null) (body.parent as? ScrollView)?.scrollTo(0, offset)
+                            infoToRestore = null
                             tvManagerFocusPackage = null
                         }
                     }
@@ -6206,7 +6221,7 @@ class MainActivity : Activity() {
                         owned.originalEnabledSetting == preview?.enabledSetting && owned.applicationEnabled == app.enabled
                     val canRecover = preview?.localTrafficLight != PackageTrafficLightPolicy.Status.RED &&
                         preview?.dependenciesVerified == true && !protected && !toggleEnabled && channelReady
-                    if (owned != null && (canReconcile || canRecover)) {
+                    if (inventoryLoaded && !storeBlocked && owned != null && (canReconcile || canRecover)) {
                         list.addView(glassButton(if (canReconcile) "Сверить журнал" else "Восстановить прежнюю операцию") {
                             RftvDialogThemePolicy.builder(this, isDarkTheme())
                                 .setTitle(if (canReconcile) "Сверить журнал?" else "Восстановить прежнюю операцию?")
@@ -6244,6 +6259,9 @@ class MainActivity : Activity() {
             listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
                 val button = tvButton(filter) {
                     if (selectedTrafficFilter == filter) return@tvButton
+                    infoToRestore = null
+                    scrollToRestore = null
+                    tvManagerFocusPackage = null
                     selectedTrafficFilter = filter
                     tvManagerManualFilter = filter
                     updateFilterLabels()
@@ -6276,6 +6294,8 @@ class MainActivity : Activity() {
             tvManagerExecutor.execute {
                 if (scanObsolete()) return@execute
                 try {
+                    beforeManualInventoryScan?.invoke()
+                    if (scanObsolete()) return@execute
                     val integrityOk = tvManagerController.integrityVerified()
                     tvManagerController.refreshProtectionSnapshot()
                     val snapshots = if (integrityOk) tvManagerController.activeSnapshots().associateBy { it.packageName }
@@ -6296,17 +6316,24 @@ class MainActivity : Activity() {
                             setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
                             setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED ||
                             (setting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
-                        PackageRow(app, label, preview, disabled, snapshots[app.packageName],
+                        ManualPackageRow(app, label, preview, disabled, snapshots[app.packageName],
                             inventoryStatus(app, preview), if (preview == null)
                                 assessment.trace.copy(setting = observedSetting) else assessment.trace)
                     }.sortedWith(
-                        compareBy<PackageRow> {
+                        compareBy<ManualPackageRow> {
                             PackageTrafficLightPolicy.sortOrder(it.status)
                         }.thenBy { it.label.lowercase(Locale.getDefault()) }
                     )
                     runOnUiThread {
                         if (scanObsolete() || isFinishing || isDestroyed ||
                             page != "panel" || activePanelTitle != "Ручная очистка") return@runOnUiThread
+                        val focused = currentFocus?.tag?.toString()
+                        if (!inventoryLoaded && previousRows.isNotEmpty()) {
+                            val focusedInfo = focused?.takeIf { it.startsWith("manual-info:") }
+                            infoToRestore = focusedInfo?.removePrefix("manual-info:")
+                            scrollToRestore = if (focusedInfo != null) (body.parent as? ScrollView)?.scrollY else null
+                            tvManagerFocusPackage = null
+                        }
                         rows = loadedRows
                         report.isEnabled = loadedRows.isNotEmpty()
                         storeBlocked = !integrityOk
