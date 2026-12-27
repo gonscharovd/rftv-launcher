@@ -15,9 +15,4 @@ internal object TvManagerReferenceIndex {
         return index.mapValues { (_, matches) -> matches.toList() }
     }
 
-    fun packageNames(
-        profiles: List<CleanYourTvReferenceDatabase.ProfileReference>
-    ): Set<String> = profiles.asSequence()
-        .flatMap { it.packages.asSequence() }
-        .mapTo(LinkedHashSet()) { it.packageName }
 }
