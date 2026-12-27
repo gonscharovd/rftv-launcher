@@ -826,6 +826,73 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun manualInventoryRefreshesOnReturnFromSystemSettingsWithoutStaleActions() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val settings = waitUntil("Control Center exposes settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            }
+            focus(settings)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val manager = waitUntil("Settings exposes TV Manager") {
+                findViewOnMain(decor) { view ->
+                    view is android.widget.LinearLayout && view.isFocusable && findView(view) {
+                        it is android.widget.TextView && it.text == "TV Manager"
+                    } != null
+                }
+            }
+            focus(manager)
+            focus(waitForView(decor, SettingsNavigationSpec.RETURN_TV_DISABLED))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitForView(decor, "manual-package-count")
+            val red = waitForView(decor, "manual-filter:Красные")
+            focus(red)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Red filter is selected") { red.isSelected }
+            val oldList = waitForView(decor, "manual-packages")
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val calls = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeManualInventoryScan = {
+                calls.incrementAndGet()
+                entered.countDown()
+                check(release.await(20, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            try {
+                instrumentation.runOnMainSync {
+                    activity.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                }
+                waitUntilTrue("System Settings takes activity focus") { !activity.hasWindowFocus() }
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("RFTV returns to foreground") { activity.hasWindowFocus() }
+                assertTrue("A new authoritative scan starts on resume", entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                val refreshed = waitForView(decor, "manual-packages")
+                assertNotSame(oldList, refreshed)
+                waitForView(decor, "manual-refreshing")
+                instrumentation.runOnMainSync {
+                    val filter = decor.findViewWithTag<View>("manual-filter:Красные")
+                    assertTrue(filter.isSelected && filter.hasFocus())
+                    assertNull(findView(refreshed) { it is android.widget.Switch && it.isEnabled })
+                    assertFalse(decor.findViewWithTag<View>("manual-report").isEnabled)
+                }
+                release.countDown()
+                waitUntilTrue("Authoritative inventory replaces retained display") {
+                    findViewOnMain(decor) { it.tag == "manual-refreshing" } == null
+                }
+                assertEquals(1, calls.get())
+            } finally {
+                release.countDown()
+                launcher.beforeManualInventoryScan = null
+            }
+        }
+    }
+
+    @Test
     fun leavingAutomaticCleanupDoesNotReadObsoleteCandidates() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
