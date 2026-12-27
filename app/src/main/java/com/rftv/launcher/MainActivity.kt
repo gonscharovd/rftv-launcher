@@ -5271,16 +5271,32 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showTvManagerSettings(restoreJournalFocus: Boolean = false) {
+    private fun recoveryActionButton(label: String, description: String, action: () -> Unit): TextView {
+        val display = android.text.SpannableString("$label\n$description").apply {
+            setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, label.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.RelativeSizeSpan(0.85f), label.length + 1, length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return tvButton(label, action = action).apply {
+            text = display
+            contentDescription = "$label. $description"
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+    }
+
+    internal fun showTvManagerSettings(restoreJournalFocus: Boolean = false) {
         tvManagerInventoryGeneration++
         showPanel("Настройки менеджера", fullScreen = true, compactHeader = true,
             preferredFocusTag = if (restoreJournalFocus) "tv-manager-journal" else null) { body ->
             fun addSetting(view: View) = body.addView(view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             addSetting(adbButton(managerSettings = true))
-            addSetting(tvButton("Отменить очистку RFTV") {
+            addSetting(recoveryActionButton("Отменить очистку RFTV",
+                "Только изменения, сделанные через RFTV.") {
                 restoreAllTvManagerPackagesFromSettings(ownedOnly = true)
             }.apply { tag = "tv-restore-rftv" })
-            addSetting(tvButton("Включить все отключённые пакеты") {
+            addSetting(recoveryActionButton("Включить все отключённые пакеты",
+                "Включая отключённые ранее, если проверка разрешит.") {
                 restoreAllTvManagerPackagesFromSettings()
             }.apply { tag = "tv-enable-all" })
             val journal = tvButton("Журнал операций и восстановление") {
