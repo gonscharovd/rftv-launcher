@@ -51,7 +51,6 @@ internal object ManualPackageEvidence {
         "com.google.android.tvrecommendations" to "Рекомендации и подборки контента на штатном главном экране Android TV.",
         "com.google.android.tungsten.setupwraith" to "Первоначальная настройка Google TV и восстановление главного экрана. Может владеть сохранённой сетью Wi-Fi или данными трансляции; важный системный компонент.",
         "com.google.android.syncadapters.calendar" to "Синхронизация календаря Google с учётной записью.",
-        "com.google.android.youtube.tvmusic" to "YouTube Music для телевизора.",
         "com.google.android.katniss" to "Google Ассистент и голосовой поиск с пульта; связан с кнопкой микрофона.",
         "com.android.tv.feedbackconsent" to "Диалог согласия на отправку отзывов и диагностических данных Android TV.",
         "com.google.android.backdrop" to "Заставка Google с фотографиями и фоновыми изображениями.",
@@ -95,7 +94,29 @@ internal object ManualPackageEvidence {
         "ru.sberdevices.sberplay" to "Игровой сервис SberPlay. Игры сервиса станут недоступны.",
         "ru.sberdevices.starbrowser" to "Браузер Salute. Веб-страницы через него перестанут открываться.",
         "ru.sberdevices.starlivetv" to "Онлайн-каналы Sber. Отключение убирает сервис онлайн-ТВ.",
-        "com.salute.star" to "Приложение умного дома Sber. Управление устройствами через него будет недоступно."
+        "com.salute.star" to "Приложение умного дома Sber. Управление устройствами через него будет недоступно.",
+        // CleanYourTV primary debloat.txt at d91ee8b08864e39164218bc880ddebe323ac41c1.
+        // AT30A6 / T5D / PB766. Device-specific effects are attributed to the observed unit.
+        "ru.sberdevices.survey" to "Опросы на Sber TV.",
+        "ru.sberdevices.openbeta" to "Программа бета-тестирования Sber TV.",
+        "ru.sberdevices.gamepad.service" to "Заглушка службы геймпада в списках AT30A6 и T5D. На тестовом T5D геймпад не использовали. Отключение может повлиять на управление геймпадом.",
+        "ru.sberdevices.smarthome.promo" to "Промо-блок умного дома Sber. Само управление устройствами доступно через отдельное приложение.",
+        "ru.sberdevices.subscriptions" to "Подписки SberPrime. На PB766 пакет снова включился при загрузке.",
+        "ru.sberdevices.huaweicast" to "Huawei Cast Plus: трансляция экрана на телевизор.",
+        // TCL 43C645 and FFalcon 65S585C Pro.
+        "com.tcl.channelplus" to "TCL Live: бесплатные интернет-каналы FAST IPTV с рекламой. На TCL 43C645 использует собственный ТВ-вход.",
+        "com.tcl.ocean.instructions" to "Экранная инструкция TCL.",
+        "com.tcl.ui_mediaCenter" to "Медиаплеер TCL для воспроизведения файлов с USB-накопителя.",
+        "com.google.android.tv.assistant" to "На TCL 43C645 это служба светодиода ассистента. На других моделях назначение может отличаться.",
+        "com.tcl.repairguide" to "Справочник по ремонту и обслуживанию.",
+        "com.tcl.useragreement" to "Всплывающее окно пользовательского соглашения TCL.",
+        "android.autoinstalls.config.tcl.device" to "Конфигурация автоустановки предустановленных приложений при первом запуске TCL.",
+        // Sony BRAVIA VH1, Karbonn SWTV-20AE and Redmi ANTL0.
+        "tv.samba.ssm" to "Samba TV: распознавание контента на экране телевизора.",
+        "com.sony.dtv.customersupport" to "Плитка справки и поддержки Sony.",
+        "com.Smartdevice.emanual" to "Экранная инструкция телевизора.",
+        "com.netflix.ninja" to "Netflix для телевизора: просмотр фильмов и сериалов.",
+        "com.xm.webcontent" to "Контейнер WebView и React Native для промо. На Redmi ANTL0 загружает в том числе рекламу заставки."
     )
 
     fun reviewedPurpose(packageId: String): String? = reviewedPurposes[packageId]

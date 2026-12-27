@@ -359,7 +359,7 @@ class ManualEvidenceAndroidTest {
         val subscriptions = assess("ru.sberdevices.subscriptions")
         assertTrue(subscriptions.examples, subscriptions.eligible)
         assertTrue(subscriptions.observations.count { it.rebootChecked } >= 1)
-        assertNull(subscriptions.purpose)
+        assertEquals("Подписки SberPrime. На PB766 пакет снова включился при загрузке.", subscriptions.purpose)
         val late = assess("ru.sberdevices.startube")
         assertTrue("Active owner list must retain late-installed package as manual evidence", late.eligible)
         assertFalse(late.observations.any { it.rebootChecked || it.ownerRunConfirmed })

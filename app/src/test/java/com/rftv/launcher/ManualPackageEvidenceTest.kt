@@ -53,6 +53,50 @@ class ManualPackageEvidenceTest {
         assertNull(ManualPackageEvidence.reviewedPurpose("com.google.android.katniss.fake"))
     }
 
+    @Test fun primarySourceDescriptionsKeepModelCaveatsAndUseExactIds() {
+        fun purpose(id: String) = requireNotNull(ManualPackageEvidence.reviewedPurpose(id))
+        assertTrue(purpose("ru.sberdevices.gamepad.service").contains("управление геймпадом"))
+        assertTrue(purpose("ru.sberdevices.subscriptions").contains("PB766"))
+        assertTrue(purpose("ru.sberdevices.smarthome.promo").contains("Промо"))
+        assertTrue(purpose("com.salute.star").startsWith("Приложение умного дома"))
+        assertTrue(purpose("com.tcl.channelplus").contains("собственный ТВ-вход"))
+        assertTrue(purpose("com.google.android.tv.assistant").startsWith("На TCL 43C645"))
+        assertTrue(purpose("com.xm.webcontent").contains("На Redmi ANTL0"))
+        assertTrue(purpose("com.google.android.youtube.tvmusic").contains("или ярлык"))
+        assertEquals("Экранная инструкция телевизора.", purpose("com.Smartdevice.emanual"))
+        for (unreviewed in listOf("ru.sberdevices.survey.extra", "com.smartdevice.emanual",
+            "com.tcl.tv.channelplus.fake", "tv.samba.ssm.ui", "com.netflix.partner.ncm")) {
+            assertNull(unreviewed, ManualPackageEvidence.reviewedPurpose(unreviewed))
+        }
+    }
+
+    @Test fun reviewedDescriptionsDoNotChangeDonorEligibilityOrVeto() {
+        val known = listOf("ru.sberdevices.survey", "ru.sberdevices.openbeta", "ru.sberdevices.gamepad.service",
+            "ru.sberdevices.smarthome.promo", "ru.sberdevices.subscriptions", "ru.sberdevices.huaweicast",
+            "com.tcl.channelplus", "com.tcl.ocean.instructions", "com.tcl.ui_mediaCenter",
+            "com.google.android.tv.assistant", "tv.samba.ssm", "com.sony.dtv.customersupport",
+            "com.tcl.repairguide", "com.tcl.useragreement", "android.autoinstalls.config.tcl.device",
+            "com.Smartdevice.emanual", "com.netflix.ninja", "com.xm.webcontent")
+        fun decision(packageId: String, keep: Boolean, risk: String): ManualPackageEvidence.Assessment {
+            val installed = footprint - id + packageId
+            val donor = report("A", risk).copy(
+                packages = listOf(report("A", risk).packages.single().copy(packageName = packageId,
+                    description = "")),
+                primaryPackages = installed, rebootCheckedPackages = setOf(packageId),
+                keepPackages = if (keep) setOf(packageId) else emptySet())
+            return ManualPackageEvidence.assess(packageId, listOf(donor), device.copy(installedPackages = installed))
+        }
+        for (packageId in known) {
+            for ((keep, risk) in listOf(false to "Не оценён", true to "Не оценён", false to "Высокий")) {
+                val actual = decision(packageId, keep, risk)
+                val control = decision(id, keep, risk)
+                assertNotNull(packageId, actual.purpose)
+                assertEquals(packageId, control, actual.copy(purpose = null))
+                assertEquals(packageId, !keep && risk != "Высокий", actual.eligible)
+            }
+        }
+    }
+
     @Test fun readOnlyScanMatchesFreshDecisionAndNeverReusesAnotherInventory() {
         val other = "org.example.widget"
         val donor = report("B").copy(packages = report("B").packages +

@@ -1845,7 +1845,7 @@ class MainActivityRemoteInputSmokeTest {
             val subscriptions = manifest("subscriptions", 10065, "fixture")
             val singleDonor = preview(subscriptions, enabled = true)
             assertTrue(singleDonor.evidence.observations.count { it.rebootChecked } >= 1)
-            assertNull(singleDonor.evidence.purpose)
+            assertEquals("Подписки SberPrime. На PB766 пакет снова включился при загрузке.", singleDonor.evidence.purpose)
             assertTrue(singleDonor.rawPrimaryMatch)
             assertEquals(PackageTrafficLightPolicy.Status.YELLOW, singleDonor.trafficLight)
             assertTrue(singleDonor.decision.allowed)
