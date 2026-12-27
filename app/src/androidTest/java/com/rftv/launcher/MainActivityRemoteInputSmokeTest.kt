@@ -502,6 +502,38 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun managerRecoveryChoicesExplainScopeAndKeepRemoteFocusAtEveryScale() {
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+            val decor = activity.window.decorView
+            instrumentation.runOnMainSync { (activity as MainActivity).showTvManagerSettings() }
+            val scoped = waitForView(decor, "tv-restore-rftv") as android.widget.TextView
+            val broad = waitForView(decor, "tv-enable-all") as android.widget.TextView
+            val journal = waitForView(decor, "tv-manager-journal")
+            instrumentation.runOnMainSync {
+                assertTrue(scoped.text.contains("Только изменения, сделанные через RFTV."))
+                assertTrue(broad.text.contains("если проверка разрешит."))
+                assertTrue(scoped.contentDescription.toString().contains("Только изменения"))
+                assertTrue(broad.contentDescription.toString().contains("отключённые ранее"))
+            }
+            focus(scoped)
+            recordBounds("Восстановление RFTV $scale%", listOf(scoped))
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("Down enters broad recovery") { focusedView(decor) === broad }
+            recordBounds("Включение ранее отключённых $scale%", listOf(broad))
+            instrumentation.runOnMainSync {
+                for (button in listOf(scoped, broad)) {
+                    assertTrue(button.lineCount >= 2)
+                    for (line in 0 until button.lineCount) assertEquals(0, button.layout.getEllipsisCount(line))
+                }
+            }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("Down reaches the journal") { focusedView(decor) === journal }
+            press(KeyEvent.KEYCODE_BACK)
+            waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+        }
+    }
+
+    @Test
     fun deviceIdentityAndPackageCountsAreVisibleBeforeTechnicalDetailsAtEveryScale() {
         for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
             val decor = activity.window.decorView
