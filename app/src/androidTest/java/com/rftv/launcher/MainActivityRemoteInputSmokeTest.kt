@@ -1106,6 +1106,50 @@ class MainActivityRemoteInputSmokeTest {
                     findViewOnMain(decor) { it.tag == "manual-report" && it.isEnabled } != null &&
                     focusedView(decor)?.tag == "manual-filter:Жёлтые"
             }
+            focus(redFilter.takeIf { it.isAttachedToWindow } ?: waitForView(decor, "manual-filter:Красные"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val failureInfo = waitForView(decor, "manual-info:${activity.packageName}")
+            focus(failureInfo)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Package details open before injecting a failed refresh") {
+                findViewOnMain(decor) {
+                    it is android.widget.TextView && it.text == "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ"
+                }
+            }
+            val failScan = java.util.concurrent.CountDownLatch(1)
+            launcher.beforeManualInventoryScan = {
+                check(failScan.await(20, java.util.concurrent.TimeUnit.SECONDS))
+                throw java.io.IOException("Контрольный отказ сканирования")
+            }
+            fun assertNoInventoryActions() {
+                val list = waitForView(decor, "manual-packages")
+                val report = waitForView(decor, "manual-report")
+                instrumentation.runOnMainSync {
+                    assertFalse(report.isEnabled)
+                    assertNull(findView(list) {
+                        (it is android.widget.Switch && it.isEnabled) ||
+                            (it is android.widget.TextView && (it.text.startsWith("Выбрать для отключения") ||
+                                it.text == "Сверить журнал" || it.text == "Восстановить прежнюю операцию"))
+                    })
+                }
+            }
+            try {
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, "manual-refreshing")
+                waitForView(decor, "manual-info:${activity.packageName}")
+                assertNoInventoryActions()
+                failScan.countDown()
+                waitUntil("Failed scan explains why actions are blocked") {
+                    findViewOnMain(decor) {
+                        it is android.widget.TextView && it.text == "Список не подтверждён · изменения заблокированы"
+                    }
+                }
+                assertNoInventoryActions()
+                assertNull(findViewOnMain(decor) { it.tag == "manual-refreshing" })
+            } finally {
+                launcher.beforeManualInventoryScan = null
+                failScan.countDown()
+            }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
