@@ -4560,24 +4560,33 @@ class MainActivity : Activity() {
     }
     /** Defer off-screen catalog icons until their tile enters the actual visible viewport. */
     internal fun loadVisibleCatalogIcons(container: ViewGroup, requests: List<Pair<String, ImageView>>, sizeDp: Int) {
+        loadVisibleImages(container, requests.map { (id, icon) ->
+            Pair<View, () -> Unit>(icon) { loadCatalogIcon(id, icon, sizeDp) }
+        })
+    }
+
+    /** Respect both horizontal picker and vertical settings viewports, even when clipping is disabled. */
+    private fun loadVisibleImages(container: ViewGroup, requests: List<Pair<View, () -> Unit>>) {
         val pending = requests.toMutableList()
         val bounds = Rect()
         val viewportBounds = Rect()
         var observer: android.view.ViewTreeObserver? = null
         val loadVisible = Runnable {
             if (container.isAttachedToWindow) {
+                val viewports = mutableListOf<View>()
                 var ancestor = container.parent
-                while (ancestor is View && ancestor !is ScrollView) ancestor = ancestor.parent
-                val viewport = ancestor as? ScrollView
-                if (viewport != null && !viewport.getGlobalVisibleRect(viewportBounds)) return@Runnable
+                while (ancestor is View) {
+                    if (ancestor is ScrollView || ancestor is HorizontalScrollView) viewports.add(ancestor)
+                    ancestor = ancestor.parent
+                }
                 val iterator = pending.iterator()
                 while (iterator.hasNext()) {
-                    val (id, icon) = iterator.next()
-                    if (icon.isShown && icon.getGlobalVisibleRect(bounds) &&
+                    val (image, load) = iterator.next()
+                    if (image.isShown && image.getGlobalVisibleRect(bounds) &&
                         bounds.width() > 0 && bounds.height() > 0 &&
-                        (viewport == null || Rect.intersects(bounds, viewportBounds))) {
+                        viewports.all { it.getGlobalVisibleRect(viewportBounds) && bounds.intersect(viewportBounds) }) {
                         iterator.remove()
-                        loadCatalogIcon(id, icon, sizeDp)
+                        load()
                     }
                 }
             }
@@ -5269,6 +5278,7 @@ class MainActivity : Activity() {
             clipChildren = false
         }
         val actionDescriptions = mutableListOf<() -> Unit>()
+        val thumbnailRequests = mutableListOf<Pair<View, () -> Unit>>()
         palettes.forEachIndexed { index, colors ->
             val selectedWallpaper = index in enabled()
             val item = LinearLayout(this).apply {
@@ -5300,7 +5310,7 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 isFocusable = false
             }
-            loadPhoto(index, dark, preview, thumbnail = true)
+            thumbnailRequests.add(Pair<View, () -> Unit>(preview) { loadPhoto(index, dark, preview, thumbnail = true) })
             previewFrame.addView(preview, FrameLayout.LayoutParams(-1, -1))
             val indicatorColor: Int = if (isDarkTheme()) Color.WHITE else 0xFF263747.toInt()
             val indicator = FrameLayout(this).apply {
@@ -5375,6 +5385,7 @@ class MainActivity : Activity() {
                 rightMargin = dp(8)
             })
         }
+        loadVisibleImages(row, thumbnailRequests)
         picker.addView(row)
         return picker
     }
