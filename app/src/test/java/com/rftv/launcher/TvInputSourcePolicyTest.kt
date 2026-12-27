@@ -1,34 +1,77 @@
 package com.rftv.launcher
 
+import android.media.tv.TvInputInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TvInputSourcePolicyTest {
+    private fun candidate(
+        id: String,
+        label: String,
+        type: Int = TvInputInfo.TYPE_HDMI,
+        connected: Boolean = true,
+        passthrough: Boolean = true,
+        parent: String? = null,
+        uri: String = "content://android.media.tv/passthrough/$id",
+        mime: String = "vnd.android.cursor.item/channel",
+        handler: String = "tv.inputs"
+    ) = TvInputSourceCandidate(
+        id, label, label, uri, mime, handler, connected, type, passthrough, parent
+    )
+
     @Test
     fun onlyResolvableSourcesAreShown() {
-        val sources = TvInputSourcePolicy.selectable(
-            listOf(
-                TvInputSourceCandidate("hdmi1", "HDMI 1", "HDMI", "content://tv/1", "vnd.android.cursor.item/channel", "tv.inputs", true),
-                TvInputSourceCandidate("broken", "HDMI 2", "HDMI", "", "vnd.android.cursor.item/channel", "tv.inputs", true),
-                TvInputSourceCandidate("no-handler", "AV", "AV", "content://tv/av", "vnd.android.cursor.item/channel", "", true),
-                TvInputSourceCandidate("", "TV", "Эфир", "content://tv/live", "vnd.android.cursor.dir/channel", "tv.inputs", true)
-            )
-        )
-
+        val sources = TvInputSourcePolicy.selectable(listOf(
+            candidate("hdmi1", "HDMI 1"),
+            candidate("broken", "HDMI 2", uri = ""),
+            candidate("no-handler", "AV", TvInputInfo.TYPE_COMPOSITE, handler = ""),
+            candidate("", "HDMI"),
+            candidate("wrong-mime", "HDMI 3", mime = "vnd.android.cursor.dir/channel")
+        ))
         assertEquals(listOf("hdmi1"), sources.map { it.inputId })
     }
 
     @Test
-    fun duplicateIdsAreRemovedAndConnectedSourcesComeFirst() {
-        val sources = TvInputSourcePolicy.selectable(
-            listOf(
-                TvInputSourceCandidate("av", "AV", "AV", "content://tv/av", "vnd.android.cursor.item/channel", "tv.inputs", false),
-                TvInputSourceCandidate("hdmi2", "HDMI 2", "HDMI", "content://tv/2", "vnd.android.cursor.item/channel", "tv.inputs", true),
-                TvInputSourceCandidate("hdmi1", "HDMI 1", "HDMI", "content://tv/1", "vnd.android.cursor.item/channel", "tv.inputs", true),
-                TvInputSourceCandidate("hdmi1", "HDMI 1 duplicate", "HDMI", "content://tv/1b", "vnd.android.cursor.item/channel", "tv.inputs", false)
-            )
-        )
+    fun appsAndLogicalCecDevicesAreNotPhysicalPorts() {
+        val sources = TvInputSourcePolicy.selectable(listOf(
+            candidate("hdmi1", "HDMI 1"),
+            candidate("hdmi2", "HDMI 2", connected = false),
+            candidate("av", "AV", TvInputInfo.TYPE_COMPOSITE, connected = false),
+            candidate("streaming-app", "HDMI 3", TvInputInfo.TYPE_TUNER, passthrough = false),
+            candidate("unknown-app", "HDMI 9", TvInputInfo.TYPE_OTHER),
+            candidate("cec-player", "Game Console", parent = "hdmi1"),
+            candidate("bad-tuner", "AV", TvInputInfo.TYPE_TUNER),
+            candidate("bad-passthrough", "HDMI 4", passthrough = false),
+            candidate("usb", "USB", TvInputInfo.TYPE_OTHER)
+        ))
+        assertEquals(setOf("hdmi1", "hdmi2", "av"), sources.map { it.inputId }.toSet())
+        assertEquals(3, sources.size)
+        assertNull(TvInputSourcePolicy.physicalKind(TvInputInfo.TYPE_HDMI, true, "hdmi1"))
+    }
 
+    @Test
+    fun realAnaloguePortsAreAvAndHardwareNamesNeverComeFromApps() {
+        for (type in listOf(TvInputInfo.TYPE_COMPOSITE, TvInputInfo.TYPE_COMPONENT,
+            TvInputInfo.TYPE_SVIDEO, TvInputInfo.TYPE_SCART)) {
+            assertEquals("AV", TvInputSourcePolicy.physicalKind(type, true, null))
+        }
+        assertEquals("HDMI 2", TvInputSourcePolicy.portTitle("HDMI", "HDMI2 (eARC)"))
+        assertEquals("HDMI 1", TvInputSourcePolicy.portTitle("HDMI", "hdmi-1"))
+        assertEquals("AV 1", TvInputSourcePolicy.portTitle("AV", "AV1"))
+        assertEquals("HDMI", TvInputSourcePolicy.portTitle("HDMI", "TV app"))
+        assertEquals("HDMI", TvInputSourcePolicy.portTitle("HDMI", "HW5"))
+        assertEquals("AV", TvInputSourcePolicy.portTitle("AV", null))
+    }
+
+    @Test
+    fun duplicateIdsAreRemovedAndConnectedSourcesComeFirst() {
+        val sources = TvInputSourcePolicy.selectable(listOf(
+            candidate("av", "AV", TvInputInfo.TYPE_COMPOSITE, connected = false),
+            candidate("hdmi2", "HDMI 2"),
+            candidate("hdmi1", "HDMI 1"),
+            candidate("hdmi1", "HDMI 1 duplicate", connected = false)
+        ))
         assertEquals(listOf("hdmi1", "hdmi2", "av"), sources.map { it.inputId })
         assertEquals("HDMI 1", sources.first().title)
     }
