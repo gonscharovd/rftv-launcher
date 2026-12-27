@@ -1264,6 +1264,41 @@ class MainActivityRemoteInputSmokeTest {
                 assertEquals("Reopened inventory must contain each installed package once", installed.size, ids.size)
                 assertEquals(installed.keys, ids.toSet())
             }
+
+            val repeatedRedFilter = waitForView(decor, "manual-filter:Красные")
+            focus(repeatedRedFilter)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Settings retains the manual inventory destination") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_DISABLED
+            }
+            val repeatScan = java.util.concurrent.CountDownLatch(1)
+            launcher.beforeManualInventoryScan = {
+                check(repeatScan.await(20, java.util.concurrent.TimeUnit.SECONDS))
+                throw java.io.IOException("Повторный скан недоступен")
+            }
+            try {
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "manual-refreshing")
+                waitForView(decor, "package-row:RED:${activity.packageName}")
+                val selected = waitForView(decor, "manual-filter:Красные")
+                instrumentation.runOnMainSync { assertTrue(selected.isSelected) }
+                assertNoInventoryActions()
+                repeatScan.countDown()
+                waitUntil("A failed repeat scan keeps the inventory locked") {
+                    findViewOnMain(decor) {
+                        it is android.widget.TextView && it.text == "Список не подтверждён · изменения заблокированы"
+                    }
+                }
+                assertNoInventoryActions()
+            } finally {
+                launcher.beforeManualInventoryScan = null
+                repeatScan.countDown()
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back restores the destination after a repeat scan failure") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_DISABLED
+            }
         }
     }
 
