@@ -680,6 +680,44 @@ class ManualEvidenceAndroidTest {
         assertTrue(policy.trustedPackages(profiles, tclUnit.copy(incremental = "AS36")).isEmpty())
     }
 
+    @Test fun reviewedOlderPrimaryReportsProvideOnlyTheirExactOrdinaryRebootRows() {
+        var revision = ""
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext) { revision = it }
+        assertEquals("eb7624ec0eaea2a2d255b114655594d25deb7d63", revision)
+        val expected = mapOf(
+            "tcl-es560" to setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.tv.bugreportsender", "com.tcl.esticker", "com.tcl.cyberui", "com.google.android.music"),
+            "tcl-55c815" to setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.partnersetup", "com.tcl.messagebox", "com.google.android.videos", "com.google.android.play.games", "com.google.android.onetimeinitializer", "com.google.android.syncadapters.calendar", "com.hbo_android_tv", "com.hbo.hbonow"),
+            "tcl-beyondtv2-android-11" to setOf("com.tcl.bi", "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.feedback", "com.google.android.partnersetup"),
+            "kagis-4k-android-tv-yeongdeungpo" to setOf("tv.anoki.acr.controller", "com.google.android.feedback", "com.google.android.partnersetup", "android.autoinstalls.config.caixun", "com.google.android.syncadapters.calendar", "com.android.printspooler", "com.google.android.play.games", "com.google.android.videos", "com.cvte.tv.cvte_help", "com.google.android.onetimeinitializer"))
+        for ((id, ids) in expected) {
+            val p = profiles.single { it.id == id }
+            assertEquals(id, ids, p.rebootCheckedPackages)
+            assertFalse(id, p.exactOwnerProfile)
+            assertTrue(id, p.primaryFirmwareIdentity?.fingerprint?.isNotBlank() == true)
+        }
+        // Actual recorded product codes let sparse RFTV inventory fixtures bridge
+        // a different marketing/OEM label, but only after explicit reboot evidence.
+        for (profileId in listOf("tcl-55c815", "tcl-beyondtv2-android-11", "kagis-4k-android-tv-yeongdeungpo")) {
+            val report = profiles.single { it.id == profileId }
+            val fw = requireNotNull(report.primaryFirmwareIdentity)
+            val fp = requireNotNull(fw.fingerprint)
+            val id = "com.google.android.feedback"
+            val unit = ManualPackageEvidence.Device("ODM alias", "Unknown retail model", report.board.orEmpty(),
+                listOf(fp, fw.buildId, fw.incremental), setOf(id), requireNotNull(report.device), 30,
+                fw.buildId, fw.incremental, "ODM alias", fp, requireNotNull(report.primaryProductCode))
+            fun assess(d: ManualPackageEvidence.Device = unit, row: CleanYourTvReferenceDatabase.ProfileReference = report) =
+                ManualPackageEvidence.assess(id, listOf(row), d)
+            val e = assess()
+            assertTrue(profileId + ": " + e, e.eligible && e.strictManual)
+            assertEquals(profileId, DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, e.observations.single().basis)
+            assertTrue(profileId, e.capabilityFirmwares.isEmpty())
+            assertFalse(profileId, assess(row = report.copy(rebootCheckedPackages = emptySet())).eligible)
+            assertTrue(profileId, ExactCatalogueProfilePolicy.trustedPackages(listOf(report), unit).isEmpty())
+            for (wrong in listOf(unit.copy(product = "OTHER_PRODUCT_999"), unit.copy(deviceCode = "other"),
+                unit.copy(sdk = 28), unit.copy(incremental = "other"))) assertFalse(profileId, assess(wrong).eligible)
+        }
+    }
+
     @Test fun commonFeatureEvidenceRequiresIndependentSameAndroidFirmwareReports() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val id = OptionalPlatformFeaturePolicy.PRINT
@@ -692,7 +730,7 @@ class ManualEvidenceAndroidTest {
         // months and reboot. It corroborates ordinary printing only, never
         // an exact automatic profile or a dependency exception.
         for ((sdk, expected) in listOf(28 to setOf("sony-kd-55xf8096", "tcl-43s434"),
-            30 to setOf("kivi-43u740nb", "nokia-r4", "toshiba-55m550"))) {
+            30 to setOf("kagis-4k-android-tv-yeongdeungpo", "kivi-43u740nb", "nokia-r4", "toshiba-55m550"))) {
             val sources = OptionalPlatformFeaturePolicy.independentReports(id, profiles, sdk)
             assertEquals(expected, sources.map { it.id }.toSet())
             val unit = ManualPackageEvidence.Device("Unknown maker", "Other model", "unknown",
