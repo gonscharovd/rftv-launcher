@@ -1,0 +1,36 @@
+package com.rftv.launcher
+
+/**
+ * Individual, manually reviewed owner observations from the pinned CleanYourTV
+ * primary lists. They do not certify a complete list, confer an exact automatic
+ * profile, or substitute for local role/UID/dependency/feature/journal checks.
+ */
+internal object ReviewedPrimaryRebootReports {
+    private const val REVISION = "eb7624ec0eaea2a2d255b114655594d25deb7d63"
+    private const val SOURCE = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/"
+    private data class Report(val fingerprint: String, val packages: Set<String>)
+    private val reports = mapOf(
+        // Primary EU set, seven batches, two reboots and real remote/HDMI; account re-enabled. Do not review HOME, voice, cleaner, input or account.
+        "tcl-es560" to Report(
+            "TCL/UnionTV/UnionTV:9/PPR2.180905.006.A1/builder.20201115.105034:user/release-keys",
+            setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.tv.bugreportsender", "com.tcl.esticker", "com.tcl.cyberui", "com.google.android.music")),
+        // Primary unit after a reboot, HDMI/remote/Wi-Fi; same-day only. Exclude waterfall updater re-enable, sticker uncertainty, setup and casting.
+        "tcl-55c815" to Report(
+            "TCL/BeyondTV2/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys",
+            setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.partnersetup", "com.tcl.messagebox", "com.google.android.videos", "com.google.android.play.games", "com.google.android.onetimeinitializer", "com.google.android.syncadapters.calendar", "com.hbo_android_tv", "com.hbo.hbonow")),
+        // Primary AR05 and rebadged Hitachi verified after reboots. Exclude system-UID promo enabler, HOME, voice, mirror, VPN, and conditional rows.
+        "tcl-beyondtv2-android-11" to Report(
+            "TCL/BeyondTV2/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys",
+            setOf("com.tcl.bi", "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.feedback", "com.google.android.partnersetup")),
+        // Primary unit, five batches, two reboots, real remote/power and Ethernet. Exclude StoreMode/input ambiguity, VPN, voice, HOME and factory/middleware.
+        "kagis-4k-android-tv-yeongdeungpo" to Report(
+            "KAGIS/KAGIS_4K_ATV/yeongdeungpo:11/RTO3.250807.001/13896893:user/release-keys",
+            setOf("tv.anoki.acr.controller", "com.google.android.feedback", "com.google.android.partnersetup", "android.autoinstalls.config.caixun", "com.google.android.syncadapters.calendar", "com.android.printspooler", "com.google.android.play.games", "com.google.android.videos", "com.cvte.tv.cvte_help", "com.google.android.onetimeinitializer"))
+    )
+
+    fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?): Set<String> {
+        if (revision != REVISION || source != SOURCE + id || type != "upstream_owner_debloat_record") return emptySet()
+        val report = reports[id] ?: return emptySet()
+        return if (fingerprint == report.fingerprint) report.packages else emptySet()
+    }
+}
