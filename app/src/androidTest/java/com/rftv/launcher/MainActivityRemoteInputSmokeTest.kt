@@ -893,6 +893,46 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun leavingAppTableStopsObsoleteMetadataReads() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val finished = java.util.concurrent.CountDownLatch(1)
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeAppTableMetadataReadForTest = {
+                attempts.incrementAndGet()
+                entered.countDown()
+                check(release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            launcher.afterAppTableMetadataScanForTest = { finished.countDown() }
+            try {
+                instrumentation.runOnMainSync { launcher.showInstalledAppsTable() }
+                waitForView(decor, "app-table-loading")
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                release.countDown()
+                assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals("No further package metadata reads after leaving the table", 1, attempts.get())
+                assertNull(findViewOnMain(decor) { it.tag == "app-table-loading" })
+                launcher.beforeAppTableMetadataReadForTest = null
+                launcher.afterAppTableMetadataScanForTest = null
+                instrumentation.runOnMainSync { launcher.showInstalledAppsTable() }
+                waitUntil("A fresh table still shows actual installation date and APK size") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Установлено:") }
+                }
+            } finally {
+                release.countDown()
+                launcher.beforeAppTableMetadataReadForTest = null
+                launcher.afterAppTableMetadataScanForTest = null
+            }
+        }
+    }
+
+    @Test
     fun catalogIconQueueDefersOffscreenImagesUntilScrollMakesThemVisible() {
         withMainActivity(launcherScale = 100) { activity ->
             val launcher = activity as MainActivity
