@@ -1616,6 +1616,68 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun slowInputDiscoveryCanBeCancelledAndOnlyPhysicalSourcesAreShown() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val device = UiDevice.getInstance(instrumentation)
+            val started = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val completed = java.util.concurrent.CountDownLatch(1)
+            fun source(id: String, title: String, subtitle: String, type: Int, connected: Boolean) =
+                TvInputSourceCandidate(id, title, subtitle, "content://android.media.tv/passthrough/$id",
+                    "vnd.android.cursor.item/channel", "tv.inputs", connected, type, true, null)
+            val candidates = listOf(
+                source("hdmi1", "HDMI 1", "подключён", android.media.tv.TvInputInfo.TYPE_HDMI, true),
+                source("av", "AV", "состояние неизвестно", android.media.tv.TvInputInfo.TYPE_COMPOSITE, false),
+                source("stream", "Приложение", "подключён", android.media.tv.TvInputInfo.TYPE_OTHER, true)
+            )
+            val original = launcher.inputSourceReader
+            launcher.inputSourceReader = {
+                started.countDown()
+                try {
+                    check(release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                    candidates
+                } finally {
+                    completed.countDown()
+                }
+            }
+            try {
+                waitForDockFavorite(decor)
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                val input = waitForView(overlay, "control-center-input")
+                focus(input)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue(device.wait(Until.hasObject(By.text("Получаем источники сигнала…")), WAIT_TIMEOUT_MS))
+                press(KeyEvent.KEYCODE_BACK)
+                release.countDown()
+                assertTrue(completed.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue(device.wait(Until.gone(By.text("Получаем источники сигнала…")), WAIT_TIMEOUT_MS))
+                // The controlled reader has returned; allow its posted result to run.
+                SystemClock.sleep(250)
+                instrumentation.waitForIdleSync()
+                assertFalse(device.hasObject(By.text("HDMI 1 · подключён")))
+                assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+
+                launcher.inputSourceReader = { candidates }
+                focus(input)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1 · подключён")), WAIT_TIMEOUT_MS))
+                assertTrue(device.hasObject(By.text("AV · состояние неизвестно")))
+                assertFalse(device.hasObject(By.text("Приложение · подключён")))
+                press(KeyEvent.KEYCODE_BACK)
+                assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+            } finally {
+                release.countDown()
+                launcher.inputSourceReader = original
+            }
+        }
+    }
+
+    @Test
     fun dockActionsDialogDismissesWithBackAndRestoresTheFocusedTile() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
