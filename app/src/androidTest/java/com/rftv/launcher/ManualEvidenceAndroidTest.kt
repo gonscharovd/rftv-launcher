@@ -691,8 +691,7 @@ class ManualEvidenceAndroidTest {
             "telia-tv-sdmc-dv8919x" to setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey", "com.sdmc.tms", "com.sdmc.tms.daemon"),
             "sony-kd-43x8200e" to setOf("com.sony.dtv.tvx", "com.sony.dtv.tvinput.external", "com.sony.dtv.tvinput.tuner", "com.sony.dtv.scrums.action", "com.google.android.tv.remote.service"),
             "jvc-4k-isdb-ktc-hongkong" to setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair",
-                "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.apps.mediashell",
-                "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith"))
+                "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith"))
         for ((id, ids) in expected) {
             val p = profiles.single { it.id == id }
             assertEquals(id, ids, p.identityScopedKeepPackages)
