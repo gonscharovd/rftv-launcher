@@ -804,7 +804,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun managerRecoveryChoicesExplainScopeAndKeepRemoteFocusAtEveryScale() {
-        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
             val decor = activity.window.decorView
             instrumentation.runOnMainSync { (activity as MainActivity).showTvManagerSettings() }
             val scoped = waitForView(decor, "tv-restore-rftv") as android.widget.TextView
@@ -876,7 +876,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun deviceIdentityAndPackageCountsAreVisibleBeforeTechnicalDetailsAtEveryScale() {
-        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
             val decor = activity.window.decorView
             instrumentation.runOnMainSync { (activity as MainActivity).showTvDeviceInfo() }
             fun field(prefix: String): android.widget.TextView =
@@ -901,6 +901,77 @@ class MainActivityRemoteInputSmokeTest {
             recordBounds("Основные данные ТВ $scale%", listOf(model, firmware, androidVersion, installed, disabled))
             press(KeyEvent.KEYCODE_BACK)
             waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+        }
+    }
+
+    @Test
+    fun manualPackageControlsAndTrafficFiltersFitAtEveryScale() {
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
+            val decor = activity.window.decorView
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val settings = waitUntil("Control Center exposes settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            }
+            focus(settings)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val manager = waitUntil("Settings exposes TV Manager") {
+                findViewOnMain(decor) { view ->
+                    view is android.widget.LinearLayout && view.isFocusable && findView(view) {
+                        it is android.widget.TextView && it.text == "TV Manager"
+                    } != null
+                }
+            }
+            focus(manager)
+            focus(waitForView(decor, SettingsNavigationSpec.RETURN_TV_DISABLED))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitForView(decor, "manual-package-count")
+            val filters = waitForView(decor, "manual-package-filters") as ViewGroup
+            val inventory = waitForView(decor, "manual-packages")
+            val packageRow = waitUntil("Manual inventory renders actual package rows at $scale%") {
+                findViewOnMain(inventory) { (it.tag as? String)?.startsWith("package-row:") == true && it.width > 0 }
+            } as ViewGroup
+            instrumentation.runOnMainSync {
+                fun bounds(view: View): android.graphics.Rect {
+                    val xy = IntArray(2)
+                    view.getLocationOnScreen(xy)
+                    return android.graphics.Rect(xy[0], xy[1], xy[0] + view.width, xy[1] + view.height)
+                }
+                val panel = bounds(filters)
+                var previousRight = panel.left
+                assertEquals(5, filters.childCount)
+                for (i in 0 until filters.childCount) {
+                    val child = filters.getChildAt(i) as android.widget.TextView
+                    val box = bounds(child)
+                    assertTrue("$scale% filter ${child.text} is within row $panel: $box", box.left >= panel.left && box.right <= panel.right)
+                    assertTrue("$scale% adjacent filters overlap", box.left >= previousRight)
+                    previousRight = box.right
+                    assertTrue("$scale% filter text is laid out", child.layout != null && child.lineCount > 0)
+                    assertTrue("$scale% filter text is vertically clipped: ${child.text}",
+                        child.layout.height + child.compoundPaddingTop + child.compoundPaddingBottom <= child.height + 1)
+                    for (line in 0 until child.lineCount) assertEquals("$scale% filter ${child.text}", 0, child.layout.getEllipsisCount(line))
+                }
+                val toggle = findView(packageRow) { it is android.widget.Switch } as android.widget.Switch
+                val info = findView(packageRow) { (it.tag as? String)?.startsWith("manual-info:") == true } as android.widget.TextView
+                val rowBounds = bounds(packageRow)
+                val switchBounds = bounds(toggle)
+                val infoBounds = bounds(info)
+                assertTrue("$scale% switch is within package row", switchBounds.left >= rowBounds.left && switchBounds.right <= rowBounds.right)
+                assertTrue("$scale% info is within package row", infoBounds.left >= rowBounds.left && infoBounds.right <= rowBounds.right)
+                assertTrue("$scale% switch and info overlap", switchBounds.right <= infoBounds.left)
+                assertEquals("i", info.text.toString())
+                assertFalse("Package row itself must not take remote focus", packageRow.isFocusable)
+                assertFalse("No ADB, switch must stay locked", toggle.isEnabled)
+                android.util.Log.i("RFTV_TV_BOUNDS", "Manual manager $scale% filters=$panel switch=$switchBounds info=$infoBounds screen=${decor.width}x${decor.height}")
+            }
+            focus(waitForView(decor, "manual-filter:Красные"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Red filter selected at $scale%") {
+                findViewOnMain(decor) { it.tag == "manual-filter:Красные" }?.isSelected == true
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitForView(decor, SettingsNavigationSpec.RETURN_TV_DISABLED)
         }
     }
 
@@ -1084,7 +1155,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun packageDetailsOverviewAndDiagnosticsFitAtEveryScale() {
-        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
             val launcher = activity as MainActivity
             val decor = activity.window.decorView
             instrumentation.runOnMainSync {
