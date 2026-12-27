@@ -29,9 +29,9 @@ class ReviewedPrimaryKeepReportsTest {
                     "com.sony.dtv.scrums.action", "com.google.android.tv.remote.service")),
             "jvc-4k-isdb-ktc-hongkong" to Pair("JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
                 setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair", "com.mediatek.network",
-                    "com.mediatek.wwtv.mediaplayer", "com.google.android.apps.mediashell", "com.google.android.tv.remote.service",
+                    "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service",
                     "com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith")))
-        assertEquals(14, reports.values.sumOf { it.second.size })
+        assertEquals(13, reports.values.sumOf { it.second.size })
         for ((id, report) in reports) {
             fun checked(fp: String?) = ReviewedPrimaryKeepReports.packages(revision, id, source + id, kind, fp, null, null, null)
             assertEquals(id, report.second, checked(report.first))
