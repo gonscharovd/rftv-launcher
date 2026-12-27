@@ -1,0 +1,37 @@
+package com.rftv.launcher
+
+/** Explicit primary contraindications omitted by the generic commented-row importer.
+ * Pinned report/identity only; never infer a brand-wide restriction or a positive.
+ */
+internal object ReviewedPrimaryKeepReports {
+    private const val REVISION = "eb7624ec0eaea2a2d255b114655594d25deb7d63"
+    private const val SOURCE = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/"
+    private data class Report(val fingerprint: String?, val packages: Set<String>,
+                              val product: String? = null, val device: String? = null, val board: String? = null)
+    private val reports = mapOf(
+        // Primary report documents SOURCES drawer failure and persistent xtv retry loops.
+        "philips-50pus8517" to Report("Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys",
+            setOf("org.droidtv.eum", "org.droidtv.aurora")),
+        // C1 primary report: projector optics, remote, Wi-Fi owner, HOME, factory and input roles; demo kept because same board's BenQ input key needs it.
+        "tcl-projectorc1" to Report("TCL/TCL_ProjectorC1/himalaya:14/UKNV.260928.001/16461313:user/release-keys",
+            setOf("com.sdmc.kt", "com.sdmc.service", "com.sdmc.btservice", "com.sdmc.remotecontrolservice", "fusion.android.tv.demo", "com.google.android.tungsten.setupwraith", "com.google.android.apps.tv.launcherx", "com.dangs.factorytest", "com.sdmc.sdmcfactory", "com.sdmc.keyburn", "mediatek.factorymenu.ui", "com.mediatek.tvinput", "com.mediatek.tv.service", "com.google.android.tv.inputplayer")),
+        // KAGIS primary KEEP: remote/inputs/overlays/network and never launch factory; demo explicitly NOT KEEP on this device.
+        "kagis-4k-android-tv-yeongdeungpo" to Report("KAGIS/KAGIS_4K_ATV/yeongdeungpo:11/RTO3.250807.001/13896893:user/release-keys",
+            setOf("com.google.android.leanbacklauncher.partnercustomizer", "com.mediatek.hotkey.dispatcher", "com.mediatek.tvinput", "com.mediatek.tv.service", "com.mediatek.wwtv.tvcenter", "com.cvte.overlay.liveTV", "com.cvte.overlay.TvSettings", "com.mediatek.network", "com.cvte.fac.menu", "com.cvte.tv.at", "com.cvte.caixun.factory.at", "com.at.factory.factorymanager", "com.mediatek.testpq")),
+        // JVC Input-key service and partner widget kept because related TV service can crash-loop.
+        "jvc-uk-4k-sadang" to Report("JVC/MTCMSD6886UK/sadang:11/RTO8.250915.001/14107831:user/release-keys",
+            setOf("fusion.android.tv.demo", "com.google.android.leanbacklauncher.partnercustomizer")),
+        // Telia physical remote/mic/IME bridge, global key and system-UID management. No full fingerprint, require exact recorded product/device/board.
+        "telia-tv-sdmc-dv8919x" to Report(null,
+            setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey", "com.sdmc.tms", "com.sdmc.tms.daemon"), "Telia-LT-STB", "DV8919-KLT", "ohm")
+    )
+
+    fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?,
+                 product: String?, device: String?, board: String?): Set<String> {
+        if (revision != REVISION || source != SOURCE + id || type != "upstream_owner_debloat_record") return emptySet()
+        val r = reports[id] ?: return emptySet()
+        val matches = if (r.fingerprint != null) fingerprint == r.fingerprint
+            else fingerprint == null && product == r.product && device == r.device && board == r.board
+        return if (matches) r.packages else emptySet()
+    }
+}
