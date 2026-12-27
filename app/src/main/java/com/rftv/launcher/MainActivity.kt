@@ -275,6 +275,8 @@ class MainActivity : Activity() {
         val actions: List<View>,
         val returnFocusTag: String,
         val underlyingAccessibility: Map<View, Int>,
+        val returnPanelTitle: String? = null,
+        val returnTarget: View? = null,
         var confirmDownTime: Long? = null,
         var confirmTarget: View? = null
     )
@@ -829,11 +831,18 @@ class MainActivity : Activity() {
         dockPress = null
     }
 
-    private fun dockPressTargetIsCurrent(press: DockPress): Boolean =
-        !activityDestroyed && page == "home" && dockReorderPackage == null &&
-            dockActionsModal == null && hasWindowFocus() &&
-            press.target.isAttachedToWindow && press.target === currentFocus &&
-            ::dockContent.isInitialized && isDescendantOf(press.target, dockContent)
+    private fun appActionPressTargetIsCurrent(target: View): Boolean {
+        if (activityDestroyed || dockReorderPackage != null || dockActionsModal != null || !hasWindowFocus() ||
+            !target.isAttachedToWindow || target !== currentFocus || !target.isLongClickable || !target.isEnabled) return false
+        return when {
+            page == "home" -> ::dockContent.isInitialized && isDescendantOf(target, dockContent)
+            page == "panel" && activePanelTitle in setOf("Каталог приложений", "Все приложения") ->
+                ::root.isInitialized && isDescendantOf(target, root) && installedApps.any { it.packageName == target.tag }
+            else -> false
+        }
+    }
+
+    private fun dockPressTargetIsCurrent(press: DockPress): Boolean = appActionPressTargetIsCurrent(press.target)
 
     private fun openDockLongPress(press: DockPress) {
         if (dockPress !== press) return
@@ -861,9 +870,7 @@ class MainActivity : Activity() {
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
         cancelDockPress()
         val target = currentFocus ?: return false
-        if (page != "home" || dockReorderPackage != null || dockActionsModal != null ||
-            !::dockContent.isInitialized || !isDescendantOf(target, dockContent) ||
-            !target.isLongClickable || !target.isEnabled) return false
+        if (!appActionPressTargetIsCurrent(target)) return false
         // Own both edges of the key: never start Android's competing View long-click timer.
         onUserInteraction()
         val press = DockPress(event.keyCode, event.downTime, target)
@@ -2084,33 +2091,6 @@ class MainActivity : Activity() {
 
     private fun showDockAppActions(app: TvApp) {
         if (dockActionsModal != null || !::root.isInitialized || page != "home") return
-        // A real AlertDialog was visible with the correct local View focus but
-        // repeatedly failed to acquire WindowManager input focus on Android 9.
-        // Keep this modal in the existing Home window, with the same glass
-        // materials and actions. No input handoff between two windows is needed.
-        val modalOverlay = FrameLayout(this).apply {
-            tag = "rftv-dock-actions-modal"
-            setBackgroundColor(0x66000000)
-            elevation = dp(100).toFloat()
-            isClickable = true
-            setOnClickListener { dismissDockActionsOverlay(restoreFocus = true) }
-        }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = getDrawable(if (isDarkTheme()) R.drawable.rftv_dialog_glass else R.drawable.rftv_dialog_glass_light)
-            setPadding(dp(20), dp(16), dp(20), dp(16))
-            isClickable = true
-        }
-        panel.addView(TextView(this).apply {
-            text = app.label
-            textSize = sp(RftvDesignSystem.Size.SECTION_TITLE_SP)
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
-            gravity = Gravity.CENTER_VERTICAL
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(8), 0, dp(8), dp(8))
-        }, LinearLayout.LayoutParams(-1, -2))
         val actions: List<View> = listOf(
             glassButton("Переместить") {
                 dismissDockActionsOverlay(restoreFocus = false)
@@ -2129,6 +2109,39 @@ class MainActivity : Activity() {
             },
             glassButton("Отмена") { dismissDockActionsOverlay(restoreFocus = true) }
         )
+        showAppActionsOverlay(app.label, actions, app.packageName, "rftv-dock-actions-modal")
+    }
+
+    /** Keep remote long-press actions in the existing Activity window. OEM
+     * AlertDialogs can fail to acquire input focus; the triggering gesture must
+     * be consumed before a new OK can activate any menu action. */
+    private fun showAppActionsOverlay(appLabel: String, actions: List<View>, returnFocusTag: String,
+                                      overlayTag: String, returnPanelTitle: String? = null,
+                                      returnTarget: View? = null) {
+        if (dockActionsModal != null || !::root.isInitialized || actions.isEmpty()) return
+        val modalOverlay = FrameLayout(this).apply {
+            tag = overlayTag
+            setBackgroundColor(0x66000000)
+            elevation = dp(100).toFloat()
+            isClickable = true
+            setOnClickListener { dismissDockActionsOverlay(restoreFocus = true) }
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = getDrawable(if (isDarkTheme()) R.drawable.rftv_dialog_glass else R.drawable.rftv_dialog_glass_light)
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            isClickable = true
+        }
+        panel.addView(TextView(this).apply {
+            text = appLabel
+            textSize = sp(RftvDesignSystem.Size.SECTION_TITLE_SP)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(8), 0, dp(8), dp(8))
+        }, LinearLayout.LayoutParams(-1, -2))
         actions.forEach { action ->
             action.id = View.generateViewId()
             action.isFocusable = true
@@ -2165,7 +2178,7 @@ class MainActivity : Activity() {
         val inset = (width * .06f).toInt()
         val panelWidth = (width * .64f).toInt().coerceIn(1, (width - 2 * inset).coerceAtLeast(1))
         val scroll = ScrollView(this).apply {
-            tag = "rftv-dock-actions-scroll"
+            tag = if (returnPanelTitle == null) "rftv-dock-actions-scroll" else "rftv-catalog-actions-scroll"
             isFocusable = false
             isFocusableInTouchMode = false
             isVerticalScrollBarEnabled = false
@@ -2178,7 +2191,8 @@ class MainActivity : Activity() {
             topMargin = verticalInset
             bottomMargin = verticalInset
         })
-        val modal = DockActionsModal(modalOverlay, actions, app.packageName, underlyingAccessibility)
+        val modal = DockActionsModal(modalOverlay, actions, returnFocusTag, underlyingAccessibility,
+            returnPanelTitle, returnTarget)
         dockActionsModal = modal
         root.addView(modalOverlay, FrameLayout.LayoutParams(-1, -1))
         actions.first().requestFocus()
@@ -2194,11 +2208,22 @@ class MainActivity : Activity() {
         modal.underlyingAccessibility.forEach { (view, previous) ->
             view.importantForAccessibility = previous
         }
-        if (restoreFocus && !activityDestroyed && page == "home") {
+        if (restoreFocus && !activityDestroyed && page == "home" && modal.returnPanelTitle == null) {
             pendingDockDialogFocusTag = modal.returnFocusTag
             if (::root.isInitialized) root.post { restorePendingDockDialogFocus() }
         } else {
             pendingDockDialogFocusTag = null
+            if (restoreFocus && !activityDestroyed && page == "panel" && activePanelTitle == modal.returnPanelTitle) {
+                val originalRoot = root
+                originalRoot.post {
+                    if (activityDestroyed || dockActionsModal != null || root !== originalRoot ||
+                        page != "panel" || activePanelTitle != modal.returnPanelTitle) return@post
+                    val original = modal.returnTarget?.takeIf { it.isAttachedToWindow && it.isShown && it.isFocusable }
+                    if (original?.requestFocus() != true) {
+                        root.findViewWithTag<View>(modal.returnFocusTag)?.requestFocus()
+                    }
+                }
+            }
         }
     }
 
@@ -2551,55 +2576,39 @@ class MainActivity : Activity() {
     }
 
     private fun showAppActions(app: TvApp) {
-        val returnToPanel = page == "panel"
+        if (page != "panel" || activePanelTitle !in setOf("Каталог приложений", "Все приложения") ||
+            dockActionsModal != null) return
         val returnPanelTitle = activePanelTitle
-        val previouslyFocusedPackage = currentFocus?.tag as? String
+        val returnTarget = currentFocus
         val isFavorite = app.packageName in favoritePackages
-        val actions = arrayOf(
-            if (isFavorite) "Убрать из избранного" else "Добавить в избранное",
-            "Скрыть приложение",
-            "Настройки приложения"
+        val actions = listOf(
+            glassButton(if (isFavorite) "Убрать из избранного" else "Добавить в избранное") {
+                dismissDockActionsOverlay(restoreFocus = false)
+                if (isFavorite) favoritePackages.remove(app.packageName)
+                else favoritePackages.add(app.packageName)
+                persistAppLists()
+                if (returnPanelTitle == "Все приложения") showInstalledAppsTable(app.packageName)
+                else showAppCatalog()
+            },
+            glassButton("Скрыть приложение") {
+                dismissDockActionsOverlay(restoreFocus = false)
+                favoritePackages.remove(app.packageName)
+                hiddenPackages.add(app.packageName)
+                persistAppLists()
+                if (returnPanelTitle == "Все приложения") showInstalledAppsTable()
+                else showAppCatalog()
+            },
+            glassButton("Настройки приложения") {
+                // Capture the app tile before the modal disappears; system
+                // settings should return to this app, not an action label.
+                dismissDockActionsOverlay(restoreFocus = false)
+                returnTarget?.takeIf { it.isAttachedToWindow }?.requestFocus()
+                openAppDetails(app)
+            },
+            glassButton("Отмена") { dismissDockActionsOverlay(restoreFocus = true) }
         )
-        RftvDialogThemePolicy.builder(this, isDarkTheme())
-            .setTitle(app.label)
-            .setItems(actions) { _, which ->
-                when (which) {
-                    0 -> {
-                        if (isFavorite) favoritePackages.remove(app.packageName)
-                        else favoritePackages.add(app.packageName)
-                        persistAppLists()
-                        if (returnToPanel && returnPanelTitle == "Все приложения") {
-                            showInstalledAppsTable(app.packageName)
-                        } else if (returnToPanel) {
-                            showAppCatalog()
-                        } else {
-                            buildDockContent()
-                            dockContent.post {
-                                val target = previouslyFocusedPackage?.let {
-                                    dockContent.findViewWithTag<View>(it)
-                                } ?: dockContent.findViewWithTag<View>(app.packageName)
-                                if (target?.requestFocus() != true) focusFirstApp()
-                            }
-                        }
-                    }
-                    1 -> {
-                        favoritePackages.remove(app.packageName)
-                        hiddenPackages.add(app.packageName)
-                        persistAppLists()
-                        if (returnToPanel && returnPanelTitle == "Все приложения") {
-                            showInstalledAppsTable()
-                        } else if (returnToPanel) {
-                            showAppCatalog()
-                        } else {
-                            buildDockContent()
-                            dockContent.post { focusFirstApp() }
-                        }
-                    }
-                    2 -> openAppDetails(app)
-                }
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
+        showAppActionsOverlay(app.label, actions, app.packageName, "rftv-catalog-actions-modal",
+            returnPanelTitle, returnTarget)
     }
 
     private fun showHiddenApps(body: LinearLayout) {
@@ -6794,6 +6803,7 @@ class MainActivity : Activity() {
         preferredFocusTag: String? = null,
         content: (LinearLayout) -> Unit
     ) {
+        dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         val isCatalog = title == "Каталог приложений"
         val isTvManagerPanel = title in setOf("Ручная очистка", "Автоматическая очистка", "Данные по ТВ", "Настройки менеджера", "Журнал операций") || title.startsWith("Пакет ·")
