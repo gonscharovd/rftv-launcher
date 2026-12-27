@@ -14,6 +14,24 @@ class ExactCatalogueProfilePolicyTest {
     private val device = ManualPackageEvidence.Device("Maker", "MODEL-123", "board123",
         listOf("ABC.202612.1234 release-keys"), setOf(id), "device123", 30)
 
+    @Test fun androidVersionMatcherRemainsUnambiguousAcrossAllSdkLabels() {
+        val policy = ExactCatalogueProfilePolicy
+        val labels = mapOf("Android 7" to 24, "Android TV 7.1" to 25, "Android 8" to 26,
+            "Android 8.1" to 27, "android tv 9" to 28, "Android 10" to 29,
+            "Android TV 11 / Android 11" to 30, "Google TV 12" to 31, "Android 12.1" to 32,
+            "Android 13" to 33, "Android TV 14" to 34, "Google TV 15.0" to 35, "Android 16" to 36,
+            "Android 99, Android 11" to 30)
+        for ((label, wanted) in labels) for (sdk in 23..37)
+            assertEquals("$label: SDK $sdk", sdk == wanted, policy.androidMatches(label, sdk))
+        for (label in listOf("", "Android 11 and 12", "Android 11 OR 12", "Android 11 / Android 12",
+            "Android 99", "Android 9999999999999999999999", "Android TV")) {
+            for (sdk in 23..37) assertFalse("$label: SDK $sdk", policy.androidMatches(label, sdk))
+        }
+        // The early identity check is not an SDK or variant bypass.
+        assertFalse(policy.matches(report.copy(android = "Android TV 9"), device))
+        assertFalse(policy.matches(report.copy(android = "Android TV 11"), device.copy(manufacturer = "Different")))
+    }
+
     @Test fun exactIdentityAndFirmwareAreRequiredForAutoEvidence() {
         assertTrue(ExactCatalogueProfilePolicy.matches(report, device))
         assertEquals(report.rebootCheckedPackages, ExactCatalogueProfilePolicy.trustedPackages(listOf(report), device))

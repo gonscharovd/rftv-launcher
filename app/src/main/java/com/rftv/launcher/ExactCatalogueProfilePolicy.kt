@@ -21,20 +21,26 @@ internal object ExactCatalogueProfilePolicy {
             RegexOption.IGNORE_CASE).containsMatchIn(model)
     }
 
+    private val androidVersionLabel = Regex("(?:Android(?:\\s+TV)?|Google\\s+TV)\\s+(\\d+)(?:\\.(\\d+))?",
+        RegexOption.IGNORE_CASE)
+    private val ambiguousVersionLabel = Regex("\\b(?:and|or)\\s+\\d+\\b", RegexOption.IGNORE_CASE)
+
     internal fun androidMatches(label: String, sdk: Int): Boolean {
-        val versions = Regex("(?:Android(?:\\s+TV)?|Google\\s+TV)\\s+(\\d+)(?:\\.(\\d+))?",
-            RegexOption.IGNORE_CASE).findAll(label).mapNotNull { m ->
-            val major = m.groupValues[1].toIntOrNull() ?: return@mapNotNull null
+        if (ambiguousVersionLabel.containsMatchIn(label)) return false
+        var matched = false
+        for (m in androidVersionLabel.findAll(label)) {
+            val major = m.groupValues[1].toIntOrNull() ?: continue
             val minor = m.groupValues[2].toIntOrNull() ?: 0
-            when {
+            val candidate = when {
                 major == 7 && minor == 1 -> 25
                 major == 8 && minor == 1 -> 27
                 major == 12 && minor == 1 -> 32
                 else -> sdkForAndroid[major]
-            }
-        }.toSet()
-        if (Regex("\\b(?:and|or)\\s+\\d+\\b", RegexOption.IGNORE_CASE).containsMatchIn(label)) return false
-        return versions == setOf(sdk)
+            } ?: continue
+            if (candidate != sdk) return false
+            matched = true
+        }
+        return matched
     }
 
     // A primary report can name the actual Android model separately from
@@ -70,12 +76,14 @@ internal object ExactCatalogueProfilePolicy {
                 device: ManualPackageEvidence.Device): Boolean {
         // A separately identified alternate owner run can never turn its parent
         // into an exact automatic profile, even if a legacy firmware label overlaps.
-        if (profile.variantManualReports.any { it.matches(device) }) return false
         if (!profile.exactOwnerProfile || profile.provisional || profile.rebootCheckedPackages.isEmpty()) return false
-        if (!androidMatches(profile.android, device.sdk)) return false
+        if (profile.variantManualReports.any { it.matches(device) }) return false
+        // Reject unrelated identities before parsing firmware's Android version label.
+        // Both exact identity and unambiguous SDK are still required.
         if (profile.primaryAndroidModel != null)
-            return reportedIdentity(profile, device)
+            return reportedIdentity(profile, device) && androidMatches(profile.android, device.sdk)
         if (!equal(profile.manufacturer, device.manufacturer) || !sameModel(profile.model, device.model)) return false
+        if (!androidMatches(profile.android, device.sdk)) return false
         val codename = profile.device?.takeIf { codenameToken.matches(it) }
         val board = profile.board?.takeIf { codenameToken.matches(it) }
         // A model token plus full build alone is insufficient without a second hardware identity.
