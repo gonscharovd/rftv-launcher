@@ -69,23 +69,25 @@ internal object ScreensaverDashboardRepository {
         }
     }
 
-    private fun weatherMatchesLocation(context: Context, cache: android.content.SharedPreferences): Boolean {
-        val cachedKey = cache.getString(WEATHER_LOCATION_KEY, "").orEmpty()
+    private fun weatherMatchesLocation(context: Context, cachedKey: String?): Boolean {
         // Unlike the repository’s legacy default-city cache, the dashboard did not
         // record which city it fetched. An untagged value cannot be trusted after upgrade.
-        return cachedKey.isNotBlank() && cachedKey == RftvWeatherRepository.selectedLocation(context).key
+        return !cachedKey.isNullOrBlank() && cachedKey == RftvWeatherRepository.selectedLocation(context).key
     }
 
     fun readCached(context: Context): Snapshot {
         val cache = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
-        val weatherMatches = weatherMatchesLocation(context, cache)
+        // Read the city tag and weather payload from one preference snapshot so a
+        // concurrent successful refresh cannot pair a new payload with an old tag.
+        val weatherFields = cache.all
+        val weatherMatches = weatherMatchesLocation(context, weatherFields[WEATHER_LOCATION_KEY] as? String)
         return Snapshot(
-            weather = if (weatherMatches) cache.getString("weather", "").orEmpty() else "",
+            weather = if (weatherMatches) (weatherFields["weather"] as? String).orEmpty() else "",
             rates = cache.getString("rates", "") ?: "",
             russia = (cache.getString("russia", "") ?: "").split("\n").filter { it.isNotBlank() },
             world = (cache.getString("world", "") ?: "").split("\n").filter { it.isNotBlank() },
             updatedAt = listOf(
-                if (weatherMatches) cache.getLong("weather_at", 0L) else 0L,
+                if (weatherMatches) (weatherFields["weather_at"] as? Long ?: 0L) else 0L,
                 cache.getLong("rates_at", 0L),
                 cache.getLong("russia_at", 0L),
                 cache.getLong("world_at", 0L),
@@ -107,7 +109,7 @@ internal object ScreensaverDashboardRepository {
             val timestamp = cache.getLong(timestampKey, fallbackTimestamp)
             return value.isNotBlank() && isSourceFresh(timestamp, now)
         }
-        return weatherMatchesLocation(context, cache) && sourceFresh("weather", "weather_at") &&
+        return weatherMatchesLocation(context, cache.getString(WEATHER_LOCATION_KEY, null)) && sourceFresh("weather", "weather_at") &&
             sourceFresh("rates", "rates_at") &&
             sourceFresh("russia", "russia_at") &&
             sourceFresh("world", "world_at")
@@ -136,7 +138,7 @@ internal object ScreensaverDashboardRepository {
         }
         val plan = DashboardRefreshPolicy.create(
             force = force,
-            weatherFresh = weatherMatchesLocation(context, cache) && sourceFresh("weather", "weather_at"),
+            weatherFresh = weatherMatchesLocation(context, cache.getString(WEATHER_LOCATION_KEY, null)) && sourceFresh("weather", "weather_at"),
             ratesFresh = sourceFresh("rates", "rates_at"),
             russiaFresh = sourceFresh("russia", "russia_at"),
             worldFresh = sourceFresh("world", "world_at")
