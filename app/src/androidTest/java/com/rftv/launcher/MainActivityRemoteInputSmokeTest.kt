@@ -547,6 +547,51 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun operationJournalLoadsOffMainThreadAndDoesNotReplaceNewPanel() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val returned = java.util.concurrent.CountDownLatch(1)
+            val onMain = java.util.concurrent.atomic.AtomicBoolean(true)
+            launcher.beforeOperationJournalReadForTest = {
+                onMain.set(android.os.Looper.myLooper() == android.os.Looper.getMainLooper())
+                entered.countDown()
+                try { check(release.await(15, java.util.concurrent.TimeUnit.SECONDS)) }
+                finally { returned.countDown() }
+            }
+            try {
+                instrumentation.runOnMainSync { launcher.showTvManagerSettings() }
+                focus(waitForView(decor, "tv-manager-journal"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "tv-journal-loading")
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertFalse("Journal reads must not block the remote input thread", onMain.get())
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, "tv-manager-journal")
+                release.countDown()
+                assertTrue(returned.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                launcher.beforeOperationJournalReadForTest = { error("Injected unreadable journal") }
+                focus(waitForView(decor, "tv-manager-journal"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "tv-journal-error")
+                assertNull(findViewOnMain(decor) { it.tag == "tv-journal-history" })
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, "tv-manager-journal")
+                launcher.beforeOperationJournalReadForTest = null
+                focus(waitForView(decor, "tv-manager-journal"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "tv-journal-history")
+                assertNull(findViewOnMain(decor) { it.tag == "tv-journal-error" })
+            } finally {
+                release.countDown()
+                launcher.beforeOperationJournalReadForTest = null
+            }
+        }
+    }
+
+    @Test
     fun managerRecoveryChoicesExplainScopeAndKeepRemoteFocusAtEveryScale() {
         for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
             val decor = activity.window.decorView
