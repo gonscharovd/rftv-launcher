@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.69 - RAM cleanup and lighter TV Manager (versionCode 81)
+
+- RAM control now runs one explicit cached-process cleanup through verified local ADB, when authorized, instead of redrawing the control panel. Keep focus, show actual available-memory change, suppress repeated OK while busy and explain missing access. No recurring cleanup, force-stop or package changes; memory gain is not guaranteed.
+- Decode manual package-list icons only when their rows become visible. Preserve full inventory, filters and all safety gates.
+- Reduce catalogue processing overhead with precompiled version-label patterns and early unrelated identity rejection. All 12,074 held-out source-stage decisions and 554 exact automatic sets are identical before/after. Local warmed replay median 1859.97 to 1738.18 ms; exact-only many-device sweep 37.58 to 9.19 ms. These are JVM measurements, not physical TV speed.
+- PRs #220 and #221 passed Source/API28/API30; combined-main CI 52104892853 and catalogue 52104892836 passed. Physical RAM effect and UI acceptance remain pending.
+
 ## 0.9.68 - physical signal inputs only (versionCode 80)
 
 - Show only actual HDMI and AV passthrough inputs in the signal-source picker; exclude virtual tuner applications and logical HDMI-CEC children. Preserve disconnected hardware inputs, deduplicate by input ID and normalize reported connector labels.
