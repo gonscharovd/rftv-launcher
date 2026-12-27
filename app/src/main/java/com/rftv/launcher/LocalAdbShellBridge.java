@@ -515,6 +515,21 @@ public final class LocalAdbShellBridge {
         return false;
     }
 
+    /** Fixed Android ActivityManager command: only OS-selected safe cached/background processes. */
+    public boolean clearCachedProcesses() {
+        Object current = client;
+        if (!isConnected() || current == null || (connectedUid != 0 && connectedUid != 2000)) return false;
+        try {
+            // No force-stop, package changes, root escalation, or arbitrary shell input.
+            LegacyAdbTransport.Result response = shellOn(current, "am kill-all");
+            String output = response.getOutput();
+            return response.getExitCode() == 0 && client == current && isConnected() &&
+                    (output == null || output.trim().isEmpty());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private String executePackageState(String packageName, int enabledState, int userId) {
         if (!isConnected()) return "ERROR: локальный ADB не подключён";
         if (packageName == null || !packageName.matches(PACKAGE_PATTERN) ||

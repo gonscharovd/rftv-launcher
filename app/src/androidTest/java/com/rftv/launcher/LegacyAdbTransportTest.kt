@@ -76,7 +76,10 @@ class LegacyAdbTransportTest {
                         } else {
                             assertTrue(consent.await(5, TimeUnit.SECONDS))
                             wire.send(CNXN, 0x01000001, 4096, "device::features=shell_v2\u0000".toByteArray())
-                            for ((command, output) in listOf("id -u" to "2000\n", "echo RFTV_ADB_READY" to "RFTV_ADB_READY\n")) {
+                            for ((command, output, exit) in listOf(
+                                Triple("id -u", "2000\n", 0), Triple("echo RFTV_ADB_READY", "RFTV_ADB_READY\n", 0),
+                                Triple("am kill-all", "", 0), Triple("am kill-all", "permission denied\n", 1),
+                                Triple("am kill-all", "Error: unsupported\n", 0))) {
                                 val open = wire.receive()
                                 assertEquals(OPEN, open.command)
                                 assertEquals("shell,v2,raw:$command\u0000", open.payload.decodeToString())
@@ -84,7 +87,7 @@ class LegacyAdbTransportTest {
                                 wire.send(OKAY, 1, host)
                                 val bytes = output.toByteArray()
                                 val shell = ByteBuffer.allocate(11 + bytes.size).order(LITTLE_ENDIAN)
-                                    .put(1).putInt(bytes.size).put(bytes).put(3).putInt(1).put(0).array()
+                                    .put(1).putInt(bytes.size).put(bytes).put(3).putInt(1).put(exit.toByte()).array()
                                 wire.send(WRTE, 1, host, shell)
                                 assertEquals(OKAY, wire.receive().command)
                                 assertEquals(CLSE, wire.receive().command)
@@ -100,11 +103,15 @@ class LegacyAdbTransportTest {
                 }
                 assertTrue("Daemon must receive valid signature and public key", receivedKey.await(8, TimeUnit.SECONDS))
                 assertFalse("Access before TV consent", bridge.isConnected)
+                assertFalse("RAM cleanup cannot send a command before consent", bridge.clearCachedProcesses())
                 consent.countDown()
                 val failure = result.get(10, TimeUnit.SECONDS)
                 if (grant) {
                     assertNull(failure?.stackTraceToString(), failure)
                     assertEquals(2000, bridge.connectedUid)
+                    assertTrue("Only verified successful cached-process cleanup is accepted", bridge.clearCachedProcesses())
+                    assertFalse("Nonzero shell exit is not success", bridge.clearCachedProcesses())
+                    assertFalse("Unexpected shell error with zero exit is not success", bridge.clearCachedProcesses())
                 } else {
                     assertTrue(failure?.stackTraceToString(), failure?.message?.startsWith("Разреши отладку на ТВ") == true)
                     assertFalse(bridge.isConnected)
