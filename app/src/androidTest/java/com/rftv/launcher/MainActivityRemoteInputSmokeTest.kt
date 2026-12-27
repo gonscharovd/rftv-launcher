@@ -602,6 +602,64 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun slowRamMeasurementDoesNotBlockControlCenterOrUpdateAnAbandonedOverlay() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val finished = java.util.concurrent.CountDownLatch(1)
+            val reads = java.util.concurrent.atomic.AtomicInteger()
+            val wasMain = java.util.concurrent.atomic.AtomicBoolean(false)
+            launcher.ramMemoryReader = {
+                if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) wasMain.set(true)
+                if (reads.incrementAndGet() == 1) {
+                    entered.countDown()
+                    check(release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                    finished.countDown()
+                    RamCleanupPolicy.Memory(1000L, 200L)
+                } else RamCleanupPolicy.Memory(1000L, 300L)
+            }
+            try {
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                val ram = waitForView(overlay, "control-center-ram")
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertFalse("Display measurement must run off the UI thread", wasMain.get())
+                instrumentation.runOnMainSync {
+                    assertEquals("RAM · —", ram.findViewWithTag<android.widget.TextView>("metric").text.toString())
+                }
+                val first = focusedView(decor)
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                assertNotSame(first, focusedView(decor))
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Back remains responsive while memory service is blocked") {
+                    findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } == null
+                }
+                release.countDown()
+                assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+                instrumentation.runOnMainSync {
+                    assertEquals("Abandoned RAM view stays unchanged", "RAM · —",
+                        ram.findViewWithTag<android.widget.TextView>("metric").text.toString())
+                }
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val fresh = waitForView(decor, CONTROL_CENTER_TAG)
+                assertNotSame(overlay, fresh)
+                val freshRam = waitForView(fresh, "control-center-ram")
+                waitUntilTrue("Only the fresh measurement reaches the new overlay") {
+                    freshRam.contentDescription.toString().contains("RAM · 70%")
+                }
+                assertEquals(2, reads.get())
+                assertFalse(wasMain.get())
+            } finally { release.countDown() }
+        }
+    }
+
+    @Test
     fun unreadableRamMeasurementDoesNotBreakControlCenterOrLeaveCleanupBusy() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
