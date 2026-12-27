@@ -32,7 +32,7 @@ python3 scripts/compare_tv_decisions.py before.jsonl after.jsonl
 | dependency, capability | STRICT_* фиксирует исход строгой ветки до ручного fallback. Например EXTERNAL_SERVICE вместе с NEARBY_WARNING отличается от BINDER_ROLE с DEPENDENCY_HARD. При наличии указываются пакеты-клиенты и имена проверенных системных полномочий. |
 | access, operation | ADB_VERIFIED относится к моменту проверки пакета. channelReady относится к экрану. Жёлтый цвет сам по себе не гарантирует действие. SNAPSHOT_PENDING и сохранённое происхождение ограничивают восстановление. NO_PREVIEW фиксирует недоступную оценку. |
 
-Скрипт на стандартной библиотеке Python проверяет число и уникальность строк. Для поддержанных идентификаторов от 0.9.51-63 до product-code-manual-v1 (см. REPLAY_POLICIES в скрипте) воспроизводит итоговый цвет, проверенность зависимостей и три результата допуска из зафиксированных фактов. Для неизвестной политики он сравнивает данные с `replayed=false`. Смену смысла существующих полей сопровождайте новой схемой, изменение разрешительной логики — новым идентификатором политики. Скрипт не повторяет запросы к Android и не доказывает безопасность отключения. Состояние журнала, подписи и необработанные признаки прошивки намеренно не восстанавливаются.
+Скрипт на стандартной библиотеке Python проверяет число и уникальность строк. Для поддержанных идентификаторов от 0.9.51-63 до scoped-reboot-evidence-v2 (см. REPLAY_POLICIES в скрипте) воспроизводит итоговый цвет, проверенность зависимостей и три результата допуска из зафиксированных фактов. Для неизвестной политики он сравнивает данные с `replayed=false`. Смену смысла существующих полей сопровождайте новой схемой, изменение разрешительной логики — новым идентификатором политики. Скрипт не повторяет запросы к Android и не доказывает безопасность отключения. Состояние журнала, подписи и необработанные признаки прошивки намеренно не восстанавливаются.
 
 `counts` разделяет охват, совместимые положительные наблюдения, цвета и доступность отключения жёлтых. `factsOnDisableDenied` считает пересекающиеся факты на заблокированных строках. В сумму отказов эти числа складывать нельзя. `changes` сравнивает строки по ID, в том числе при неизменном цвете. Разделяйте смену состава пакетов, доступа и справочника при сравнении сборок. `review` показывает текущий запрет по имени и пробелы в доказательствах. Никаких разрешений из этого списка получить нельзя.
 
@@ -69,3 +69,7 @@ separately and do not become cross-model role conflicts. The real Xiaomi A43
 9021 positive `com.xiaomi.tvqs.overseas` must conflict with the inspected KEEP
 reported for Redmi MOOQ3 / tarzan / 8237 and the reviewed Mi TV 4A / 9021. The
 9406 device simulation remains manual/non-exact; analytics are positive controls.
+
+### Scope and source revision in the local report
+
+`scoped-reboot-evidence-v2` retains schema 1 and the recorded final gate semantics. It distinguishes new revision-pinned hardware KEEP observations from unrelated same-brand records and uses exact full fingerprints for independent capability corroboration. The report's local summary shows the short catalogue revision and whether ADB access was verified. A screenshot is enough to identify the embedded source revision without saving or sharing the full package inventory. The offline replay still validates recorded final gates, not physical hardware safety.
