@@ -2569,6 +2569,51 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun screensaverReusesHeadlineRowsAndUnchangedWeatherAcrossRefreshes() {
+        withMainActivity { activity ->
+            instrumentation.runOnMainSync {
+                val dashboard = ScreensaverDashboardView(activity)
+                val root = dashboard.root
+                val news = root.findViewWithTag<android.widget.LinearLayout>("screensaver-news-list")
+                val weather = root.findViewWithTag<android.widget.TextView>("screensaver-weather-value")
+                val rates = root.findViewWithTag<android.widget.TextView>("screensaver-rates-value")
+                val caption = root.findViewWithTag<android.widget.TextView>("screensaver-rates-caption")
+                val first = ScreensaverDashboardRepository.Snapshot("−5 °C", "USD 90 ₽",
+                    listOf("Первая новость", "Вторая новость"), listOf("Мировая новость"), 1L, false)
+                dashboard.renderDashboard(first)
+                assertEquals(3, news.childCount)
+                val retained = (0 until news.childCount).map { news.getChildAt(it) }
+                val weatherUpdates = java.util.concurrent.atomic.AtomicInteger()
+                val ratesUpdates = java.util.concurrent.atomic.AtomicInteger()
+                fun watch(target: android.widget.TextView, count: java.util.concurrent.atomic.AtomicInteger) {
+                    target.addTextChangedListener(object : android.text.TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                        override fun afterTextChanged(s: android.text.Editable?) { count.incrementAndGet() }
+                    })
+                }
+                watch(weather, weatherUpdates)
+                watch(rates, ratesUpdates)
+                dashboard.renderDashboard(first.copy(updatedAt = 2L))
+                retained.forEachIndexed { i, view -> assertSame(view, news.getChildAt(i)) }
+                assertEquals(0, weatherUpdates.get())
+                assertEquals(0, ratesUpdates.get())
+                val changed = first.copy(weather = "−4 °C", russia = listOf("Новая новость", "Вторая новость"), ratesStale = true)
+                dashboard.renderDashboard(changed)
+                retained.forEachIndexed { i, view -> assertSame(view, news.getChildAt(i)) }
+                assertNotNull(findView(news) { it is android.widget.TextView && it.text == "Новая новость" })
+                assertEquals(1, weatherUpdates.get())
+                assertEquals(0, ratesUpdates.get())
+                assertTrue(caption.text.contains("АРХИВ"))
+                dashboard.renderDashboard(changed.copy(russia = emptyList(), world = emptyList()))
+                assertEquals(1, news.childCount)
+                assertSame(retained.first(), news.getChildAt(0))
+                assertEquals("Новости пока недоступны", (news.getChildAt(0) as android.widget.TextView).text.toString())
+            }
+        }
+    }
+
+    @Test
     fun screensaverLaunchesAndDismissesOnOrdinaryRemoteInput() {
         withMainActivity { activity ->
             val preferences = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
