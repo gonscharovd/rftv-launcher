@@ -1806,6 +1806,9 @@ class MainActivityRemoteInputSmokeTest {
     @Test
     fun screensaverLaunchesAndDismissesOnOrdinaryRemoteInput() {
         withMainActivity { activity ->
+            val preferences = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            check(preferences.edit().putInt("screensaver_brightness_percent", 50).commit())
+            val homeBrightness = activity.window.attributes.screenBrightness
             val monitor = instrumentation.addMonitor(ScreensaverActivity::class.java.name, null, false)
             var screensaver: ScreensaverActivity? = null
             try {
@@ -1829,6 +1832,10 @@ class MainActivityRemoteInputSmokeTest {
                     screensaver!!.hasWindowFocus()
                 }
 
+                instrumentation.runOnMainSync {
+                    assertEquals("Screensaver must request the selected window brightness",
+                        0.5f, screensaver!!.window.attributes.screenBrightness, 0.001f)
+                }
                 press(KeyEvent.KEYCODE_DPAD_LEFT)
                 waitUntilTrue("An ordinary remote key must dismiss the ScreensaverActivity") {
                     screensaver!!.isFinishing || screensaver.isDestroyed
@@ -1836,10 +1843,55 @@ class MainActivityRemoteInputSmokeTest {
                 waitUntilTrue("MainActivity must regain window focus after dismissing the screensaver") {
                     activity.hasWindowFocus()
                 }
+                instrumentation.runOnMainSync {
+                    assertEquals("Main launcher brightness must remain unchanged",
+                        homeBrightness, activity.window.attributes.screenBrightness, 0.001f)
+                }
                 assertEquals("One remote action must not launch duplicate ScreensaverActivity instances", 1, monitor.hits)
             } finally {
                 instrumentation.runOnMainSync { screensaver?.finish() }
                 instrumentation.removeMonitor(monitor)
+            }
+        }
+    }
+
+    @Test
+    fun screensaverWindowBrightnessRestoresTheOriginalValueAcrossSelectionsAndWindows() {
+        withMainActivity { activity ->
+            instrumentation.runOnMainSync {
+                val first = android.app.Dialog(activity)
+                val second = android.app.Dialog(activity)
+                val adjustment = ScreensaverWindowBrightness()
+                fun setOriginal(window: android.view.Window, value: Float) {
+                    val attrs = window.attributes
+                    attrs.screenBrightness = value
+                    window.attributes = attrs
+                }
+                try {
+                    first.setContentView(android.widget.TextView(activity))
+                    first.show()
+                    val firstWindow = requireNotNull(first.window)
+                    setOriginal(firstWindow, 0.73f)
+                    for ((percent, value) in listOf(10 to 0.1f, 50 to 0.5f, 100 to 1f,
+                        ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV to -1f)) {
+                        adjustment.apply(firstWindow, percent)
+                        assertEquals(value, firstWindow.attributes.screenBrightness, 0.001f)
+                    }
+                    second.setContentView(android.widget.TextView(activity))
+                    second.show()
+                    val secondWindow = requireNotNull(second.window)
+                    setOriginal(secondWindow, 0.42f)
+                    adjustment.apply(secondWindow, 50)
+                    assertEquals(0.73f, firstWindow.attributes.screenBrightness, 0.001f)
+                    assertEquals(0.5f, secondWindow.attributes.screenBrightness, 0.001f)
+                    adjustment.restore()
+                    adjustment.restore()
+                    assertEquals(0.42f, secondWindow.attributes.screenBrightness, 0.001f)
+                } finally {
+                    adjustment.restore()
+                    second.dismiss()
+                    first.dismiss()
+                }
             }
         }
     }
