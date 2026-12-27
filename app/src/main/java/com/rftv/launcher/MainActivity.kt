@@ -335,7 +335,7 @@ class MainActivity : Activity() {
     private var screensaverModeStatusView: TextView? = null
     private var appDetailsPendingRefresh = false
     private var appDetailsReturnFocusPackage: String? = null
-    private var appListGeneration = 0
+    @Volatile private var appListGeneration = 0
     private var otaStatusView: TextView? = null
     private var otaUpdateButtonView: TextView? = null
     private var otaProgressView: android.widget.ProgressBar? = null
@@ -4712,7 +4712,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showInstalledAppsTable(focusPackage: String? = null) {
+    @Volatile internal var beforeAppTableMetadataReadForTest: ((String) -> Unit)? = null
+    @Volatile internal var afterAppTableMetadataScanForTest: (() -> Unit)? = null
+
+    internal fun showInstalledAppsTable(focusPackage: String? = null) {
         val apps = installedApps
             .filter { it.packageName !in hiddenPackages }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
@@ -4723,28 +4726,42 @@ class MainActivity : Activity() {
                 return@showPanel
             }
             val loading = infoCard("ПРИЛОЖЕНИЯ", "Подготавливаем список…",
-                "Получаем дату установки и размер APK в фоновом режиме.")
+                "Получаем дату установки и размер APK в фоновом режиме.").apply { tag = "app-table-loading" }
             body.addView(loading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            val detached = java.util.concurrent.atomic.AtomicBoolean()
+            body.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) { detached.set(true) }
+            })
+            fun obsolete() = activityDestroyed || detached.get() || generation != appListGeneration
             appIconExecutor.execute {
                 val manager = applicationContext.packageManager
-                val metadata = apps.associate { app ->
-                    val info = try {
-                        manager.getPackageInfo(app.packageName, 0)
-                    } catch (_: Exception) {
-                        null
+                val metadata = linkedMapOf<String, AppListMetadata>()
+                try {
+                    for (app in apps) {
+                        if (obsolete()) return@execute
+                        beforeAppTableMetadataReadForTest?.invoke(app.packageName)
+                        if (obsolete()) return@execute
+                        val info = try {
+                            manager.getPackageInfo(app.packageName, 0)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        val paths = info?.applicationInfo?.let { application ->
+                            listOfNotNull(application.sourceDir) + (application.splitSourceDirs?.toList() ?: emptyList())
+                        }.orEmpty().distinct()
+                        val size = paths.sumOf { path ->
+                            try { File(path).length().coerceAtLeast(0L) } catch (_: Exception) { 0L }
+                        }
+                        metadata[app.packageName] = AppListMetadata(info?.firstInstallTime ?: 0L, size)
                     }
-                    val paths = info?.applicationInfo?.let { application ->
-                        listOfNotNull(application.sourceDir) + (application.splitSourceDirs?.toList() ?: emptyList())
-                    }.orEmpty().distinct()
-                    val size = paths.sumOf { path ->
-                        try { File(path).length().coerceAtLeast(0L) } catch (_: Exception) { 0L }
-                    }
-                    app.packageName to AppListMetadata(info?.firstInstallTime ?: 0L, size)
+                } finally {
+                    afterAppTableMetadataScanForTest?.invoke()
                 }
                 handler.post {
-                    if (activityDestroyed || generation != appListGeneration ||
-                        page != "panel" || activePanelTitle != "Все приложения") return@post
+                    if (obsolete() || page != "panel" || activePanelTitle != "Все приложения") return@post
                     body.removeView(loading)
+                    val iconRequests = mutableListOf<Pair<String, ImageView>>()
                     apps.forEach { app ->
                         val details = metadata[app.packageName]
                         val installed = if ((details?.firstInstallTime ?: 0L) > 0L) {
@@ -4837,8 +4854,9 @@ class MainActivity : Activity() {
                         body.addView(row, LinearLayout.LayoutParams(-1, dp(68)).apply {
                             bottomMargin = dp(6)
                         })
-                        loadCatalogIcon(app.packageName, icon, sizeDp = 48)
+                        iconRequests.add(app.packageName to icon)
                     }
+                    loadVisibleCatalogIcons(body, iconRequests, sizeDp = 48)
                     val targetFocusPackage = focusPackage ?: apps.firstOrNull()?.packageName
                     if (targetFocusPackage != null) {
                         body.post {
