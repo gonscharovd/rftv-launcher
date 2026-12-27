@@ -683,8 +683,16 @@ class ManualEvidenceAndroidTest {
     @Test fun commonFeatureEvidenceRequiresIndependentSameAndroidFirmwareReports() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val id = OptionalPlatformFeaturePolicy.PRINT
+        val reviewedToshiba = profiles.single { it.id == "toshiba-55m550" }
+        assertEquals("Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.05.04:user/release-keys",
+            reviewedToshiba.primaryFirmwareIdentity?.fingerprint)
+        assertTrue(id in reviewedToshiba.rebootCheckedPackages)
+        assertFalse(reviewedToshiba.exactOwnerProfile)
+        // The new pinned Toshiba primary owner report was reviewed after two
+        // months and reboot. It corroborates ordinary printing only, never
+        // an exact automatic profile or a dependency exception.
         for ((sdk, expected) in listOf(28 to setOf("sony-kd-55xf8096", "tcl-43s434"),
-            30 to setOf("kivi-43u740nb", "nokia-r4"))) {
+            30 to setOf("kivi-43u740nb", "nokia-r4", "toshiba-55m550"))) {
             val sources = OptionalPlatformFeaturePolicy.independentReports(id, profiles, sdk)
             assertEquals(expected, sources.map { it.id }.toSet())
             val unit = ManualPackageEvidence.Device("Unknown maker", "Other model", "unknown",
