@@ -6135,6 +6135,7 @@ class MainActivity : Activity() {
     private fun showTvAutomaticCleanup() {
         val generation = ++tvManagerInventoryGeneration
         val channelReady = verifiedAdbAccessReady()
+        val operationGate = TvManagerScreenOperationGate()
         val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         resultContainer.addView(tvNote("Проверяем приложения…"))
         showPanel("Автоматическая очистка", fullScreen = true, compactHeader = true) { body ->
@@ -6177,9 +6178,22 @@ class MainActivity : Activity() {
                             .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
                             .setNegativeButton("Отмена", null)
                             .setPositiveButton("Запустить") { _, _ ->
+                                if (!operationGate.tryBegin(generation == tvManagerInventoryGeneration &&
+                                        !activityDestroyed && !isFinishing && !isDestroyed &&
+                                        page == "panel" && activePanelTitle == "Автоматическая очистка" &&
+                                        resultContainer.isAttachedToWindow,
+                                        "Проверяем и отключаем подтверждённые пакеты…")) return@setPositiveButton
                                 invalidateManualDisplay()
+                                resultContainer.removeAllViews()
+                                resultContainer.addView(tvNote(requireNotNull(operationGate.message)))
                                 tvManagerExecutor.execute {
-                                    val result = tvManagerController.disableAutomaticBatch(true, candidates.map { it.packageName })
+                                    val result = try {
+                                        tvManagerController.disableAutomaticBatch(true, candidates.map { it.packageName })
+                                    } catch (error: Exception) {
+                                        Log.e("RFTVManager", "Automatic package operation result unavailable", error)
+                                        TvManagerPackageController.BatchResult(false, 0,
+                                            "Результат не подтверждён. Проверь состояние пакетов и журнал операций.")
+                                    }
                                     runOnUiThread {
                                         if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                                             page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
@@ -6299,7 +6313,9 @@ class MainActivity : Activity() {
             var inventoryLoaded = false
             var storeBlocked = false
             var scanError: String? = null
-            var batchInFlight = false
+            val operationGate = TvManagerScreenOperationGate()
+            fun currentManualPanel() = !scanObsolete() && !isFinishing && !isDestroyed &&
+                page == "panel" && activePanelTitle == "Ручная очистка" && list.isAttachedToWindow
 
             var selectedTrafficFilter = initialFilter
 
@@ -6313,8 +6329,9 @@ class MainActivity : Activity() {
                 list.removeCallbacks(loadVisibleIcons)
                 pendingIcons.clear()
                 list.removeAllViews()
-                if (batchInFlight) {
-                    list.addView(tvNote("Проверяем и отключаем выбранные пакеты…"))
+                operationGate.message?.let { message ->
+                    root.findViewWithTag<TextView>("manual-report")?.isEnabled = false
+                    list.addView(tvNote(message).apply { tag = "manual-operation-progress" })
                     return
                 }
                 if (!inventoryLoaded && rows.isEmpty()) {
@@ -6386,21 +6403,23 @@ class MainActivity : Activity() {
                                         )
                                         .setNegativeButton("Отмена", null)
                                         .setPositiveButton("Отключить выбранные") { _, _ ->
-                                            if (generation == tvManagerInventoryGeneration && !activityDestroyed &&
-                                                !isFinishing && !isDestroyed && page == "panel" &&
-                                                activePanelTitle == "Ручная очистка" && !batchInFlight) {
+                                            if (operationGate.tryBegin(currentManualPanel(),
+                                                    "Проверяем и отключаем выбранные пакеты…")) {
                                                 invalidateManualDisplay()
-                                                batchInFlight = true
                                                 render()
                                                 tvManagerExecutor.execute {
-                                                    val result = tvManagerController.disableManualBatch(
-                                                        true, selected.map { it.app.packageName }
-                                                    )
+                                                    val result = try {
+                                                        tvManagerController.disableManualBatch(
+                                                            true, selected.map { it.app.packageName })
+                                                    } catch (error: Exception) {
+                                                        Log.e("RFTVManager", "Manual batch result unavailable", error)
+                                                        TvManagerPackageController.BatchResult(false, 0,
+                                                            "Результат не подтверждён. Проверь состояние пакетов и журнал операций.")
+                                                    }
                                                     runOnUiThread {
                                                         if (generation != tvManagerInventoryGeneration || activityDestroyed ||
                                                             isFinishing || isDestroyed || page != "panel" ||
                                                             activePanelTitle != "Ручная очистка") return@runOnUiThread
-                                                        batchInFlight = false
                                                         val details = result.rollbackMessages.joinToString("\n")
                                                         RftvDialogThemePolicy.builder(this, darkDialog)
                                                             .setTitle("Результат ручной операции")
@@ -6526,15 +6545,23 @@ class MainActivity : Activity() {
                     toggle.bindPackageRequest(!disabled, toggleEnabled) { button ->
                         tvManagerFocusPackage = app.packageName
                         fun applyChange(confirmedWarning: Boolean) {
+                            if (!operationGate.tryBegin(currentManualPanel(), "Проверяем и изменяем пакет…")) return
                             invalidateManualDisplay()
+                            render()
                             tvManagerExecutor.execute {
-                                val result = when {
-                                    enablingPreExisting -> tvManagerController.enablePreExisting(app.packageName)
-                                    toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
-                                        tvManagerController.restore(app.packageName)
-                                    else -> tvManagerController.disable(
-                                        app.packageName, PackageOperationPolicy.Mode.MANUAL, confirmedWarning, trafficLight,
-                                        expectedIndividualWarning = preview?.requiresIndividualWarning)
+                                val result = try {
+                                    when {
+                                        enablingPreExisting -> tvManagerController.enablePreExisting(app.packageName)
+                                        toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
+                                            tvManagerController.restore(app.packageName)
+                                        else -> tvManagerController.disable(
+                                            app.packageName, PackageOperationPolicy.Mode.MANUAL, confirmedWarning, trafficLight,
+                                            expectedIndividualWarning = preview?.requiresIndividualWarning)
+                                    }
+                                } catch (error: Exception) {
+                                    Log.e("RFTVManager", "Single package operation result unavailable", error)
+                                    TvManagerPackageController.OperationResult(false,
+                                        "Результат не подтверждён. Проверь состояние пакета и журнал операций.")
                                 }
                                 runOnUiThread {
                                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing ||
@@ -6584,10 +6611,19 @@ class MainActivity : Activity() {
                                     else "$label\nRFTV проверит снимок и попытается вернуть исходное состояние.")
                                 .setNegativeButton("Отмена", null)
                                 .setPositiveButton(if (canReconcile) "Сверить" else "Восстановить") { _, _ ->
+                                    if (!operationGate.tryBegin(currentManualPanel(), "Проверяем исходное состояние…"))
+                                        return@setPositiveButton
                                     invalidateManualDisplay()
+                                    render()
                                     tvManagerExecutor.execute {
-                                        val result = if (canReconcile) tvManagerController.reconcileAlreadyRestored(owned)
-                                        else tvManagerController.restore(app.packageName)
+                                        val result = try {
+                                            if (canReconcile) tvManagerController.reconcileAlreadyRestored(owned)
+                                            else tvManagerController.restore(app.packageName)
+                                        } catch (error: Exception) {
+                                            Log.e("RFTVManager", "Recovery operation result unavailable", error)
+                                            TvManagerPackageController.OperationResult(false,
+                                                "Результат не подтверждён. Проверь состояние пакета и журнал операций.")
+                                        }
                                         runOnUiThread {
                                             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                                                 page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
@@ -6629,7 +6665,7 @@ class MainActivity : Activity() {
                 })
             }
             val report = tvButton("Отчёт") {
-                if (!scanObsolete() && inventoryLoaded && scanError == null && !batchInFlight && rows.isNotEmpty()) {
+                if (!scanObsolete() && inventoryLoaded && scanError == null && operationGate.message == null && rows.isNotEmpty()) {
                     val summary = TvManagerPresentation.reportSummary(rows.map { item ->
                         TvManagerPresentation.SourceRow(item.app.packageName, item.preview?.evidence, availableYellow(item))
                     })
