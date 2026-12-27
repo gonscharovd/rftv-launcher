@@ -45,7 +45,7 @@ class MainActivityRemoteInputSmokeTest {
                 val device = UiDevice.getInstance(instrumentation)
                 assertTrue(device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
                 press(KeyEvent.KEYCODE_BACK)
-                if (device.hasObject(By.text("Выбрать город"))) press(KeyEvent.KEYCODE_BACK)
+                if (!device.wait(Until.gone(By.text("Выбрать город")), 1200)) press(KeyEvent.KEYCODE_BACK)
                 waitUntilTrue("City dialog must close back to setup") { activity.hasWindowFocus() }
                 focus(finish)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -71,7 +71,7 @@ class MainActivityRemoteInputSmokeTest {
         try {
             for (useHome in listOf(false, true)) {
                 val before = failures.get()
-                withMainActivity(firstRunPending = true) { activity ->
+                withMainActivity(firstRunPending = true, seedFavorites = false) { activity ->
                     val decor = activity.window.decorView
                     val adbAttempt = MainActivity::class.java.getDeclaredField("adbAttempt").apply {
                         isAccessible = true
@@ -89,7 +89,7 @@ class MainActivityRemoteInputSmokeTest {
                         val device = UiDevice.getInstance(instrumentation)
                         assertTrue(device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
                         press(KeyEvent.KEYCODE_BACK)
-                        if (device.hasObject(By.text("Выбрать город"))) press(KeyEvent.KEYCODE_BACK)
+                        if (!device.wait(Until.gone(By.text("Выбрать город")), 1200)) press(KeyEvent.KEYCODE_BACK)
                         waitUntilTrue("Back returns to setup") { activity.hasWindowFocus() }
                         focus(waitForView(decor, "first-run-finish"))
                         press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -110,6 +110,47 @@ class MainActivityRemoteInputSmokeTest {
         } finally {
             RftvWeatherRepository.providerFailureForTest = null
             check(cache.edit().putString("snapshot", previousSnapshot).commit())
+        }
+    }
+
+    @Test
+    fun legacyTvSmokeManualCleanupWithoutAdbAndBack() {
+        org.junit.Assume.assumeTrue("Minimal Dock fixture for the legacy TV pilot",
+            android.os.Build.VERSION.SDK_INT in 24..26)
+        withMainActivity(seedFavorites = false) { activity ->
+            val decor = activity.window.decorView
+            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            focus(trigger)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val settings = waitUntil("Control Center exposes launcher settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            }
+            focus(settings)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val manager = waitUntil("Settings exposes TV Manager") {
+                findViewOnMain(decor) { view ->
+                    view is android.widget.LinearLayout && view.isFocusable && findView(view) {
+                        it is android.widget.TextView && it.text == "TV Manager"
+                    } != null
+                }
+            }
+            focus(manager)
+            val entry = waitForView(decor, SettingsNavigationSpec.RETURN_TV_DISABLED)
+            focus(entry)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val inventory = waitForView(decor, "manual-packages")
+            waitForView(decor, "manual-package-count")
+            instrumentation.runOnMainSync {
+                assertNotNull(findView(inventory) { it.tag == "package-row:RED:${activity.packageName}" })
+                assertNotNull(decor.findViewWithTag<View>("tv-adb-connect"))
+                assertNull(findView(inventory) { it is android.widget.Switch && it.isEnabled })
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back restores the TV Manager entry") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
+            }
+            assertFalse(activity.isFinishing || activity.isDestroyed)
         }
     }
 
@@ -1956,7 +1997,8 @@ class MainActivityRemoteInputSmokeTest {
         android.util.Log.i("RFTV_TV_BOUNDS", "$label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
     }
 
-    private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false, block: (Activity) -> Unit) {
+    private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
+                                 seedFavorites: Boolean = true, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -1966,7 +2008,7 @@ class MainActivityRemoteInputSmokeTest {
         val originalPreferences = preferences.all
         var activity: Activity? = null
         try {
-            seedLaunchableFavorites(context)
+            if (seedFavorites) seedLaunchableFavorites(context)
             check(preferences.edit().putString(FirstRunSetupPolicy.KEY,
                 if (firstRunPending) FirstRunSetupPolicy.PENDING else FirstRunSetupPolicy.DONE).commit())
             if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
