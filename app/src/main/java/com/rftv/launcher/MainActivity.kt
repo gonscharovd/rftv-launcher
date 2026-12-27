@@ -2614,10 +2614,17 @@ class MainActivity : Activity() {
     private fun showHiddenApps(body: LinearLayout) {
         val hidden = installedApps.filter { it.packageName in hiddenPackages }
         if (hidden.isEmpty()) {
-            body.addView(infoCard("Скрытых приложений нет", "Список пуст", "Нажми на значок, чтобы вернуть приложение в каталог."))
+            body.addView(infoCard("Скрытых приложений нет", "Список пуст", "Здесь появятся приложения, скрытые из каталога."))
             return
         }
-        val columns = minOf(6, hidden.size)
+        body.addView(tvNote("OK — вернуть приложение в общий каталог. Приложение не удаляется."))
+        val panelWidth = (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
+        val gridWidth = (panelWidth - 2 * dp(RftvDesignSystem.Spacing.XL) - 2 * dp(4)).coerceAtLeast(1)
+        val maxColumns = (gridWidth / (dp(92) + 2 * dp(4))).coerceAtLeast(1)
+        val columns = minOf(6, hidden.size, maxColumns)
+        val cellWidth = minOf(dp(92), ((gridWidth - columns * 2 * dp(4)).coerceAtLeast(columns)) / columns)
+        var iconSize = 64
+        while (iconSize > 1 && dp(iconSize) > (cellWidth - dp(8)).coerceAtLeast(1)) iconSize--
         val grid = GridLayout(this).apply {
             columnCount = columns
             orientation = GridLayout.HORIZONTAL
@@ -2627,6 +2634,7 @@ class MainActivity : Activity() {
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val tiles = mutableListOf<View>()
+        val iconRequests = mutableListOf<Pair<String, ImageView>>()
         hidden.forEachIndexed { index, app ->
             val icon = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -2636,46 +2644,53 @@ class MainActivity : Activity() {
                 clipToOutline = true
             }
             val iconFrame = createAppIconFrame(icon)
-            val tile = FrameLayout(this).apply {
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
                 isFocusable = true
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = app.packageName
                 contentDescription = "Вернуть приложение: ${app.label}"
                 setBackgroundColor(Color.TRANSPARENT)
+                setPadding(dp(4), dp(3), dp(4), dp(3))
                 setOnFocusChangeListener { view, focused ->
                     setAppIconFocused(iconFrame, focused)
                     RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
                 }
-                setOnClickListener { launchApp(app.packageName) }
-                setOnLongClickListener {
+                // This settings screen is for restoring hidden applications,
+                // not launching them. Match the hint and accessible action.
+                setOnClickListener {
                     val nextPackage = hidden.getOrNull(index + 1)?.packageName
                         ?: hidden.getOrNull(index - 1)?.packageName
-                    RftvDialogThemePolicy.builder(this@MainActivity, isDarkTheme())
-                        .setTitle(app.label)
-                        .setItems(arrayOf("Вернуть в общий список")) { _, _ ->
-                            hiddenPackages.remove(app.packageName)
-                            persistAppLists()
-                            showHiddenAppsPage(nextPackage)
-                        }
-                        .setNegativeButton("Отмена", null)
-                        .show()
-                    true
+                    hiddenPackages.remove(app.packageName)
+                    persistAppLists()
+                    showHiddenAppsPage(nextPackage)
                 }
             }
             tile.id = View.generateViewId()
             tiles += tile
-            tile.addView(iconFrame, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+            tile.addView(iconFrame, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
+            tile.addView(TextView(this).apply {
+                text = app.label
+                textSize = sp(RftvDesignSystem.Size.CATALOG_APP_LABEL_SP)
+                setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                isFocusable = false
+            }, LinearLayout.LayoutParams(-1, dp(32)))
             grid.addView(tile, GridLayout.LayoutParams(
                 GridLayout.spec(index / columns),
                 GridLayout.spec(index % columns)
             ).apply {
-                width = dp(92)
-                height = dp(88)
+                width = cellWidth
+                height = dp(108)
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             })
-            loadCatalogIcon(app.packageName, icon, sizeDp = 64)
+            iconRequests.add(app.packageName to icon)
         }
+        loadVisibleCatalogIcons(grid, iconRequests, iconSize)
         tiles.forEachIndexed { index, tile ->
             val column = index % columns
             tile.nextFocusLeftId = tiles.getOrNull(if (column > 0) index - 1 else index)?.id ?: tile.id

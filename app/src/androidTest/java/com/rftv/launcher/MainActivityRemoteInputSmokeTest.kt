@@ -1081,6 +1081,54 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun hiddenAppsGridFitsAndOkRestoresRatherThanLaunching() {
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, hiddenAppCount = 6) { activity ->
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val prefs = activity.getSharedPreferences("rftv_preferences", 0)
+            val before = prefs.getStringSet("hidden_packages", emptySet())!!.toSet()
+            assertEquals(6, before.size)
+            val favorites = prefs.getString("favorite_packages_order", null)
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            focus(waitUntil("Open launcher settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            })
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            focus(waitForView(decor, "settings-nav-APPLICATIONS"))
+            focus(waitForView(decor, SettingsNavigationSpec.RETURN_HIDDEN_APPS))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val grid = waitUntil("Hidden app grid at $scale%") {
+                (focusedView(decor)?.parent as? android.widget.GridLayout)
+                    ?.takeIf { it.childCount == 6 && it.width > 0 && it.getChildAt(0).width > 0 }
+            } as android.widget.GridLayout
+            instrumentation.runOnMainSync {
+                for (i in 0 until grid.childCount) {
+                    val tile = grid.getChildAt(i) as ViewGroup
+                    assertTrue("Hidden tile must fit at $scale%", tile.left >= grid.paddingLeft &&
+                        tile.right <= grid.width - grid.paddingRight)
+                    assertTrue((tile.getChildAt(1) as android.widget.TextView).text.isNotBlank())
+                }
+            }
+            val tile = requireNotNull(focusedView(decor))
+            val restored = tile.tag as String
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("OK restores the selected package to the catalog") {
+                prefs.getStringSet("hidden_packages", emptySet())?.toSet() == before - restored
+            }
+            waitUntilTrue("A new hidden grid remains in the same window") {
+                activity.hasWindowFocus() && findViewOnMain(decor) { it.tag == restored && it.parent is android.widget.GridLayout } == null
+            }
+            assertEquals(favorites, prefs.getString("favorite_packages_order", null))
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back returns to hidden-app settings entry") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_HIDDEN_APPS
+            }
+        }
+    }
+
+    @Test
     fun catalogGridFitsPanelAtEveryScale() {
         val failures = mutableListOf<String>()
         for (scale in listOf(50, 75, 100, 125)) {
@@ -2931,7 +2979,7 @@ class MainActivityRemoteInputSmokeTest {
 
     private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
                                  seedFavorites: Boolean = true, lightWallpaperMembers: Set<Int>? = null,
-                                 minimumFavorites: Int = 7, block: (Activity) -> Unit) {
+                                 minimumFavorites: Int = 7, hiddenAppCount: Int = 0, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -2942,6 +2990,12 @@ class MainActivityRemoteInputSmokeTest {
         var activity: Activity? = null
         try {
             if (seedFavorites) seedLaunchableFavorites(context, minimumFavorites)
+            if (hiddenAppCount > 0) {
+                val hidden = preferences.getString("favorite_packages_order", "").orEmpty()
+                    .split('|').filter { it.isNotBlank() }.take(hiddenAppCount).toSet()
+                check(hidden.size == hiddenAppCount)
+                check(preferences.edit().putStringSet("hidden_packages", hidden).commit())
+            }
             check(preferences.edit().putString(FirstRunSetupPolicy.KEY,
                 if (firstRunPending) FirstRunSetupPolicy.PENDING else FirstRunSetupPolicy.DONE).commit())
             if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
