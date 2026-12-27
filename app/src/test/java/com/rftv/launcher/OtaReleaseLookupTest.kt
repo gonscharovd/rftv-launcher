@@ -48,6 +48,34 @@ class OtaReleaseLookupTest {
         assertTrue(runCatching { OtaReleaseLookup.fallbackIdentity({ "$base/tag/v0.9.61" }, { "$digest  app-release.apk" }, { 0 }) }.isFailure)
     }
 
+    @Test fun apkUrlMustBeExactOwnedStableAsset() {
+        val url = OtaReleaseLookup.assetUrl("v0.9.71", "app-release.apk")
+        assertEquals(url, OtaReleaseLookup.ownedApkUrl("v0.9.71", url))
+        for (invalid in listOf(url + "?x=1", url.replace("0.9.71", "0.9.70"),
+            url.replace("gonscharovd", "another-owner"), "https://example.com/app-release.apk",
+            url.replace("app-release.apk", "other.apk"))) {
+            assertTrue(invalid, runCatching { OtaReleaseLookup.ownedApkUrl("v0.9.71", invalid) }.isFailure)
+        }
+    }
+
+    @Test fun everyAssetRedirectMustRemainOnOfficialHttpsHostsAndBeBounded() {
+        val first = URL(OtaReleaseLookup.assetUrl("v0.9.71", "app-release.apk"))
+        val signed = "https://release-assets.githubusercontent.com/object?token=example"
+        val cdn = OtaReleaseLookup.nextAssetRedirect(first, signed, 0)
+        assertEquals(signed, cdn.toString())
+        assertEquals("https://objects.githubusercontent.com/next?x=1",
+            OtaReleaseLookup.nextAssetRedirect(cdn, "https://objects.githubusercontent.com/next?x=1", 1).toString())
+        assertEquals("https://release-assets.githubusercontent.com/relative",
+            OtaReleaseLookup.nextAssetRedirect(cdn, "/relative", 4).toString())
+        for (bad in listOf(null, "", "http://github.com/x", "https://example.com/x",
+            "//github.com.evil.example/x", "https://user@github.com/x", "https://github.com:8443/x")) {
+            assertTrue(runCatching { OtaReleaseLookup.nextAssetRedirect(first, bad, 0) }.isFailure)
+        }
+        assertTrue(runCatching { OtaReleaseLookup.nextAssetRedirect(first, signed, 5) }.isFailure)
+        assertTrue(OtaReleaseLookup.isAssetRedirect(307))
+        assertFalse(OtaReleaseLookup.isAssetRedirect(304))
+    }
+
     @Test fun officialAssetHostMustUseHttps() {
         assertTrue(OtaReleaseLookup.isOfficialAssetHost(URL("https://release-assets.githubusercontent.com/x")))
         assertTrue(OtaReleaseLookup.isOfficialAssetHost(URL("https://github.com/x")))
