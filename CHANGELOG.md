@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.68 - physical signal inputs only (versionCode 80)
+
+- Show only actual HDMI and AV passthrough inputs in the signal-source picker; exclude virtual tuner applications and logical HDMI-CEC children. Preserve disconnected hardware inputs, deduplicate by input ID and normalize reported connector labels.
+- Keep existing resolved launch routing and avoid inventing port counts or numbers. Four focused JVM cases and PR #218 Android 9/11 checks passed; merged-main source, signed build and catalogue checks passed. Physical port enumeration and switching still need device acceptance.
+- TV Manager, settings and package states are unchanged.
+
 ## 0.9.67 - unified Lucide icons (versionCode 79)
 
 - Replace hand-drawn launcher controls, settings, Dock and information glyphs with 18 pinned Lucide vector icons. Installed application logos remain unchanged; no new runtime library or network dependency.
