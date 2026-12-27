@@ -59,6 +59,61 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun firstRunWithEmptyCacheAndUnavailableWeatherStillReachesHome() {
+        val cache = instrumentation.targetContext.getSharedPreferences("rftv_weather_cache", 0)
+        val previousSnapshot = cache.getString("snapshot", null)
+        val failures = java.util.concurrent.atomic.AtomicInteger()
+        check(cache.edit().remove("snapshot").commit())
+        RftvWeatherRepository.providerFailureForTest = {
+            failures.incrementAndGet()
+            throw java.io.IOException("Weather provider unavailable in test")
+        }
+        try {
+            for (useHome in listOf(false, true)) {
+                val before = failures.get()
+                withMainActivity(firstRunPending = true) { activity ->
+                    val decor = activity.window.decorView
+                    val adbAttempt = MainActivity::class.java.getDeclaredField("adbAttempt").apply {
+                        isAccessible = true
+                    }
+                    assertEquals(0, adbAttempt.getInt(activity))
+                    if (useHome) {
+                        // Deliver the HOME relaunch that Android would send to the selected launcher.
+                        instrumentation.runOnMainSync {
+                            instrumentation.callActivityOnNewIntent(activity, Intent(Intent.ACTION_MAIN)
+                                .addCategory(Intent.CATEGORY_HOME))
+                        }
+                    } else {
+                        focus(waitForView(decor, "first-run-city"))
+                        press(KeyEvent.KEYCODE_DPAD_CENTER)
+                        val device = UiDevice.getInstance(instrumentation)
+                        assertTrue(device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
+                        press(KeyEvent.KEYCODE_BACK)
+                        if (device.hasObject(By.text("Выбрать город"))) press(KeyEvent.KEYCODE_BACK)
+                        waitUntilTrue("Back returns to setup") { activity.hasWindowFocus() }
+                        focus(waitForView(decor, "first-run-finish"))
+                        press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    }
+                    waitForView(decor, "rftv-control-center-trigger")
+                    waitUntilTrue("Home shows weather unavailable after all providers fail") {
+                        failures.get() >= before + 3 && findViewOnMain(decor) {
+                            it is android.widget.TextView && it.text.contains("Погода временно недоступна")
+                        } != null
+                    }
+                    assertEquals(FirstRunSetupPolicy.DONE, activity.getSharedPreferences("rftv_preferences", 0)
+                        .getString(FirstRunSetupPolicy.KEY, null))
+                    assertEquals(0, adbAttempt.getInt(activity))
+                    assertNull(cache.getString("snapshot", null))
+                    assertFalse(activity.isFinishing || activity.isDestroyed)
+                }
+            }
+        } finally {
+            RftvWeatherRepository.providerFailureForTest = null
+            check(cache.edit().putString("snapshot", previousSnapshot).commit())
+        }
+    }
+
+    @Test
     fun explicitNativeDialogThemesKeepMessageAndButtonsReadableInBothThemes() {
         withMainActivity(themeMode = 0) { activity ->
             instrumentation.runOnMainSync {

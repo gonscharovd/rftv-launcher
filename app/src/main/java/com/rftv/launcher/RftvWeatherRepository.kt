@@ -44,6 +44,7 @@ internal object RftvWeatherRepository {
     private const val LOCATION_TZ_KEY = "location_timezone"
     private const val MAX_BYTES = 2 * 1024 * 1024
     private val refreshGate = RequestExecutionGate()
+    @Volatile internal var providerFailureForTest: (() -> Unit)? = null
 
     data class Location(val name: String, val latitude: Double, val longitude: Double, val timeZoneId: String) {
         val key: String get() = RftvWeatherRepository.locationKey(latitude, longitude)
@@ -159,6 +160,7 @@ internal object RftvWeatherRepository {
         val errors = mutableListOf<String>()
         for ((name, fetch) in sources) {
             try {
+                providerFailureForTest?.invoke()
                 val result = fetch().copy(provider = name, fetchedAt = System.currentTimeMillis(), locationKey = location.key)
                 prefs.edit().putString(CACHE_KEY, encode(result)).apply()
                 return result
