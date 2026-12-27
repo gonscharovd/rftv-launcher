@@ -1503,8 +1503,9 @@ class MainActivityRemoteInputSmokeTest {
             val preferences = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
             val active = preferences.getInt("wallpaper_light", 0)
             val dark = preferences.getStringSet("wallpaper_dark_carousel_items", null)?.toSet()
+            waitForDockFavorite(decor)
             focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
-            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            press(KeyEvent.KEYCODE_ENTER)
             val overlay = waitForView(decor, CONTROL_CENTER_TAG)
             focus(waitUntil("Launcher settings tile") {
                 findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
