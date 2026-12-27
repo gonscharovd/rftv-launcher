@@ -47,6 +47,24 @@ internal object OtaReleaseLookup {
         else -> error.message ?: "ошибка проверки обновления"
     }
 
+    /** A release API response must point to the exact owned tag/asset, not just HTTPS. */
+    fun ownedApkUrl(tag: String, advertised: String): String {
+        val expected = assetUrl(tag, "app-release.apk")
+        require(advertised == expected) { "Некорректный адрес APK стабильного релиза" }
+        return expected
+    }
+
+    /** Validate every redirect before opening its next connection. CDN signed queries are preserved. */
+    fun nextAssetRedirect(current: java.net.URL, location: String?, followed: Int): java.net.URL {
+        require(followed < 5) { "Слишком много перенаправлений GitHub" }
+        require(isOfficialAssetHost(current) && !location.isNullOrBlank()) { "Некорректное перенаправление GitHub" }
+        val next = java.net.URL(current, location)
+        require(isOfficialAssetHost(next)) { "GitHub перенаправил загрузку на неподдерживаемый адрес" }
+        return next
+    }
+
+    fun isAssetRedirect(code: Int): Boolean = code in setOf(301, 302, 303, 307, 308)
+
     fun isOfficialAssetHost(url: java.net.URL): Boolean = url.protocol == "https" &&
         url.port in setOf(-1, 443) && url.userInfo == null &&
         url.host.lowercase(java.util.Locale.ROOT) in setOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
