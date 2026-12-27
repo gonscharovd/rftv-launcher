@@ -75,13 +75,6 @@ internal object LocalPackageComponents {
             TraceCode.PERIPHERAL_STUB)
     }
 
-    // Retain compatibility for read-only component fixtures.
-    fun blockedReason(
-        info: PackageInfo, permissionInventory: () -> List<PackageInfo>, isPlatformPermission: (String) -> Boolean
-    ): String? = assess(info, permissionInventory, { true }, isPlatformPermission).let {
-        if (it.kind == Kind.CLEAR) null else it.reason ?: "Зависимость не подтверждена."
-    }
-
     @Suppress("DEPRECATION")
     fun assess(
         info: PackageInfo,
