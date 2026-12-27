@@ -380,6 +380,59 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun homeWeatherKeepsCityAndConditionsReadableAtEveryScale() {
+        val context = instrumentation.targetContext
+        val cache = context.getSharedPreferences("rftv_weather_cache", 0)
+        val previousSnapshot = cache.getString("snapshot", null)
+        val place = "Петропавловск-Камчатский"
+        try {
+            for ((code, expected) in listOf(1 to "-5° · Почти ясно", 2 to "-5° · Перем. облачность")) {
+                val snapshot = org.json.JSONObject()
+                    .put("place", "$place, Камчатский край")
+                    .put("temperature", -5)
+                    .put("code", code)
+                    .put("fetchedAt", System.currentTimeMillis())
+                    .put("locationKey", RftvWeatherRepository.selectedLocation(context).key)
+                    .put("days", org.json.JSONArray()).toString()
+                check(cache.edit().putString("snapshot", snapshot).commit())
+                for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+                    val decor = activity.window.decorView
+                    val pill = waitForView(decor, "rftv-home-weather-pill")
+                    val city = waitForView(pill, "rftv-home-weather-city") as android.widget.TextView
+                    val status = waitForView(pill, "rftv-home-weather-status") as android.widget.TextView
+                    val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                    instrumentation.runOnMainSync {
+                        assertEquals(place, city.text.toString())
+                        assertEquals(expected, status.text.toString())
+                        assertTrue(pill.contentDescription.contains(place))
+                        assertTrue(pill.contentDescription.contains(RftvWeatherRepository.weatherDescription(code)))
+                        for (line in listOf(city, status)) {
+                            val visible = android.graphics.Rect()
+                            assertTrue(line.getGlobalVisibleRect(visible))
+                            assertEquals("Full text height at $scale%", line.height, visible.height())
+                            assertEquals("Full text width at $scale%", line.width, visible.width())
+                            assertEquals(1, line.lineCount)
+                            assertEquals("No ellipsis at $scale%: ${line.text}", 0, line.layout.getEllipsisCount(0))
+                        }
+                        val cityBounds = android.graphics.Rect()
+                        val statusBounds = android.graphics.Rect()
+                        val pillBounds = android.graphics.Rect()
+                        val triggerBounds = android.graphics.Rect()
+                        city.getGlobalVisibleRect(cityBounds)
+                        status.getGlobalVisibleRect(statusBounds)
+                        pill.getGlobalVisibleRect(pillBounds)
+                        trigger.getGlobalVisibleRect(triggerBounds)
+                        assertTrue(cityBounds.bottom <= statusBounds.top)
+                        assertTrue(pillBounds.right <= triggerBounds.left)
+                    }
+                }
+            }
+        } finally {
+            check(cache.edit().putString("snapshot", previousSnapshot).commit())
+        }
+    }
+
+    @Test
     fun automaticThemeChangeRetainsDockAndControlCenterFocus() {
         withMainActivity(themeMode = 2) { activity ->
             val launcher = activity as MainActivity
@@ -1792,7 +1845,7 @@ class MainActivityRemoteInputSmokeTest {
             val subscriptions = manifest("subscriptions", 10065, "fixture")
             val singleDonor = preview(subscriptions, enabled = true)
             assertTrue(singleDonor.evidence.observations.count { it.rebootChecked } >= 1)
-            assertNull(singleDonor.evidence.purpose)
+            assertEquals("Подписки SberPrime. На PB766 пакет снова включился при загрузке.", singleDonor.evidence.purpose)
             assertTrue(singleDonor.rawPrimaryMatch)
             assertEquals(PackageTrafficLightPolicy.Status.YELLOW, singleDonor.trafficLight)
             assertTrue(singleDonor.decision.allowed)

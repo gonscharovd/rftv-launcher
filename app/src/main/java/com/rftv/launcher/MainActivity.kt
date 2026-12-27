@@ -113,6 +113,7 @@ class MainActivity : Activity() {
     private var dockTooltip: TextView? = null
     private lateinit var clockText: TextView
     private lateinit var dateText: TextView
+    private lateinit var homeWeatherCity: TextView
     private lateinit var homeWeatherText: TextView
     private lateinit var wallpaperView: ImageView
     private var lastAppliedWallpaperKey: String? = null
@@ -1266,6 +1267,7 @@ class MainActivity : Activity() {
         weatherPill?.background =
             RftvDesignSystem.homeActionSurface(this, focused = weatherFocused, dark = dark)
         val weatherTextColor = if (weatherFocused) colors.focusedText else colors.restingText
+        if (::homeWeatherCity.isInitialized) homeWeatherCity.setTextColor(weatherTextColor)
         if (::homeWeatherText.isInitialized) homeWeatherText.setTextColor(weatherTextColor)
         root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setTint(weatherTextColor)
         root.findViewWithTag<RftvControlIconView>("rftv-control-center-trigger")?.let { button ->
@@ -1702,21 +1704,22 @@ class MainActivity : Activity() {
                     this@MainActivity, focused, isDarkTheme()
                 )
                 val textColor = if (focused) colors.focusedText else colors.restingText
+                homeWeatherCity.setTextColor(textColor)
                 homeWeatherText.setTextColor(textColor)
                 weatherIcon.setTint(textColor)
                 RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
             }
         }
-        homeWeatherText = TextView(this).apply {
-            text = RftvWeatherRepository.shortPlace(RftvWeatherRepository.selectedLocation(this@MainActivity).name) + "\nПолучаем погоду…"
-            textSize = sp(RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP)
+        fun weatherLine(viewTag: String, size: Float) = TextView(this).apply {
+            tag = viewTag
+            textSize = sp(size)
             setTextColor(weatherPillColors.restingText)
             // Match the Home clock face; the glass pill needs almost no text halo.
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             letterSpacing = -0.01f
             includeFontPadding = false
-            maxWidth = dp(220)
-            maxLines = 2
+            maxWidth = dp(280)
+            isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
             setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(),
                 RftvDesignSystem.ColorTokens.HOME_WEATHER_SHADOW)
@@ -1725,7 +1728,13 @@ class MainActivity : Activity() {
         weatherPill.addView(weatherIcon, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
             rightMargin = dp(12)
         })
-        weatherPill.addView(homeWeatherText, LinearLayout.LayoutParams(-2, -2))
+        homeWeatherCity = weatherLine("rftv-home-weather-city", RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP)
+        homeWeatherText = weatherLine("rftv-home-weather-status", RftvDesignSystem.Size.HOME_WEATHER_TEXT_SP - 2f)
+        weatherPill.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(homeWeatherCity, LinearLayout.LayoutParams(-2, -2))
+            addView(homeWeatherText, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(-2, -2))
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         top.addView(weatherPill, LinearLayout.LayoutParams(-2, dp(RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT)).apply {
             rightMargin = dp(12)
@@ -2287,8 +2296,7 @@ class MainActivity : Activity() {
     private fun refreshHomeWeather() {
         if (!::homeWeatherText.isInitialized) return
         val cached = RftvWeatherRepository.cached(this)
-        root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode(cached?.code)
-        homeWeatherText.text = cached?.summary ?: (RftvWeatherRepository.shortPlace(RftvWeatherRepository.selectedLocation(this).name) + "\nПолучаем погоду…")
+        homeWeatherTextSafeUpdate(cached, RftvWeatherRepository.selectedLocation(this).name, loading = true)
         networkExecutor.execute {
             val result = try {
                 RftvWeatherRepository.load(this@MainActivity, force = false)
@@ -2298,9 +2306,7 @@ class MainActivity : Activity() {
             }
             handler.post {
                 if (!isFinishing && page == "home" && ::homeWeatherText.isInitialized) {
-                    root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode((result ?: cached)?.code)
-                    homeWeatherText.text = result?.summary ?: cached?.summary
-                        ?: (RftvWeatherRepository.shortPlace(RftvWeatherRepository.selectedLocation(this@MainActivity).name) + "\nПогода временно недоступна")
+                    homeWeatherTextSafeUpdate(result ?: cached, RftvWeatherRepository.selectedLocation(this).name)
                 }
             }
         }
@@ -3457,11 +3463,24 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun homeWeatherTextSafeUpdate(snapshot: RftvWeatherRepository.Snapshot?, fallbackName: String) {
-        if (::homeWeatherText.isInitialized) {
-            root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode(snapshot?.code)
-            homeWeatherText.text = snapshot?.summary ?: (RftvWeatherRepository.shortPlace(fallbackName) + "\nПогода временно недоступна")
+    private fun homeWeatherTextSafeUpdate(
+        snapshot: RftvWeatherRepository.Snapshot?, fallbackName: String, loading: Boolean = false
+    ) {
+        if (!::homeWeatherText.isInitialized || page != "home") return
+        val pill = root.findViewWithTag<View>("rftv-home-weather-pill") ?: return
+        val city = RftvWeatherRepository.shortPlace(snapshot?.place ?: fallbackName)
+        val unavailable = if (loading) "Получаем погоду…" else "Погода временно недоступна"
+        val fullStatus = snapshot?.let { "${it.temperature}° · ${RftvWeatherRepository.weatherDescription(it.code)}" }
+            ?: unavailable
+        val compactStatus = when (snapshot?.code) {
+            1 -> "${snapshot.temperature}° · Почти ясно"
+            2 -> "${snapshot.temperature}° · Перем. облачность"
+            else -> fullStatus
         }
+        homeWeatherCity.text = city
+        homeWeatherText.text = compactStatus
+        pill.contentDescription = "Погода. $city. $fullStatus. OK — прогноз"
+        root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode(snapshot?.code)
     }
 
     private fun refreshSelectedWeather() {
