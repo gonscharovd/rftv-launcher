@@ -1084,7 +1084,9 @@ class MainActivity : Activity() {
             ApplicationInfo, android.graphics.drawable.Drawable, Intent
         > {
             override fun installedApplications(): List<ApplicationInfo> =
-                appPackageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                // Catalog needs only the basic ApplicationInfo fields for label
+                // and launch-intent lookup. Do not fetch every app's metadata bundle.
+                appPackageManager.getInstalledApplications(0)
                     .filter { it.packageName != ownPackageName }
 
             override fun packageName(application: ApplicationInfo): String = application.packageName

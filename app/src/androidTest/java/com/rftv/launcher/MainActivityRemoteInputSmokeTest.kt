@@ -32,6 +32,27 @@ class MainActivityRemoteInputSmokeTest {
         get() = InstrumentationRegistry.getInstrumentation()
 
     @Test
+    fun basicInstalledAppInventoryPreservesEveryLaunchableLabelAndIntent() {
+        val context = instrumentation.targetContext
+        val pm = context.packageManager
+        fun catalog(flags: Int): Pair<Map<String, Pair<String, String>>, Int> {
+            val installed = pm.getInstalledApplications(flags).filter { it.packageName != context.packageName }
+            val entries = installed.mapNotNull { app ->
+                val intent = pm.getLeanbackLaunchIntentForPackage(app.packageName)
+                    ?: pm.getLaunchIntentForPackage(app.packageName) ?: return@mapNotNull null
+                app.packageName to (pm.getApplicationLabel(app).toString() to intent.toUri(0))
+            }.toMap()
+            return entries to installed.count { it.metaData != null }
+        }
+        val (original, originalBundles) = catalog(android.content.pm.PackageManager.GET_META_DATA)
+        val (basic, basicBundles) = catalog(0)
+        assertTrue("Reference TV emulator must contain launchable apps", original.isNotEmpty())
+        assertEquals("Basic read preserves the exact launchable packages, labels and intents", original, basic)
+        assertTrue(basicBundles <= originalBundles)
+        android.util.Log.i("RFTV_CATALOGUE_METADATA", "Launchable ${basic.size}, metadata bundles ${originalBundles} -> ${basicBundles}")
+    }
+
+    @Test
     fun firstRunCanSelectCityOrSkipWithRemoteAtEveryScale() {
         for (scale in listOf(50, 75, 100, 125)) {
             withMainActivity(launcherScale = scale, firstRunPending = true) { activity ->
