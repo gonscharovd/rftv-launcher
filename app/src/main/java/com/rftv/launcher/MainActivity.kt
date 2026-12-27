@@ -4543,7 +4543,54 @@ class MainActivity : Activity() {
         otaUpdateButtonView = null
         otaProgressView = null
     }
-        private fun showAppCatalog() {
+    /** Defer off-screen catalog icons until their tile enters the actual visible viewport. */
+    internal fun loadVisibleCatalogIcons(container: ViewGroup, requests: List<Pair<String, ImageView>>, sizeDp: Int) {
+        val pending = requests.toMutableList()
+        val bounds = Rect()
+        val viewportBounds = Rect()
+        var observer: android.view.ViewTreeObserver? = null
+        val loadVisible = Runnable {
+            if (container.isAttachedToWindow) {
+                var ancestor = container.parent
+                while (ancestor is View && ancestor !is ScrollView) ancestor = ancestor.parent
+                val viewport = ancestor as? ScrollView
+                if (viewport != null && !viewport.getGlobalVisibleRect(viewportBounds)) return@Runnable
+                val iterator = pending.iterator()
+                while (iterator.hasNext()) {
+                    val (id, icon) = iterator.next()
+                    if (icon.isShown && icon.getGlobalVisibleRect(bounds) &&
+                        bounds.width() > 0 && bounds.height() > 0 &&
+                        (viewport == null || Rect.intersects(bounds, viewportBounds))) {
+                        iterator.remove()
+                        loadCatalogIcon(id, icon, sizeDp)
+                    }
+                }
+            }
+        }
+        fun schedule() {
+            if (pending.isEmpty()) return
+            container.removeCallbacks(loadVisible)
+            container.postOnAnimation(loadVisible)
+        }
+        val onScroll = android.view.ViewTreeObserver.OnScrollChangedListener { schedule() }
+        fun attached() {
+            observer = container.viewTreeObserver.also { it.addOnScrollChangedListener(onScroll) }
+            schedule()
+        }
+        container.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedule() }
+        container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) { attached() }
+            override fun onViewDetachedFromWindow(view: View) {
+                observer?.takeIf { it.isAlive }?.removeOnScrollChangedListener(onScroll)
+                observer = null
+                container.removeCallbacks(loadVisible)
+                pending.clear()
+            }
+        })
+        if (container.isAttachedToWindow) attached()
+    }
+
+    private fun showAppCatalog() {
         val visibleApps = installedApps
             .filter { it.packageName !in hiddenPackages }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
@@ -4578,6 +4625,7 @@ class MainActivity : Activity() {
                 descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             }
             val tiles = mutableListOf<View>()
+            val iconRequests = mutableListOf<Pair<String, ImageView>>()
             visibleApps.forEachIndexed { index, app ->
                 val icon = ImageView(this).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
@@ -4627,8 +4675,9 @@ class MainActivity : Activity() {
                     height = dp(tileHeight)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
-                loadCatalogIcon(app.packageName, icon, sizeDp = iconSize)
+                iconRequests.add(app.packageName to icon)
             }
+            loadVisibleCatalogIcons(grid, iconRequests, iconSize)
             tiles.forEachIndexed { index, tile ->
                 val column = index % columns
                 tile.nextFocusLeftId = tiles.getOrNull(if (column > 0) index - 1 else index)?.id ?: tile.id
