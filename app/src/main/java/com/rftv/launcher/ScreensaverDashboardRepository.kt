@@ -26,6 +26,7 @@ import java.util.Locale
 internal object ScreensaverDashboardRepository {
     private const val TAG = "RFTVScreensaverData"
     private const val CACHE_NAME = "screensaver_cache"
+    private const val WEATHER_LOCATION_KEY = "weather_location_key"
     private const val FRESH_FOR_MS = 15 * 60_000L
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     private const val REQUEST_TIMEOUT_MS = 8_000
@@ -63,19 +64,30 @@ internal object ScreensaverDashboardRepository {
             context.applicationContext.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE).edit()
                 .remove("weather")
                 .remove("weather_at")
+                .remove(WEATHER_LOCATION_KEY)
                 .apply()
         }
     }
 
+    private fun weatherMatchesLocation(context: Context, cachedKey: String?): Boolean {
+        // Unlike the repository’s legacy default-city cache, the dashboard did not
+        // record which city it fetched. An untagged value cannot be trusted after upgrade.
+        return !cachedKey.isNullOrBlank() && cachedKey == RftvWeatherRepository.selectedLocation(context).key
+    }
+
     fun readCached(context: Context): Snapshot {
         val cache = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+        // Read the city tag and weather payload from one preference snapshot so a
+        // concurrent successful refresh cannot pair a new payload with an old tag.
+        val weatherFields = cache.all
+        val weatherMatches = weatherMatchesLocation(context, weatherFields[WEATHER_LOCATION_KEY] as? String)
         return Snapshot(
-            weather = cache.getString("weather", "") ?: "",
+            weather = if (weatherMatches) (weatherFields["weather"] as? String).orEmpty() else "",
             rates = cache.getString("rates", "") ?: "",
             russia = (cache.getString("russia", "") ?: "").split("\n").filter { it.isNotBlank() },
             world = (cache.getString("world", "") ?: "").split("\n").filter { it.isNotBlank() },
             updatedAt = listOf(
-                cache.getLong("weather_at", 0L),
+                if (weatherMatches) (weatherFields["weather_at"] as? Long ?: 0L) else 0L,
                 cache.getLong("rates_at", 0L),
                 cache.getLong("russia_at", 0L),
                 cache.getLong("world_at", 0L),
@@ -97,7 +109,7 @@ internal object ScreensaverDashboardRepository {
             val timestamp = cache.getLong(timestampKey, fallbackTimestamp)
             return value.isNotBlank() && isSourceFresh(timestamp, now)
         }
-        return sourceFresh("weather", "weather_at") &&
+        return weatherMatchesLocation(context, cache.getString(WEATHER_LOCATION_KEY, null)) && sourceFresh("weather", "weather_at") &&
             sourceFresh("rates", "rates_at") &&
             sourceFresh("russia", "russia_at") &&
             sourceFresh("world", "world_at")
@@ -126,7 +138,7 @@ internal object ScreensaverDashboardRepository {
         }
         val plan = DashboardRefreshPolicy.create(
             force = force,
-            weatherFresh = sourceFresh("weather", "weather_at"),
+            weatherFresh = weatherMatchesLocation(context, cache.getString(WEATHER_LOCATION_KEY, null)) && sourceFresh("weather", "weather_at"),
             ratesFresh = sourceFresh("rates", "rates_at"),
             russiaFresh = sourceFresh("russia", "russia_at"),
             worldFresh = sourceFresh("world", "world_at")
@@ -135,8 +147,8 @@ internal object ScreensaverDashboardRepository {
 
         // Refresh only stale sources. A fresh feed must not be downloaded again just
         // because a different dashboard source expired or failed previously.
-        val weatherFuture: java.util.concurrent.Future<String>? =
-            if (plan.weather) requests.submit(Callable<String> { fetchWeather(context) }) else null
+        val weatherFuture: java.util.concurrent.Future<WeatherReading>? =
+            if (plan.weather) requests.submit(Callable<WeatherReading> { fetchWeather(context) }) else null
         val ratesFuture: java.util.concurrent.Future<String>? =
             if (plan.rates) requests.submit(Callable<String> { fetchRates() }) else null
         val russiaFuture: java.util.concurrent.Future<List<String>>? =
@@ -144,7 +156,7 @@ internal object ScreensaverDashboardRepository {
         val worldFuture: java.util.concurrent.Future<List<String>>? =
             if (plan.world) requests.submit(Callable<List<String>> { fetchNewsFromSources(WORLD_NEWS_FEEDS) }) else null
 
-        val weatherValue: String?
+        val weatherValue: WeatherReading?
         val ratesValue: String?
         val russiaValue: List<String>?
         val worldValue: List<String>?
@@ -160,7 +172,8 @@ internal object ScreensaverDashboardRepository {
         }
 
         val successful = mutableMapOf<String, Any>()
-        weatherValue?.takeIf { it.isNotBlank() }?.let { successful["weather"] = it }
+        weatherValue?.takeIf { it.text.isNotBlank() && it.locationKey == RftvWeatherRepository.selectedLocation(context).key }
+            ?.let { successful["weather"] = it }
         ratesValue?.takeIf { it.isNotBlank() }?.let { successful["rates"] = it }
         russiaValue?.takeIf { it.any(String::isNotBlank) }?.let { successful["russia"] = it }
         worldValue?.takeIf { it.any(String::isNotBlank) }?.let { successful["world"] = it }
@@ -168,7 +181,9 @@ internal object ScreensaverDashboardRepository {
         val now = System.currentTimeMillis()
         val edit = cache.edit()
         successful["weather"]?.let {
-            edit.putString("weather", it as String).putLong("weather_at", now)
+            val reading = it as WeatherReading
+            edit.putString("weather", reading.text).putLong("weather_at", now)
+                .putString(WEATHER_LOCATION_KEY, reading.locationKey)
         }
         successful["rates"]?.let {
             edit.putString("rates", it as String).putLong("rates_at", now)
@@ -201,10 +216,21 @@ internal object ScreensaverDashboardRepository {
         }
     }
 
-    private fun fetchWeather(context: Context): String {
+    private data class WeatherReading(val text: String, val locationKey: String)
+
+    private fun fetchWeather(context: Context): WeatherReading {
         val weather = RftvWeatherRepository.load(context, force = false)
-        return "${weather.temperature}° · ${RftvWeatherRepository.weatherDescription(weather.code)}" +
-            "\nОщущ. ${weather.feelsLike}° · ветер ${weather.wind} ${weather.windUnit}"
+        val selectedKey = RftvWeatherRepository.selectedLocation(context).key
+        check(RftvWeatherRepository.cacheMatchesLocation(weather.locationKey, selectedKey)) {
+            "Weather location changed during refresh"
+        }
+        // The only non-tagged source snapshot accepted by the weather repository is
+        // its legacy default-city cache. Store the validated key alongside the text.
+        return WeatherReading(
+            "${weather.temperature}° · ${RftvWeatherRepository.weatherDescription(weather.code)}" +
+                "\nОщущ. ${weather.feelsLike}° · ветер ${weather.wind} ${weather.windUnit}",
+            weather.locationKey.ifBlank { selectedKey }
+        )
     }
 
     private fun fetchRates(): String {
