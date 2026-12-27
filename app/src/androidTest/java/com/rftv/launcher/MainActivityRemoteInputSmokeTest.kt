@@ -512,7 +512,10 @@ class MainActivityRemoteInputSmokeTest {
             }
             val toggle = waitForView(decor, "package-diagnostics-toggle")
             val evidence = waitForView(decor, "package-evidence")
+            val availability = waitForView(decor, "package-availability")
             instrumentation.runOnMainSync {
+                val lockDetail = (availability as ViewGroup).getChildAt(2) as android.widget.TextView
+                assertEquals("Это сам RFTV Launcher. Отключение запрещено.", lockDetail.text.toString())
                 val message = (evidence as ViewGroup).getChildAt(2) as android.widget.TextView
                 assertTrue(message.lineCount > 0)
                 for (line in 0 until message.lineCount) assertEquals(0, message.layout.getEllipsisCount(line))
