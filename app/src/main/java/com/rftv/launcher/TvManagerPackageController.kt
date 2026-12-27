@@ -263,8 +263,10 @@ internal class TvManagerPackageController(
 
     internal data class DisplayAssessment(val preview: Preview?, val trace: DecisionTrace)
 
-    internal fun newDisplayPreview(installedPackages: Set<String>, storeVerified: Boolean):
-        (ApplicationInfo, Boolean) -> DisplayAssessment {
+    internal fun newDisplayPreview(
+        installedPackages: Set<String>, storeVerified: Boolean,
+        combineMetadata: Boolean = true, onBaseMetadataQuery: (() -> Unit)? = null
+    ): (ApplicationInfo, Boolean) -> DisplayAssessment {
         val scanDevice = device.copy(installedPackages = installedPackages)
         val permissions = displayPermissionInventory(::readPermissionInventory)
         val evidenceScan = ManualPackageEvidence.Scan(scanDevice)
@@ -273,7 +275,8 @@ internal class TvManagerPackageController(
             var failure = TraceCode.NO_PREVIEW
             val preview = previewInternal(name, PackageOperationPolicy.Mode.MANUAL, hasSnapshot,
                 storeIntegrityVerified = storeVerified, permissionInventory = permissions,
-                inventoryDevice = scanDevice, evidenceScan = evidenceScan, unavailable = { failure = it })
+                inventoryDevice = scanDevice, evidenceScan = evidenceScan, unavailable = { failure = it },
+                displayInventoryApp = app.takeIf { combineMetadata }, onBaseMetadataQuery = onBaseMetadataQuery)
             DisplayAssessment(preview, preview?.trace ?: DecisionTrace.unavailable(name, null, failure,
                 installedTraceFacts(app)))
         }
@@ -304,6 +307,20 @@ internal class TvManagerPackageController(
         return packages
     }
 
+    // Combined PackageInfo is used only by an inventory display scan. If OEM
+    // metadata is missing or differs from the inventory, retain the separate
+    // query path. All mutation previews continue to use separate fresh reads.
+    private fun matchesDisplayInventory(expected: ApplicationInfo, actual: ApplicationInfo): Boolean =
+        expected.packageName == actual.packageName && expected.uid == actual.uid &&
+            expected.enabled == actual.enabled && expected.flags == actual.flags &&
+            expected.sourceDir == actual.sourceDir && expected.publicSourceDir == actual.publicSourceDir &&
+            expected.targetSdkVersion == actual.targetSdkVersion && expected.processName == actual.processName &&
+            expected.name == actual.name && expected.className == actual.className &&
+            expected.permission == actual.permission && expected.labelRes == actual.labelRes &&
+            expected.nonLocalizedLabel?.toString() == actual.nonLocalizedLabel?.toString() &&
+            expected.splitSourceDirs.contentEquals(actual.splitSourceDirs) &&
+            (Build.VERSION.SDK_INT < 26 || expected.category == actual.category)
+
     private fun previewInternal(
         packageName: String,
         mode: PackageOperationPolicy.Mode,
@@ -312,7 +329,9 @@ internal class TvManagerPackageController(
         permissionInventory: () -> List<PackageInfo> = ::readPermissionInventory,
         inventoryDevice: ManualPackageEvidence.Device? = null,
         evidenceScan: ManualPackageEvidence.Scan? = null,
-        unavailable: (TraceCode) -> Unit = {}
+        unavailable: (TraceCode) -> Unit = {},
+        displayInventoryApp: ApplicationInfo? = null,
+        onBaseMetadataQuery: (() -> Unit)? = null
     ): Preview? {
         fun missing(code: TraceCode): Preview? {
             unavailable(code)
@@ -323,7 +342,17 @@ internal class TvManagerPackageController(
         if (!storeIntegrityVerified) return missing(TraceCode.STORE_UNVERIFIED)
         if (!PACKAGE_NAME.matches(packageName)) return missing(TraceCode.INVALID_ID)
         if (packageName == appContext.packageName) return missing(TraceCode.OWN_PACKAGE)
-        val app = try {
+        val combined = displayInventoryApp?.let { expected ->
+            runCatching {
+                onBaseMetadataQuery?.invoke()
+                packageManager.getPackageInfo(packageName, PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS)
+            }.getOrNull()?.takeIf { info ->
+                info.packageName == packageName &&
+                    info.applicationInfo?.let { matchesDisplayInventory(expected, it) } == true
+            }
+        }
+        val app = combined?.applicationInfo ?: try {
+            onBaseMetadataQuery?.invoke()
             packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS)
         } catch (_: Exception) {
             return missing(TraceCode.APP_UNREADABLE)
@@ -333,7 +362,8 @@ internal class TvManagerPackageController(
         } catch (_: Exception) {
             return missing(TraceCode.STATE_UNREADABLE)
         }
-        val packageInfo = try {
+        val packageInfo = combined ?: try {
+            onBaseMetadataQuery?.invoke()
             packageManager.getPackageInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS)
         } catch (_: Exception) {
             return missing(TraceCode.PACKAGE_UNREADABLE)
