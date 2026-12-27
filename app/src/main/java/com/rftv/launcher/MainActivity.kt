@@ -6217,10 +6217,14 @@ class MainActivity : Activity() {
                 if (unresolved > 0) list.addView(tvNote("Не завершена проверка безопасности: $unresolved. Эти приложения заблокированы; подробности — по кнопке i."))
                 val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
+                val protectedRecommendations = rows.count {
+                    it.preview?.evidence?.eligible == true && it.preview.isProtected
+                }
                 val yellowAvailable = rows.count(::availableYellow)
                 val description = if (!inventoryLoaded) " · Обновляем сведения"
                 else if (selectedTrafficFilter == "Жёлтые")
-                    "\nСовпало с базой: $rawMatches · есть рекомендации: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
+                    TvManagerPresentation.manualYellowSummary(rawMatches, donorMatched, protectedRecommendations,
+                        yellowFound, yellowAvailable)
                 else if (selectedTrafficFilter == "Все") {
                     val green = rows.count { it.status == PackageTrafficLightPolicy.Status.GREEN }
                     val red = rows.size - green - yellowFound
