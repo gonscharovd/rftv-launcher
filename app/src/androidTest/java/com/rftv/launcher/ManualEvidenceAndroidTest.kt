@@ -680,6 +680,65 @@ class ManualEvidenceAndroidTest {
         assertTrue(policy.trustedPackages(profiles, tclUnit.copy(incremental = "AS36")).isEmpty())
     }
 
+    @Test fun reviewedPrimaryKeepIsScopedToObservedHardwareNotTheWholeBrand() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val index = TvManagerReferenceIndex.profilesByPackage(profiles)
+        val expected = mapOf(
+            "philips-50pus8517" to setOf("org.droidtv.eum", "org.droidtv.aurora"),
+            "tcl-projectorc1" to setOf("com.sdmc.kt", "com.sdmc.service", "com.sdmc.btservice", "com.sdmc.remotecontrolservice", "fusion.android.tv.demo", "com.google.android.tungsten.setupwraith", "com.google.android.apps.tv.launcherx", "com.dangs.factorytest", "com.sdmc.sdmcfactory", "com.sdmc.keyburn", "mediatek.factorymenu.ui", "com.mediatek.tvinput", "com.mediatek.tv.service", "com.google.android.tv.inputplayer"),
+            "kagis-4k-android-tv-yeongdeungpo" to setOf("com.google.android.leanbacklauncher.partnercustomizer", "com.mediatek.hotkey.dispatcher", "com.mediatek.tvinput", "com.mediatek.tv.service", "com.mediatek.wwtv.tvcenter", "com.cvte.overlay.liveTV", "com.cvte.overlay.TvSettings", "com.mediatek.network", "com.cvte.fac.menu", "com.cvte.tv.at", "com.cvte.caixun.factory.at", "com.at.factory.factorymanager", "com.mediatek.testpq"),
+            "jvc-uk-4k-sadang" to setOf("fusion.android.tv.demo", "com.google.android.leanbacklauncher.partnercustomizer"),
+            "telia-tv-sdmc-dv8919x" to setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey", "com.sdmc.tms", "com.sdmc.tms.daemon"))
+        for ((id, ids) in expected) {
+            val p = profiles.single { it.id == id }
+            assertEquals(id, ids, p.identityScopedKeepPackages)
+            assertTrue(id, p.keepPackages.containsAll(ids))
+            assertTrue(id, p.rebootCheckedPackages.intersect(ids).isEmpty())
+            for (packageId in ids) assertTrue("$id / $packageId", index[packageId].orEmpty().any { it.id == id })
+        }
+        fun unit(p: CleanYourTvReferenceDatabase.ProfileReference, sdk: Int): ManualPackageEvidence.Device {
+            val fw = p.primaryFirmwareIdentity
+            return ManualPackageEvidence.Device(p.manufacturer.orEmpty(), p.model.orEmpty(), p.board.orEmpty(),
+                listOfNotNull(fw?.fingerprint, fw?.buildId, fw?.incremental, p.firmware),
+                p.primaryPackages + p.keepPackages, p.device.orEmpty(), sdk,
+                fw?.buildId.orEmpty(), fw?.incremental.orEmpty(), p.manufacturer.orEmpty(),
+                fw?.fingerprint.orEmpty(), p.primaryProductCode.orEmpty())
+        }
+        // Two primary reports explicitly disagree about the same retail-demo
+        // package: JVC needs Input key functionality; KAGIS tested StoreMode.
+        val jvc = profiles.single { it.id == "jvc-uk-4k-sadang" }
+        val kagis = profiles.single { it.id == "kagis-4k-android-tv-yeongdeungpo" }
+        val demo = "fusion.android.tv.demo"
+        val jvcUnit = unit(jvc, 30)
+        val kagisUnit = unit(kagis, 30)
+        val blocked = ManualPackageEvidence.assess(demo, listOf(jvc, kagis), jvcUnit)
+        assertTrue(blocked.conflict)
+        assertEquals(jvc.id, blocked.keepProfile)
+        assertFalse(blocked.eligible)
+        val alternative = ManualPackageEvidence.assess(demo, listOf(jvc, kagis), kagisUnit)
+        assertFalse("JVC-specific Input warning cannot veto unrelated KAGIS", alternative.conflict)
+        assertTrue(alternative.eligible) // source-stage only; local checks still decide the switch
+
+        val philips = profiles.single { it.id == "philips-50pus8517" }
+        val philipsUnit = unit(philips, 30)
+        val id = "org.droidtv.eum"
+        assertTrue(ManualPackageEvidence.assess(id, listOf(philips), philipsUnit).conflict)
+        val unrelated = philipsUnit.copy(deviceCode = "OTHER_DEVICE", product = "OTHER_PRODUCT",
+            fingerprint = "", buildId = "other", incremental = "other")
+        val unrelatedResult = ManualPackageEvidence.assess(id, listOf(philips), unrelated)
+        assertFalse("Same maker alone is not the documented firmware", unrelatedResult.conflict)
+        assertFalse(unrelatedResult.exactConflict)
+
+        val telia = profiles.single { it.id == "telia-tv-sdmc-dv8919x" }
+        val remote = "com.google.android.tv.remote.service"
+        val teliaUnit = unit(telia, 34)
+        assertTrue(ManualPackageEvidence.assess(remote, listOf(telia), teliaUnit).conflict)
+        assertFalse(ManualPackageEvidence.assess(remote, listOf(telia), teliaUnit.copy(board = "wrong")).conflict)
+        assertFalse(ManualPackageEvidence.assess(remote, listOf(telia), teliaUnit.copy(sdk = 30)).conflict)
+        assertEquals(ManualPackageEvidence.assess(remote, listOf(telia), teliaUnit),
+            ManualPackageEvidence.Scan(teliaUnit).assess(remote, listOf(telia)))
+    }
+
     @Test fun reviewedOlderPrimaryReportsProvideOnlyTheirExactOrdinaryRebootRows() {
         var revision = ""
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext) { revision = it }
