@@ -121,6 +121,10 @@ internal object PackageOperationPolicy {
         return allow("Можно восстановить только сохранённое исходное состояние этого пакета.")
     }
 
+    /** The recovery-only action may never enable a package with no RFTV operation. */
+    fun matchesRestoreScope(ownedOnly: Boolean, operationId: String?): Boolean =
+        !ownedOnly || !operationId.isNullOrBlank()
+
     /** A confirmation is valid only for the exact nonempty set shown to the owner. */
     fun matchesConfirmedBatch(confirmed: List<String>, current: List<String>): Boolean =
         confirmed.isNotEmpty() && confirmed.size == confirmed.toSet().size &&
