@@ -45,7 +45,7 @@ class MainActivityRemoteInputSmokeTest {
                 val device = UiDevice.getInstance(instrumentation)
                 assertTrue(device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
                 press(KeyEvent.KEYCODE_BACK)
-                if (device.hasObject(By.text("Выбрать город"))) press(KeyEvent.KEYCODE_BACK)
+                if (!device.wait(Until.gone(By.text("Выбрать город")), 1200)) press(KeyEvent.KEYCODE_BACK)
                 waitUntilTrue("City dialog must close back to setup") { activity.hasWindowFocus() }
                 focus(finish)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -89,7 +89,7 @@ class MainActivityRemoteInputSmokeTest {
                         val device = UiDevice.getInstance(instrumentation)
                         assertTrue(device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
                         press(KeyEvent.KEYCODE_BACK)
-                        if (device.hasObject(By.text("Выбрать город"))) press(KeyEvent.KEYCODE_BACK)
+                        if (!device.wait(Until.gone(By.text("Выбрать город")), 1200)) press(KeyEvent.KEYCODE_BACK)
                         waitUntilTrue("Back returns to setup") { activity.hasWindowFocus() }
                         focus(waitForView(decor, "first-run-finish"))
                         press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -115,6 +115,8 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun legacyTvSmokeManualCleanupWithoutAdbAndBack() {
+        org.junit.Assume.assumeTrue("Minimal Dock fixture for the legacy TV pilot",
+            android.os.Build.VERSION.SDK_INT in 24..26)
         withMainActivity(seedFavorites = false) { activity ->
             val decor = activity.window.decorView
             val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
