@@ -86,6 +86,22 @@ class ImportCleanYourTvTests(unittest.TestCase):
         self.assertNotIn("primaryProductCode", read("# Device menlo, product BARTU_Jvc,\n# fingerprint Jvc/OTHER/menlo:11/RTM7.230903.063/11026774"))
         self.assertEqual("KTC_4K_2024", read("# ro.product.name = KTC_4K_2024\n# Android 14")["primaryProductCode"])
 
+    def test_product_sentence_requires_a_paired_device_in_primary_header(self):
+        path = next(self.root.glob("examples/*/debloat.txt"))
+        def read(header):
+            path.write_text(header + "\ncom.acme.music\n", encoding="utf-8")
+            return importer.primary_report_evidence(path)
+        # Exact report format in the pinned Telia DV8919X source, not a retail guess.
+        line = "# (SDK 34), build 20260909 release-keys. Product Telia-LT-STB, device DV8919-KLT, board ohm"
+        fields = read("# Telia TV box\n" + line)
+        self.assertEqual("Telia-LT-STB", fields["primaryProductCode"])
+        self.assertNotIn("primaryFirmwareIdentity", fields)
+        self.assertNotIn("primaryAndroidModel", fields)
+        self.assertNotIn("primaryProductCode", read("# TV. Product Fake-Product, retail description"))
+        self.assertNotIn("primaryProductCode", read("# TV\n# Second unit: build 20260909 release-keys. Product Telia-LT-STB, device DV8919-KLT,"))
+        self.assertNotIn("primaryProductCode", read(line + "\n# Fingerprint: Telia/Other_Product/DV8919-KLT:14/UKN3.250415.088/12345:user/release-keys"))
+        self.assertNotIn("primaryProductCode", read(line + "\n# Product Other_Product, device DV8919-KLT,"))
+
     def test_primary_metadata_is_not_overwritten_by_newer_android_variant(self):
         folder = self.root / "examples" / "sample-tv"
         (folder / "tv.json").write_text(json.dumps({
