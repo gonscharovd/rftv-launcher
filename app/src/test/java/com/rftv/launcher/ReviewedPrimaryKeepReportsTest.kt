@@ -22,6 +22,25 @@ class ReviewedPrimaryKeepReportsTest {
         assertTrue(check(fingerprint = fp.replace("21029", "other")).isEmpty())
     }
 
+    @Test fun newSonyAndJvcHardwareWarningsAreFingerprintScopedAndOnlyExplicitRoles() {
+        val reports = mapOf(
+            "sony-kd-43x8200e" to Pair("Sony/BRAVIA_ATV2_PA/BRAVIA_ATV2:9/PTT1.190515.001.S54/672201:user/release-keys",
+                setOf("com.sony.dtv.tvx", "com.sony.dtv.tvinput.external", "com.sony.dtv.tvinput.tuner",
+                    "com.sony.dtv.scrums.action", "com.google.android.tv.remote.service")),
+            "jvc-4k-isdb-ktc-hongkong" to Pair("JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
+                setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair", "com.mediatek.network",
+                    "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service",
+                    "com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith")))
+        assertEquals(13, reports.values.sumOf { it.second.size })
+        for ((id, report) in reports) {
+            fun checked(fp: String?) = ReviewedPrimaryKeepReports.packages(revision, id, source + id, kind, fp, null, null, null)
+            assertEquals(id, report.second, checked(report.first))
+            assertTrue(checked(report.first + "-other").isEmpty())
+            assertTrue(checked(null).isEmpty())
+            assertFalse("com.google.android.videos" in checked(report.first))
+        }
+    }
+
     @Test fun teliaRequiresTheRecordedProductDeviceAndBoardWithoutInventingFingerprint() {
         val id = "telia-tv-sdmc-dv8919x"
         fun check(product: String? = "Telia-LT-STB", device: String? = "DV8919-KLT", board: String? = "ohm",

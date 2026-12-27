@@ -25,7 +25,23 @@ internal object ReviewedPrimaryRebootReports {
         // Primary unit, five batches, two reboots, real remote/power and Ethernet. Exclude StoreMode/input ambiguity, VPN, voice, HOME and factory/middleware.
         "kagis-4k-android-tv-yeongdeungpo" to Report(
             "KAGIS/KAGIS_4K_ATV/yeongdeungpo:11/RTO3.250807.001/13896893:user/release-keys",
-            setOf("tv.anoki.acr.controller", "com.google.android.feedback", "com.google.android.partnersetup", "android.autoinstalls.config.caixun", "com.google.android.syncadapters.calendar", "com.android.printspooler", "com.google.android.play.games", "com.google.android.videos", "com.cvte.tv.cvte_help", "com.google.android.onetimeinitializer"))
+            setOf("tv.anoki.acr.controller", "com.google.android.feedback", "com.google.android.partnersetup", "android.autoinstalls.config.caixun", "com.google.android.syncadapters.calendar", "com.android.printspooler", "com.google.android.play.games", "com.google.android.videos", "com.cvte.tv.cvte_help", "com.google.android.onetimeinitializer")),
+        // APAC Sony primary 2017 set, 23 entries read back after two reboots,
+        // Home/Wi-Fi/Input/Action Menu checked. Only ordinary apps, tracking,
+        // feedback and help/content rows. Not the system agents, SDDP, stock
+        // HOME customization, screensaver or untested regional/optional rows.
+        "sony-kd-43x8200e" to Report(
+            "Sony/BRAVIA_ATV2_PA/BRAVIA_ATV2:9/PTT1.190515.001.S54/672201:user/release-keys",
+            setOf("tv.samba.ssm", "com.sony.dtv.sonyselect", "com.sony.dtv.discovery", "com.sony.dtv.bivlinfo",
+                "android.autoinstalls.config.sony.bravia", "com.sony.dtv.sonybugreportsys", "com.google.android.tv.bugreportsender",
+                "com.google.android.feedback", "com.sony.dtv.customersupport", "com.sony.dtv.smarthelp",
+                "com.sony.dtv.imanual", "com.google.android.youtube.tvmusic", "com.google.android.videos", "com.google.android.play.games")),
+        // KTC JVC kept Google TV as HOME, tested 11 days and several cold
+        // boots. Only the two ordinary apps; Ambient requires another
+        // screensaver, and Assistant/TalkBack re-enable on every boot.
+        "jvc-4k-isdb-ktc-hongkong" to Report(
+            "JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
+            setOf("com.google.android.play.games", "com.google.android.videos"))
     )
 
     fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?): Set<String> {

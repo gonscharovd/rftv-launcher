@@ -23,7 +23,17 @@ internal object ReviewedPrimaryKeepReports {
             setOf("fusion.android.tv.demo", "com.google.android.leanbacklauncher.partnercustomizer")),
         // Telia physical remote/mic/IME bridge, global key and system-UID management. No full fingerprint, require exact recorded product/device/board.
         "telia-tv-sdmc-dv8919x" to Report(null,
-            setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey", "com.sdmc.tms", "com.sdmc.tms.daemon"), "Telia-LT-STB", "DV8919-KLT", "ohm")
+            setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey", "com.sdmc.tms", "com.sdmc.tms.daemon"), "Telia-LT-STB", "DV8919-KLT", "ohm"),
+        // Sony report explicitly retains Live TV/HDMI, the Action Menu and mic.
+        "sony-kd-43x8200e" to Report("Sony/BRAVIA_ATV2_PA/BRAVIA_ATV2:9/PTT1.190515.001.S54/672201:user/release-keys",
+            setOf("com.sony.dtv.tvx", "com.sony.dtv.tvinput.external", "com.sony.dtv.tvinput.tuner",
+                "com.sony.dtv.scrums.action", "com.google.android.tv.remote.service")),
+        // KTC JVC kept remote-key receivers, input button activities, pairing,
+        // network/USB playback, casting and the stock Google HOME/recovery.
+        "jvc-4k-isdb-ktc-hongkong" to Report("JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
+            setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair",
+                "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx",
+                "com.google.android.tungsten.setupwraith"))
     )
 
     fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?,
