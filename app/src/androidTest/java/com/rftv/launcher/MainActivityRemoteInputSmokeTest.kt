@@ -1063,9 +1063,21 @@ class MainActivityRemoteInputSmokeTest {
                     assertNull(image.get().drawable)
                     parent.get().visibility = View.VISIBLE
                 }
-                waitUntilTrue("An icon must be requested after its unchanged ancestor is shown") {
-                    image.get().tag?.toString()?.startsWith("rftv-app-icon:") == true &&
-                        image.get().drawable is android.graphics.drawable.BitmapDrawable
+                try {
+                    waitUntilTrue("An icon must be requested after its unchanged ancestor is shown") {
+                        image.get().tag?.toString()?.startsWith("rftv-app-icon:") == true &&
+                            image.get().drawable is android.graphics.drawable.BitmapDrawable
+                    }
+                } catch (failure: AssertionError) {
+                    val state = AtomicReference<String>()
+                    instrumentation.runOnMainSync {
+                        val preview = image.get()
+                        val bounds = android.graphics.Rect()
+                        state.set("parentVisibility=${parent.get().visibility}, rowShown=${row.get().isShown}, " +
+                            "imageShown=${preview.isShown}, attached=${preview.isAttachedToWindow}, " +
+                            "visible=${preview.getGlobalVisibleRect(bounds)}, bounds=$bounds, tag=${preview.tag}, drawable=${preview.drawable}")
+                    }
+                    throw AssertionError("Visibility transition did not load artwork: ${state.get()}", failure)
                 }
                 assertEquals(100, row.get().width)
             } finally { instrumentation.runOnMainSync { window.get()?.dismiss() } }
