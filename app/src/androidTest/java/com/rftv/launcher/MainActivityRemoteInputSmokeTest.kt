@@ -59,6 +59,41 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun firstRunHomeRoleRequestUsesSystemConsentAndBack() {
+        withMainActivity(firstRunPending = true) { activity ->
+            val decor = activity.window.decorView
+            val intent = HomeRoleRequestPolicy.requestIntent(activity)
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                assertNull(intent)
+                return@withMainActivity
+            }
+            val roles = activity.getSystemService(android.app.role.RoleManager::class.java)
+            val role = android.app.role.RoleManager.ROLE_HOME
+            if (roles == null || !roles.isRoleAvailable(role) || roles.isRoleHeld(role)) {
+                assertNull(intent)
+                android.util.Log.i("RFTV_HOME_ROLE", "Role unavailable or already held; settings fallback retained")
+                return@withMainActivity
+            }
+            assertNotNull("Available unheld HOME role must create the system request", intent)
+            val systemIntent = roles.createRequestRoleIntent(role)
+            assertEquals(systemIntent.action, intent!!.action)
+            assertEquals(systemIntent.`package`, intent.`package`)
+            focus(waitForView(decor, "first-run-home"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("System consent screen must take focus") { !activity.hasWindowFocus() }
+            val device = UiDevice.getInstance(instrumentation)
+            val permissionController = requireNotNull(systemIntent.`package`)
+            assertTrue("Real system permission controller must be visible",
+                device.wait(Until.hasObject(By.pkg(permissionController)), 8000))
+            android.util.Log.i("RFTV_HOME_ROLE", "System consent screen reached without granting role")
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back returns to RFTV setup") { activity.hasWindowFocus() }
+            assertFalse("Back must not grant the HOME role", roles.isRoleHeld(role))
+            waitForView(decor, "first-run-finish")
+        }
+    }
+
+    @Test
     fun firstRunWithEmptyCacheAndUnavailableWeatherStillReachesHome() {
         val cache = instrumentation.targetContext.getSharedPreferences("rftv_weather_cache", 0)
         val previousSnapshot = cache.getString("snapshot", null)

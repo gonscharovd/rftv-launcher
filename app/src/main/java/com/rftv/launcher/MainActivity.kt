@@ -3325,8 +3325,8 @@ class MainActivity : Activity() {
                 showWeatherCitySearchDialog()
             }.apply { tag = "first-run-city" })
             body.addView(tvNote("").apply { tag = "first-run-city-status" })
-            add(controlTile("2. Сделать RFTV главным экраном", "Выбрать в системных настройках ТВ") {
-                openHomeLauncherSettings()
+            add(controlTile("2. Сделать RFTV главным экраном", "Подтвердить системный выбор") {
+                openHomeLauncherSettings(preferRoleRequest = true)
             }.apply { tag = "first-run-home" })
             body.addView(tvNote("").apply { tag = "first-run-home-status" })
             add(controlTile("Начать пользоваться", "Пропустить оставшиеся шаги") {
@@ -3639,7 +3639,20 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openHomeLauncherSettings() {
+    private fun openHomeLauncherSettings(preferRoleRequest: Boolean = false) {
+        fun requestHomeRole(): Boolean {
+            val intent = HomeRoleRequestPolicy.requestIntent(this) ?: return false
+            return try {
+                // Android's permission controller asks the viewer. Never choose
+                // HOME silently or infer success from launching this screen.
+                startActivityForResult(intent, 7402)
+                true
+            } catch (error: Exception) {
+                Log.w("RFTVSettings", "System HOME role request unavailable", error)
+                false
+            }
+        }
+        if (preferRoleRequest && requestHomeRole()) return
         fun open(intent: Intent): Boolean = try {
             // StarOS exposes these settings actions via an intentionally empty activity.
             val resolved = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
@@ -3662,6 +3675,7 @@ class MainActivity : Activity() {
         )) {
             if (open(intent)) return
         }
+        if (!preferRoleRequest && requestHomeRole()) return
 
         // Do not simulate HOME, launch a one-time chooser as if it set defaults,
         // clear another app's defaults, or disable the original launcher.
