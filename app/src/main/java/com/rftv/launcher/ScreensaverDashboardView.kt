@@ -73,13 +73,13 @@ internal class ScreensaverDashboardView(private val context: Context) {
 
     fun renderDashboard(data: ScreensaverDashboardRepository.Snapshot) {
         if (!::weather.isInitialized) return
-        weather.text = data.weather.ifBlank { "Погодные данные пока недоступны" }
-        rates.text = data.rates.ifBlank { "Курсы ЦБ РФ пока недоступны" }
-        ratesCaption.text = if (data.ratesStale && data.rates.isNotBlank()) {
+        weather.setTextIfChanged(data.weather.ifBlank { "Погодные данные пока недоступны" })
+        rates.setTextIfChanged(data.rates.ifBlank { "Курсы ЦБ РФ пока недоступны" })
+        ratesCaption.setTextIfChanged(if (data.ratesStale && data.rates.isNotBlank()) {
             "КУРСЫ ЦБ РФ · АРХИВ"
         } else {
             "КУРСЫ ЦБ РФ"
-        }
+        })
         val combinedNews = ScreensaverDashboardRepository.mergeNewsFeeds(
             listOf(data.russia, data.world),
             limit = newsVisibleLimit
@@ -160,11 +160,13 @@ internal class ScreensaverDashboardView(private val context: Context) {
 
         val ratesCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
         ratesCaption = cardCaption("КУРСЫ ЦБ РФ").apply {
+            tag = "screensaver-rates-caption"
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         ratesCard.addView(ratesCaption)
         rates = cardValue("USD  — ₽\nEUR  — ₽").apply {
+            tag = "screensaver-rates-value"
             textSize = sp(19f)
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
@@ -177,6 +179,7 @@ internal class ScreensaverDashboardView(private val context: Context) {
         val weatherCard = glassCard().apply { orientation = LinearLayout.VERTICAL }
         weatherCard.addView(cardCaption("ПОГОДА · " + RftvWeatherRepository.shortPlace(RftvWeatherRepository.selectedLocation(context).name).uppercase(Locale("ru"))))
         weather = TextView(context).apply {
+            tag = "screensaver-weather-value"
             text = "Загрузка текущих условий…"
             textSize = sp(15f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -197,7 +200,10 @@ internal class ScreensaverDashboardView(private val context: Context) {
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
         }
-        newsList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        newsList = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "screensaver-news-list"
+        }
         newsScroll.addView(newsList)
         newsCard.addView(newsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val newsCardHeightDp = (screenHeightDp - 34 - topCardHeightDp - 18 - 30).coerceAtLeast(220)
@@ -258,14 +264,21 @@ internal class ScreensaverDashboardView(private val context: Context) {
         setPadding(dp(4), dp(2), dp(4), dp(12))
     }
 
+    private fun TextView.setTextIfChanged(value: String) {
+        if (text.toString() != value) text = value
+    }
+
     private fun addNewsItems(target: LinearLayout, items: List<String>, unavailable: String) {
-        target.removeAllViews()
-        val visible = items.filter { it.isNotBlank() }.take(newsVisibleLimit)
-        if (visible.isEmpty()) {
-            target.addView(newsItem(unavailable))
-            return
+        val visible = items.filter { it.isNotBlank() }.take(newsVisibleLimit).ifEmpty { listOf(unavailable) }
+        // Cached and network snapshots frequently have identical headlines.
+        // Reuse attached rows and their backgrounds; avoid a full relayout,
+        // flicker or scroll reset merely because the refresh timestamp changed.
+        while (target.childCount > visible.size) target.removeViewAt(target.childCount - 1)
+        visible.forEachIndexed { index, value ->
+            val existing = target.getChildAt(index) as? TextView
+            if (existing != null) existing.setTextIfChanged(value)
+            else target.addView(newsItem(value), index)
         }
-        visible.forEach { target.addView(newsItem(it)) }
     }
 
     private fun newsItem(value: String): TextView = TextView(context).apply {
