@@ -5996,7 +5996,8 @@ class MainActivity : Activity() {
                 val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
                 val yellowAvailable = rows.count(::availableYellow)
-                val description = if (selectedTrafficFilter == "Жёлтые")
+                val description = if (!inventoryLoaded) " · Обновляем сведения"
+                else if (selectedTrafficFilter == "Жёлтые")
                     "\nСовпало с базой: $rawMatches · есть рекомендации: $donorMatched\nЖёлтые: $yellowFound · можно отключить: $yellowAvailable"
                 else if (selectedTrafficFilter == "Все") {
                     val green = rows.count { it.status == PackageTrafficLightPolicy.Status.GREEN }
@@ -6130,7 +6131,8 @@ class MainActivity : Activity() {
                         setPadding(0, 0, 0, 0)
                     }
                     val detailView = TextView(this).apply {
-                        text = "${if (suspended) "Приостановлено" else if (disabled) "Отключено" else "Включено"} · $trafficLabel · $trafficContext"
+                        text = if (!inventoryLoaded) "Обновляем сведения"
+                        else "${if (suspended) "Приостановлено" else if (disabled) "Отключено" else "Включено"} · $trafficLabel · $trafficContext"
                         textSize = sp(RftvDesignSystem.Size.TV_PACKAGE_DETAIL_SP)
                         ellipsize = android.text.TextUtils.TruncateAt.END
                         maxLines = 2
@@ -6150,6 +6152,7 @@ class MainActivity : Activity() {
                     val toggleEnabled = toggle.isEnabled
                     toggle.apply {
                         contentDescription = when {
+                            !inventoryLoaded -> "Обновляем сведения. Изменение недоступно: ${app.packageName}"
                             owned?.enableRollback == true -> "Требуется откат включения ${app.packageName}"
                             enablingPreExisting && toggleEnabled -> "Включить ${app.packageName}"
                             toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
@@ -6256,6 +6259,9 @@ class MainActivity : Activity() {
             listOf("Все", "Зелёные", "Жёлтые", "Красные").forEach { filter ->
                 val button = tvButton(filter) {
                     if (selectedTrafficFilter == filter) return@tvButton
+                    infoToRestore = null
+                    scrollToRestore = null
+                    tvManagerFocusPackage = null
                     selectedTrafficFilter = filter
                     tvManagerManualFilter = filter
                     updateFilterLabels()
@@ -6322,9 +6328,11 @@ class MainActivity : Activity() {
                         if (scanObsolete() || isFinishing || isDestroyed ||
                             page != "panel" || activePanelTitle != "Ручная очистка") return@runOnUiThread
                         val focused = currentFocus?.tag?.toString()
-                        if (!inventoryLoaded && previousRows.isNotEmpty() && focused?.startsWith("manual-info:") == true) {
-                            infoToRestore = focused.removePrefix("manual-info:")
-                            scrollToRestore = (body.parent as? ScrollView)?.scrollY
+                        if (!inventoryLoaded && previousRows.isNotEmpty()) {
+                            val focusedInfo = focused?.takeIf { it.startsWith("manual-info:") }
+                            infoToRestore = focusedInfo?.removePrefix("manual-info:")
+                            scrollToRestore = if (focusedInfo != null) (body.parent as? ScrollView)?.scrollY else null
+                            tvManagerFocusPackage = null
                         }
                         rows = loadedRows
                         report.isEnabled = loadedRows.isNotEmpty()

@@ -1076,19 +1076,35 @@ class MainActivityRemoteInputSmokeTest {
                     assertTrue(decor.findViewWithTag<View>("manual-filter:Красные").isSelected)
                     assertFalse(decor.findViewWithTag<View>("manual-report").isEnabled)
                     assertNull(findView(retained) { it is android.widget.Switch && it.isEnabled })
+                    val staleSwitch = findView(retained) { it is android.widget.Switch }
+                    assertNotNull(staleSwitch)
+                    assertTrue(staleSwitch?.contentDescription.toString().startsWith("Обновляем сведения."))
+                    assertNotNull(findView(retained) {
+                        it is android.widget.TextView && it.text == "Обновляем сведения"
+                    })
                     assertNull(findView(retained) {
                         it is android.widget.TextView && (it.text.startsWith("Выбрать для отключения") ||
                             it.text == "Сверить журнал" || it.text == "Восстановить прежнюю операцию")
                     })
                 }
+                val yellowFilter = waitForView(decor, "manual-filter:Жёлтые")
+                focus(yellowFilter)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val refreshingCount = waitForView(decor, "manual-package-count") as android.widget.TextView
+                instrumentation.runOnMainSync {
+                    assertTrue(yellowFilter.isSelected && yellowFilter.hasFocus())
+                    assertTrue(refreshingCount.text.contains("Обновляем сведения"))
+                    assertFalse(refreshingCount.text.contains("Совпало с базой"))
+                    assertFalse(refreshingCount.text.contains("можно отключить"))
+                }
             } finally {
                 launcher.beforeManualInventoryScan = null
                 releaseScan.countDown()
             }
-            waitUntilTrue("Fresh inventory unlocks the report and preserves Info focus") {
+            waitUntilTrue("Fresh inventory unlocks the report without stealing filter focus") {
                 findViewOnMain(decor) { it.tag == "manual-refreshing" } == null &&
                     findViewOnMain(decor) { it.tag == "manual-report" && it.isEnabled } != null &&
-                    focusedView(decor)?.contentDescription == selectedInfo
+                    focusedView(decor)?.tag == "manual-filter:Жёлтые"
             }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
