@@ -509,7 +509,7 @@ class MainActivityRemoteInputSmokeTest {
                     .put("locationKey", RftvWeatherRepository.selectedLocation(context).key)
                     .put("days", org.json.JSONArray()).toString()
                 check(cache.edit().putString("snapshot", snapshot).commit())
-                for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+                for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
                     val decor = activity.window.decorView
                     val pill = waitForView(decor, "rftv-home-weather-pill")
                     val city = waitForView(pill, "rftv-home-weather-city") as android.widget.TextView
@@ -748,7 +748,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun appearanceScaleChoicesChangeActualSizeAndKeepRoundedWallpaperFrames() {
-        withMainActivity(themeMode = 1, launcherScale = 90) { activity ->
+        withMainActivity(themeMode = 1, launcherScale = 90, minimumFavorites = 1) { activity ->
             val decor = activity.window.decorView
             waitForDockFavorite(decor)
             focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
@@ -782,6 +782,18 @@ class MainActivityRemoteInputSmokeTest {
                         assertTrue("Large sidebar must not consume extra detail width", sidebar.width <= standardSidebarWidth + 2)
                         val autoTheme = findView(decor) { it.tag == "theme-mode-2" } as android.widget.TextView
                         assertEquals("Automatic theme label must fit on one line", 1, autoTheme.lineCount)
+                    }
+                    for (minutes in WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES) {
+                        val option = findView(decor) { it.tag == "wallpaper-interval-$minutes" } as android.widget.TextView
+                        assertTrue("Interval $minutes at $scale% must have a laid-out label", option.lineCount > 0)
+                        assertTrue("Interval $minutes at $scale% text must fit vertically",
+                            option.layout.height <= option.height - option.totalPaddingTop - option.totalPaddingBottom + 1)
+                        for (line in 0 until option.lineCount) {
+                            assertEquals("Interval $minutes at $scale% must not be ellipsized", 0,
+                                option.layout.getEllipsisCount(line))
+                            assertTrue("Interval $minutes at $scale% must fit horizontally",
+                                option.layout.getLineWidth(line) <= option.width - option.totalPaddingLeft - option.totalPaddingRight + 1)
+                        }
                     }
                     val interval = findView(decor) { it.tag == "wallpaper-interval-1" }!!
                     val photo = findView(decor) { it.tag == "wallpaper-preview-light-0" } as ViewGroup
@@ -2301,7 +2313,7 @@ class MainActivityRemoteInputSmokeTest {
 
     private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
                                  seedFavorites: Boolean = true, lightWallpaperMembers: Set<Int>? = null,
-                                 block: (Activity) -> Unit) {
+                                 minimumFavorites: Int = 7, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -2311,7 +2323,7 @@ class MainActivityRemoteInputSmokeTest {
         val originalPreferences = preferences.all
         var activity: Activity? = null
         try {
-            if (seedFavorites) seedLaunchableFavorites(context)
+            if (seedFavorites) seedLaunchableFavorites(context, minimumFavorites)
             check(preferences.edit().putString(FirstRunSetupPolicy.KEY,
                 if (firstRunPending) FirstRunSetupPolicy.PENDING else FirstRunSetupPolicy.DONE).commit())
             if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
@@ -2355,7 +2367,7 @@ class MainActivityRemoteInputSmokeTest {
         }
     }
 
-    private fun seedLaunchableFavorites(context: android.content.Context) {
+    private fun seedLaunchableFavorites(context: android.content.Context, minimumFavorites: Int = 7) {
         val packageManager = context.packageManager
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -2377,8 +2389,8 @@ class MainActivityRemoteInputSmokeTest {
             .sorted()
             .take(7)
             .toList()
-        check(favorites.size == 7) {
-            "The API 28 TV emulator must provide at least seven launchable, visible apps for deterministic Dock and catalog coverage; found ${favorites.size}"
+        check(favorites.size >= minimumFavorites) {
+            "This TV test requires at least $minimumFavorites launchable, visible apps; found ${favorites.size}"
         }
         check(preferences.edit()
             .putString("favorite_packages_order", favorites.joinToString("|"))
