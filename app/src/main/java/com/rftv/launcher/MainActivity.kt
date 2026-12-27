@@ -3505,7 +3505,7 @@ class MainActivity : Activity() {
         val location = RftvWeatherRepository.selectedLocation(this)
         networkExecutor.execute {
             if (RftvWeatherRepository.selectedLocation(appContext) != location) return@execute
-            val result = try { RftvWeatherRepository.load(appContext, force = true) }
+            val result = try { RftvWeatherRepository.loadResult(appContext, force = true) }
             catch (error: Exception) {
                 Log.w("RFTVWeather", "Manual weather refresh failed", error)
                 null
@@ -3513,9 +3513,15 @@ class MainActivity : Activity() {
             handler.post {
                 if (activityDestroyed || isFinishing) return@post
                 if (RftvWeatherRepository.selectedLocation(this) != location) return@post
-                val current = result?.takeIf { RftvWeatherRepository.cacheMatchesLocation(it.locationKey, location.key) }
-                homeWeatherTextSafeUpdate(current ?: RftvWeatherRepository.cached(this), location.name)
-                Toast.makeText(this, if (current != null) "Погода обновлена" else "Не удалось обновить погоду", Toast.LENGTH_SHORT).show()
+                val current = result?.takeIf { RftvWeatherRepository.cacheMatchesLocation(it.snapshot.locationKey, location.key) }
+                val visible = current?.snapshot ?: RftvWeatherRepository.cached(this)
+                homeWeatherTextSafeUpdate(visible, location.name)
+                val message = when {
+                    current?.refreshed == true -> "Погода обновлена"
+                    visible != null -> "Не удалось обновить · показан сохранённый прогноз"
+                    else -> "Не удалось обновить погоду"
+                }
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
             }
         }
     }
