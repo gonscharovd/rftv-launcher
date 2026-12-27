@@ -5083,7 +5083,7 @@ class MainActivity : Activity() {
         val enabled = if (dark) darkCarouselEnabledWallpapers else lightCarouselEnabledWallpapers
         val count = if (dark) darkWallpapers.size else lightWallpapers.size
         return "В карусели: ${enabled.size} из $count · OK — добавить/исключить · " +
-            if (enabled.size == 1) "одни обои" else "автоматическая смена"
+            if (enabled.size == 1) "один фон · автоматическая смена выключена" else "автоматическая смена"
     }
 
     private fun wallpaperCarouselHint(dark: Boolean): View = TextView(this).apply {
@@ -5109,6 +5109,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             clipChildren = false
         }
+        val actionDescriptions = mutableListOf<() -> Unit>()
         palettes.forEachIndexed { index, colors ->
             val selectedWallpaper = index in enabled()
             val item = LinearLayout(this).apply {
@@ -5118,7 +5119,6 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
-                contentDescription = "Обои ${index + 1}: ${if (selectedWallpaper) "в карусели" else "не в карусели"}. OK — ${if (selectedWallpaper) "исключить" else "добавить"}"
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 background = optionSurface(false, selectedWallpaper, RftvDesignSystem.Radius.CARD)
                 setOnFocusChangeListener { view, focused ->
@@ -5163,12 +5163,23 @@ class MainActivity : Activity() {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             indicator.addView(checkmark, FrameLayout.LayoutParams(-1, -1))
+            fun renderActionDescription() {
+                val membership = enabled()
+                val included = index in membership
+                val action = when {
+                    included && membership.size == 1 -> "Необходимо оставить хотя бы один фон."
+                    included -> "OK — исключить"
+                    else -> "OK — добавить"
+                }
+                item.contentDescription = "Обои ${index + 1}: ${if (included) "в карусели" else "не в карусели"}. $action"
+            }
             fun renderMembership() {
                 val included = index in enabled()
                 checkmark.visibility = if (included) View.VISIBLE else View.INVISIBLE
                 item.background = optionSurface(item.hasFocus(), included, RftvDesignSystem.Radius.CARD)
-                item.contentDescription = "Обои ${index + 1}: ${if (included) "в карусели" else "не в карусели"}. OK — ${if (included) "исключить" else "добавить"}"
+                renderActionDescription()
             }
+            actionDescriptions.add(::renderActionDescription)
             renderMembership()
             item.setOnClickListener {
                 val updated = WallpaperCarouselPolicy.toggleEnabled(enabled(), index, palettes.size)
@@ -5191,6 +5202,9 @@ class MainActivity : Activity() {
                 // Membership isn't the currently displayed photo. Don't reload it,
                 // or replace the focused tile/thumbnail on each remote click.
                 renderMembership()
+                // Other tiles may now be the sole remaining member, or no longer sole.
+                // Refresh accessible actions without recreating the thumbnail views.
+                actionDescriptions.forEach { it() }
                 root.findViewWithTag<TextView>("wallpaper-carousel-$theme")?.text = wallpaperCarouselLabel(dark)
             }
             previewFrame.addView(indicator, FrameLayout.LayoutParams(dp(21), dp(21), Gravity.TOP or Gravity.END).apply {
