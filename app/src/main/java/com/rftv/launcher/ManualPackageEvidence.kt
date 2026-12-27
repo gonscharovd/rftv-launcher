@@ -116,7 +116,36 @@ internal object ManualPackageEvidence {
         "com.sony.dtv.customersupport" to "Плитка справки и поддержки Sony.",
         "com.Smartdevice.emanual" to "Экранная инструкция телевизора.",
         "com.netflix.ninja" to "Netflix для телевизора: просмотр фильмов и сериалов.",
-        "com.xm.webcontent" to "Контейнер WebView и React Native для промо. На Redmi ANTL0 загружает в том числе рекламу заставки."
+        "com.xm.webcontent" to "Контейнер WebView и React Native для промо. На Redmi ANTL0 загружает в том числе рекламу заставки.",
+        // Pinned primary lists, d91ee8b08864e39164218bc880ddebe323ac41c1:
+        // Sber AT30A6/PB766/T5D and Artel 43D1200B. Descriptions only, not safety grants.
+        "ru.sberdevices.bugreporter" to "StarBugReporter: отправка технических отчётов об ошибках Sber TV.",
+        "ru.sberdevices.starprofile" to "Профили пользователей Sber TV. Системные службы могут зависеть от них.",
+        "ru.sberdevices.starscreensaver" to "Штатная заставка Sber TV и её изображения. Может быть выбранной системной заставкой.",
+        "ru.sberdevices.startube" to "Клиент YouTube от Sber, в отдельных прошивках доступен только из штатной оболочки.",
+        "ru.sberdevices.starkidsroom.prod" to "Детская комната Sber TV: отдельный экран с детским контентом.",
+        "ru.sberdevices.parentcontrol" to "Родительский контроль Sber TV и ограничения для детей.",
+        "ru.sberdevices.starmarket" to "Фирменный каталог приложений Sber. На отдельных ТВ необходим для установки и обновления приложений.",
+        "ru.sberdevices.tv" to "Настройка провайдеров телеканалов и программы передач Sber. Не следует считать обычным видеосервисом.",
+        "ru.sberdevices.rcfupdater" to "Обновление прошивки пульта Sber. Может быть важно для работы и поддержки пульта.",
+        "ru.sberdevices.services" to "Платформенная служба Sber, в том числе голосовой помощник Салют и обязательные компоненты.",
+        "ru.sberdevices.services.core" to "Ядро платформенной службы Sber и механизм обновления.",
+        "ru.sberdevices.assistant" to "Голосовой помощник Салют на телевизоре.",
+        "ru.sberdevices.tvinputs" to "Системный компонент Sber для HDMI и AV, в том числе меню источников сигнала.",
+        "ru.sberdevices.app.starkeyboard" to "Штатная экранная клавиатура Sber TV.",
+        "ru.sberdevices.webview" to "Поставщик WebView Sber: отображение веб-страниц внутри других приложений.",
+        "ru.sberdevices.updater" to "Механизм обновления прошивки Sber TV по сети.",
+        "com.yandex.browser.tv" to "Яндекс Браузер для телевизора. Может содержать механизм входа в аккаунт.",
+        "com.yandex.android.advid" to "Компонент рекламного идентификатора Яндекса.",
+        "com.yandex.tv.bugreportsender" to "Отправка отчётов об ошибках Яндекс ТВ.",
+        "com.yandex.tv.daydream" to "Видеозаставка Яндекс ТВ. Может быть выбрана в системных настройках.",
+        "com.yandex.tv.webplayer" to "Веб-плеер Яндекс ТВ для воспроизведения содержимого.",
+        "com.yandex.tv.alice" to "Голосовой помощник Алиса на телевизоре.",
+        "com.yandex.tv.music" to "Яндекс Музыка для телевизора.",
+        "com.yandex.tv.videoplayer" to "Видеоплеер Яндекс ТВ, на Artel 43D1200B также для потоков камер умного дома.",
+        "com.yandex.tv.input.efir" to "Интернет-каналы Эфир Яндекс и программа передач. Роль источника ТВ зависит от прошивки.",
+        "com.cultraview.newfilemanager" to "На Artel 43D1200B — файловый менеджер и воспроизведение медиа с USB.",
+        "com.mediatek.androidbox" to "На Artel 43D1200B и Sber PB766 — приёмник Miracast (WFDSinkTest), трансляция экрана."
     )
 
     fun reviewedPurpose(packageId: String): String? = reviewedPurposes[packageId]
