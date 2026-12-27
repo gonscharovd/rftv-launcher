@@ -1,8 +1,8 @@
-## Physical signal source picker (candidate)
+## Physical signal source picker (release candidate 0.9.68/80)
 
 - Stable 0.9.67/79 at efe42758ec331f9b427e68f4d23fc30d4d144c57, signed APK SHA-256 0e46b898c8b8cac2ef9027e0a7d38aeefdade488654cffd5935c6ee1bafe99ea. Main CI 52075959801 and catalogue 52075959803, publisher 52076654931 passed; independently checked manifest, certificate and signature. Physical acceptance pending.
 - Owner reports apps in signal sources on 27 Dec. Previous picker enumerated all framework inputs, including virtual tuners. Restrict to HDMI or AV analogue connector types, passthrough only, no logical CEC child; preserve disconnected real ports, unique input IDs, resolved handler and exact passthrough URI. Normalize recognized port labels; never infer a socket number from a hardware ID or invent a source when OEM does not expose it. Exclude tuners and unrelated sources per owner request. No changes to TV Manager, settings or input launch routing.
-- Four focused JVM tests pass (mixed virtual/hardware inventory, misleading labels, CEC, disconnected, analog, empty/malformed/duplicate). MainActivity and policy compile locally against existing API35 framework and project signatures. Require real Gradle CI/Android 9 and 11 before merging; physical HDMI/AV enumeration and switching still need device acceptance.
+- Four focused JVM tests pass (mixed virtual/hardware inventory, misleading labels, CEC, disconnected, analog, empty/malformed/duplicate). MainActivity and policy compile locally against existing API35 framework and project signatures. PR #218 Source/API28/API30 CI 52080501402 passed; merged 2880f47c2cd14bbb18ad1044a7caa0f03965641d with verified four-file tree 904fc94c6a02406767bae3c7b4d08b8c44a54176. Main CI 52083282486 all four jobs and catalogue 52083282528 passed. Release candidate requires its own CI and publisher verification; physical HDMI/AV enumeration and switching still need device acceptance.
 
 ## Lucide icon refresh (release candidate 0.9.67/79)
 
