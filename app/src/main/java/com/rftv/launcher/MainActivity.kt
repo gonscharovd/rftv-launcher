@@ -5573,52 +5573,88 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun restoreAllTvManagerPackagesFromSettings(ownedOnly: Boolean = false) {
+    @Volatile internal var beforeRecoveryPreviewForTest: (() -> Unit)? = null
+    @Volatile internal var afterRecoveryPreviewForTest: (() -> Unit)? = null
+
+    private fun restoreAllTvManagerPackagesFromSettings(ownedOnly: Boolean, gate: TvManagerRecoveryScreenGate,
+                                                       status: TextView, detached: java.util.concurrent.atomic.AtomicBoolean) {
         val screenGeneration = tvManagerInventoryGeneration
+        fun obsolete() = detached.get() || activityDestroyed || screenGeneration != tvManagerInventoryGeneration
+        fun currentScreen() = !obsolete() && !isFinishing && !isDestroyed &&
+            status.isAttachedToWindow && page == "panel" && activePanelTitle == "Настройки менеджера"
+        fun display(message: String?) {
+            status.text = message.orEmpty()
+            status.visibility = if (message == null) View.GONE else View.VISIBLE
+        }
+        if (!gate.tryPreview(currentScreen())) return
+        display("Проверяем список пакетов…")
         tvManagerExecutor.execute {
-            val plan = runCatching { tvManagerController.previewEnableAll(ownedOnly) }.getOrNull()
-            runOnUiThread {
-                if (activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
-                    activePanelTitle != "Настройки менеджера" || screenGeneration != tvManagerInventoryGeneration
-                ) return@runOnUiThread
-                val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
-                    .setTitle(if (ownedOnly) "Отменить очистку RFTV" else "Включить все отключённые пакеты")
-                if (plan == null) {
-                    dialog.setMessage("Не удалось проверить список пакетов.").setPositiveButton("Закрыть", null)
-                } else {
-                    dialog.setMessage(
-                        "Можно включить: ${plan.ready.size}\n" +
-                        "Вернуть состояние до RFTV: ${plan.ready.values.count { it.operationId != null }}\n" +
-                        (if (ownedOnly) "Другие отключённые пакеты не изменятся.\n"
-                        else "Включить ранее отключённые: ${plan.ready.values.count { it.operationId == null }}\n") +
-                        "Заблокировано: ${plan.blocked.values.sum()}\n" +
-                        plan.blocked.entries.joinToString("") { (reason, count) -> "$reason: $count\n" } +
-                        "Состояние не прочитано: ${plan.unreadable}\n\n" +
-                        "Для пакетов, отключённых через RFTV, вернётся подтверждённое исходное состояние. " +
-                        "Красный переключатель в ручной очистке останется заблокирован."
-                    )
-                    if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
-                    else dialog.setNegativeButton("Отмена", null).setPositiveButton(if (ownedOnly) "Восстановить" else "Включить") { _, _ ->
-                        invalidateManualDisplay()
-                        tvManagerExecutor.execute {
-                            val results = runCatching { tvManagerController.enableConfirmed(plan) }.getOrNull()
-                            runOnUiThread {
-                                if (!activityDestroyed && !isFinishing && !isDestroyed &&
-                                    page == "panel" && activePanelTitle == "Настройки менеджера" &&
-                                    screenGeneration == tvManagerInventoryGeneration
-                                ) {
-                                    val message = if (results == null) "Список изменился. Проверь его ещё раз."
-                                    else "Включено: ${results.count { it.success }} · ошибок: ${results.count { !it.success }}"
-                                    RftvDialogThemePolicy.builder(this, isDarkTheme())
-                                        .setMessage(message).setPositiveButton("Закрыть", null).show()
+            try {
+                if (obsolete()) return@execute
+                beforeRecoveryPreviewForTest?.invoke()
+                if (obsolete()) return@execute
+                val plan = runCatching { tvManagerController.previewEnableAll(ownedOnly) }.getOrNull()
+                runOnUiThread {
+                    if (!gate.previewReady(currentScreen())) return@runOnUiThread
+                    display("Проверка завершена. Закрой окно или подтверди действие.")
+                    val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+                        .setTitle(if (ownedOnly) "Отменить очистку RFTV" else "Включить все отключённые пакеты")
+                    if (plan == null) {
+                        dialog.setMessage("Не удалось проверить список пакетов.").setPositiveButton("Закрыть", null)
+                    } else {
+                        dialog.setMessage(
+                            "Можно включить: ${plan.ready.size}\n" +
+                            "Вернуть состояние до RFTV: ${plan.ready.values.count { it.operationId != null }}\n" +
+                            (if (ownedOnly) "Другие отключённые пакеты не изменятся.\n"
+                            else "Включить ранее отключённые: ${plan.ready.values.count { it.operationId == null }}\n") +
+                            "Заблокировано: ${plan.blocked.values.sum()}\n" +
+                            plan.blocked.entries.joinToString("") { (reason, count) -> "$reason: $count\n" } +
+                            "Состояние не прочитано: ${plan.unreadable}\n\n" +
+                            "Для пакетов, отключённых через RFTV, вернётся подтверждённое исходное состояние. " +
+                            "Красный переключатель в ручной очистке останется заблокирован."
+                        )
+                        if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
+                        else dialog.setNegativeButton("Отмена", null).setPositiveButton(if (ownedOnly) "Восстановить" else "Включить") { _, _ ->
+                            if (gate.tryApply(currentScreen())) {
+                                display("Восстанавливаем пакеты…")
+                                invalidateManualDisplay()
+                                tvManagerExecutor.execute {
+                                    val result = runCatching { tvManagerController.enableConfirmed(plan) }
+                                    runOnUiThread {
+                                        gate.finishApply()
+                                        if (!currentScreen()) return@runOnUiThread
+                                        display(null)
+                                        val results = result.getOrNull()
+                                        val message = when {
+                                            result.isFailure -> "Результат не подтверждён. Проверь состояние пакетов и журнал операций."
+                                            results == null -> "Список изменился. Проверь его ещё раз."
+                                            else -> (if (ownedOnly) "Восстановлено" else "Включено") +
+                                                ": ${results.count { it.success }} · ошибок: ${results.count { !it.success }}"
+                                        }
+                                        RftvDialogThemePolicy.builder(this, isDarkTheme())
+                                            .setMessage(message).setPositiveButton("Закрыть", null).show()
+                                    }
                                 }
                             }
                         }
                     }
+                    val shown = dialog.setNeutralButton("Журнал") { _, _ ->
+                        navigateToNestedPanel({ showTvManagerSettings() }) { showTvOperationLog() }
+                    }.create()
+                    shown.setOnDismissListener {
+                        if (gate.dismissPreview() && currentScreen()) display(null)
+                    }
+                    shown.show()
                 }
-                dialog.setNeutralButton("Журнал") { _, _ ->
-                    navigateToNestedPanel({ showTvManagerSettings() }) { showTvOperationLog() }
-                }.show()
+            } catch (error: Exception) {
+                Log.e("RFTVManager", "Recovery preview unavailable", error)
+                runOnUiThread {
+                    if (gate.dismissPreview() && currentScreen()) {
+                        display("Не удалось проверить список пакетов. Повтори попытку.")
+                    }
+                }
+            } finally {
+                afterRecoveryPreviewForTest?.invoke()
             }
         }
     }
@@ -5642,15 +5678,26 @@ class MainActivity : Activity() {
         showPanel("Настройки менеджера", fullScreen = true, compactHeader = true,
             preferredFocusTag = if (restoreJournalFocus) "tv-manager-journal" else null) { body ->
             fun addSetting(view: View) = body.addView(view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            val gate = TvManagerRecoveryScreenGate()
+            val detached = java.util.concurrent.atomic.AtomicBoolean()
+            body.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) { detached.set(true) }
+            })
+            val recoveryStatus = tvNote("").apply {
+                tag = "tv-recovery-progress"
+                visibility = View.GONE
+            }
             addSetting(adbButton(managerSettings = true))
             addSetting(recoveryActionButton("Отменить очистку RFTV",
                 "Только изменения, сделанные через RFTV.") {
-                restoreAllTvManagerPackagesFromSettings(ownedOnly = true)
+                restoreAllTvManagerPackagesFromSettings(true, gate, recoveryStatus, detached)
             }.apply { tag = "tv-restore-rftv" })
             addSetting(recoveryActionButton("Включить все отключённые пакеты",
                 "Включая отключённые ранее, если проверка разрешит.") {
-                restoreAllTvManagerPackagesFromSettings()
+                restoreAllTvManagerPackagesFromSettings(false, gate, recoveryStatus, detached)
             }.apply { tag = "tv-enable-all" })
+            addSetting(recoveryStatus)
             val journal = tvButton("Журнал операций и восстановление") {
                 navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true) }) { showTvOperationLog() }
             }.apply { tag = "tv-manager-journal" }
