@@ -268,6 +268,76 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun catalogLongPressActionsOwnRemoteFocusAndBackRestoresTile() {
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+            val decor = activity.window.decorView
+            val (allApps, _) = waitForDockFavorite(decor)
+            val preferences = activity.getSharedPreferences("rftv_preferences", 0)
+            val favorites = preferences.getString("favorite_packages_order", null)
+            val hidden = preferences.getStringSet("hidden_packages", emptySet())?.toSet()
+            focus(allApps)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val tile = waitUntil("Catalog focuses an application") {
+                focusedView(decor)?.takeIf { it.parent is android.widget.GridLayout }
+            }
+            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, "rftv-catalog-actions-modal")
+            fun action() = (focusedView(decor) as? android.widget.TextView)?.text?.toString()
+            waitUntilTrue("Long press opens a focused single-window actions overlay at $scale%") {
+                activity.hasWindowFocus() && focusedView(decor)?.let { isDescendantOf(it, overlay) } == true &&
+                    action() in setOf("Убрать из избранного", "Добавить в избранное")
+            }
+            for (label in listOf("Скрыть приложение", "Настройки приложения", "Отмена")) {
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("Remote can focus $label at $scale%") { action() == label }
+                val button = requireNotNull(focusedView(decor))
+                instrumentation.runOnMainSync {
+                    val bounds = android.graphics.Rect()
+                    assertTrue(button.getGlobalVisibleRect(bounds))
+                    assertEquals("Action must fit vertically at $scale%", button.height, bounds.height())
+                }
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("First Back restores the exact app tile at $scale%") {
+                findViewOnMain(decor) { it.tag == "rftv-catalog-actions-modal" } == null &&
+                    activity.hasWindowFocus() && focusedView(decor) === tile
+            }
+            assertEquals(favorites, preferences.getString("favorite_packages_order", null))
+            assertEquals(hidden, preferences.getStringSet("hidden_packages", emptySet())?.toSet())
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Second Back returns to All apps Dock tile") {
+                focusedView(decor)?.tag == CatalogReturnPolicy.ALL_APPS_DOCK_TAG
+            }
+        }
+    }
+
+    @Test
+    fun applicationTableLongPressActionsRestoreExactRow() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            instrumentation.runOnMainSync { launcher.showInstalledAppsTable() }
+            val row = waitUntil("App table has a focused long-clickable application row") {
+                focusedView(decor)?.takeIf { it.isLongClickable && it.tag is String }
+            }
+            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, "rftv-catalog-actions-modal")
+            waitUntilTrue("Table menu owns focus in current window") {
+                activity.hasWindowFocus() && focusedView(decor)?.let { isDescendantOf(it, overlay) } == true
+            }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("Table menu navigates with remote") {
+                (focusedView(decor) as? android.widget.TextView)?.text == "Скрыть приложение"
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back returns to exact table row") {
+                launcher.activeDockActionsOverlay == null && focusedView(decor) === row
+            }
+        }
+    }
+
+    @Test
     fun visibleDockTileLoadsRealIconAfterMetadataInventory() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
