@@ -405,10 +405,6 @@ internal object RftvDesignSystem {
         else -> ColorTokens.SETTINGS_NAV_LABEL_RESTING_TEXT
     }
 
-    fun searchFieldFill(dark: Boolean): Int =
-        if (dark) reduceAlpha(0x30FFFFFF)
-        else reduceAlpha(0xB8FFFFFF.toInt())
-
     fun focusOutlineColor(dark: Boolean): Int = if (dark) ColorTokens.FOCUS_OUTLINE_DARK else ColorTokens.FOCUS_OUTLINE_LIGHT
 
     fun primaryText(dark: Boolean): Int = if (dark) ColorTokens.TEXT_PRIMARY else ColorTokens.LIGHT_TEXT_PRIMARY
