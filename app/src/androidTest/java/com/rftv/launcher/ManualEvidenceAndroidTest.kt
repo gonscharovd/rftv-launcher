@@ -263,6 +263,71 @@ class ManualEvidenceAndroidTest {
         assertEquals(0, changes)
     }
 
+    @Test fun combinedDisplayMetadataPreservesEveryDecisionAndCutsBaseQueries() {
+        val context = instrumentation.targetContext
+        val changes = java.util.concurrent.atomic.AtomicInteger()
+        val service = object : ITvManagerShellService.Stub() {
+            override fun getUid() = 2000
+            override fun destroy() { changes.incrementAndGet() }
+            override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String {
+                changes.incrementAndGet()
+                return "unexpected command"
+            }
+        }
+        val controller = TvManagerPackageController(context, { service }, { 2000 },
+            { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+        controller.refreshProtectionSnapshot()
+        val apps = context.packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
+        val ids = apps.mapTo(mutableSetOf()) { it.packageName }
+        assertTrue(apps.size > 10)
+        var legacyQueries = 0
+        var combinedQueries = 0
+        val baseline = controller.newDisplayPreview(ids, true, combineMetadata = false,
+            onBaseMetadataQuery = { legacyQueries++ })
+        val combined = controller.newDisplayPreview(ids, true, onBaseMetadataQuery = { combinedQueries++ })
+        val baselineRows = apps.associate { it.packageName to baseline(it, false) }
+        apps.forEach { app ->
+            val old = baselineRows.getValue(app.packageName)
+            val actual = combined(app, false)
+            assertEquals("Package preview and complete decision trace must match: ${app.packageName}", old, actual)
+            if (old.preview != null) {
+                val pm = context.packageManager
+                val flags = PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.GET_META_DATA
+                val separateApp = pm.getApplicationInfo(app.packageName, flags)
+                val separatePackage = pm.getPackageInfo(app.packageName, PackageManager.MATCH_DISABLED_COMPONENTS)
+                val one = pm.getPackageInfo(app.packageName, flags)
+                val oneApp = requireNotNull(one.applicationInfo)
+                assertEquals(separateApp.uid, oneApp.uid)
+                assertEquals(separateApp.flags, oneApp.flags)
+                assertEquals(separateApp.enabled, oneApp.enabled)
+                assertEquals(separateApp.sourceDir, oneApp.sourceDir)
+                assertEquals(separateApp.publicSourceDir, oneApp.publicSourceDir)
+                if (android.os.Build.VERSION.SDK_INT >= 26) assertEquals(separateApp.category, oneApp.category)
+                assertEquals(separateApp.metaData?.keySet(), oneApp.metaData?.keySet())
+                separateApp.metaData?.keySet()?.forEach { key ->
+                    assertEquals(separateApp.metaData?.get(key), oneApp.metaData?.get(key))
+                }
+                assertEquals(separatePackage.sharedUserId, one.sharedUserId)
+                assertEquals(separatePackage.firstInstallTime, one.firstInstallTime)
+                assertEquals(separatePackage.lastUpdateTime, one.lastUpdateTime)
+            }
+        }
+        assertTrue("Real PackageManager base lookup count: before=$legacyQueries after=$combinedQueries",
+            legacyQueries > 0 && combinedQueries * 4 <= legacyQueries * 3)
+        android.util.Log.i("RFTV_DISPLAY_METADATA", "apps=${apps.size} baseQueries=$legacyQueries->$combinedQueries")
+
+        // A disagreement with the inventory must fall back to both old lookups,
+        // not authorize an action from mismatched combined metadata.
+        val knownApp = apps.first { baselineRows[it.packageName]?.preview != null }
+        val stale = ApplicationInfo(knownApp).apply { uid = knownApp.uid + 1 }
+        var mismatchedQueries = 0
+        val fallback = controller.newDisplayPreview(ids, true,
+            onBaseMetadataQuery = { mismatchedQueries++ })
+        assertEquals(baselineRows.getValue(knownApp.packageName), fallback(stale, false))
+        assertEquals(3, mismatchedQueries)
+        assertEquals(0, changes.get())
+    }
+
     @Test fun reportCoversWholeScanWithoutShellChangesOrFreeText() {
         val context = instrumentation.targetContext
         val changes = java.util.concurrent.atomic.AtomicInteger()
