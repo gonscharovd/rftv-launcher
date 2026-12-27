@@ -80,7 +80,6 @@ class MainActivity : Activity() {
     private data class TvApp(
         val label: String,
         val packageName: String,
-        val icon: android.graphics.drawable.Drawable,
         val launchIntent: Intent
     )
 
@@ -1094,15 +1093,10 @@ class MainActivity : Activity() {
         val activityReference = WeakReference(this)
         appCatalogLoadTasks.submit(
             load = {
-                loader.load().map { entry ->
-                    TvApp(
-                        entry.label,
-                        entry.packageName,
-                        entry.icon ?: (appPackageManager.defaultActivityIcon.constantState
-                            ?.newDrawable(appContext.resources)?.mutate()
-                            ?: appPackageManager.defaultActivityIcon),
-                        entry.launchIntent
-                    )
+                // Labels and launch intents are enough to render navigation.
+                // Decode artwork only for actual visible Dock/catalog tiles.
+                loader.load(includeIcons = false).map { entry ->
+                    TvApp(entry.label, entry.packageName, entry.launchIntent)
                 }
             },
             onResult = { loadedApps ->
@@ -1951,6 +1945,7 @@ class MainActivity : Activity() {
         val tileGap = dp(RftvDesignSystem.Spacing.DOCK_TILE_GAP)
         val edgeInset = dp(RftvDesignSystem.Spacing.DOCK_EDGE_INSET)
         val dockTiles = mutableListOf<View>()
+        val iconRequests = mutableListOf<Pair<String, ImageView>>()
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -1967,18 +1962,19 @@ class MainActivity : Activity() {
             clipToPadding = false
         }
 
-        fun addTile(label: String, packageName: String?, drawable: android.graphics.drawable.Drawable?, glyph: String? = null) {
+        fun addTile(label: String, packageName: String?, glyph: String? = null) {
             val glyphView = glyph?.let {
                 RftvControlIconView(this, it).apply {
                     setTint(RftvDesignSystem.primaryText(isDarkTheme()))
                 }
             }
             val appImage = if (glyphView == null) ImageView(this).apply {
-                setImageDrawable(drawable)
+                setImageResource(android.R.drawable.sym_def_app_icon)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = appIconImageMask()
                 clipToOutline = true
             } else null
+            if (packageName != null && appImage != null) iconRequests.add(packageName to appImage)
             val iconView: View = glyphView ?: createAppIconFrame(appImage!!)
             val tileContent = FrameLayout(this).apply {
                 isFocusable = false
@@ -2039,8 +2035,9 @@ class MainActivity : Activity() {
             })
         }
 
-        items.forEach { app -> addTile(app.label, app.packageName, app.icon) }
-        addTile("Все приложения", null, null, "apps")
+        items.forEach { app -> addTile(app.label, app.packageName) }
+        addTile("Все приложения", null, "apps")
+        loadVisibleCatalogIcons(row, iconRequests, iconSizeDp)
         dockTiles.forEachIndexed { index, tile ->
             tile.nextFocusLeftId = dockTiles.getOrNull(index - 1)?.id ?: tile.id
             tile.nextFocusRightId = dockTiles.getOrNull(index + 1)?.id ?: tile.id
