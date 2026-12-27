@@ -34,6 +34,11 @@ class RamCleanupPolicyTest {
         assertNull(RamCleanupPolicy.Result(outcome, before, null).deltaBytes)
         assertNull(RamCleanupPolicy.Result(outcome, before, RamCleanupPolicy.Memory(999, 500)).deltaBytes)
         assertNull(RamCleanupPolicy.Result(outcome, before, RamCleanupPolicy.Memory(1000, 1001)).deltaBytes)
+        assertFalse(RamCleanupPolicy.Memory(0, 0).hasValidMeasurement)
+        assertFalse(RamCleanupPolicy.Memory(1000, -1).hasValidMeasurement)
+        assertFalse(RamCleanupPolicy.Memory(1000, 1001).hasValidMeasurement)
+        assertTrue(RamCleanupPolicy.Memory(1000, 0).hasValidMeasurement)
+        assertTrue(RamCleanupPolicy.Memory(1000, 1000).hasValidMeasurement)
         assertEquals(0, RamCleanupPolicy.Memory(0, 0).usedPercent)
         assertEquals(0, RamCleanupPolicy.Memory(1000, 1001).usedPercent)
     }

@@ -2859,13 +2859,15 @@ class MainActivity : Activity() {
             refreshHomeThemeSurfaces()
             showControlCenter()
         }.apply { tag = "control-center-theme" }
-        val ramInfo = ramMemoryReader()
+        val ramInfo = readRamForDisplay()
         val ram = makeTile("memory", ramTitle(ramInfo),
             if (ramCleanupInFlight) "Очистка…" else "Очистить", ramInfo.usedPercent) {
             startRamCleanup()
         }.apply {
             tag = "control-center-ram"
             contentDescription = ramDescription(ramInfo, ramCleanupInFlight)
+            (getChildAt(1) as? LinearLayout)?.getChildAt(2)?.visibility =
+                if (ramInfo.hasValidMeasurement) View.VISIBLE else View.INVISIBLE
         }
         val saver = makeTile("clock", "Заставка", "") { showScreensaver() }
         val launcherSettings = makeTile("settings", "Настройки\nлаунчера", "") { showLauncherSettings() }
@@ -3024,26 +3026,35 @@ class MainActivity : Activity() {
         return RamCleanupPolicy.Memory(memory.totalMem, memory.availMem)
     }
 
-    private fun ramTitle(memory: RamCleanupPolicy.Memory) =
-        if (memory.totalBytes > 0) "RAM · ${memory.usedPercent}%" else "RAM · —"
+    private fun readRamForDisplay(): RamCleanupPolicy.Memory =
+        runCatching(ramMemoryReader).getOrElse { RamCleanupPolicy.Memory(0L, 0L) }
 
-    private fun ramDescription(memory: RamCleanupPolicy.Memory, busy: Boolean): String =
-        "${ramTitle(memory)}. ${formatBytes(memory.usedBytes)} из ${formatBytes(memory.totalBytes)}. " +
-            if (busy) "Очистка…" else "Очистить память"
+    private fun ramTitle(memory: RamCleanupPolicy.Memory) =
+        if (memory.hasValidMeasurement) "RAM · ${memory.usedPercent}%" else "RAM · —"
+
+    private fun ramDescription(memory: RamCleanupPolicy.Memory, busy: Boolean): String {
+        val detail = if (memory.hasValidMeasurement)
+            "${formatBytes(memory.usedBytes)} из ${formatBytes(memory.totalBytes)}."
+        else "Данные о памяти недоступны."
+        return "${ramTitle(memory)}. $detail " + if (busy) "Очистка…" else "Очистить память"
+    }
 
     private fun updateRamTile(memory: RamCleanupPolicy.Memory, busy: Boolean) {
         val tile = root.findViewWithTag<LinearLayout>("control-center-ram") ?: return
         val labels = tile.getChildAt(1) as? LinearLayout ?: return
         labels.findViewWithTag<TextView>("metric")?.text = ramTitle(memory)
         labels.findViewWithTag<TextView>("subtitle")?.text = if (busy) "Очистка…" else "Очистить"
-        (labels.getChildAt(2) as? android.widget.ProgressBar)?.progress = memory.usedPercent
+        (labels.getChildAt(2) as? android.widget.ProgressBar)?.apply {
+            progress = memory.usedPercent
+            visibility = if (memory.hasValidMeasurement) View.VISIBLE else View.INVISIBLE
+        }
         tile.contentDescription = ramDescription(memory, busy)
     }
 
     private fun startRamCleanup() {
         if (ramCleanupInFlight || activityDestroyed || isFinishing || isDestroyed) return
         ramCleanupInFlight = true
-        updateRamTile(ramMemoryReader(), true)
+        updateRamTile(readRamForDisplay(), true)
         if (ramShouldReconnect()) {
             // Explicit click only; re-use an existing granted identity, never request pairing here.
             val requestingOverlay = root.findViewWithTag<View>("rftv-control-center")
@@ -3053,7 +3064,7 @@ class MainActivity : Activity() {
                     runRamCleanup()
                 } else {
                     ramCleanupInFlight = false
-                    updateRamTile(ramMemoryReader(), false)
+                    updateRamTile(readRamForDisplay(), false)
                     if (!ready && root.findViewWithTag<View>("rftv-control-center") === requestingOverlay) {
                         Toast.makeText(this, "Для очистки памяти подключи ADB в настройках ТВ-менеджера.", Toast.LENGTH_LONG).show()
                     }
@@ -3073,8 +3084,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 ramCleanupInFlight = false
                 if (activityDestroyed || isFinishing || isDestroyed) return@runOnUiThread
-                result.after?.let { updateRamTile(it, false) }
-                    ?: runCatching { updateRamTile(ramMemoryReader(), false) }
+                updateRamTile(result.after ?: readRamForDisplay(), false)
                 if (root.findViewWithTag<View>("rftv-control-center") == null) return@runOnUiThread
                 val delta = result.deltaBytes
                 val message = when (result.outcome) {
