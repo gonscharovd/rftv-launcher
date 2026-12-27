@@ -80,6 +80,12 @@ class ManualPackageEvidenceTest {
         assertTrue(purpose("ru.sberdevices.starmarket").contains("установки и обновления"))
         assertTrue(purpose("com.yandex.tv.videoplayer").contains("Artel 43D1200B"))
         assertTrue(purpose("com.mediatek.androidbox").contains("Sber PB766"))
+        assertTrue(purpose("com.sdmc.kt").contains("На TCL C1"))
+        assertTrue(purpose("com.sdmc.autorunapp").contains("при включении"))
+        assertTrue(purpose("com.mediatek.agent").contains("часовой пояс"))
+        assertTrue(purpose("com.hisense.usbupgrade").contains("обновления прошивки"))
+        assertNull(ManualPackageEvidence.reviewedPurpose("com.sdmc.globalkey"))
+        assertNull(ManualPackageEvidence.reviewedPurpose("com.sdmc.hwinfo.fake"))
         assertNull(ManualPackageEvidence.reviewedPurpose("com.yandex.tv.videoplayer.other"))
         for (unreviewed in listOf("ru.sberdevices.survey.extra", "com.smartdevice.emanual",
             "com.tcl.tv.channelplus.fake", "tv.samba.ssm.ui", "com.netflix.partner.ncm")) {
@@ -120,7 +126,24 @@ class ManualPackageEvidenceTest {
             "com.yandex.tv.videoplayer",
             "com.yandex.tv.input.efir",
             "com.cultraview.newfilemanager",
-            "com.mediatek.androidbox")
+            "com.mediatek.androidbox",
+            "com.ref.devicedataexport",
+            "com.sdmc.bugtracker",
+            "com.sdmc.leakbackcustomer",
+            "android.autoinstalls.config.sdmc",
+            "com.sdmc.autorunapp",
+            "com.sdmc.hwinfo",
+            "com.sdmc.GlobalKey",
+            "com.sdmc.tms",
+            "com.sdmc.tms.daemon",
+            "com.sdmc.kt",
+            "com.sdmc.service",
+            "com.sdmc.btservice",
+            "com.sdmc.remotecontrolservice",
+            "com.google.android.tv.remote.service",
+            "com.mediatek.agent",
+            "com.mediatek.android.leanbacklauncher.partnercustomizer",
+            "com.hisense.usbupgrade")
         fun decision(packageId: String, keep: Boolean, risk: String): ManualPackageEvidence.Assessment {
             val installed = footprint - id + packageId
             val donor = report("A", risk).copy(
