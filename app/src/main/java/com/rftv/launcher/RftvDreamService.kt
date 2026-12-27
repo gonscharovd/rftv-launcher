@@ -28,26 +28,24 @@ class RftvDreamService : DreamService() {
     private var wallpaperFuture: Future<*>? = null
     private var dashboardView: ScreensaverDashboardView? = null
     private var lastHourKey = -1L
-    private var lastDashboardRefreshAt = 0L
+    private var lastDashboardRefreshElapsed = -1L
     @Volatile private var dreaming = false
     private var sessionAcquired = false
     private val brightness = ScreensaverWindowBrightness()
 
     private val refreshTask = object : Runnable {
         override fun run() {
+            if (!dreaming) return
             val hourKey = System.currentTimeMillis() / 3_600_000L
+            val elapsed = android.os.SystemClock.elapsedRealtime()
             updateClock()
             val wallpaperChanged = hourKey != lastHourKey
-            val dashboardStale = lastDashboardRefreshAt == 0L ||
-                System.currentTimeMillis() - lastDashboardRefreshAt >= 15 * 60_000L
-            if (wallpaperChanged || dashboardStale) {
-                val forceDashboard = lastDashboardRefreshAt == 0L || dashboardStale
-                lastHourKey = hourKey
-                lastDashboardRefreshAt = System.currentTimeMillis()
-                refreshOnlineContent(refreshWallpaper = wallpaperChanged, forceDashboard = forceDashboard)
-            }
-            val delay = (60_000L - (System.currentTimeMillis() % 60_000L)).coerceAtLeast(1_000L)
-            handler.postDelayed(this, delay)
+            val dashboardStale = MinuteClockPolicy.dashboardDue(lastDashboardRefreshElapsed, elapsed)
+            if (wallpaperChanged) lastHourKey = hourKey
+            if (dashboardStale) lastDashboardRefreshElapsed = elapsed
+            if (wallpaperChanged || dashboardStale)
+                refreshOnlineContent(refreshWallpaper = wallpaperChanged, forceDashboard = dashboardStale)
+            if (dreaming) handler.postDelayed(this, MinuteClockPolicy.nextDelay(System.currentTimeMillis()))
         }
     }
 
@@ -67,7 +65,7 @@ class RftvDreamService : DreamService() {
         lastHourKey = -1L
         isFullscreen = true
         isInteractive = true
-        lastDashboardRefreshAt = 0L
+        lastDashboardRefreshElapsed = -1L
         window?.decorView?.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
@@ -75,7 +73,7 @@ class RftvDreamService : DreamService() {
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         buildScreen()
         applyScreensaverBrightness()
-        updateClock()
+        handler.removeCallbacks(refreshTask)
         refreshTask.run()
     }
 
@@ -159,7 +157,6 @@ class RftvDreamService : DreamService() {
         val dashboard = ScreensaverDashboardView(this)
         dashboardView = dashboard
         setContentView(dashboard.root)
-        dashboard.updateClock()
     }
 
     private fun updateClock() {

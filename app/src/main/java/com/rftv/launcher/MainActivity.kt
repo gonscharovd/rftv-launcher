@@ -415,16 +415,16 @@ class MainActivity : Activity() {
 
     private val clockTask = object : Runnable {
         override fun run() {
-            if (page == "home" && ::clockText.isInitialized) {
-                val now = Date()
-                val clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-                val date = SimpleDateFormat("EEEE\nd MMMM", Locale.getDefault())
-                    .format(now).replaceFirstChar { it.uppercase() }
-                if (clockText.text.toString() != clock) clockText.text = clock
-                if (dateText.text.toString() != date) dateText.text = date
-                refreshHomeThemeForClock()
-            }
-            handler.postDelayed(this, 30_000)
+            if (page != "home" || !::clockText.isInitialized || activityDestroyed || isFinishing) return
+            val now = Date()
+            val clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+            val date = SimpleDateFormat("EEEE\nd MMMM", Locale.getDefault())
+                .format(now).replaceFirstChar { it.uppercase() }
+            if (clockText.text.toString() != clock) clockText.text = clock
+            if (dateText.text.toString() != date) dateText.text = date
+            refreshHomeThemeForClock()
+            if (page == "home" && !activityDestroyed && !isFinishing)
+                handler.postDelayed(this, MinuteClockPolicy.nextDelay(System.currentTimeMillis()))
         }
     }
 
