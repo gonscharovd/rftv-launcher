@@ -3767,9 +3767,8 @@ class MainActivity : Activity() {
         for (index in 0 until assets.length()) {
             val asset = assets.getJSONObject(index)
             if (asset.optString("name") != "app-release.apk") continue
-            val url = asset.optString("browser_download_url")
-                .takeIf { it.startsWith("https://") }
-                ?: throw IllegalStateException("Некорректный адрес APK")
+            val url = OtaReleaseLookup.ownedApkUrl(release.optString("tag_name"),
+                asset.optString("browser_download_url"))
             val digest = asset.optString("digest")
                 .takeIf { it.startsWith("sha256:") }
                 ?.removePrefix("sha256:")
@@ -3786,14 +3785,45 @@ class MainActivity : Activity() {
 
     // Keep cancellation/connection ownership identical for API and fallback. Never
     // substitute a third-party mirror or skip the signed APK identity checks.
+    private fun openOtaAsset(address: String, method: String = "GET",
+                             connectMs: Int = 15000, readMs: Int = 30000): HttpURLConnection {
+        var url = URL(address)
+        require(OtaReleaseLookup.isOfficialAssetHost(url)) { "Недопустимый адрес файла GitHub" }
+        var followed = 0
+        while (true) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("OTA cancelled")
+            val active = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = connectMs
+                readTimeout = readMs
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "RFTV-Launcher")
+            }
+            otaConnection.set(active)
+            try {
+                val status = active.responseCode
+                if (!OtaReleaseLookup.isAssetRedirect(status)) return active
+                url = OtaReleaseLookup.nextAssetRedirect(url, active.getHeaderField("Location"), followed++)
+            } catch (error: Exception) {
+                otaConnection.compareAndSet(active, null)
+                active.disconnect()
+                throw error
+            }
+            otaConnection.compareAndSet(active, null)
+            active.disconnect()
+        }
+    }
+
     private fun <T> otaRequest(address: String, method: String = "GET", follow: Boolean = true,
                                block: (HttpURLConnection) -> T): T {
         if (Thread.currentThread().isInterrupted) throw InterruptedException("OTA cancelled")
-        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+        val connection = if (address.startsWith("${OtaReleaseLookup.RELEASES}/download/")) {
+            openOtaAsset(address, method, connectMs = 10000, readMs = 15000)
+        } else (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 10000
             readTimeout = 15000
-            instanceFollowRedirects = follow
+            instanceFollowRedirects = follow && address != OtaReleaseLookup.API
             setRequestProperty("User-Agent", "RFTV-Launcher")
             if (address == OtaReleaseLookup.API) setRequestProperty("Accept", "application/vnd.github+json")
         }
@@ -3885,10 +3915,10 @@ class MainActivity : Activity() {
                     .apply()
                 postOtaCallback {
                     otaCheckInProgress = false
-                    otaStatus = if (comparison > 0) {
-                        "Доступно обновление $tag"
-                    } else {
-                        "Установлена последняя версия $installedVersion"
+                    otaStatus = when {
+                        comparison > 0 -> "Доступно обновление $tag"
+                        comparison == 0 -> "Установлена последняя версия $installedVersion"
+                        else -> "Установленная версия $installedVersion новее опубликованной $tag"
                     }
                     if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                         (otaStatusView ?: statusView).text = otaStatus
@@ -3937,6 +3967,18 @@ class MainActivity : Activity() {
                 val verifiedDigest = identity.sha256
                 val releaseUrl = release.releaseUrl
                 val notes = release.notes
+                val installed = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+                val comparison = ReleaseVersionPolicy.compare(tag, installed)
+                if (comparison <= 0) {
+                    postOtaCallback {
+                        otaInProgress = false
+                        otaStatus = if (comparison == 0) "Установлена последняя версия $installed"
+                            else "Установленная версия $installed новее опубликованной $tag"
+                        otaStatusView?.text = otaStatus
+                        otaUpdateButtonView?.apply { isEnabled = false; alpha = 0.55f }
+                    }
+                    return@submit
+                }
                 prefs.edit()
                     .putString("ota_url", verifiedApkUrl)
                     .putString("ota_sha256", verifiedDigest)
@@ -4067,14 +4109,7 @@ class MainActivity : Activity() {
             try {
                 apk.delete()
                 temporary.delete()
-                connection = (URL(address).openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 15000
-                    readTimeout = 30000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "RFTV-Launcher")
-                }
-                otaConnection.set(connection)
-                connection.connect()
+                connection = openOtaAsset(OtaReleaseLookup.ownedApkUrl(identity.tag, address))
                 if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
                 val total = identity.size
                 BufferedInputStream(connection.inputStream).use { input ->
