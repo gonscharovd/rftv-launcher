@@ -71,7 +71,7 @@ class ManualPackageEvidenceTest {
         assertTrue(purpose("com.sdmc.kt").contains("На TCL C1"))
         assertTrue(purpose("com.sdmc.autorunapp").contains("при включении"))
         assertTrue(purpose("com.mediatek.agent").contains("часовой пояс"))
-        assertTrue(purpose("com.hisense.usbupgrade").contains("обновление прошивки"))
+        assertTrue(purpose("com.hisense.usbupgrade").contains("обновления прошивки"))
         assertNull(ManualPackageEvidence.reviewedPurpose("com.sdmc.globalkey"))
         assertNull(ManualPackageEvidence.reviewedPurpose("com.sdmc.hwinfo.fake"))
         assertNull(ManualPackageEvidence.reviewedPurpose("com.yandex.tv.videoplayer.other"))
