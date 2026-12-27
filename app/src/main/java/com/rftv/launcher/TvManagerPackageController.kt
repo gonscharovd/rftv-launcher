@@ -164,7 +164,10 @@ internal class TvManagerPackageController(
         }
     }
 
+    @Volatile internal var beforeProtectionSnapshotReadForTest: (() -> Unit)? = null
+
     private fun queryProtectionSnapshot(): ProtectionSnapshot {
+        beforeProtectionSnapshotReadForTest?.invoke()
         val known = mutableSetOf<String>()
         val evidence = mutableMapOf<String, MutableSet<TraceCode>>()
         fun remember(code: TraceCode, ids: List<String>) {
@@ -661,10 +664,14 @@ internal class TvManagerPackageController(
 
     fun automaticCandidates(): List<Preview> {
         if (!store.integrityVerified()) return emptyList()
-        refreshProtectionSnapshot()
-        return profileEntries.values
+        val exactCandidates = profileEntries.values
             .filter { it.verifiedOptional && it.confidenceHigh && it.dependenciesVerified }
-            .mapNotNull {
+        // No exact candidates means no possible automatic operation. Avoid the
+        // expensive local role inventory on unmatched firmware; manual and every
+        // non-empty automatic scan retain all original protection checks.
+        if (exactCandidates.isEmpty()) return emptyList()
+        refreshProtectionSnapshot()
+        return exactCandidates.mapNotNull {
                 previewWithVerifiedStore(it.packageId, PackageOperationPolicy.Mode.AUTOMATIC)
             }
             .filter { it.trafficLight == PackageTrafficLightPolicy.Status.GREEN && it.decision.allowed }
