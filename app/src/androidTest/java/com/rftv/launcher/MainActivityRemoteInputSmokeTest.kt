@@ -449,6 +449,51 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun unreadableRamMeasurementDoesNotBreakControlCenterOrLeaveCleanupBusy() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                launcher.ramShouldReconnect = { false }
+                launcher.ramMemoryReader = { throw IllegalStateException("Memory service unavailable") }
+                launcher.ramCleanupOperation = {
+                    entered.countDown()
+                    check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    RamCleanupPolicy.Outcome.COMPLETED
+                }
+            }
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val ram = waitForView(overlay, "control-center-ram") as ViewGroup
+            fun checkUnavailable() = instrumentation.runOnMainSync {
+                assertEquals("RAM · —", ram.findViewWithTag<android.widget.TextView>("metric").text.toString())
+                assertTrue(ram.contentDescription.toString().contains("Данные о памяти недоступны"))
+                val labels = ram.getChildAt(1) as ViewGroup
+                assertEquals(View.INVISIBLE, labels.getChildAt(2).visibility)
+            }
+            checkUnavailable()
+            focus(ram)
+            try {
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue(ram.contentDescription.toString().contains("Очистка"))
+            } finally { release.countDown() }
+            waitUntilTrue("Cleanup must return to idle even when both memory reads fail") {
+                ram.contentDescription.toString().contains("Очистить память")
+            }
+            checkUnavailable()
+            assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+            assertSame(ram, focusedView(decor))
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back closes control center") { findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } == null }
+        }
+    }
+
+    @Test
     fun homeWeatherKeepsCityAndConditionsReadableAtEveryScale() {
         val context = instrumentation.targetContext
         val cache = context.getSharedPreferences("rftv_weather_cache", 0)
