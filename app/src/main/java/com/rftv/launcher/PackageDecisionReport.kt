@@ -18,7 +18,15 @@ internal class PackageDecisionReport(
     companion object {
         const val FILE_NAME = "rftv-package-decisions-v1.jsonl"
         const val SCHEMA = 1
-        const val POLICY = "product-code-manual-v1"
+        const val POLICY = "scoped-reboot-evidence-v2"
+    }
+
+    /** Visible diagnostic context; no device serial, app IDs or journal contents. */
+    fun visibleContext(): String {
+        val revision = catalogueRevision?.takeIf { it.matches(Regex("[0-9a-f]{40}")) }?.take(7)
+        val database = revision?.let { "База CleanYourTV: $it" } ?: "База CleanYourTV: версия неизвестна"
+        return "$database · Android API $sdk\n" +
+            if (channelReady) "Доступ для очистки: получен" else "Доступ для очистки: только просмотр"
     }
 
     // Explicit allowlist. No app labels, system properties, exception text, raw UIDs or journal data.
