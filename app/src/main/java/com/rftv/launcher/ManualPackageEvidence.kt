@@ -343,6 +343,19 @@ internal object ManualPackageEvidence {
         return true
     }
 
+    private fun matchesIdentityScopedKeep(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Boolean {
+        if (!ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk)) return false
+        val fw = profile.primaryFirmwareIdentity
+        val exact = fw?.fingerprint?.let { fp ->
+            fp == device.fingerprint && fw.buildId == device.buildId && fw.incremental == device.incremental &&
+                !profile.device.isNullOrBlank() && profile.device == device.deviceCode &&
+                (profile.board.isNullOrBlank() || comparable(profile.board, device.board))
+        } == true
+        // A proven product/device pair can share a newer vendor build; the
+        // recorded contraindication is conservative for that same family.
+        return exact || matchesRecordedProduct(profile, device)
+    }
+
     private fun recordedProductEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
                                         device: Device): Nearby? {
         if (id !in profile.primaryPackages || id !in profile.rebootCheckedPackages ||
@@ -416,15 +429,20 @@ internal object ManualPackageEvidence {
                 // A related KEEP is negative evidence; an unrelated OEM preference
                 // does not veto an otherwise compatible owner observation. Unknown
                 // identity remains conservative, and explicit high risk always vetoes.
-                (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) || (if (scan != null) scan.prefix(profile) else matchesRecordedPrefix(profile, device)) || matchesRecordedProduct(profile, device) ||
-                    (if (scan != null) scan.nearby(profile) else nearby(profile, device)) != null)
+                (if (packageId in profile.identityScopedKeepPackages) matchesIdentityScopedKeep(profile, device)
+                else (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) ||
+                    (if (scan != null) scan.prefix(profile) else matchesRecordedPrefix(profile, device)) ||
+                    matchesRecordedProduct(profile, device) ||
+                    (if (scan != null) scan.nearby(profile) else nearby(profile, device)) != null))
             }
         // An unconditional KEEP wins regardless of source order. A usage caveat
         // still vetoes automatic cleanup and cannot supply positive evidence.
         val hardKeep = relatedKeeps.firstOrNull { packageId !in it.keepIfUsedPackages }
         val conflict = risk != null || hardKeep != null || variantVeto != null
         val usage = !conflict && relatedKeeps.isNotEmpty()
-        val keep = hardKeep ?: relatedKeeps.firstOrNull() ?: if (conflict) null else profiles.firstOrNull { packageId in it.keepPackages }
+        val keep = hardKeep ?: relatedKeeps.firstOrNull() ?: if (conflict) null else profiles.firstOrNull {
+            packageId in it.keepPackages && packageId !in it.identityScopedKeepPackages
+        }
         val purpose = reviewedPurpose(packageId) ?: reports.firstOrNull {
             it.second.observedRisk == "Низкий" && it.second.description.isNotBlank()
         }?.second?.description
@@ -470,7 +488,7 @@ internal object ManualPackageEvidence {
                     platformPrefixes.any { packageId.startsWith(it, true) } || (packageId.startsWith("com.google.", true) && !StandaloneMediaPreloadPolicy.isReviewedGoogleMedia(packageId))) emptyList()
                 else {
                     val sdkProfiles = profiles.filter { ExactCatalogueProfilePolicy.androidMatches(it.android, device.sdk) }
-                    if (sdkProfiles.any { packageId in it.keepPackages }) emptyList()
+                    if (sdkProfiles.any { packageId in it.keepPackages && packageId !in it.identityScopedKeepPackages }) emptyList()
                     else {
                         val confirmed = (positives.filter { profile ->
                             profile in sdkProfiles && !profile.provisional && packageId in profile.primaryPackages &&
