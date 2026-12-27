@@ -898,6 +898,68 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun coalescedIconDecodeDeliversToEveryStillMatchingAttachedTile() {
+        withMainActivity(launcherScale = 100) { activity ->
+            val launcher = activity as MainActivity
+            val window = AtomicReference<android.app.Dialog>()
+            val views = AtomicReference<List<android.widget.ImageView>>()
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val calls = java.util.concurrent.atomic.AtomicInteger()
+            try {
+                instrumentation.runOnMainSync {
+                    val fixture = android.app.Dialog(launcher)
+                    val row = android.widget.LinearLayout(launcher)
+                    val images = List(3) { android.widget.ImageView(launcher) }
+                    images.forEach { row.addView(it, android.widget.LinearLayout.LayoutParams(80, 80)) }
+                    fixture.setContentView(row)
+                    fixture.show()
+                    window.set(fixture)
+                    views.set(images)
+                    launcher.beforeAppIconDecodeForTest = { id, _ ->
+                        if (id == launcher.packageName) {
+                            calls.incrementAndGet()
+                            entered.countDown()
+                            check(release.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                        }
+                    }
+                }
+                waitUntilTrue("All icon fixture tiles attached") { views.get().all { it.isAttachedToWindow } }
+                instrumentation.runOnMainSync {
+                    launcher.loadCatalogIcon(launcher.packageName, views.get()[0], sizeDp = 42)
+                }
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.runOnMainSync {
+                    val images = views.get()
+                    assertTrue(images.all { it.isAttachedToWindow && it.drawable == null })
+                    launcher.loadCatalogIcon(launcher.packageName, images[1], sizeDp = 42)
+                    launcher.loadCatalogIcon(launcher.packageName, images[2], sizeDp = 42)
+                    images[2].tag = "rebound-to-a-different-icon"
+                }
+                release.countDown()
+                waitUntilTrue("Both same-size visible targets must receive the coalesced icon") {
+                    val loaded = java.util.concurrent.atomic.AtomicBoolean()
+                    instrumentation.runOnMainSync {
+                        val images = views.get()
+                        val first = (images[0].drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                        val second = (images[1].drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                        loaded.set(first != null && first === second && !first.isRecycled)
+                    }
+                    loaded.get()
+                }
+                assertEquals(1, calls.get())
+                instrumentation.runOnMainSync { assertNull(views.get()[2].drawable) }
+            } finally {
+                release.countDown()
+                instrumentation.runOnMainSync {
+                    launcher.beforeAppIconDecodeForTest = null
+                    window.get()?.dismiss()
+                }
+            }
+        }
+    }
+
+    @Test
     fun screensaverWeatherSectionIsReachableAtCompactAndLargeLauncherScales() {
         for (scale in listOf(50, 125)) {
             withMainActivity(themeMode = 1, launcherScale = scale) { activity ->
