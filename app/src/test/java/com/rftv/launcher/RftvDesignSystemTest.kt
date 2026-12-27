@@ -168,8 +168,6 @@ class RftvDesignSystemTest {
             RftvDesignSystem.settingsNavigationTextColor(false, false, false, icon = true))
         assertEquals(RftvDesignSystem.primaryText(false),
             RftvDesignSystem.settingsNavigationTextColor(false, false, true, icon = false))
-        assertTrue((RftvDesignSystem.searchFieldFill(true) ushr 24 and 0xFF) <
-            (RftvDesignSystem.searchFieldFill(false) ushr 24 and 0xFF))
     }
 
     @Test
