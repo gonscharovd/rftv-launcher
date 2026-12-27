@@ -20,7 +20,7 @@ internal class AppCatalogLoader<A, I, L>(
         fun icon(application: A): I?
     }
 
-    fun load(): List<AppCatalogEntry<I, L>> {
+    fun load(includeIcons: Boolean = true): List<AppCatalogEntry<I, L>> {
         val result = ArrayList<AppCatalogEntry<I, L>>()
         for (application in source.installedApplications()) {
             if (Thread.currentThread().isInterrupted) {
@@ -53,7 +53,7 @@ internal class AppCatalogLoader<A, I, L>(
             } catch (_: Exception) {
                 packageName
             }
-            val icon = try {
+            val icon = if (!includeIcons) null else try {
                 source.icon(application)
             } catch (error: InterruptedException) {
                 Thread.currentThread().interrupt()
