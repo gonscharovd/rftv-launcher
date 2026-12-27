@@ -114,6 +114,45 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun legacyTvSmokeManualCleanupWithoutAdbAndBack() {
+        withMainActivity { activity ->
+            val decor = activity.window.decorView
+            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            focus(trigger)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            val settings = waitUntil("Control Center exposes launcher settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            }
+            focus(settings)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val manager = waitUntil("Settings exposes TV Manager") {
+                findViewOnMain(decor) { view ->
+                    view is android.widget.LinearLayout && view.isFocusable && findView(view) {
+                        it is android.widget.TextView && it.text == "TV Manager"
+                    } != null
+                }
+            }
+            focus(manager)
+            val entry = waitForView(decor, SettingsNavigationSpec.RETURN_TV_DISABLED)
+            focus(entry)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val inventory = waitForView(decor, "manual-packages")
+            waitForView(decor, "manual-package-count")
+            instrumentation.runOnMainSync {
+                assertNotNull(findView(inventory) { it.tag == "package-row:RED:${activity.packageName}" })
+                assertNotNull(decor.findViewWithTag<View>("tv-adb-connect"))
+                assertNull(findView(inventory) { it is android.widget.Switch && it.isEnabled })
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back restores the TV Manager entry") {
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
+            }
+            assertFalse(activity.isFinishing || activity.isDestroyed)
+        }
+    }
+
+    @Test
     fun explicitNativeDialogThemesKeepMessageAndButtonsReadableInBothThemes() {
         withMainActivity(themeMode = 0) { activity ->
             instrumentation.runOnMainSync {
