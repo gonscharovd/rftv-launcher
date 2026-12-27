@@ -268,6 +268,38 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun catalogLongPressActionsOwnRemoteFocusAndBackRestoresTile() {
+        withMainActivity(launcherScale = 100) { activity ->
+            val decor = activity.window.decorView
+            val (allApps, _) = waitForDockFavorite(decor)
+            focus(allApps)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val tile = waitUntil("Catalog focuses an application") {
+                focusedView(decor)?.takeIf { it.parent is android.widget.GridLayout }
+            }
+            val device = UiDevice.getInstance(instrumentation)
+            pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue("Long press opens application actions",
+                device.wait(Until.hasObject(By.text("Скрыть приложение")), 5000))
+            waitUntilTrue("The action window must actually acquire remote focus") {
+                !activity.hasWindowFocus()
+            }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertTrue(device.hasObject(By.text("Скрыть приложение")))
+            press(KeyEvent.KEYCODE_BACK)
+            assertTrue("Back dismisses only the catalog actions",
+                device.wait(Until.gone(By.text("Скрыть приложение")), 5000))
+            waitUntilTrue("Catalog keeps the exact previous tile after closing actions") {
+                activity.hasWindowFocus() && focusedView(decor) === tile
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Second Back returns to All apps Dock tile") {
+                focusedView(decor)?.tag == CatalogReturnPolicy.ALL_APPS_DOCK_TAG
+            }
+        }
+    }
+
+    @Test
     fun visibleDockTileLoadsRealIconAfterMetadataInventory() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
