@@ -5566,11 +5566,21 @@ class MainActivity : Activity() {
                 isProtected = packagePreview?.isProtected == true
             )
         )
+        val protectedDetail = when {
+            app.packageName == packageName -> TvManagerPresentation.protectedExplanation(listOf(TraceCode.OWN_PACKAGE))
+            packagePreview?.isProtected == true -> TvManagerPresentation.protectedExplanation(packagePreview.trace.codes)?.let { explanation ->
+                val detail = packagePreview.decision.reason
+                if (detail == "Пакет входит в защищённую системную категорию." || detail == explanation) explanation
+                else "$explanation\n$detail"
+            }
+            else -> null
+        }
         val operationStatus = when {
-            protectedInventoryEntry(app) -> "Только просмотр" to "Это сам лаунчер или защищённая часть системы ТВ. Отключение запрещено."
+            protectedInventoryEntry(app) -> "Только просмотр" to
+                (protectedDetail ?: "Это защищённая часть системы ТВ. Отключение запрещено.")
             packagePreview == null -> "Проверка недоступна" to
                 "Целостность журнала или данные PackageManager не подтверждены. Любое изменение заблокировано."
-            packagePreview.isProtected -> "Защищённый компонент" to packagePreview.decision.reason
+            packagePreview.isProtected -> "Защищённый компонент" to (protectedDetail ?: packagePreview.decision.reason)
             packagePreview.trafficLight == PackageTrafficLightPolicy.Status.RED ->
                 "Только просмотр" to packagePreview.colorReason
             packagePreview.canRestoreOwned -> "Можно восстановить" to "Будет возвращено сохранённое состояние."

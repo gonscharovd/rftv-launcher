@@ -65,6 +65,22 @@ class TvManagerPresentationTest {
         assertEquals("Можно включить", status(disabled = true))
     }
 
+    @Test fun protectedExplanationUsesObservedRoleNotTheNameAlone() {
+        fun reason(vararg codes: TraceCode) = TvManagerPresentation.protectedExplanation(codes.toList())
+        assertTrue(reason(TraceCode.OWN_PACKAGE)!!.contains("сам RFTV Launcher"))
+        assertTrue(reason(TraceCode.TV_INPUT, TraceCode.NETWORK_NAME)!!.contains("вход сигнала"))
+        assertTrue(reason(TraceCode.HOME)!!.contains("зарегистрирован как приложение главного экрана"))
+        assertTrue(reason(TraceCode.AUTHENTICATOR)!!.contains("учётные записи"))
+        assertTrue(reason(TraceCode.NON_APPLICATION_UID, TraceCode.HOME)!!.contains("вне диапазона обычных приложений"))
+        assertTrue(reason(TraceCode.CORE_GRANT)!!.contains("системные полномочия"))
+        val precaution = reason(TraceCode.NETWORK_NAME)!!
+        assertTrue(precaution.contains("Идентификатор похож"))
+        assertFalse(precaution.contains("предоставляет"))
+        assertTrue(precaution.endsWith("Отключение запрещено."))
+        assertNull(reason(TraceCode.ROLES_INCOMPLETE, TraceCode.NO_PREVIEW))
+        assertNull(reason(TraceCode.DONOR_ELIGIBLE, TraceCode.ADB_VERIFIED))
+    }
+
     @Test fun independentSameFirmwareReportRemainsWarningOnly() {
         assertFalse(TvManagerPresentation.evidenceCaution(true).contains("результат неизвестен"))
         assertTrue(TvManagerPresentation.evidenceCaution(true).contains("Автоматическое отключение не подтверждено"))
