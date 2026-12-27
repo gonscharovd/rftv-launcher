@@ -1011,6 +1011,49 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun leavingAppearanceCancelsUnneededWallpaperThumbnailWork() {
+        withMainActivity(themeMode = 0) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val interrupted = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeWallpaperThumbnailReadForTest = {
+                attempts.incrementAndGet()
+                entered.countDown()
+                try {
+                    check(release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                } catch (cancelled: InterruptedException) {
+                    interrupted.countDown()
+                    throw cancelled
+                }
+            }
+            try {
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_ENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Open launcher settings") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "wallpaper-preview-light-0")
+                assertTrue(entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                focus(waitForView(decor, "settings-nav-TV_MANAGER"))
+                waitForView(decor, SettingsNavigationSpec.RETURN_TV_DEVICE_INFO)
+                assertTrue("The in-flight thumbnail must be interrupted on leaving Appearance",
+                    interrupted.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals("Queued obsolete thumbnail work must not start", 1, attempts.get())
+                assertNull(findViewOnMain(decor) { it.tag == "wallpaper-preview-light-0" })
+            } finally {
+                release.countDown()
+                launcher.beforeWallpaperThumbnailReadForTest = null
+            }
+        }
+    }
+
+    @Test
     fun screensaverWeatherSectionIsReachableAtCompactAndLargeLauncherScales() {
         for (scale in listOf(50, 125)) {
             withMainActivity(themeMode = 1, launcherScale = scale) { activity ->

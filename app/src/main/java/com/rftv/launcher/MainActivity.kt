@@ -143,6 +143,8 @@ class MainActivity : Activity() {
     private val homeWallpaperTasks = LatestTaskSlot(wallpaperExecutor)
     private val thumbnailTaskLock = Any()
     private val thumbnailTasks = WeakHashMap<ImageView, LatestTaskSlot>()
+    @Volatile private var thumbnailGeneration = 0
+    @Volatile internal var beforeWallpaperThumbnailReadForTest: (() -> Unit)? = null
     private val pendingWallpaperDeliveryLock = Any()
     private val pendingWallpaperBitmaps = PendingResourceRegistry<Bitmap>()
     // Keep one worker, but allow each visual target to replace its own stale queued blur.
@@ -1356,6 +1358,7 @@ class MainActivity : Activity() {
         val safeIndex = index.coerceIn(0, photos.lastIndex)
         val photo = photos[safeIndex]
         val isHomeTarget = target === wallpaperView
+        val thumbnailEpoch = thumbnailGeneration
         val tag = WallpaperImageUrls.cacheKey(dark, safeIndex, thumbnail)
         if (target.tag == tag && target.drawable != null &&
             (target !== wallpaperView || wallpaperBitmapSelectionKey == WallpaperImageUrls.selectionKey(dark, safeIndex))
@@ -1443,13 +1446,15 @@ class MainActivity : Activity() {
         }
 
         fun finish(bitmap: Bitmap?, completed: Boolean, failure: Boolean = false) {
-            if (Thread.currentThread().isInterrupted) {
+            if (Thread.currentThread().isInterrupted || (thumbnail && thumbnailEpoch != thumbnailGeneration)) {
+                if (thumbnail) wallpaperLoadingKeys.remove(requestKey)
                 bitmap?.takeIf { !it.isRecycled }?.recycle()
                 return
             }
             postWallpaperBitmaps(listOfNotNull(bitmap)) {
                 if (completed) wallpaperLoadingKeys.remove(requestKey)
-                if (target.tag != tag || (isHomeTarget && target !== wallpaperView)) {
+                if (target.tag != tag || (isHomeTarget && target !== wallpaperView) ||
+                    (thumbnail && thumbnailEpoch != thumbnailGeneration)) {
                     bitmap?.recycle()
                     return@postWallpaperBitmaps
                 }
@@ -1521,10 +1526,15 @@ class MainActivity : Activity() {
                 activeConnection.getAndSet(null)?.disconnect()
             }
         ) {
+            if (thumbnail && thumbnailEpoch != thumbnailGeneration) {
+                wallpaperLoadingKeys.remove(requestKey)
+                return@submit
+            }
             var previewShown = false
             try {
                 directory.mkdirs()
                 if (thumbnail) {
+                    beforeWallpaperThumbnailReadForTest?.invoke()
                     // Derive picker thumbnails from the bundled full image. No second
                     // network request and no blank thumbnails on an offline TV.
                     val cachedThumbSource = decode(fullFile, 4)
@@ -1586,6 +1596,9 @@ class MainActivity : Activity() {
 
     private fun cancelThumbnailTasks() {
         val pending = synchronized(thumbnailTaskLock) {
+            // Invalidate all queued/delivered results before interrupting the
+            // first worker; it may release the serial executor immediately.
+            thumbnailGeneration++
             thumbnailTasks.values.toList().also { thumbnailTasks.clear() }
         }
         pending.forEach { it.cancel() }
@@ -4324,6 +4337,8 @@ class MainActivity : Activity() {
         }
         fun renderSection(index: Int) {
             if (selectedIndex != index) {
+                if (sections.getOrNull(selectedIndex) == SettingsNavigationSpec.Section.APPEARANCE)
+                    cancelThumbnailTasks()
                 invalidateManualDisplay()
                 settingsReturnFocusTag = null
                 settingsDetailScrollY = 0
