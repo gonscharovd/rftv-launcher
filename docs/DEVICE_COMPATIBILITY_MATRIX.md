@@ -1,6 +1,6 @@
 # RFTV Launcher — матрица совместимости устройств
 
-Дата среза: 2026-12-27. Независимо проверенный stable: v0.9.69 / versionCode 81; кандидат v0.9.70 / 82. Цель: Android TV / TV boxes, API 24+.
+Дата среза: 2026-12-27. Независимо проверенный stable: v0.9.70 / versionCode 82; кандидат v0.9.71 / 83. Цель: Android TV / TV boxes, API 24+.
 
 > Матрица разделяет требования платформы, автоматические проверки и физическую приёмку. Реализация кода и успешная сборка не доказывают совместимость конкретной OEM-прошивки.
 
@@ -22,8 +22,8 @@
 | API | Android | Код и ограничения | Автоматическая проверка | Физический статус |
 |---:|---|---|---|---|
 | 24–27 | 7.0–8.1 | minSdk baseline; legacy ADB loopback probe; DreamService доступен платформенно, но системный выбор зависит от OEM | Compile/minSdk checks, JVM tests | Не проверено |
-| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API 28 TV emulator remote-input + CI 52123595657 | Sber: частичный read-only тест 0.9.64; 0.9.65–0.9.70 не проверены |
-| 30–32 | 11–12L | Wireless debugging pairing path; требует NSD/multicast и ручного pairing | API 30 evidence / ADB instrumentation CI 52123595657, JVM tests | Не проверено |
+| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API 28: офлайн первый запуск (#225, CI 52133941615); подпись RAM, read-only список и фокус после Back из «i» (#226, CI 52137777974) | Владелец проверил 0.9.70 на Sber; 0.9.71 ожидает проверки |
+| 30–32 | 11–12L | Wireless debugging pairing path; требует NSD/multicast и ручного pairing | API 30 TV Manager / ADB instrumentation CI 52137777974, JVM tests | Не проверено |
 | 33–34 | 13–14 | Проверять OEM settings panels, package enumeration, installer handoff и permissions; targetSdk остаётся 28 | API guards, JVM tests, build/lint | Не проверено |
 | 35 | 15 | Современная runtime-среда при targetSdk 28; важны OEM activities и системные ограничения | compileSdk 35 build/lint/APK checks | Не проверено |
 

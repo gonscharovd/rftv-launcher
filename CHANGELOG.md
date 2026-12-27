@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.71 - manual cleanup return and RAM label (versionCode 83)
+
+- Return from package details to the previous list immediately, keeping the selected filter, scroll position and Info focus. The list remains read-only during a fresh scan. Switches, batch actions, recovery and report export are available only after the current scan confirms them.
+- Fit the RAM tile label at all launcher scales with «Очистить». Keep the full accessible description «Очистить память».
+- Cover offline first launch with an empty weather cache and failed providers. City dialog, Back, skip and HOME return to a usable launcher without an automatic ADB attempt.
+
 ## 0.9.70 - optional first launch and scoped recovery (versionCode 82)
 
 - On a fresh install, show optional city selection, the native HOME picker and a finish/skip action. Resume interrupted setup; do not interrupt existing users or OTA updates, change HOME automatically, request privileged access or clean packages.

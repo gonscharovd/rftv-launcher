@@ -1,4 +1,11 @@
-## Family acceptance before 31 December (release candidate 0.9.70/82)
+## Release candidate 0.9.71/83
+
+- Stable 0.9.70/82 at `a304062c70e1de4de3658b782d609646450d0c3b`. Main CI 52133600292 and Publisher 52134376098 passed. Owner physically checked 0.9.70 on Sber. The candidate awaits physical acceptance.
+- Base `728ac6b1b2b0a65ee6fea17c041b0cb973b74ae9` includes #225 and #226. API 28 remote-input CI 52133941615 covered first launch with an empty cache and deterministic weather provider failures. API 28 CI 52137777974 covered the short RAM label and the read-only return from Info while the fresh scan was paused. The API 30 TV Manager/ADB suite passed on both runs.
+- After Back from Info, the previous list appears while a fresh scan runs. Package changes, batch actions, recovery and export wait for current results. An active filter keeps focus when the scan completes. RAM shows «Очистить», with «Очистить память» retained for accessibility.
+- This candidate changes Gradle version fields and release documentation. Verify Android CI on the exact candidate and the base main run before merge. Signed APK verification and physical acceptance are separate.
+
+## Family acceptance before 31 December (0.9.70/82 history)
 
 - Stable 0.9.69/81 at 0a82fea1b85d3bdae28a32be716a161bd600b713, signed APK SHA-256 b9ee4b8ae02b72abef75150dc6ab6404aecd4411ace9e57352f38141cc77b626. Main CI 52111721938, catalogue 52111721842, publisher 52112616532 passed. Actual manifest and signature independently checked. Physical acceptance of this version is pending.
 - Provide separate, prominent recovery-only action «Отменить очистку RFTV». Its confirmed plan must be scoped to authenticated RFTV-owned operations, never enable packages disabled by others, and recheck the same scope before executing; keep existing broad «Включить все отключённые пакеты» action explicit and separate. Preserve every existing package safety, identity, ADB, journal and catalogue check. Existing externally disabled packages remain untouched by the new action. Scope regression and no-access remote-input case added. Local compilation using API35 and actual project/bridge signatures, four focused JVM tests and 34 Python tests passed.
