@@ -11,6 +11,8 @@ class AppCatalogLoaderTest {
     private class FakeSource(
         private val apps: List<FakeApp>
     ) : AppCatalogLoader.Source<FakeApp, String, String> {
+        var iconReads = 0
+            private set
         override fun installedApplications() = apps
         override fun packageName(application: FakeApp) = application.packageName
         override fun launchIntent(application: FakeApp): String? =
@@ -20,6 +22,7 @@ class AppCatalogLoaderTest {
             return application.label
         }
         override fun icon(application: FakeApp): String? {
+            iconReads++
             if (application.iconFails) error("icon unavailable")
             return "icon:" + application.packageName
         }
@@ -37,6 +40,20 @@ class AppCatalogLoaderTest {
 
         assertEquals(listOf("com.alpha", "com.zeta"), result.map { it.packageName })
         assertEquals("launch:com.alpha", result.first().launchIntent)
+    }
+
+    @Test
+    fun metadataOnlyInventoryDoesNotReadAnyIconsAndKeepsNavigation() {
+        val source = FakeSource(listOf(
+            FakeApp("com.zeta", "Zulu"),
+            FakeApp("com.alpha", "Alpha"),
+            FakeApp("com.hidden", "Hidden", launchable = false)
+        ))
+        val result = AppCatalogLoader(source).load(includeIcons = false)
+        assertEquals(0, source.iconReads)
+        assertEquals(listOf("com.alpha", "com.zeta"), result.map { it.packageName })
+        assertEquals(listOf("launch:com.alpha", "launch:com.zeta"), result.map { it.launchIntent })
+        assertTrue(result.all { it.icon == null })
     }
 
     @Test
