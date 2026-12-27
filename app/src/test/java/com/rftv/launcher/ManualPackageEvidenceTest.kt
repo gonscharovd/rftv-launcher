@@ -64,6 +64,11 @@ class ManualPackageEvidenceTest {
         assertTrue(purpose("com.xm.webcontent").contains("На Redmi ANTL0"))
         assertTrue(purpose("com.google.android.youtube.tvmusic").contains("или ярлык"))
         assertEquals("Экранная инструкция телевизора.", purpose("com.Smartdevice.emanual"))
+        assertTrue(purpose("ru.sberdevices.starscreensaver").contains("системной заставкой"))
+        assertTrue(purpose("ru.sberdevices.starmarket").contains("установки и обновления"))
+        assertTrue(purpose("com.yandex.tv.videoplayer").contains("Artel 43D1200B"))
+        assertTrue(purpose("com.mediatek.androidbox").contains("Sber PB766"))
+        assertNull(ManualPackageEvidence.reviewedPurpose("com.yandex.tv.videoplayer.other"))
         for (unreviewed in listOf("ru.sberdevices.survey.extra", "com.smartdevice.emanual",
             "com.tcl.tv.channelplus.fake", "tv.samba.ssm.ui", "com.netflix.partner.ncm")) {
             assertNull(unreviewed, ManualPackageEvidence.reviewedPurpose(unreviewed))
@@ -76,7 +81,34 @@ class ManualPackageEvidenceTest {
             "com.tcl.channelplus", "com.tcl.ocean.instructions", "com.tcl.ui_mediaCenter",
             "com.google.android.tv.assistant", "tv.samba.ssm", "com.sony.dtv.customersupport",
             "com.tcl.repairguide", "com.tcl.useragreement", "android.autoinstalls.config.tcl.device",
-            "com.Smartdevice.emanual", "com.netflix.ninja", "com.xm.webcontent")
+            "com.Smartdevice.emanual", "com.netflix.ninja", "com.xm.webcontent",
+            "ru.sberdevices.bugreporter",
+            "ru.sberdevices.starprofile",
+            "ru.sberdevices.starscreensaver",
+            "ru.sberdevices.startube",
+            "ru.sberdevices.starkidsroom.prod",
+            "ru.sberdevices.parentcontrol",
+            "ru.sberdevices.starmarket",
+            "ru.sberdevices.tv",
+            "ru.sberdevices.rcfupdater",
+            "ru.sberdevices.services",
+            "ru.sberdevices.services.core",
+            "ru.sberdevices.assistant",
+            "ru.sberdevices.tvinputs",
+            "ru.sberdevices.app.starkeyboard",
+            "ru.sberdevices.webview",
+            "ru.sberdevices.updater",
+            "com.yandex.browser.tv",
+            "com.yandex.android.advid",
+            "com.yandex.tv.bugreportsender",
+            "com.yandex.tv.daydream",
+            "com.yandex.tv.webplayer",
+            "com.yandex.tv.alice",
+            "com.yandex.tv.music",
+            "com.yandex.tv.videoplayer",
+            "com.yandex.tv.input.efir",
+            "com.cultraview.newfilemanager",
+            "com.mediatek.androidbox")
         fun decision(packageId: String, keep: Boolean, risk: String): ManualPackageEvidence.Assessment {
             val installed = footprint - id + packageId
             val donor = report("A", risk).copy(
