@@ -1112,6 +1112,60 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun iconQueueResumesWhenAnAncestorBecomesVisibleWithoutScrolling() {
+        withMainActivity(launcherScale = 100) { activity ->
+            val launcher = activity as MainActivity
+            val window = AtomicReference<android.app.Dialog>()
+            val parent = AtomicReference<android.widget.FrameLayout>()
+            val row = AtomicReference<android.widget.LinearLayout>()
+            val image = AtomicReference<android.widget.ImageView>()
+            try {
+                instrumentation.runOnMainSync {
+                    val fixture = android.app.Dialog(launcher)
+                    val outer = android.widget.FrameLayout(launcher).apply { visibility = View.INVISIBLE }
+                    val inner = android.widget.LinearLayout(launcher)
+                    val preview = android.widget.ImageView(launcher)
+                    inner.addView(preview, android.widget.LinearLayout.LayoutParams(100, 100))
+                    outer.addView(inner, android.widget.FrameLayout.LayoutParams(100, 100))
+                    fixture.setContentView(outer, ViewGroup.LayoutParams(180, 160))
+                    launcher.loadVisibleCatalogIcons(inner, listOf(launcher.packageName to preview), 42)
+                    fixture.show()
+                    window.set(fixture)
+                    parent.set(outer)
+                    row.set(inner)
+                    image.set(preview)
+                }
+                waitUntilTrue("Invisible ancestor still lays out unchanged child bounds") {
+                    row.get().width == 100 && row.get().height == 100
+                }
+                instrumentation.runOnMainSync {
+                    assertFalse(image.get().isShown)
+                    assertNull(image.get().tag)
+                    assertNull(image.get().drawable)
+                    parent.get().visibility = View.VISIBLE
+                }
+                try {
+                    waitUntilTrue("An icon must be requested after its unchanged ancestor is shown") {
+                        image.get().tag?.toString()?.startsWith("rftv-app-icon:") == true &&
+                            image.get().drawable is android.graphics.drawable.BitmapDrawable
+                    }
+                } catch (failure: AssertionError) {
+                    val state = AtomicReference<String>()
+                    instrumentation.runOnMainSync {
+                        val preview = image.get()
+                        val bounds = android.graphics.Rect()
+                        state.set("parentVisibility=${parent.get().visibility}, rowShown=${row.get().isShown}, " +
+                            "imageShown=${preview.isShown}, attached=${preview.isAttachedToWindow}, " +
+                            "visible=${preview.getGlobalVisibleRect(bounds)}, bounds=$bounds, tag=${preview.tag}, drawable=${preview.drawable}")
+                    }
+                    throw AssertionError("Visibility transition did not load artwork: ${state.get()}", failure)
+                }
+                assertEquals(100, row.get().width)
+            } finally { instrumentation.runOnMainSync { window.get()?.dismiss() } }
+        }
+    }
+
+    @Test
     fun catalogIconQueueDefersOffscreenImagesUntilScrollMakesThemVisible() {
         withMainActivity(launcherScale = 100) { activity ->
             val launcher = activity as MainActivity

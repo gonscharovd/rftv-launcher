@@ -4603,15 +4603,33 @@ class MainActivity : Activity() {
             container.postOnAnimation(loadVisible)
         }
         val onScroll = android.view.ViewTreeObserver.OnScrollChangedListener { schedule() }
+        // INVISIBLE to VISIBLE can redraw without a layout or scroll event.
+        // Observe the visibility edge before drawing, not every frame as work.
+        var wasShown = false
+        val onVisibility = android.view.ViewTreeObserver.OnPreDrawListener {
+            if (pending.isNotEmpty()) {
+                val shown = container.isShown
+                if (shown && !wasShown) schedule()
+                wasShown = shown
+            }
+            true
+        }
         fun attached() {
-            observer = container.viewTreeObserver.also { it.addOnScrollChangedListener(onScroll) }
+            wasShown = container.isShown
+            observer = container.viewTreeObserver.also {
+                it.addOnScrollChangedListener(onScroll)
+                it.addOnPreDrawListener(onVisibility)
+            }
             schedule()
         }
         container.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedule() }
         container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) { attached() }
             override fun onViewDetachedFromWindow(view: View) {
-                observer?.takeIf { it.isAlive }?.removeOnScrollChangedListener(onScroll)
+                observer?.takeIf { it.isAlive }?.let {
+                    it.removeOnScrollChangedListener(onScroll)
+                    it.removeOnPreDrawListener(onVisibility)
+                }
                 observer = null
                 container.removeCallbacks(loadVisible)
                 pending.clear()
