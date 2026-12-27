@@ -4634,12 +4634,18 @@ class MainActivity : Activity() {
 
             val screenWidth = resources.displayMetrics.widthPixels
             val panelWidth = (screenWidth * RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION).toInt()
-            val contentWidth = (panelWidth - dp(72)).coerceAtLeast(dp(420))
             val columns = AppCatalogPolicy.columnsFor(visibleApps.size, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
             val rows = AppCatalogPolicy.rowsFor(visibleApps.size, columns)
             val tileHeight = AppCatalogPolicy.tileHeightUnits(rows)
-            val iconSize = AppCatalogPolicy.iconSizeUnits(tileHeight)
+            // Measure against the panel's actual shell insets, grid padding and
+            // per-column margins. A design-unit minimum can exceed the physical
+            // panel at 125%, even on a correctly sized 16:9 screen.
+            val contentWidth = (panelWidth - 2 * dp(RftvDesignSystem.Spacing.XL) -
+                2 * dp(4) - columns * 2 * dp(2)).coerceAtLeast(columns)
             val cellWidth = contentWidth / columns
+            val iconAvailableWidth = (cellWidth - 2 * dp(4)).coerceAtLeast(1)
+            var iconSize = AppCatalogPolicy.iconSizeUnits(tileHeight)
+            while (iconSize > 1 && dp(iconSize) > iconAvailableWidth) iconSize--
             val grid = GridLayout(this).apply {
                 columnCount = columns
                 orientation = GridLayout.HORIZONTAL

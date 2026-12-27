@@ -933,6 +933,37 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun catalogGridFitsPanelAtEveryScale() {
+        val failures = mutableListOf<String>()
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, minimumFavorites = 1) { activity ->
+                val decor = activity.window.decorView
+                val (allApps, _) = waitForDockFavorite(decor)
+                focus(allApps)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val grid = waitUntil("Catalog grid must be laid out at scale $scale") {
+                    (focusedView(decor)?.parent as? android.widget.GridLayout)
+                        ?.takeIf { it.width > 0 && it.childCount > 0 && it.getChildAt(0).width > 0 }
+                } as android.widget.GridLayout
+                instrumentation.runOnMainSync {
+                    val rightEdge = grid.width - grid.paddingRight
+                    for (index in 0 until grid.childCount) {
+                        val tile = grid.getChildAt(index) as android.widget.LinearLayout
+                        val frame = tile.getChildAt(0)
+                        if (tile.left < grid.paddingLeft || tile.right > rightEdge ||
+                            frame.left < tile.paddingLeft || frame.right > tile.width - tile.paddingRight) {
+                            failures.add("scale=$scale tile=$index grid=${grid.width} horizontal=${tile.left}..${tile.right} icon=${frame.left}..${frame.right} tileWidth=${tile.width}")
+                        }
+                    }
+                    android.util.Log.i("RFTV_TV_BOUNDS", "catalog scale=$scale grid=${grid.width} cols=${grid.columnCount} tiles=${grid.childCount}")
+                }
+                press(KeyEvent.KEYCODE_BACK)
+            }
+        }
+        assertTrue("Catalog tiles and icon frames must fit horizontally: ${failures.joinToString("; ")}", failures.isEmpty())
+    }
+
+    @Test
     fun catalogIconQueueDefersOffscreenImagesUntilScrollMakesThemVisible() {
         withMainActivity(launcherScale = 100) { activity ->
             val launcher = activity as MainActivity
