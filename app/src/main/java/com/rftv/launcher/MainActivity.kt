@@ -5840,59 +5840,64 @@ class MainActivity : Activity() {
                 visibility = View.GONE
                 tag = "package-diagnostics"
             }
+            fun buildDiagnosticsIfNeeded() {
+                if (diagnostics.childCount != 0) return
+                diagnostics.addView(infoCard("ПРОВЕРКИ ПРИ СКАНИРОВАНИИ", scan.packageId,
+                    scan.codes.joinToString(" · ") { it.name }).apply { tag = "package-scan-codes" })
+                diagnostics.addView(infoCard(
+                    app.packageName,
+                    when (isDisabled) { true -> "Отключено"; false -> "Включено"; null -> "Не удалось определить" },
+                    (if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное приложение" else "Пользовательское приложение") +
+                        "\nUID: ${app.uid}\nУстановлено: $installTime\nОбновлено: $updateTime"
+                ))
+                diagnostics.addView(infoCard(
+                    "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ",
+                    analysis.category,
+                    "Название пакета, компоненты и разрешения дают справочную подсказку. Решение об изменении показано выше.\n" +
+                        analysis.limitation
+                ))
+                diagnostics.addView(infoCard(
+                    "КОМПОНЕНТЫ",
+                    "Служб: ${packageInfo.services?.size ?: 0} · Приёмников: ${packageInfo.receivers?.size ?: 0} · Activity: ${packageInfo.activities?.size ?: 0}",
+                    "Это декларации из PackageManager. Они не подтверждают, что компонент сейчас запущен или использует разрешения."
+                ))
+                diagnostics.addView(infoCard(
+                    "РАЗРЕШЕНИЯ",
+                    "${permissions.size} запрошено · $grantedCount выдано · $deniedCount не выдано",
+                    "Статус рассчитан по фактической проверке PackageManager. Отсутствие разрешения не означает ошибку приложения."
+                ))
+                if (permissions.isEmpty()) {
+                    diagnostics.addView(infoCard("Разрешения не запрошены", "Список пуст", "Пакет не объявил permissions в манифесте."))
+                } else {
+                    permissions.forEach { (permission, granted, label) ->
+                        diagnostics.addView(infoCard(
+                            if (granted) "ВЫДАНО" else "НЕ ВЫДАНО",
+                            label,
+                            permission
+                        ).apply {
+                            background = roundedGlass(
+                                Color.argb(
+                                    RftvDesignSystem.GlassAlpha.RISK_CARD,
+                                    if (granted) 42 else 150,
+                                    if (granted) 150 else 112,
+                                    if (granted) 82 else 42
+                                ),
+                                RftvDesignSystem.Radius.CONTROL
+                            )
+                        })
+                    }
+                }
+            }
             val toggleDiagnostics = tvButton("Показать технические подробности") {
                 val expanded = diagnostics.visibility != View.VISIBLE
+                if (expanded) buildDiagnosticsIfNeeded()
                 diagnostics.visibility = if (expanded) View.VISIBLE else View.GONE
                 body.findViewWithTag<TextView>("package-diagnostics-toggle")?.text =
                     if (expanded) "Скрыть технические подробности" else "Показать технические подробности"
             }.apply { tag = "package-diagnostics-toggle" }
             body.addView(toggleDiagnostics, LinearLayout.LayoutParams(-1, -2))
             body.addView(diagnostics, LinearLayout.LayoutParams(-1, -2))
-            diagnostics.addView(infoCard("ПРОВЕРКИ ПРИ СКАНИРОВАНИИ", scan.packageId,
-                scan.codes.joinToString(" · ") { it.name }).apply { tag = "package-scan-codes" })
-            diagnostics.addView(infoCard(
-                app.packageName,
-                when (isDisabled) { true -> "Отключено"; false -> "Включено"; null -> "Не удалось определить" },
-                (if (app.flags and ApplicationInfo.FLAG_SYSTEM != 0) "Системное приложение" else "Пользовательское приложение") +
-                    "\nUID: ${app.uid}\nУстановлено: $installTime\nОбновлено: $updateTime"
-            ))
-            diagnostics.addView(infoCard(
-                "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ",
-                analysis.category,
-                "Название пакета, компоненты и разрешения дают справочную подсказку. Решение об изменении показано выше.\n" +
-                    analysis.limitation
-            ))
-            diagnostics.addView(infoCard(
-                "КОМПОНЕНТЫ",
-                "Служб: ${packageInfo.services?.size ?: 0} · Приёмников: ${packageInfo.receivers?.size ?: 0} · Activity: ${packageInfo.activities?.size ?: 0}",
-                "Это декларации из PackageManager. Они не подтверждают, что компонент сейчас запущен или использует разрешения."
-            ))
-            diagnostics.addView(infoCard(
-                "РАЗРЕШЕНИЯ",
-                "${permissions.size} запрошено · $grantedCount выдано · $deniedCount не выдано",
-                "Статус рассчитан по фактической проверке PackageManager. Отсутствие разрешения не означает ошибку приложения."
-            ))
-            if (permissions.isEmpty()) {
-                diagnostics.addView(infoCard("Разрешения не запрошены", "Список пуст", "Пакет не объявил permissions в манифесте."))
-            } else {
-                permissions.forEach { (permission, granted, label) ->
-                    diagnostics.addView(infoCard(
-                        if (granted) "ВЫДАНО" else "НЕ ВЫДАНО",
-                        label,
-                        permission
-                    ).apply {
-                        background = roundedGlass(
-                            Color.argb(
-                                RftvDesignSystem.GlassAlpha.RISK_CARD,
-                                if (granted) 42 else 150,
-                                if (granted) 150 else 112,
-                                if (granted) 82 else 42
-                            ),
-                            RftvDesignSystem.Radius.CONTROL
-                        )
-                    })
-                }
-            }
+
             }
             }
         } catch (error: Exception) {
