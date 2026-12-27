@@ -77,8 +77,10 @@ class CatalogueDeltaAuditAndroidTest {
             val exact = ExactCatalogueProfilePolicy.trustedPackages(profiles, d).sorted()
             val manual = mutableListOf<String>()
             val capabilities = JSONObject()
+            val conflicts = mutableListOf<String>()
             d.installedPackages.sorted().forEach { id ->
                 val decision = scan.assess(id, index[id].orEmpty())
+                if (decision.conflict) conflicts.add(id)
                 if (decision.eligible) {
                     manual.add(id)
                     val count = decision.capabilityFirmwares.size
@@ -86,7 +88,7 @@ class CatalogueDeltaAuditAndroidTest {
                 }
             }
             JSONObject().put("id", f.id).put("exact", JSONArray(exact)).put("manual", JSONArray(manual))
-                .put("capabilityCounts", capabilities)
+                .put("capabilityCounts", capabilities).put("conflicts", JSONArray(conflicts))
         })
         if (baselineAsset == null) emit("FIXTURE", JSONArray(baseline.map(::encode)).toString())
         val response = JSONObject().put("revision", revision).put("baseline", evaluate(baseline))
