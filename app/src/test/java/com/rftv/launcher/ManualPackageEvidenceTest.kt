@@ -29,6 +29,18 @@ class ManualPackageEvidenceTest {
         assertEquals(independent, ManualPackageEvidence.Scan(device).assess(id, listOf(conditional, ordinary)))
     }
 
+    @Test fun reviewedToshibaPrimaryIsLimitedToExactFingerprintAndFiveOrdinaryPackages() {
+        val fp = "Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.05.04:user/release-keys"
+        val expected = setOf("com.google.android.feedback", "com.google.android.partnersetup",
+            "com.android.printspooler", "com.google.android.syncadapters.calendar", "com.hisense.storemode")
+        assertEquals(expected, ManualPackageEvidence.reviewedToshibaPrimaryPackages("toshiba-55m550", fp))
+        assertTrue(ManualPackageEvidence.reviewedToshibaPrimaryPackages("toshiba-55m550lp", fp).isEmpty())
+        assertTrue(ManualPackageEvidence.reviewedToshibaPrimaryPackages("toshiba-55m550", fp.replace("01.03.05.04", "01.03.02.01")).isEmpty())
+        val source = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/toshiba-55m550"
+        assertFalse(ManualPackageEvidence.acceptsExactReport("toshiba-55m550", source,
+            "upstream_owner_debloat_record", fp, "lived with for 2+ months"))
+    }
+
     @Test fun reviewedSonyPrimaryIsLimitedToExactFingerprintAndTwoOrdinaryPackages() {
         val fingerprint = "Sony/BRAVIA_ATV3_4K_EU/BRAVIA_ATV3_4K:9/PTT1.190515.001.S54/672201:user/release-keys"
         assertEquals(setOf("com.sony.dtv.discovery", "com.sony.dtv.bivlinfo"),
