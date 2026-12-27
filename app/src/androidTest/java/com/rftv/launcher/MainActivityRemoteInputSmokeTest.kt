@@ -268,6 +268,33 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun visibleDockTileLoadsRealIconAfterMetadataInventory() {
+        withMainActivity { activity ->
+            val decor = activity.window.decorView
+            val (_, favorite) = waitForDockFavorite(decor)
+            val packageId = favorite.tag as String
+            val icon = waitUntil("Favorite has an image view") {
+                findViewOnMain(favorite) { it is android.widget.ImageView }
+            } as android.widget.ImageView
+            waitUntilTrue("Visible Dock icon must be requested") {
+                icon.tag?.toString()?.startsWith("rftv-app-icon:$packageId@") == true
+            }
+            val pixels = icon.tag.toString().substringAfterLast('@').removeSuffix("px").toInt()
+            val expected = android.graphics.Bitmap.createBitmap(pixels, pixels, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                activity.packageManager.getApplicationIcon(packageId).apply {
+                    setBounds(0, 0, pixels, pixels)
+                    draw(android.graphics.Canvas(expected))
+                }
+                waitUntilTrue("Visible Dock icon must replace its placeholder with the actual application bitmap") {
+                    (icon.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.sameAs(expected) == true
+                }
+                assertTrue(favorite.isFocusable && favorite.isClickable)
+            } finally { expected.recycle() }
+        }
+    }
+
+    @Test
     fun dockMovesInBothDirectionsAndCatalogBackRestoresAllAppsFocus() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
