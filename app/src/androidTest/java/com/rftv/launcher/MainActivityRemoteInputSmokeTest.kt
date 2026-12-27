@@ -502,6 +502,36 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun deviceIdentityAndPackageCountsAreVisibleBeforeTechnicalDetailsAtEveryScale() {
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+            val decor = activity.window.decorView
+            instrumentation.runOnMainSync { (activity as MainActivity).showTvDeviceInfo() }
+            fun field(prefix: String): android.widget.TextView =
+                waitUntil("TV data has $prefix at $scale%") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith(prefix) }
+                } as android.widget.TextView
+            val model = field("Модель:")
+            val firmware = field("Прошивка:")
+            val androidVersion = field("Android ")
+            val installed = field("Установленных пакетов:")
+            val disabled = field("Отключённых пакетов:")
+            val cpu = field("Процессор:")
+            instrumentation.runOnMainSync {
+                val row = installed.parent as View
+                val body = row.parent as ViewGroup
+                assertTrue(body.indexOfChild(row) < body.indexOfChild(cpu.parent as View))
+                for (text in listOf(model, firmware, androidVersion, installed, disabled)) {
+                    assertTrue(text.lineCount > 0)
+                    for (line in 0 until text.lineCount) assertEquals(0, text.layout.getEllipsisCount(line))
+                }
+            }
+            recordBounds("Основные данные ТВ $scale%", listOf(model, firmware, androidVersion, installed, disabled))
+            press(KeyEvent.KEYCODE_BACK)
+            waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+        }
+    }
+
+    @Test
     fun packageDetailsOverviewAndDiagnosticsFitAtEveryScale() {
         for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
             val launcher = activity as MainActivity
