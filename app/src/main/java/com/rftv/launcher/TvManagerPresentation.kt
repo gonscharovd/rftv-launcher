@@ -122,3 +122,16 @@ internal object TvManagerPresentation {
         else "Отключение проверяли на других ТВ, но не на этой прошивке.") +
             " Приложение и связанные функции могут перестать работать.\n\nRFTV сохранит исходное состояние. Подробнее о проверках — в кнопке i."
 }
+
+/** One accepted operation per rendered screen. A fresh scan creates a new gate;
+ * a stale dialog or a rapid second remote action cannot enqueue another mutation. */
+internal class TvManagerScreenOperationGate {
+    var message: String? = null
+        private set
+
+    fun tryBegin(currentScreen: Boolean, progress: String): Boolean {
+        if (!currentScreen || message != null) return false
+        message = progress
+        return true
+    }
+}

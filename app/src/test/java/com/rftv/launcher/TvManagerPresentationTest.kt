@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TvManagerPresentationTest {
+    @Test fun onlyCurrentScreenCanAcceptOneConfirmedOperation() {
+        val gate = TvManagerScreenOperationGate()
+        assertFalse(gate.tryBegin(false, "stale"))
+        assertNull(gate.message)
+        assertTrue(gate.tryBegin(true, "first"))
+        assertEquals("first", gate.message)
+        assertFalse(gate.tryBegin(true, "duplicate"))
+        assertFalse(gate.tryBegin(false, "late"))
+        assertEquals("first", gate.message)
+        val freshScan = TvManagerScreenOperationGate()
+        assertTrue(freshScan.tryBegin(true, "fresh"))
+    }
+
     @Test fun reportRanksDistinctSourceRecommendationsWithoutConferringPermission() {
         fun observation(id: String, reboot: Boolean = true) =
             ManualPackageEvidence.Observation("Model " + id, "Build", profileId = id,
