@@ -67,7 +67,10 @@ internal object CleanYourTvReferenceDatabase {
         val primaryProjection: PrimaryEvidenceProjection? = null,
         val variantManualReports: List<VariantManualReport> = emptyList(),
         val primaryFingerprintPrefix: String? = null,
-        val primaryProductCode: String? = null
+        val primaryProductCode: String? = null,
+        // Explicit primary KEEP observations scoped to recorded hardware, not
+        // a brand-wide veto on unrelated models sharing a package name.
+        val identityScopedKeepPackages: Set<String> = emptySet()
     ) {
         fun forDevice(target: ManualPackageEvidence.Device): ProfileReference {
             val projection = primaryProjection ?: return this
@@ -184,6 +187,12 @@ internal object CleanYourTvReferenceDatabase {
                                     profile.optString("id"), profile.optString("source"),
                                     profile.optString("evidenceType"), primaryFirmwareIdentity?.fingerprint)
                                 else emptySet()
+                            val scopedKeep = if (revisioned) ReviewedPrimaryKeepReports.packages(
+                                root.optString("sourceRevision"), profile.optString("id"), profile.optString("source"),
+                                profile.optString("evidenceType"), primaryFirmwareIdentity?.fingerprint,
+                                profile.optionalString("primaryProductCode"), profile.optionalString("device"),
+                                profile.optionalString("board")) - keep else emptySet()
+                            keep += scopedKeep
                             val primaryExcluded = excluded.toMutableSet()
                             val primaryKeep = keep.toMutableSet()
                             val primaryUsage = usage.toMutableSet()
@@ -311,6 +320,7 @@ internal object CleanYourTvReferenceDatabase {
                                 primaryFingerprintPrefix = if (revisioned && primaryFirmwareIdentity == null)
                                     profile.optionalString("primaryFingerprintPrefix") else null,
                                 primaryProductCode = if (revisioned) profile.optionalString("primaryProductCode") else null,
+                                identityScopedKeepPackages = scopedKeep,
                                 keepIfUsedPackages = if (revisioned && usage.isNotEmpty() &&
                                     ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved))
                                     usage - excluded - manualOnly else emptySet()
