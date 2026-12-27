@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.70 - optional first launch and scoped recovery (versionCode 82)
+
+- On a fresh install, show optional city selection, the native HOME picker and a finish/skip action. Resume interrupted setup; do not interrupt existing users or OTA updates, change HOME automatically, request privileged access or clean packages.
+- Add separate «Отменить очистку RFTV» with authenticated RFTV-owned operation scope and revalidation. Preserve unrelated previously disabled packages and all original package, firmware, access and journal safety gates. Keep explicit broad restoration separate.
+- Six focused JVM tests, Source/API28/API30 PR #223 CI 52117348539, merged main CI 52123595657 and catalogue 52123595602 passed. Physical first-run, OEM HOME selection and restoration remain pending; this is not universal device compatibility certification.
+
 ## 0.9.69 - RAM cleanup and lighter TV Manager (versionCode 81)
 
 - RAM control now runs one explicit cached-process cleanup through verified local ADB, when authorized, instead of redrawing the control panel. Keep focus, show actual available-memory change, suppress repeated OK while busy and explain missing access. No recurring cleanup, force-stop or package changes; memory gain is not guaranteed.

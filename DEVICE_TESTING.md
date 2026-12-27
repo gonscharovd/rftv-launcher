@@ -1,24 +1,26 @@
 # RFTV — физическая приёмка и измерения на Sber TV
 
-Дата актуализации: 2026-12-27. Последняя независимо проверенная stable-база — **v0.9.68 / versionCode 80**. Автоматические тесты прошли; последний частичный физический read-only прогон — 0.9.64. Версии 0.9.65–0.9.68 и кандидат 0.9.69 ещё не проверены на физическом ТВ. Первое устройство: **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**. Другие Android TV проверяются тем же способом, без предположения о числе пакетов.
+Дата актуализации: 2026-12-27. Последняя независимо проверенная stable-база — **v0.9.69 / versionCode 81**. Автоматические тесты прошли; последний частичный физический read-only прогон — 0.9.64. Версии 0.9.65–0.9.69 и кандидат 0.9.70 ещё не проверены на физическом ТВ. Первое устройство: **Sber SDX-50U4123B, Salute TV / StarOS 1.103.91, Android 9/API 28, ARMv7, MediaTek MT9632**. Другие Android TV проверяются тем же способом, без предположения о числе пакетов.
 
 ## Зафиксированная сборка
 
-- Stable Release: [RFTV Launcher 0.9.68](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.68)
-- Source commit: `9461af50658906f0574bf03329f45524a598234a`
-- Package: com.rftv.launcher; versionName / versionCode: 0.9.68 / 80
-- APK: app-release.apk, 12,454,069 bytes; ABI-independent (no native libraries), minSdk 24, targetSdk 28.
-- SHA-256: 76afb26ad0c9a5f2e9c3fe40977d052db54849539c3defaa1262bdd954dfe098
+- Stable Release: [RFTV Launcher 0.9.69](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.69)
+- Source commit: `0a82fea1b85d3bdae28a32be716a161bd600b713`
+- Package: com.rftv.launcher; versionName / versionCode: 0.9.69 / 81
+- APK: app-release.apk, 12,461,117 bytes; ABI-independent (no native libraries), minSdk 24, targetSdk 28.
+- SHA-256: b9ee4b8ae02b72abef75150dc6ab6404aecd4411ace9e57352f38141cc77b626
 - Signing certificate SHA-256: 22b4f71da5f543e933780f05f8573783ad4718036b5bfc1b36fe258695e30917
-- Main CI [52089990567](https://github.com/gonscharovd/rftv-launcher/actions/runs/52089990567), Publisher [52090696732](https://github.com/gonscharovd/rftv-launcher/actions/runs/52090696732) — SUCCESS. APK скачан и хеш независимо сверен.
-- Установка: только встроенный OTA либо [официальный stable APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.68/app-release.apk). Для более новой stable сначала подтвердить её отдельный tag/commit, версию, подпись, размер и SHA-256. **Debug APK не устанавливать.**
+- Main CI [52111721938](https://github.com/gonscharovd/rftv-launcher/actions/runs/52111721938), Publisher [52112616532](https://github.com/gonscharovd/rftv-launcher/actions/runs/52112616532) — SUCCESS. APK скачан и хеш независимо сверен.
+- Установка: только встроенный OTA либо [официальный stable APK](https://github.com/gonscharovd/rftv-launcher/releases/download/v0.9.69/app-release.apk). Для более новой stable сначала подтвердить её отдельный tag/commit, версию, подпись, размер и SHA-256. **Debug APK не устанавливать.**
 - Физический прогон только после согласованного доступа владельца. Не очищать данные RFTV, не сбрасывать ТВ, не менять штатный HOME и не отключать/восстанавливать пакеты.
 
 Отмечайте только то, что реально проверено на ТВ. Отсутствующая функция прошивки — «не поддерживается / недоступна», а не «пройдено». Синтетические проверки, эмулятор и реальный ТВ — отдельные уровни доказательств.
 
 ## 0. Перед началом и OTA
 
-Кандидат 0.9.69: RAM и ленивые значки, оптимизация сопоставления прошивок без изменения результатов. Локальный JVM replay и проверки Android 9/11 прошли; реальный эффект RAM, время первого видимого кадра и плавность прокрутки ещё не измерены на ТВ. См. [аудит CPU](docs/PERFORMANCE_AUDIT_20261227.md).
+Кандидат 0.9.70: необязательный первый запуск и отмена только очистки RFTV. Проверки Source/API28/API30 и итогового main прошли; реальный диалог HOME конкретной прошивки, возврат из него и восстановление остаются отдельной физической приёмкой.
+
+Начиная с 0.9.69: RAM и ленивые значки, оптимизация сопоставления прошивок без изменения результатов. Локальный JVM replay и проверки Android 9/11 прошли; реальный эффект RAM, время первого видимого кадра и плавность прокрутки ещё не измерены на ТВ. См. [аудит CPU](docs/PERFORMANCE_AUDIT_20261227.md).
 
 Начиная с 0.9.68: после проверки подписи и OTA сверить список источников с реальными HDMI/AV разъёмами ТВ, включая отключённые кабели; виртуальные приложения и CEC-дубли отсутствуют. Проверить открытие известного входа с пульта и возврат. Если OEM не предоставляет корректный список, не считать число входов подтверждённым.
 
