@@ -286,7 +286,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun ramTileRunsCleanupOnceOffMainThreadAndUpdatesWithoutRebuilding() {
-        withMainActivity { activity ->
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
             val launcher = activity as MainActivity
             val decor = activity.window.decorView
             waitForDockFavorite(decor)
@@ -309,6 +309,13 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             val overlay = waitForView(decor, CONTROL_CENTER_TAG)
             val ram = waitForView(overlay, "control-center-ram")
+            fun assertIdleLabel() = instrumentation.runOnMainSync {
+                val subtitle = ram.findViewWithTag<android.widget.TextView>("subtitle")
+                assertEquals("Очистить", subtitle.text.toString())
+                assertTrue(ram.contentDescription.contains("Очистить память"))
+                assertEquals(0, subtitle.layout.getEllipsisCount(0))
+            }
+            assertIdleLabel()
             try {
                 focus(ram)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -321,6 +328,7 @@ class MainActivityRemoteInputSmokeTest {
             waitUntilTrue("RAM must update the metric after cleanup without changing focus") {
                 ram.contentDescription.toString().contains("RAM · 60%") && ram.hasFocus()
             }
+            assertIdleLabel()
             assertEquals(1, calls.get())
             assertFalse(workerWasMain.get())
             assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
@@ -1051,10 +1059,36 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(decor) { it is android.widget.TextView && it.text == "ТЕХНИЧЕСКАЯ ОЦЕНКА ПО ПРИЗНАКАМ" }
             }
             assertTrue("Package details must remain in the launcher", !activity.isFinishing && !activity.isDestroyed)
-            press(KeyEvent.KEYCODE_BACK)
-            waitForView(decor, "manual-package-count")
-            waitUntilTrue("Back must restore the same Info within the selected filter") {
-                focusedView(decor)?.contentDescription == selectedInfo
+            val releaseScan = java.util.concurrent.CountDownLatch(1)
+            val launcher = activity as MainActivity
+            launcher.beforeManualInventoryScan = {
+                check(releaseScan.await(20, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            try {
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, "manual-refreshing")
+                waitForView(decor, "manual-package-count")
+                waitUntilTrue("The previous list and Info focus must return while the scan is blocked") {
+                    focusedView(decor)?.contentDescription == selectedInfo
+                }
+                val retained = waitForView(decor, "manual-packages")
+                instrumentation.runOnMainSync {
+                    assertTrue(decor.findViewWithTag<View>("manual-filter:Красные").isSelected)
+                    assertFalse(decor.findViewWithTag<View>("manual-report").isEnabled)
+                    assertNull(findView(retained) { it is android.widget.Switch && it.isEnabled })
+                    assertNull(findView(retained) {
+                        it is android.widget.TextView && (it.text.startsWith("Выбрать для отключения") ||
+                            it.text == "Сверить журнал" || it.text == "Восстановить прежнюю операцию")
+                    })
+                }
+            } finally {
+                launcher.beforeManualInventoryScan = null
+                releaseScan.countDown()
+            }
+            waitUntilTrue("Fresh inventory unlocks the report and preserves Info focus") {
+                findViewOnMain(decor) { it.tag == "manual-refreshing" } == null &&
+                    findViewOnMain(decor) { it.tag == "manual-report" && it.isEnabled } != null &&
+                    focusedView(decor)?.contentDescription == selectedInfo
             }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
