@@ -1497,6 +1497,47 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun lastWallpaperActionUpdatesWhenAnotherPhotoIsAddedOrRemoved() {
+        withMainActivity(themeMode = 0, lightWallpaperMembers = setOf(0)) { activity ->
+            val decor = activity.window.decorView
+            val preferences = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            val active = preferences.getInt("wallpaper_light", 0)
+            val dark = preferences.getStringSet("wallpaper_dark_carousel_items", null)?.toSet()
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            focus(waitUntil("Launcher settings tile") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            })
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val first = waitForView(decor, "wallpaper-select-light-0")
+            val second = waitForView(decor, "wallpaper-select-light-1")
+            val hint = waitForView(decor, "wallpaper-carousel-light") as android.widget.TextView
+            assertTrue(first.contentDescription.toString().contains("Необходимо оставить хотя бы один фон"))
+            assertTrue(hint.text.toString().contains("автоматическая смена выключена"))
+            focus(first)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(setOf("0"), preferences.getStringSet("wallpaper_light_carousel_items", null))
+            focus(second)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("Both wallpapers can now be excluded") {
+                first.contentDescription.toString().contains("OK — исключить") &&
+                    second.contentDescription.toString().contains("OK — исключить")
+            }
+            assertSame(second, focusedView(decor))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("The other tile is again the only remaining wallpaper") {
+                first.contentDescription.toString().contains("Необходимо оставить хотя бы один фон") &&
+                    second.contentDescription.toString().contains("OK — добавить")
+            }
+            assertSame(first, waitForView(decor, "wallpaper-select-light-0"))
+            assertSame(second, focusedView(decor))
+            assertEquals(active, preferences.getInt("wallpaper_light", 0))
+            assertEquals(dark, preferences.getStringSet("wallpaper_dark_carousel_items", null))
+        }
+    }
+
+    @Test
     fun dockActionsDialogDismissesWithBackAndRestoresTheFocusedTile() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
@@ -2181,7 +2222,8 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
-                                 seedFavorites: Boolean = true, block: (Activity) -> Unit) {
+                                 seedFavorites: Boolean = true, lightWallpaperMembers: Set<Int>? = null,
+                                 block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -2196,6 +2238,9 @@ class MainActivityRemoteInputSmokeTest {
                 if (firstRunPending) FirstRunSetupPolicy.PENDING else FirstRunSetupPolicy.DONE).commit())
             if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
             if (launcherScale != null) check(preferences.edit().putInt("launcher_scale_percent", launcherScale).commit())
+            if (lightWallpaperMembers != null) check(preferences.edit()
+                .putStringSet("wallpaper_light_carousel_items", lightWallpaperMembers.map(Int::toString).toSet())
+                .putBoolean("wallpaper_light_carousel", lightWallpaperMembers.size > 1).commit())
             val intent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
