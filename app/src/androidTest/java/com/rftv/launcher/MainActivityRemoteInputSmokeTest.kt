@@ -115,8 +115,8 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun legacyTvSmokeManualCleanupWithoutAdbAndBack() {
-        org.junit.Assume.assumeTrue("Minimal Dock fixture for the legacy TV pilot",
-            android.os.Build.VERSION.SDK_INT in 24..26)
+        org.junit.Assume.assumeTrue("Minimal Dock fixture for the legacy and modern TV runtime pilots",
+            android.os.Build.VERSION.SDK_INT in 24..26 || android.os.Build.VERSION.SDK_INT >= 34)
         withMainActivity(seedFavorites = false) { activity ->
             val decor = activity.window.decorView
             val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
