@@ -624,6 +624,46 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun leavingTvDataStopsObsoletePackageReads() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val finished = java.util.concurrent.CountDownLatch(1)
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeTvDeviceInfoPackageReadForTest = {
+                attempts.incrementAndGet()
+                entered.countDown()
+                check(release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            launcher.afterTvDeviceInfoScanForTest = { finished.countDown() }
+            try {
+                instrumentation.runOnMainSync { launcher.showTvDeviceInfo() }
+                waitForView(decor, "tv-device-info-loading")
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                release.countDown()
+                assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals("Leaving TV data must stop further package-state reads", 1, attempts.get())
+                assertNull(findViewOnMain(decor) { it.tag == "tv-device-info-loading" })
+                launcher.beforeTvDeviceInfoPackageReadForTest = null
+                launcher.afterTvDeviceInfoScanForTest = null
+                instrumentation.runOnMainSync { launcher.showTvDeviceInfo() }
+                waitUntil("A fresh scan still displays the installed package count") {
+                    findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Установленных пакетов:") }
+                }
+            } finally {
+                release.countDown()
+                launcher.beforeTvDeviceInfoPackageReadForTest = null
+                launcher.afterTvDeviceInfoScanForTest = null
+            }
+        }
+    }
+
+    @Test
     fun deviceIdentityAndPackageCountsAreVisibleBeforeTechnicalDetailsAtEveryScale() {
         for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
             val decor = activity.window.decorView

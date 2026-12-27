@@ -5518,26 +5518,46 @@ class MainActivity : Activity() {
         maybeReconnectTvManagerAdb()
     }
 
+    @Volatile internal var beforeTvDeviceInfoPackageReadForTest: ((String) -> Unit)? = null
+    @Volatile internal var afterTvDeviceInfoScanForTest: (() -> Unit)? = null
+
     internal fun showTvDeviceInfo() {
         val generation = ++tvManagerInventoryGeneration
+        val detached = java.util.concurrent.atomic.AtomicBoolean()
         showPanel("Данные по ТВ", fullScreen = true) { body ->
-            body.addView(tvNote("Читаем список приложений…"))
+            body.addView(tvNote("Читаем список приложений…").apply { tag = "tv-device-info-loading" })
+            body.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) { detached.set(true) }
+            })
         }
+        fun obsolete() = detached.get() || generation != tvManagerInventoryGeneration || activityDestroyed
         tvManagerExecutor.execute {
             try {
+                if (obsolete()) return@execute
                 val installedApps = packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
-                val states = installedApps.map { isPackageDisabled(it.packageName, it.enabled) }
-                val disabled = states.count { it == true }
-                val unreadable = states.count { it == null }
+                var disabled = 0
+                var unreadable = 0
+                for (app in installedApps) {
+                    if (obsolete()) return@execute
+                    beforeTvDeviceInfoPackageReadForTest?.invoke(app.packageName)
+                    if (obsolete()) return@execute
+                    when (isPackageDisabled(app.packageName, app.enabled)) {
+                        true -> disabled++
+                        null -> unreadable++
+                        false -> Unit
+                    }
+                }
+                if (obsolete()) return@execute
                 val oemFirmware = readStarOsFirmware()
                 runOnUiThread {
-                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
+                    if (obsolete() || isFinishing || isDestroyed || page != "panel" ||
                         activePanelTitle != "Данные по ТВ") return@runOnUiThread
                     renderTvDeviceInfo(installedApps.size, disabled, unreadable, oemFirmware)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (generation == tvManagerInventoryGeneration && !activityDestroyed && !isFinishing && !isDestroyed && page == "panel" &&
+                    if (!obsolete() && !isFinishing && !isDestroyed && page == "panel" &&
                         activePanelTitle == "Данные по ТВ") {
                         showPanel("Данные по ТВ", fullScreen = true) { body ->
                             body.addView(infoCard("ОШИБКА СКАНИРОВАНИЯ", "PackageManager недоступен",
@@ -5545,6 +5565,8 @@ class MainActivity : Activity() {
                         }
                     }
                 }
+            } finally {
+                afterTvDeviceInfoScanForTest?.invoke()
             }
         }
     }
