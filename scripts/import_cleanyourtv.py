@@ -90,6 +90,15 @@ def parse_debloat(path: Path) -> list[dict[str, Any]]:
 
 # Preserve explicit operational notes before per-package descriptions are aggregated.
 KEEP_NOTE = re.compile(r"^\s*(?:keep|do not disable)\b", re.IGNORECASE)
+# Explicit commented-out safety rows are negative evidence, not positive entries.
+# Require a reason after a colon, not an arbitrary commented owner preference.
+COMMENTED_PACKAGE_NOTE = re.compile(
+    r"^\s*#\s*([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)\s+#\s*(.*)$"
+)
+COMMENTED_KEEP_REASON = re.compile(
+    r"^(?:keep(?:\s+enabled|\s+while\b[^:]+|\s+for\b[^:]+)?|do not disable)\s*:\s*\S", re.I
+)
+COMMENTED_FIRMWARE_KEEP = re.compile(r"\bfirmware (?:upgrade|update)s?, kept\s*:\s*\S", re.I)
 # A full-line usage caveat on an active ID is not an unconditional instruction.
 # Keep the original KEEP for old readers. Do not match safety, accessibility
 # or compound notes by looking only at the beginning of the comment.
@@ -164,6 +173,11 @@ def primary_safety_notes(path: Path) -> dict[str, list[str]]:
             conditional = (path.name == "debloat.txt" and active.strip() == package
                            and USAGE_CAVEAT.fullmatch(note.strip()))
             (usage if conditional else keep).add(package)
+        commented = COMMENTED_PACKAGE_NOTE.fullmatch(line)
+        if commented and (COMMENTED_KEEP_REASON.search(commented[2]) or
+                          COMMENTED_FIRMWARE_KEEP.search(commented[2])):
+            # Include only the exact leading ID, never dependency names from prose.
+            keep.add(commented[1])
         match = re.match(r"^\s*#\s*(?:keep|do not disable):\s*(.*)$", line, flags=re.IGNORECASE)
         if match:
             keep.update(token for token in re.findall(r"[\w.]+", match[1]) if PACKAGE_RE.fullmatch(token))

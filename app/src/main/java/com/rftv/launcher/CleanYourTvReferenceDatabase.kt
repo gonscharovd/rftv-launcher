@@ -165,8 +165,10 @@ internal object CleanYourTvReferenceDatabase {
                                 if (buildId == null || incremental == null) null
                                 else FirmwareIdentity(buildId, incremental, it.optionalString("fingerprint"))
                             } else null
-                            val reviewedSonyPrimary = if (revisioned && root.optString("sourceRevision") ==
-                                "d91ee8b08864e39164218bc880ddebe323ac41c1" &&
+                            // Both reviewed source revisions contain byte-identical primary README, tv.json and list.
+                            val reviewedSonyPrimary = if (revisioned && root.optString("sourceRevision") in setOf(
+                                "d91ee8b08864e39164218bc880ddebe323ac41c1",
+                                "eb7624ec0eaea2a2d255b114655594d25deb7d63") &&
                                 profile.optString("source") == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/sony-kd-55xf7596" &&
                                 profile.optString("evidenceType") == "upstream_owner_debloat_record")
                                 ManualPackageEvidence.reviewedSonyPrimaryPackages(profile.optString("id"), primaryFirmwareIdentity?.fingerprint)
@@ -189,11 +191,12 @@ internal object CleanYourTvReferenceDatabase {
                                     primaryRebootObserved && ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved = true) -> primary
                                     source == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/$id" &&
                                         kind == "upstream_owner_debloat_record" &&
-                                        // These two revisions have byte-identical pb766 README,
+                                        // These independently reviewed revisions have byte-identical pb766 README,
                                         // tv.json and primary list. A future revision needs independent review.
                                         root.optString("sourceRevision") in setOf(
                                             "2e51b2920d3c1162cdc1cbbcb760ff745a34e29a",
-                                            "d91ee8b08864e39164218bc880ddebe323ac41c1") ->
+                                            "d91ee8b08864e39164218bc880ddebe323ac41c1",
+                                            "eb7624ec0eaea2a2d255b114655594d25deb7d63") ->
                                         primary.intersect(ManualPackageEvidence.reviewedReportPackages(id, firmware, notes))
                                     else -> emptySet()
                                 } + primary.intersect(reviewedSonyPrimary)

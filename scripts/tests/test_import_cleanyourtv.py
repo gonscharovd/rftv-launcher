@@ -151,6 +151,24 @@ com.vendor.unchecked # keep if used
         alt.write_text("com.vendor.help # keep if used\n", encoding="utf-8")
         self.assertEqual({"keepPackages": ["com.vendor.help"]}, importer.primary_safety_notes(alt))
 
+    def test_commented_explicit_keep_reason_is_negative_not_positive(self):
+        primary = next(self.root.glob("examples/*/debloat.txt"))
+        primary.write_text(
+            "com.acme.play # ordinary app\n"
+            "# com.acme.clock # Keep enabled: syncs TV time zone; mentions com.other.app\n"
+            "# com.acme.partner # keep while stock Home is active: Inputs disappear\n"
+            "# com.acme.usb # USB firmware upgrade, kept: needed for OTA\n"
+            "# com.acme.voice # keep if used\n"
+            "# com.acme.choice # commented out by owner's choice\n"
+            "# com.acme.free # keep by choice: owner's preference\n", encoding="utf-8")
+        alternate = primary.with_name("debloat-alt.txt")
+        alternate.write_text("com.acme.browser\n# com.acme.remote # KEEP: remote stops working\n", encoding="utf-8")
+        profile = importer.build_catalog(self.root)["profiles"][0]
+        self.assertEqual(["com.acme.play"], profile["packages"])
+        self.assertEqual(["com.acme.clock", "com.acme.partner", "com.acme.usb"], profile["keepPackages"])
+        self.assertEqual(["com.acme.remote"], profile["additionalLists"][0]["keepPackages"])
+        self.assertNotIn("keepIfUsedPackages", profile)
+
     def test_primary_notes_preserve_explicit_keep_and_reinstallation(self):
         primary = next(self.root.glob("examples/*/debloat.txt"))
         with primary.open("a", encoding="utf-8") as source:
