@@ -5288,7 +5288,7 @@ class MainActivity : Activity() {
         maybeReconnectTvManagerAdb()
     }
 
-    private fun showTvDeviceInfo() {
+    internal fun showTvDeviceInfo() {
         val generation = ++tvManagerInventoryGeneration
         showPanel("Данные по ТВ", fullScreen = true) { body ->
             body.addView(tvNote("Читаем список приложений…"))
@@ -5368,6 +5368,9 @@ class MainActivity : Activity() {
                 body.addView(row, LinearLayout.LayoutParams(-1, -2))
             }
             pair("Прошивка: ${oemFirmware?.let { "StarOS $it" } ?: "Версия производителя недоступна"}", "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
+            pair("Установленных пакетов: $installedCount",
+                "Отключённых пакетов: $disabledCount" +
+                    if (unreadableCount > 0) " · состояние неизвестно: $unreadableCount" else "")
             pair("Сборка Android: ${listOf(Build.DISPLAY, Build.ID).distinct().joinToString(" · ")}", "Версия сборки: ${Build.VERSION.INCREMENTAL}")
             pair("Процессор: ${Runtime.getRuntime().availableProcessors()} ядер · ${Build.SUPPORTED_ABIS.joinToString()}",
                 "Плата: ${Build.BOARD} · ${Build.HARDWARE}")
@@ -5375,9 +5378,6 @@ class MainActivity : Activity() {
                 "В работе: $uptimeText")
             pair("Память: ${formatBytes(memory.availMem)} свободно из ${formatBytes(memory.totalMem)}",
                 "Хранилище: ${formatBytes(freeStorage)} свободно из ${formatBytes(totalStorage)}")
-            pair("Установленных пакетов: $installedCount",
-                "Отключённых пакетов: $disabledCount" +
-                    if (unreadableCount > 0) " · состояние неизвестно: $unreadableCount" else "")
             pair("Бренд: ${Build.BRAND} · Устройство: ${Build.DEVICE}", "Продукт: ${Build.PRODUCT}")
             body.addView(compactField("Fingerprint: ${Build.FINGERPRINT}"))
         }
