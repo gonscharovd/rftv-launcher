@@ -38,6 +38,13 @@ class TvManagerPresentationTest {
             TvManagerPresentation.sourceSummaryText(TvManagerPresentation.reportSummary(emptyList())))
     }
 
+    @Test fun manualYellowSummaryExplainsProtectedRecommendationsWithoutPromisingMoreActions() {
+        val summary = TvManagerPresentation.manualYellowSummary(45, 18, 7, 11, 0)
+        assertTrue(summary.contains("Совпало с базой: 45 · есть рекомендации: 18 · из них защищены: 7"))
+        assertTrue(summary.contains("Жёлтые: 11 · можно отключить: 0"))
+        assertFalse(TvManagerPresentation.manualYellowSummary(4, 3, 0, 3, 2).contains("защищены"))
+    }
+
     @Test fun automaticStatusSeparatesNoProfileAccessAndNoEligiblePackages() {
         assertTrue(TvManagerPresentation.automaticStatus(false, false, false, 0).contains("Нет проверенного списка"))
         assertTrue(TvManagerPresentation.automaticStatus(false, true, false, 0).contains("нужен доступ"))

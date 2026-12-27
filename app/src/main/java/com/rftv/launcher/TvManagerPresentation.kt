@@ -49,6 +49,15 @@ internal object TvManagerPresentation {
         }
     }
 
+    // These are observations from the completed scan, not a permission count.
+    // Explain why reference recommendations and locally available switches differ.
+    fun manualYellowSummary(rawMatches: Int, recommendations: Int, protectedRecommendations: Int,
+                            yellowCount: Int, availableYellow: Int): String = buildString {
+        append("\nСовпало с базой: ").append(rawMatches).append(" · есть рекомендации: ").append(recommendations)
+        if (protectedRecommendations > 0) append(" · из них защищены: ").append(protectedRecommendations)
+        append("\nЖёлтые: ").append(yellowCount).append(" · можно отключить: ").append(availableYellow)
+    }
+
     fun automaticStatus(scanFailed: Boolean, exactProfile: Boolean, access: Boolean, count: Int): String = when {
         scanFailed -> "Проверка недоступна. Только просмотр."
         !exactProfile -> "Нет проверенного списка для этой прошивки"
