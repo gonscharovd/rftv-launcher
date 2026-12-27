@@ -1,6 +1,7 @@
 package com.rftv.launcher
 
 import android.media.tv.TvInputInfo
+import android.media.tv.TvInputManager
 
 /** Only physical HDMI/analogue video inputs, with an available handler for the exact URI. */
 internal data class TvInputSourceCandidate(
@@ -37,6 +38,16 @@ internal object TvInputSourcePolicy {
         // Never derive a socket number from a hardware ID or invent a port.
         return if (number != null) "$kind $number" else kind
     }
+
+    fun connectionLabel(state: Int?): String = when (state) {
+        TvInputManager.INPUT_STATE_CONNECTED -> "подключён"
+        TvInputManager.INPUT_STATE_CONNECTED_STANDBY -> "в ожидании"
+        TvInputManager.INPUT_STATE_DISCONNECTED -> "не подключён"
+        else -> "состояние неизвестно"
+    }
+
+    fun dialogLabel(source: TvInputSourceCandidate): String =
+        if (source.subtitle.isBlank()) source.title else "${source.title} · ${source.subtitle}"
 
     fun selectable(candidates: List<TvInputSourceCandidate>): List<TvInputSourceCandidate> =
         candidates

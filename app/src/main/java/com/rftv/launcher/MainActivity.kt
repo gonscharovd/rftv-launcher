@@ -274,6 +274,12 @@ class MainActivity : Activity() {
     private var dockActionsModal: DockActionsModal? = null
     internal val activeDockActionsOverlay: View?
         get() = dockActionsModal?.overlay
+    @Volatile private var inputSourceGeneration = 0
+    private var inputSourceOverlay: View? = null
+    private var inputSourceLoadingTask: Runnable? = null
+    private var inputSourceLoadingDialog: AlertDialog? = null
+    @Volatile internal var inputSourceReader: () -> List<TvInputSourceCandidate> = ::readTvInputCandidates
+
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
     private var controlCenterDockPreviousVisibility: Int? = null
@@ -561,6 +567,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        cancelInputSourceRequest()
         invalidateManualDisplay()
         cancelDockPress()
         dismissDockActionsOverlay(restoreFocus = true)
@@ -2949,9 +2956,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showInputSources() {
+    private fun readTvInputCandidates(): List<TvInputSourceCandidate> {
         val manager = getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
-        val candidates = try {
+        return try {
             manager?.tvInputList.orEmpty().mapNotNull { input ->
                 val typeLabel = TvInputSourcePolicy.physicalKind(
                     input.type, input.isPassthroughInput, input.parentId
@@ -2972,16 +2979,16 @@ class MainActivity : Activity() {
                     typeLabel, input.loadLabel(this@MainActivity)?.toString()
                 )
                 val state = try {
-                    manager?.getInputState(input.id) ?: TvInputManager.INPUT_STATE_DISCONNECTED
+                    manager?.getInputState(input.id)
                 } catch (_: Exception) {
-                    TvInputManager.INPUT_STATE_DISCONNECTED
+                    null
                 }
                 val connected = state == TvInputManager.INPUT_STATE_CONNECTED ||
                     state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
                 TvInputSourceCandidate(
                     inputId = input.id,
                     title = title,
-                    subtitle = if (connected) typeLabel else "$typeLabel · не подключён",
+                    subtitle = TvInputSourcePolicy.connectionLabel(state),
                     uri = uri.toString(),
                     mimeType = mimeType,
                     handlerPackage = handlerPackage,
@@ -2995,12 +3002,67 @@ class MainActivity : Activity() {
             Log.w("RFTVInputs", "Unable to enumerate TV inputs", error)
             emptyList()
         }
-        val sources = TvInputSourcePolicy.selectable(candidates)
+    }
+
+    private fun cancelInputSourceRequest() {
+        inputSourceGeneration++
+        inputSourceOverlay = null
+        inputSourceLoadingTask?.let { handler.removeCallbacks(it) }
+        inputSourceLoadingTask = null
+        val dialog = inputSourceLoadingDialog
+        inputSourceLoadingDialog = null
+        dialog?.setOnDismissListener(null)
+        dialog?.dismiss()
+    }
+
+    private fun showInputSources() {
+        val overlay = root.findViewWithTag<View>("rftv-control-center") ?: return
+        if (activityDestroyed || isFinishing || isDestroyed || page != "home" || inputSourceOverlay === overlay) return
+        cancelInputSourceRequest()
+        val generation = inputSourceGeneration
+        inputSourceOverlay = overlay
+        fun current(): Boolean = generation == inputSourceGeneration && !activityDestroyed &&
+            !isFinishing && !isDestroyed && page == "home" && overlay.isAttachedToWindow &&
+            root.findViewWithTag<View>("rftv-control-center") === overlay
+        // Normally the list is quick; show loading only for a slow OEM response.
+        val loading = Runnable {
+            if (current()) {
+                val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+                    .setTitle("Источник сигнала")
+                    .setMessage("Получаем источники сигнала…")
+                    .setNegativeButton("Отмена", null)
+                    .create()
+                inputSourceLoadingDialog = dialog
+                dialog.setOnDismissListener {
+                    if (generation == inputSourceGeneration) cancelInputSourceRequest()
+                }
+                dialog.show()
+            }
+        }
+        inputSourceLoadingTask = loading
+        handler.postDelayed(loading, 160L)
+        val reader = inputSourceReader
+        tvManagerExecutor.execute {
+            if (generation != inputSourceGeneration || activityDestroyed) return@execute
+            val sources = runCatching { TvInputSourcePolicy.selectable(reader()) }.getOrElse {
+                Log.w("RFTVInputs", "Unable to read physical sources", it)
+                emptyList()
+            }
+            handler.post {
+                if (generation != inputSourceGeneration) return@post
+                val shouldShow = current()
+                cancelInputSourceRequest()
+                if (shouldShow) renderInputSources(sources)
+            }
+        }
+    }
+
+    private fun renderInputSources(sources: List<TvInputSourceCandidate>) {
         if (sources.isEmpty()) {
             Toast.makeText(this, "Нет доступных источников сигнала", Toast.LENGTH_LONG).show()
             return
         }
-        val sourceLabels = sources.map { it.title }.toTypedArray()
+        val sourceLabels = sources.map { TvInputSourcePolicy.dialogLabel(it) }.toTypedArray()
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Источник сигнала")
             .setItems(sourceLabels) { _, selectedIndex ->
@@ -3187,6 +3249,7 @@ class MainActivity : Activity() {
     }
 
     private fun closeControlCenter() {
+        cancelInputSourceRequest()
         controlCenterWallpaperRefreshPending = false
         controlCenterFocusRestoreTag = null
         val overlay = root.findViewWithTag<View>("rftv-control-center") ?: return

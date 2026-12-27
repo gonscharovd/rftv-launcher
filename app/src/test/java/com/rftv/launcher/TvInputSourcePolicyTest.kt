@@ -1,6 +1,7 @@
 package com.rftv.launcher
 
 import android.media.tv.TvInputInfo
+import android.media.tv.TvInputManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -62,6 +63,17 @@ class TvInputSourcePolicyTest {
         assertEquals("HDMI", TvInputSourcePolicy.portTitle("HDMI", "TV app"))
         assertEquals("HDMI", TvInputSourcePolicy.portTitle("HDMI", "HW5"))
         assertEquals("AV", TvInputSourcePolicy.portTitle("AV", null))
+    }
+
+    @Test
+    fun sourceStatusDoesNotInventADisconnectionWhenFirmwareDoesNotReportIt() {
+        assertEquals("подключён", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED))
+        assertEquals("в ожидании", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED_STANDBY))
+        assertEquals("не подключён", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_DISCONNECTED))
+        assertEquals("состояние неизвестно", TvInputSourcePolicy.connectionLabel(null))
+        assertEquals("HDMI 1 · состояние неизвестно",
+            TvInputSourcePolicy.dialogLabel(candidate("hdmi1", "HDMI 1").copy(
+                subtitle = TvInputSourcePolicy.connectionLabel(null))))
     }
 
     @Test
