@@ -71,9 +71,17 @@ class TvInputSourcePolicyTest {
         assertEquals("в ожидании", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED_STANDBY))
         assertEquals("не подключён", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_DISCONNECTED))
         assertEquals("состояние неизвестно", TvInputSourcePolicy.connectionLabel(null))
-        assertEquals("HDMI 1 · состояние неизвестно",
-            TvInputSourcePolicy.dialogLabel(candidate("hdmi1", "HDMI 1").copy(
-                subtitle = TvInputSourcePolicy.connectionLabel(null))))
+        val unknown = candidate("hdmi1", "HDMI 1").copy(
+            subtitle = TvInputSourcePolicy.connectionLabel(null), connected = false)
+        assertEquals("HDMI 1", TvInputSourcePolicy.dialogLabel(unknown))
+        assertEquals("HDMI 1. состояние неизвестно", TvInputSourcePolicy.accessibleLabel(unknown))
+        for (state in listOf(TvInputManager.INPUT_STATE_CONNECTED_STANDBY,
+                TvInputManager.INPUT_STATE_DISCONNECTED, null)) {
+            assertEquals(false, TvInputSourcePolicy.hasActiveConnection(state))
+            assertEquals(0xFF9CA3AF.toInt(), TvInputSourcePolicy.indicatorColor(TvInputSourcePolicy.hasActiveConnection(state)))
+        }
+        assertEquals(true, TvInputSourcePolicy.hasActiveConnection(TvInputManager.INPUT_STATE_CONNECTED))
+        assertEquals(0xFF22C55E.toInt(), TvInputSourcePolicy.indicatorColor(true))
     }
 
     @Test
