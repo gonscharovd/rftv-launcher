@@ -774,7 +774,13 @@ class MainActivityRemoteInputSmokeTest {
                 waitUntilTrue("Input position saved") { prefs.getInt(positionKey, -1) == favorites.lastIndex }
                 expectOrder(moved)
                 assertEquals(favorites.joinToString("|"), prefs.getString("favorite_packages_order", null))
-                press(KeyEvent.KEYCODE_HOME)
+                // Deliver the HOME relaunch as Android does when RFTV is default.
+                // The test emulator itself does not make RFTV the system launcher.
+                instrumentation.runOnMainSync {
+                    instrumentation.callActivityOnNewIntent(activity,
+                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+                }
+                waitUntilTrue("RFTV still owns the window after relaunch") { activity.hasWindowFocus() }
                 expectOrder(moved)
 
                 // Ordinary apps can cross the source tile. Cancel must restore both orders.
