@@ -5609,7 +5609,7 @@ class MainActivity : Activity() {
 
         body.addView(sectionLabel("ЯРКОСТЬ ЗАСТАВКИ RFTV"))
         body.addView(TextView(this).apply {
-            text = "Только для заставки RFTV. Если Sber Android 9–10 не меняет яркость, на 10% и 50% затемняется изображение, а не подсветка. Другие заставки используют настройки ТВ."
+            text = "Только для заставки RFTV. На некоторых телевизорах вместо подсветки затемняется изображение. Другие заставки используют настройки ТВ."
             textSize = sp(12f)
             setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
             setPadding(dp(2), 0, dp(2), dp(8))
@@ -5987,7 +5987,7 @@ class MainActivity : Activity() {
                     }
                 }
                 if (obsolete()) return@execute
-                val oemFirmware = readStarOsFirmware()
+                val oemFirmware = readFirmwareDisplay()
                 runOnUiThread {
                     if (obsolete() || isFinishing || isDestroyed || page != "panel" ||
                         activePanelTitle != "Данные по ТВ") return@runOnUiThread
@@ -6011,6 +6011,13 @@ class MainActivity : Activity() {
 
     // A read-only, fixed property; no shell, root, hidden API or privileged channel.
     // Never use this display-only value to establish a matching cleanup profile.
+    private fun readFirmwareDisplay(): String {
+        return readStarOsFirmware()?.let { "StarOS $it" }
+            ?: listOf(Build.DISPLAY, Build.VERSION.INCREMENTAL, Build.ID)
+                .map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals("unknown", true) }
+            ?: "Не удалось определить"
+    }
+
     private fun readStarOsFirmware(): String? {
         if (Build.VERSION.SDK_INT < 26) return null
         return runCatching {
@@ -6025,7 +6032,7 @@ class MainActivity : Activity() {
         }.getOrNull()
     }
 
-    private fun renderTvDeviceInfo(installedCount: Int, disabledCount: Int, unreadableCount: Int, oemFirmware: String?) {
+    private fun renderTvDeviceInfo(installedCount: Int, disabledCount: Int, unreadableCount: Int, oemFirmware: String) {
         val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
         val stat = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
@@ -6057,7 +6064,7 @@ class MainActivity : Activity() {
                 row.addView(compactField(right), LinearLayout.LayoutParams(0, -2, 1f))
                 body.addView(row, LinearLayout.LayoutParams(-1, -2))
             }
-            pair("Прошивка: ${oemFirmware?.let { "StarOS $it" } ?: "Версия производителя недоступна"}", "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
+            pair("Прошивка: $oemFirmware", "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
             pair("Установленных пакетов: $installedCount",
                 "Отключённых пакетов: $disabledCount" +
                     if (unreadableCount > 0) " · состояние неизвестно: $unreadableCount" else "")
