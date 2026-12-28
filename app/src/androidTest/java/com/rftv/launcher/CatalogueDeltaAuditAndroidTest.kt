@@ -38,7 +38,8 @@ class CatalogueDeltaAuditAndroidTest {
     // eligibility gain cannot be mistaken for broad compatibility.
     private fun targetedReviewFixtures(): List<Fixture> {
         data class Source(val id: String, val maker: String, val sdk: Int, val product: String, val device: String,
-                          val fingerprint: String, val positive: Set<String>, val keep: Set<String>)
+                          val fingerprint: String, val positive: Set<String>, val keep: Set<String>,
+                          val withheld: Set<String> = emptySet(), val actualIncremental: String? = null)
         val sources = listOf(
             Source("sony-kd-43x8200e", "Sony", 28, "BRAVIA_ATV2_PA", "BRAVIA_ATV2",
                 "Sony/BRAVIA_ATV2_PA/BRAVIA_ATV2:9/PTT1.190515.001.S54/672201:user/release-keys",
@@ -53,12 +54,34 @@ class CatalogueDeltaAuditAndroidTest {
                 setOf("com.google.android.play.games", "com.google.android.videos"),
                 setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair", "com.mediatek.network",
                     "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx",
-                    "com.google.android.tungsten.setupwraith")))
+                    "com.google.android.tungsten.setupwraith")),
+            Source("tcl-65x10", "TCL", 28, "BeyondTV2", "BeyondTV",
+                "TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP03:user/release-keys",
+                setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.tv.bugreportsender",
+                    "com.google.android.partnersetup", "com.google.android.onetimeinitializer", "android.autoinstalls.config.tcl.device",
+                    "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.videos", "com.google.android.play.games",
+                    "com.google.android.music", "com.android.printspooler", "com.google.android.syncadapters.calendar"),
+                setOf("com.tcl.tv", "com.tcl.tvinput", "com.tcl.tvpassthrough", "com.tcl.sourcemananger",
+                    "com.tcl.keycustomfunctionservice", "com.tcl.tcl_bt_rcu_service", "com.tcl.autopair", "com.google.android.tv.remote.service"),
+                setOf("com.tcl.partnercustomizer", "com.tcl.tvweishi", "com.tcl.appmarket2", "com.google.android.backdrop",
+                    "com.google.android.tvlauncher")),
+            Source("tcl-75p635", "TCL", 30, "G07_4K_GB_NF", "G07",
+                "TCL/G07_4K_GB_NF/G07:11/RP1A.200622.001/AR20:user/release-keys", emptySet(),
+                setOf("com.tcl.suspension"), setOf("com.google.android.tungsten.setupwraith", "com.tcl.notereminder"), "AR07"),
+            Source("philips-32e1s5900", "Philips", 28, "Hi3751V560_TPV_EBONY", "EBONY_V560",
+                "PHILIPS/Hi3751V560_TPV_EBONY/EBONY_V560:9/PPR1.180610.011/10230833:userdebug/dev-keys", emptySet(),
+                setOf("com.estrongs.android.pop", "com.tpv.tvinput", "com.tpv.cecframework",
+                    "com.hisilicon.tv.service", "com.hisilicon.tv.menu", "com.hisilicon.rmservice"),
+                setOf("tv.fun.tvupgrade", "com.tpv.xmic.ota", "com.bestv.ott")),
+            Source("philips-65oled807", "Philips", 30, "PH1M_EA_9970A", "PH1M_EA_9970A",
+                "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys", emptySet(), emptySet(),
+                setOf("org.droidtv.candeebug", "org.droidtv.gel", "org.droidtv.nettvrecommender", "org.droidtv.recommendation",
+                    "com.google.android.tungsten.setupwraith", "com.google.android.tvrecommendations")))
         return buildList {
             for (p in sources) {
                 val parts = p.fingerprint.split('/')
                 val build = parts[3]
-                val inc = parts[4].substringBefore(':')
+                val inc = p.actualIncremental ?: parts[4].substringBefore(':')
                 fun unit(id: String, maker: String) = ManualPackageEvidence.Device(
                     manufacturer = maker, model = "Unknown retail model", board = "",
                     firmware = listOf(p.fingerprint, build, inc), installedPackages = setOf(id),
@@ -66,6 +89,8 @@ class CatalogueDeltaAuditAndroidTest {
                     brand = maker, fingerprint = p.fingerprint, product = p.product)
                 for (id in p.positive.sorted())
                     add(Fixture("review:sparse:${p.id}:$id", unit(id, "Different ODM label")))
+                for (id in p.withheld.sorted())
+                    add(Fixture("review:withheld:${p.id}:$id", unit(id, p.maker)))
                 for (id in p.keep.sorted()) {
                     val exact = unit(id, p.maker)
                     add(Fixture("review:keep:${p.id}:$id", exact))
@@ -105,7 +130,9 @@ class CatalogueDeltaAuditAndroidTest {
         val profiles = CleanYourTvReferenceDatabase.load(context) { revision = it }
         assertTrue(profiles.size >= 500)
         val reviewed = targetedReviewFixtures()
-        assertEquals(42, reviewed.size)
+        assertEquals(101, reviewed.size)
+        assertEquals(mapOf("sparse" to 29, "keep" to 28, "unrelated" to 28, "withheld" to 16),
+            reviewed.groupingBy { it.id.split(':')[1] }.eachCount())
         assertEquals(reviewed.size, reviewed.map { it.id }.toSet().size)
         val current = (profiles.mapNotNull(::fixture) + reviewed).sortedBy { it.id }
         val baselineAsset = runCatching {
