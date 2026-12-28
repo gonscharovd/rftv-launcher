@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.73 - simpler TV Manager and resilient Dock shortcuts (versionCode 85)
+
+- Ordinary TV Manager shows only the information needed for safe decisions: automatic cleanup of verified packages, warned manual recommendations, locked protected packages and recovery. Technical diagnostics remain debug-only. Safety classification and operation gates are unchanged.
+- Keep an empty Dock compact and centered with a `+` shortcut to add apps, and a removable physical-input shortcut by default. Restore the input shortcut from the add page or application settings. App selection adds a shortcut without launching the app.
+- Isolate slow OEM HDMI/AV discovery from RAM and TV Manager processing. Cancel obsolete requests and guard focus restoration; no stale input dialog may displace a later screen.
+- PR #312/#313/#315 Source/API28/API30 passed; additional official Android TV API28 720p Dock scenarios passed (four scales, missing favorite, unavailable inputs). Physical acceptance of this release remains pending. Older compatibility tests remain historical, not certification of every device.
+
 ## 0.9.72 - overnight performance, TV Manager and remote usability (versionCode 84)
 
 - Keep live Dock, catalog, application-table and hidden-app focus across unchanged inventory and artwork-only updates. Load visible artwork and wallpaper thumbnails on demand, coalesce duplicate icon requests, abandon stale work when leaving a screen. Preserve intentional forced refreshes.
