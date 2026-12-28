@@ -350,6 +350,7 @@ class MainActivity : Activity() {
     private var wallpaperBitmapSelectionKey: String? = null
     private var dockReorderPackage: String? = null
     private var dockReorderOriginalOrder: List<String> = emptyList()
+    private var dockReorderOriginalInputPosition = Int.MAX_VALUE
     private var dockReorderHint: TextView? = null
     private var screensaverTimeoutMinutes = 15
     private var screensaverMode = ScreensaverDisplayPolicy.DEFAULT_MODE
@@ -378,6 +379,9 @@ class MainActivity : Activity() {
     private val dockInputTag = "rftv-dock-input"
     private val dockAddTag = "rftv-dock-add"
     private val dockInputPreference = "dock_input_shortcut_enabled"
+    private val dockInputPositionPreference = "dock_input_shortcut_position"
+    // The source tile is never a package ID. MAX_VALUE preserves the old default at the end.
+    private var dockInputPosition = Int.MAX_VALUE
     private val dockAddTitle = "Добавить ярлыки"
     private var dockAddInventoryFailed = false
     private fun dockInputEnabled() = prefs.getBoolean(dockInputPreference, true)
@@ -498,6 +502,7 @@ class MainActivity : Activity() {
             "screensaver_brightness_percent", ScreensaverDisplayPolicy.BRIGHTNESS_FOLLOW_TV
         ).let { saved -> ScreensaverDisplayPolicy.BRIGHTNESS_OPTIONS.minByOrNull { kotlin.math.abs(it - saved) } ?: -1 }
         favoritePackages.addAll(prefs.getString("favorite_packages_order", "").orEmpty().split("|").filter { it.isNotBlank() })
+        dockInputPosition = prefs.getInt(dockInputPositionPreference, Int.MAX_VALUE).coerceAtLeast(0)
         hiddenPackages.addAll(prefs.getStringSet("hidden_packages", emptySet()) ?: emptySet())
 
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
@@ -1220,6 +1225,9 @@ class MainActivity : Activity() {
         favoritePackages.addAll(
             AppCatalogPolicy.retainedFavorites(previousFavoriteOrder, hiddenPackages, available)
         )
+        if (dockInputPosition != Int.MAX_VALUE) {
+            dockInputPosition = previousFavoriteOrder.take(dockInputPosition).count { it in favoritePackages }
+        }
         hiddenPackages.retainAll(available)
         if (AppCatalogPolicy.shouldSeedDefaultFavorites(
                 favoritesEmpty = favoritePackages.isEmpty(),
@@ -2148,7 +2156,8 @@ class MainActivity : Activity() {
                         if (focused) RftvDesignSystem.focusedText(isDarkTheme())
                         else RftvDesignSystem.primaryText(isDarkTheme())
                     )
-                    val floating = packageName != null && packageName == dockReorderPackage
+                    val tileId = packageName ?: shortcutTag
+                    val floating = tileId != null && tileId == dockReorderPackage
                     view.animate().scaleX(if (focused || floating) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
                         .scaleY(if (focused || floating) RftvDesignSystem.Size.DOCK_FOCUS_SCALE else 1f)
                         .translationY(if (floating) -dp(12).toFloat() else if (focused) -dp(3).toFloat() else 0f)
@@ -2168,12 +2177,13 @@ class MainActivity : Activity() {
                         if (app != null) showDockAppActions(app)
                         true
                     }
-                    if (packageName == dockReorderPackage) {
-                        scaleX = RftvDesignSystem.Size.DOCK_FOCUS_SCALE
-                        scaleY = RftvDesignSystem.Size.DOCK_FOCUS_SCALE
-                        translationY = -dp(12).toFloat()
-                        elevation = dp(RftvDesignSystem.Elevation.FOCUSED_TILE_DP).toFloat()
-                    }
+                }
+                val tileId = packageName ?: shortcutTag
+                if (tileId != null && tileId == dockReorderPackage) {
+                    scaleX = RftvDesignSystem.Size.DOCK_FOCUS_SCALE
+                    scaleY = RftvDesignSystem.Size.DOCK_FOCUS_SCALE
+                    translationY = -dp(12).toFloat()
+                    elevation = dp(RftvDesignSystem.Elevation.FOCUSED_TILE_DP).toFloat()
                 }
             }
             tile.addView(tileContent, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
@@ -2185,11 +2195,17 @@ class MainActivity : Activity() {
             })
         }
 
-        items.forEach { app -> addTile(app.label, app.packageName) }
-        if (items.isEmpty()) addTile(dockAddTitle, null, "plus", dockAddTag, { showAddDockShortcuts() })
-        if (dockInputEnabled()) addTile("Источник сигнала", null, "input", dockInputTag,
+        val inputIndex = dockInputPosition.coerceIn(0, items.size)
+        fun addInputTile() = addTile("Источник сигнала", null, "input", dockInputTag,
             { anchor -> showInputSources(anchor) }, { showDockInputActions() })
-        addTile("Все приложения", null, "apps")
+        if (items.isEmpty()) addTile(dockAddTitle, null, "plus", dockAddTag, { showAddDockShortcuts() })
+        items.forEachIndexed { index, app ->
+            if (dockInputEnabled() && index == inputIndex) addInputTile()
+            addTile(app.label, app.packageName)
+        }
+        if (dockInputEnabled() && inputIndex == items.size) addInputTile()
+        // A long OK on All Apps is a direct add route even when the Dock is not empty.
+        addTile("Все приложения", null, "apps", shortcutLongClick = { showAddDockShortcuts() })
         val artwork = CatalogArtwork(row, iconRequests.toList(), iconSizeDp)
         currentDockArtwork = artwork
         row.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -2247,6 +2263,10 @@ class MainActivity : Activity() {
     private fun showDockInputActions() {
         if (dockActionsModal != null || page != "home" || !dockInputEnabled()) return
         showAppActionsOverlay("Источник сигнала", listOf(
+            glassButton("Переместить") {
+                dismissDockActionsOverlay(restoreFocus = false)
+                startDockReorder(dockInputTag)
+            },
             glassButton("Убрать с главного экрана") {
                 dismissDockActionsOverlay(restoreFocus = false)
                 prefs.edit().putBoolean(dockInputPreference, false).apply()
@@ -2297,11 +2317,11 @@ class MainActivity : Activity() {
         val actions: List<View> = listOf(
             glassButton("Переместить") {
                 dismissDockActionsOverlay(restoreFocus = false)
-                startDockReorder(app)
+                startDockReorder(app.packageName)
             },
             glassButton("Убрать с главного экрана") {
                 dismissDockActionsOverlay(restoreFocus = false)
-                favoritePackages.remove(app.packageName)
+                removeDockFavorite(app.packageName)
                 persistAppLists()
                 buildDockContent()
                 dockContent.post { focusFirstApp() }
@@ -2478,10 +2498,30 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startDockReorder(app: TvApp) {
-        if (app.packageName !in favoritePackages) return
+    private fun movableDockOrder(): List<String> = favoritePackages.toMutableList().apply {
+        if (dockInputEnabled()) add(dockInputPosition.coerceIn(0, size), dockInputTag)
+    }
+
+    private fun applyMovableDockOrder(order: List<String>) {
+        val inputIndex = order.indexOf(dockInputTag)
+        favoritePackages.clear()
+        favoritePackages.addAll(order.filterNot { it == dockInputTag })
+        if (inputIndex >= 0) dockInputPosition =
+            if (inputIndex == favoritePackages.size) Int.MAX_VALUE else inputIndex
+    }
+
+    private fun removeDockFavorite(packageId: String) {
+        val index = favoritePackages.indexOf(packageId)
+        if (index < 0) return
+        if (dockInputPosition != Int.MAX_VALUE && index < dockInputPosition) dockInputPosition--
+        favoritePackages.removeAt(index)
+    }
+
+    private fun startDockReorder(packageId: String) {
+        if (!appCatalogLoaded || packageId !in movableDockOrder()) return
         dockReorderOriginalOrder = favoritePackages.toList()
-        dockReorderPackage = app.packageName
+        dockReorderOriginalInputPosition = dockInputPosition
+        dockReorderPackage = packageId
         if (dockReorderHint == null) {
             dockReorderHint = TextView(this).apply {
                 textSize = sp(14f)
@@ -2502,25 +2542,28 @@ class MainActivity : Activity() {
         updateDockReorderHint()
         buildDockContent()
         dockContent.post {
-            val target = dockContent.findViewWithTag<View>(app.packageName)
+            val target = dockContent.findViewWithTag<View>(packageId)
             if (target?.requestFocus() != true) focusFirstApp()
         }
     }
 
     private fun updateDockReorderHint() {
         val packageId = dockReorderPackage ?: return
-        val position = favoritePackages.indexOf(packageId) + 1
-        dockReorderHint?.text = "Перемещение · $position из ${favoritePackages.size} · ◀ ▶ · OK сохранить · Назад отменить"
+        val order = movableDockOrder()
+        val position = order.indexOf(packageId) + 1
+        dockReorderHint?.text = "Перемещение · $position из ${order.size} · ◀ ▶ · OK сохранить · Назад отменить"
     }
 
     private fun moveDockReorder(delta: Int) {
         val packageId = dockReorderPackage ?: return
-        val from = favoritePackages.indexOf(packageId)
+        val order = movableDockOrder().toMutableList()
+        val from = order.indexOf(packageId)
         if (from < 0) return
-        val to = (from + delta).coerceIn(0, favoritePackages.lastIndex)
+        val to = (from + delta).coerceIn(0, order.lastIndex)
         if (to == from) return
-        favoritePackages.removeAt(from)
-        favoritePackages.add(to, packageId)
+        order.removeAt(from)
+        order.add(to, packageId)
+        applyMovableDockOrder(order)
         buildDockContent()
         updateDockReorderHint()
         dockContent.post {
@@ -2531,14 +2574,17 @@ class MainActivity : Activity() {
 
     private fun finishDockReorder(save: Boolean) {
         val packageId = dockReorderPackage ?: return
-        if (save) {
-            persistAppLists()
-        } else {
+        if (!save) {
+            val available = installedApps.map { it.packageName }.toSet()
             favoritePackages.clear()
-            favoritePackages.addAll(dockReorderOriginalOrder)
+            favoritePackages.addAll(AppCatalogPolicy.retainedFavorites(dockReorderOriginalOrder, hiddenPackages, available))
+            dockInputPosition = if (dockReorderOriginalInputPosition == Int.MAX_VALUE) Int.MAX_VALUE
+                else dockReorderOriginalOrder.take(dockReorderOriginalInputPosition).count { it in favoritePackages }
         }
         dockReorderPackage = null
         dockReorderOriginalOrder = emptyList()
+        dockReorderOriginalInputPosition = Int.MAX_VALUE
+        persistAppLists()
         dockReorderHint?.let { (it.parent as? ViewGroup)?.removeView(it) }
         buildDockContent()
         dockContent.post {
@@ -2749,8 +2795,11 @@ class MainActivity : Activity() {
     }
 
     private fun persistAppLists() {
+        // An inventory refresh while moving a tile must not commit an unfinished move.
+        if (dockReorderPackage != null) return
         prefs.edit()
             .putString("favorite_packages_order", favoritePackages.joinToString("|"))
+            .putInt(dockInputPositionPreference, dockInputPosition)
             .putStringSet("hidden_packages", hiddenPackages.toSet())
             .putBoolean("favorites_initialized", true)
             .apply()
@@ -2787,7 +2836,7 @@ class MainActivity : Activity() {
         val actions = listOf(
             glassButton(if (isFavorite) "Убрать из избранного" else "Добавить в избранное") {
                 dismissDockActionsOverlay(restoreFocus = false)
-                if (isFavorite) favoritePackages.remove(app.packageName)
+                if (isFavorite) removeDockFavorite(app.packageName)
                 else favoritePackages.add(app.packageName)
                 persistAppLists()
                 if (returnPanelTitle == "Все приложения") showInstalledAppsTable(app.packageName)
@@ -2795,7 +2844,7 @@ class MainActivity : Activity() {
             },
             glassButton("Скрыть приложение") {
                 dismissDockActionsOverlay(restoreFocus = false)
-                favoritePackages.remove(app.packageName)
+                removeDockFavorite(app.packageName)
                 hiddenPackages.add(app.packageName)
                 persistAppLists()
                 if (returnPanelTitle == "Все приложения") showInstalledAppsTable()
