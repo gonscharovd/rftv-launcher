@@ -309,6 +309,7 @@ class MainActivity : Activity() {
     private var inputSourceLoadingTask: Runnable? = null
     private var inputSourceLoadingDialog: AlertDialog? = null
     @Volatile internal var inputSourceReader: () -> List<TvInputSourceCandidate> = ::readTvInputCandidates
+    @Volatile internal var inputSourceDialogShownForTest: ((AlertDialog) -> Unit)? = null
 
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
@@ -3391,9 +3392,9 @@ class MainActivity : Activity() {
                 return view
             }
         }
-        builder.setTitle("Источник сигнала")
+        val shown = builder.setTitle("Источник сигнала")
             .setAdapter(adapter) { _, selectedIndex ->
-                val source = sources.getOrNull(selectedIndex) ?: return@setItems
+                val source = sources.getOrNull(selectedIndex) ?: return@setAdapter
                 try {
                     startActivity(
                         Intent(Intent.ACTION_VIEW)
@@ -3406,6 +3407,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+        inputSourceDialogShownForTest?.invoke(shown)
     }
 
     private fun readRamMemory(): RamCleanupPolicy.Memory {
