@@ -31,6 +31,22 @@ class AppCatalogPolicyTest {
     }
 
     @Test
+    fun onlyChangedVisibleDockBindingsOrArtworkNeedRebuilding() {
+        val before = listOf("app.one" to "One", "app.two" to "Two")
+        fun rebuild(after: List<Pair<String, String>> = before, dirty: Set<String> = emptySet(),
+                    loaded: Boolean = true, forced: Boolean = false) =
+            AppCatalogPolicy.shouldRebindDock(loaded, forced, before, after, dirty)
+        assertFalse(rebuild())
+        assertFalse(rebuild(dirty = setOf("app.unrelated")))
+        assertTrue(rebuild(dirty = setOf("app.one")))
+        assertTrue(rebuild(after = before.reversed()))
+        assertTrue(rebuild(after = listOf("app.one" to "Renamed", "app.two" to "Two")))
+        assertTrue(rebuild(after = before.take(1)))
+        assertTrue(rebuild(loaded = false))
+        assertTrue(rebuild(forced = true))
+    }
+
+    @Test
     fun adaptiveGridTargetsFourRowsAndCapsAtFourColumns() {
         assertEquals(1, AppCatalogPolicy.columnsFor(1))
         assertEquals(2, AppCatalogPolicy.columnsFor(2))
