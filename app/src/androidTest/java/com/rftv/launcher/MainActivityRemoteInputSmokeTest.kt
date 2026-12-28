@@ -2579,6 +2579,35 @@ class MainActivityRemoteInputSmokeTest {
                 launcher.beforeManualInventoryScan = null
                 failScan.countDown()
             }
+            val failedList = waitForView(decor, "manual-packages")
+            val retryRead = java.util.concurrent.CountDownLatch(1)
+            val retryRelease = java.util.concurrent.CountDownLatch(1)
+            val retryCalls = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeManualInventoryScan = {
+                retryCalls.incrementAndGet()
+                retryRead.countDown()
+                check(retryRelease.await(20, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            try {
+                focus(waitForView(decor, "manual-inventory-retry"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(retryRead.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                val retryList = waitForView(decor, "manual-packages")
+                assertNotSame(failedList, retryList)
+                assertNoInventoryActions()
+                val retryFilter = waitForView(decor, "manual-filter:Красные")
+                instrumentation.runOnMainSync { assertTrue(retryFilter.isSelected) }
+                retryRelease.countDown()
+                waitUntilTrue("Retry must show fresh inventory and retain the selected filter") {
+                    findViewOnMain(decor) { it.tag == "manual-report" && it.isEnabled } != null &&
+                    findViewOnMain(decor) { it.tag == "manual-inventory-retry" } == null &&
+                    focusedView(decor)?.tag == "manual-filter:Красные"
+                }
+                assertEquals(1, retryCalls.get())
+            } finally {
+                retryRelease.countDown()
+                launcher.beforeManualInventoryScan = null
+            }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
