@@ -309,6 +309,7 @@ class MainActivity : Activity() {
     private var inputSourceLoadingTask: Runnable? = null
     private var inputSourceLoadingDialog: AlertDialog? = null
     @Volatile internal var inputSourceReader: () -> List<TvInputSourceCandidate> = ::readTvInputCandidates
+    @Volatile internal var inputSourceDialogShownForTest: ((AlertDialog) -> Unit)? = null
 
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
@@ -3291,8 +3292,7 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {
                     null
                 }
-                val connected = state == TvInputManager.INPUT_STATE_CONNECTED ||
-                    state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
+                val connected = TvInputSourcePolicy.hasActiveConnection(state)
                 TvInputSourceCandidate(
                     inputId = input.id,
                     title = title,
@@ -3374,11 +3374,27 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Нет доступных источников сигнала", Toast.LENGTH_LONG).show()
             return
         }
-        val sourceLabels = sources.map { TvInputSourcePolicy.dialogLabel(it) }.toTypedArray()
-        RftvDialogThemePolicy.builder(this, isDarkTheme())
-            .setTitle("Источник сигнала")
-            .setItems(sourceLabels) { _, selectedIndex ->
-                val source = sources.getOrNull(selectedIndex) ?: return@setItems
+        val builder = RftvDialogThemePolicy.builder(this, isDarkTheme())
+        val adapter = object : android.widget.ArrayAdapter<String>(builder.context,
+            android.R.layout.select_dialog_item, sources.map { TvInputSourcePolicy.dialogLabel(it) }) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = super.getView(position, convertView, parent)
+                val label = (view as? TextView) ?: view.findViewById<TextView>(android.R.id.text1)
+                val source = sources[position]
+                val dot = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(TvInputSourcePolicy.indicatorColor(source.connected))
+                    setBounds(0, 0, dp(9), dp(9))
+                }
+                label?.setCompoundDrawablesRelative(null, null, dot, null)
+                label?.compoundDrawablePadding = dp(12)
+                view.contentDescription = TvInputSourcePolicy.accessibleLabel(source)
+                return view
+            }
+        }
+        val shown = builder.setTitle("Источник сигнала")
+            .setAdapter(adapter) { _, selectedIndex ->
+                val source = sources.getOrNull(selectedIndex) ?: return@setAdapter
                 try {
                     startActivity(
                         Intent(Intent.ACTION_VIEW)
@@ -3391,6 +3407,7 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+        inputSourceDialogShownForTest?.invoke(shown)
     }
 
     private fun readRamMemory(): RamCleanupPolicy.Memory {
@@ -3672,36 +3689,26 @@ class MainActivity : Activity() {
     }
 
     private fun addSystemSettings(body: LinearLayout) {
-        body.addView(sectionLabel("ЛАУНЧЕР ПО УМОЛЧАНИЮ"))
-        body.addView(controlTile("Выбрать лаунчер по умолчанию",
-            "Подтвердить выбор в настройках ТВ") {
-            openHomeLauncherSettings()
+        body.addView(sectionLabel("ГЛАВНЫЙ ЭКРАН"))
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val currentHome = runCatching {
+            val installed = packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .mapNotNull { it.activityInfo?.packageName }.toSet()
+            packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.takeIf { it.activityInfo?.packageName in installed }
+        }.getOrNull()
+        val isRftvHome = currentHome?.activityInfo?.packageName == packageName
+        val currentLabel = currentHome?.let { runCatching { it.loadLabel(packageManager).toString() }.getOrNull() }
+        body.addView(controlTile(if (isRftvHome) "Изменить главный экран" else "Сделать RFTV главным экраном",
+            when {
+                isRftvHome -> "RFTV уже выбран. Можно вернуть прежний лаунчер."
+                !currentLabel.isNullOrBlank() -> "Сейчас выбран: $currentLabel"
+                else -> "Подтвердить выбор в настройках ТВ"
+            }) {
+            openHomeLauncherSettings(preferRoleRequest = true)
         }.apply { tag = "system-home-picker" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val homeApps = try {
-            packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-                .mapNotNull { resolve ->
-                    val info = resolve.activityInfo ?: return@mapNotNull null
-                    val label = try { resolve.loadLabel(packageManager).toString() } catch (_: Exception) { info.packageName }
-                    label + " · " + info.packageName
-                }.distinct().sorted()
-        } catch (error: Exception) {
-            Log.w("RFTVSettings", "Unable to enumerate HOME activities", error)
-            emptyList()
-        }
-        body.addView(infoCard("ДОСТУПНЫЕ ЛАУНЧЕРЫ",
-            if (homeApps.isEmpty()) "Список недоступен" else "Найдено: " + homeApps.size,
-            if (homeApps.isEmpty()) "Телевизор не предоставил список лаунчеров."
-            else homeApps.joinToString("\n")))
-
-        body.addView(TextView(this).apply {
-            text = "RFTV не меняет лаунчер самостоятельно. Если прошивка не открывает системный выбор, выбери лаунчер в настройках телевизора."
-            textSize = sp(13f)
-            setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
-            setPadding(dp(4), dp(12), dp(4), 0)
-            isFocusable = false
-        })
+        body.addView(tvNote("Если ТВ не открывает выбор, измени главный экран в его системных настройках."))
     }
 
     private fun showWeatherCitySearchDialog() {
@@ -4037,11 +4044,7 @@ class MainActivity : Activity() {
         val installedInfo = packageManager.getPackageInfo(packageName, 0)
         val installedVersion = installedInfo.versionName ?: "неизвестно"
         val installedCode = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
-        body.addView(infoCard(
-            "RFTV LAUNCHER",
-            "Версия $installedVersion · build $installedCode",
-            "Android TV · package $packageName"
-        ))
+        body.addView(sectionLabel("ОБНОВЛЕНИЯ"))
         val status = TextView(this).apply {
             text = otaStatus
             tag = "ota-status"
@@ -4070,7 +4073,11 @@ class MainActivity : Activity() {
         body.addView(glassButton("Проверить обновления") {
             checkForUpdates(status, updateButton)
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
-        body.addView(glassButton("Открыть релизы GitHub") {
+        body.addView(sectionLabel("О ПРОЕКТЕ"))
+        body.addView(infoCard("RFTV LAUNCHER",
+            if (tvManagerTechnicalUi()) "Версия $installedVersion · build $installedCode" else "Версия $installedVersion",
+            if (tvManagerTechnicalUi()) "Android TV · package $packageName" else "Лаунчер для Android TV и Google TV."))
+        body.addView(glassButton("История обновлений") {
             val releases = "https://github.com/gonscharovd/rftv-launcher/releases"
             val url = prefs.getString("ota_release_url", null)?.takeIf { it.startsWith("$releases/tag/") } ?: releases
             try {
@@ -4746,45 +4753,53 @@ class MainActivity : Activity() {
                 }
                 SettingsNavigationSpec.Section.APPLICATIONS -> {
                     detail.addView(nestedSettingsTile(
+                        "rftv-settings-add-dock-shortcuts",
+                        "Добавить на главный экран",
+                        "Приложения и источник сигнала"
+                    ) { showAddDockShortcuts() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                    detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_APP_CATALOG,
                         "Все приложения",
-                        "Установленные приложения, дата установки и размер APK"
+                        "Просмотреть и управлять установленными приложениями"
                     ) { showInstalledAppsTable() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_HIDDEN_APPS,
                         "Скрытые приложения",
-                        "Восстановить приложения, скрытые из Dock и каталога"
+                        "Вернуть скрытые приложения"
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-                    detail.addView(nestedSettingsTile(
-                        "rftv-settings-add-dock-shortcuts",
-                        "Добавить ярлыки",
-                        "Добавить приложения и источник сигнала на главный экран"
-                    ) { showAddDockShortcuts() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                    detail.addView(tvNote("Удерживай OK на ярлыке главного экрана, чтобы переместить или убрать его."))
                 }
                 SettingsNavigationSpec.Section.TV_MANAGER -> {
                     detail.addView(nestedSettingsTile(
-                        SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
-                        "Данные о ТВ",
-                        "Модель, прошивка, CPU, память, экран и приложения"
-                    ) { showTvDeviceInfo() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-                    detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
-                        "Настройки менеджера",
-                        "Получить доступ, проверить журнал и восстановить приложения"
-                    ) { showTvManagerSettings() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                        "Доступ к очистке",
+                        if (verifiedAdbAccessReady()) "Получен" else "Получить доступ для отключения приложений"
+                    ) { showTvManagerSettings(mode = ManagerSettingsMode.ACCESS) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_CLEANUP,
                         "Автоматическая очистка",
-                        "Проверенные приложения для этой прошивки"
+                        "Отключить только проверенные для твоего ТВ приложения"
                     ) { showTvAutomaticCleanup() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DISABLED,
                         "Ручная очистка",
-                        "Все приложения, их назначение и доступные действия"
-                    ) { openManualInventoryFromSettings() }, LinearLayout.LayoutParams(-1, -2))
+                        "Выбрать приложения самостоятельно"
+                    ) { openManualInventoryFromSettings() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                    detail.addView(nestedSettingsTile(
+                        SettingsNavigationSpec.RETURN_TV_RECOVERY,
+                        "Восстановить приложения",
+                        "Если после очистки что-то перестало работать"
+                    ) { showTvManagerSettings(mode = ManagerSettingsMode.RECOVERY) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                    detail.addView(nestedSettingsTile(
+                        SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
+                        "Информация о телевизоре",
+                        "Модель, прошивка, память и количество приложений"
+                    ) { showTvDeviceInfo() }, LinearLayout.LayoutParams(-1, -2))
                 }
-                SettingsNavigationSpec.Section.ABOUT -> addAboutSystemSettings(detail)
-                SettingsNavigationSpec.Section.SYSTEM -> addSystemSettings(detail)
+                SettingsNavigationSpec.Section.ABOUT -> {
+                    addSystemSettings(detail)
+                    addAboutSystemSettings(detail)
+                }
             }
             val firstRight = findFirstFocusable(detail)
             settingsEntryFocusView = firstRight
@@ -5611,6 +5626,8 @@ class MainActivity : Activity() {
         }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_LAUNCHER}" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
+        if (screensaverMode != ScreensaverDisplayPolicy.MODE_LAUNCHER) return
+
         body.addView(sectionLabel("ЗАПУСК ЗАСТАВКИ RFTV ЧЕРЕЗ"))
         body.addView(TextView(this).apply {
             text = "Таймер действует на главном экране RFTV, если Android не запускает заставку сам. Системный таймер телевизора не меняется."
@@ -5868,9 +5885,13 @@ class MainActivity : Activity() {
     private fun restoreAllTvManagerPackagesFromSettings(ownedOnly: Boolean, gate: TvManagerRecoveryScreenGate,
                                                        status: TextView, detached: java.util.concurrent.atomic.AtomicBoolean) {
         val screenGeneration = tvManagerInventoryGeneration
+        val currentMode = managerSettingsMode
+        val screenTitle = activePanelTitle
+        val technicalUi = tvManagerTechnicalUi()
         fun obsolete() = detached.get() || activityDestroyed || screenGeneration != tvManagerInventoryGeneration
         fun currentScreen() = !obsolete() && !isFinishing && !isDestroyed &&
-            status.isAttachedToWindow && page == "panel" && activePanelTitle == "Настройки менеджера"
+            status.isAttachedToWindow && page == "panel" && activePanelTitle == screenTitle &&
+            isManagerSettingsPanel()
         fun display(message: String?) {
             status.text = message.orEmpty()
             status.visibility = if (message == null) View.GONE else View.VISIBLE
@@ -5885,13 +5906,17 @@ class MainActivity : Activity() {
                 val plan = runCatching { tvManagerController.previewEnableAll(ownedOnly) }.getOrNull()
                 runOnUiThread {
                     if (!gate.previewReady(currentScreen())) return@runOnUiThread
-                    display("Проверка завершена. Закрой окно или подтверди действие.")
+                    display(if (technicalUi) "Проверка завершена. Закрой окно или подтверди действие." else "Проверка завершена")
                     val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
-                        .setTitle(if (ownedOnly) "Отменить очистку RFTV" else "Включить все отключённые пакеты")
+                        .setTitle(if (technicalUi) {
+                            if (ownedOnly) "Отменить очистку RFTV" else "Включить все отключённые пакеты"
+                        } else {
+                            if (ownedOnly) "Отменить изменения RFTV?" else "Включить отключённые приложения?"
+                        })
                     if (plan == null) {
-                        dialog.setMessage("Не удалось проверить список пакетов.").setPositiveButton("Закрыть", null)
+                        dialog.setMessage("Не удалось проверить список приложений. Ничего не изменено.").setPositiveButton("Закрыть", null)
                     } else {
-                        dialog.setMessage(
+                        dialog.setMessage(if (technicalUi) {
                             "Можно включить: ${plan.ready.size}\n" +
                             "Вернуть состояние до RFTV: ${plan.ready.values.count { it.operationId != null }}\n" +
                             (if (ownedOnly) "Другие отключённые пакеты не изменятся.\n"
@@ -5901,7 +5926,17 @@ class MainActivity : Activity() {
                             "Состояние не прочитано: ${plan.unreadable}\n\n" +
                             "Для пакетов, отключённых через RFTV, вернётся подтверждённое исходное состояние. " +
                             "Красный переключатель в ручной очистке останется заблокирован."
-                        )
+                        } else {
+                            buildString {
+                                if (plan.ready.isEmpty()) append("Сейчас нет приложений, которые можно восстановить.")
+                                else append("Можно восстановить: ${plan.ready.size}.")
+                                append(if (ownedOnly) "\nТолько изменения, сделанные RFTV. Другие приложения не изменятся."
+                                    else "\nВключая приложения, отключённые до установки RFTV.")
+                                val unavailable = plan.blocked.values.sum() + plan.unreadable
+                                if (unavailable > 0) append("\nНе удалось подтвердить безопасность или состояние: $unavailable. Они останутся без изменений.")
+                                append("\n\nНикакие данные приложений не удаляются.")
+                            }
+                        })
                         if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
                         else dialog.setNegativeButton("Отмена", null).setPositiveButton(if (ownedOnly) "Восстановить" else "Включить") { _, _ ->
                             if (gate.tryApply(currentScreen())) {
@@ -5927,9 +5962,12 @@ class MainActivity : Activity() {
                             }
                         }
                     }
-                    val shown = dialog.setNeutralButton("Журнал") { _, _ ->
-                        navigateToNestedPanel({ showTvManagerSettings() }) { showTvOperationLog() }
-                    }.create()
+                    if (technicalUi || plan == null || plan.blocked.isNotEmpty() || plan.unreadable > 0) {
+                        dialog.setNeutralButton(if (technicalUi) "Журнал" else "Подробности") { _, _ ->
+                            navigateToNestedPanel({ showTvManagerSettings(mode = currentMode) }) { showTvOperationLog() }
+                        }
+                    }
+                    val shown = dialog.create()
                     shown.setOnDismissListener {
                         if (gate.dismissPreview() && currentScreen()) display(null)
                     }
@@ -5967,9 +6005,22 @@ class MainActivity : Activity() {
     private fun tvManagerTechnicalUi() = tvManagerTechnicalUiOverrideForTest ?:
         (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
 
-    internal fun showTvManagerSettings(restoreJournalFocus: Boolean = false) {
+    internal enum class ManagerSettingsMode { ALL, ACCESS, RECOVERY }
+    private var managerSettingsMode = ManagerSettingsMode.ALL
+    private fun isManagerSettingsPanel() = activePanelTitle in setOf(
+        "Настройки менеджера", "Доступ к очистке", "Восстановление приложений"
+    )
+
+    internal fun showTvManagerSettings(restoreJournalFocus: Boolean = false,
+                                       mode: ManagerSettingsMode = ManagerSettingsMode.ALL) {
+        managerSettingsMode = mode
         tvManagerInventoryGeneration++
-        showPanel("Настройки менеджера", fullScreen = true, compactHeader = true,
+        val title = when (mode) {
+            ManagerSettingsMode.ALL -> "Настройки менеджера"
+            ManagerSettingsMode.ACCESS -> "Доступ к очистке"
+            ManagerSettingsMode.RECOVERY -> "Восстановление приложений"
+        }
+        showPanel(title, fullScreen = true, compactHeader = true,
             preferredFocusTag = if (restoreJournalFocus) "tv-manager-journal" else null) { body ->
             fun addSetting(view: View) = body.addView(view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             val gate = TvManagerRecoveryScreenGate()
@@ -5982,18 +6033,51 @@ class MainActivity : Activity() {
                 tag = "tv-recovery-progress"
                 visibility = View.GONE
             }
-            addSetting(adbButton(managerSettings = true))
-            addSetting(recoveryActionButton("Отменить очистку RFTV",
-                "Только изменения, сделанные через RFTV.") {
+            if (mode != ManagerSettingsMode.RECOVERY || !verifiedAdbAccessReady()) {
+                if (mode == ManagerSettingsMode.RECOVERY) addSetting(tvNote("Для восстановления нужен доступ к очистке."))
+                addSetting(adbButton(managerSettings = true))
+            }
+            if (mode == ManagerSettingsMode.ACCESS) addSetting(tvNote("После получения доступа можно отключать и восстанавливать приложения. Само получение доступа ничего не отключает."))
+            val technicalUi = tvManagerTechnicalUi()
+            fun scopedRecovery() = recoveryActionButton(
+                if (technicalUi) "Отменить очистку RFTV" else "Отменить изменения RFTV (рекомендуется)",
+                if (technicalUi) "Только изменения, сделанные через RFTV." else "Вернуть только то, что изменил лаунчер.") {
                 restoreAllTvManagerPackagesFromSettings(true, gate, recoveryStatus, detached)
-            }.apply { tag = "tv-restore-rftv" })
-            addSetting(recoveryActionButton("Включить все отключённые пакеты",
-                "Включая отключённые ранее, если проверка разрешит.") {
+            }.apply { tag = "tv-restore-rftv" }
+            fun broadRecovery() = recoveryActionButton(
+                if (technicalUi) "Включить все отключённые пакеты" else "Включить также отключённые раньше",
+                if (technicalUi) "Включая отключённые ранее, если проверка разрешит." else
+                    "Включая приложения, отключённые до RFTV. Только после проверки.") {
                 restoreAllTvManagerPackagesFromSettings(false, gate, recoveryStatus, detached)
-            }.apply { tag = "tv-enable-all" })
-            addSetting(recoveryStatus)
+            }.apply { tag = "tv-enable-all" }
+            if (mode == ManagerSettingsMode.RECOVERY || (mode == ManagerSettingsMode.ALL && technicalUi)) {
+                if (!technicalUi) addSetting(tvNote("Сначала попробуй отменить изменения RFTV."))
+                addSetting(scopedRecovery())
+                addSetting(broadRecovery())
+            } else if (mode == ManagerSettingsMode.ALL) {
+                val choices = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    visibility = View.GONE
+                }
+                lateinit var open: TextView
+                open = recoveryActionButton("Восстановить приложения",
+                    "Если после очистки что-то перестало работать.") {
+                    if (choices.visibility != View.VISIBLE) {
+                        val scoped = scopedRecovery()
+                        choices.addView(tvNote("Сначала попробуй отменить изменения RFTV."))
+                        choices.addView(scoped, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                        choices.addView(broadRecovery(), LinearLayout.LayoutParams(-1, -2))
+                        choices.visibility = View.VISIBLE
+                        scoped.requestFocus()
+                        open.visibility = View.GONE
+                    }
+                }.apply { tag = "tv-recovery-open" }
+                addSetting(open)
+                addSetting(choices)
+            }
+            if (mode != ManagerSettingsMode.ACCESS) addSetting(recoveryStatus)
             val journal = tvButton("Журнал операций и восстановление") {
-                navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true) }) { showTvOperationLog() }
+                navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true, mode = mode) }) { showTvOperationLog() }
             }.apply { tag = "tv-manager-journal" }
             if (tvManagerTechnicalUi()) {
                 addSetting(journal)
@@ -6467,7 +6551,7 @@ class MainActivity : Activity() {
     private fun refreshTvManagerScreen() {
         if (page != "panel") return
         when {
-            activePanelTitle == "Настройки менеджера" -> showTvManagerSettings()
+            isManagerSettingsPanel() -> showTvManagerSettings(mode = managerSettingsMode)
             activePanelTitle.startsWith("Ручная очистка") -> showTvManualCleanup(tvManagerManualFilter)
             activePanelTitle == "Автоматическая очистка" -> showTvAutomaticCleanup()
             activePanelTitle == "Журнал операций" -> showTvOperationLog()
@@ -6518,7 +6602,7 @@ class MainActivity : Activity() {
         tvManagerAdbInFlight -> "Подключаем ADB… Подтверди отладку, если ТВ попросит."
         verifiedAdbAccessReady() -> "Доступ получен"
         adbFeedback.isNotEmpty() -> adbFeedback +
-            if (activePanelTitle == "Настройки менеджера" && !settingsUnavailable) " OK — настройки ТВ." else ""
+            if (isManagerSettingsPanel() && !settingsUnavailable) " OK — настройки ТВ." else ""
         else -> "Только просмотр. Для изменений нужен доступ."
     }
 
@@ -6902,7 +6986,8 @@ class MainActivity : Activity() {
         showPanel("Ручная очистка", fullScreen = true, compactHeader = true,
             preferredFocusTag = returnInfo?.let { "manual-info:$it" } ?: focusTag) { body ->
             if (!channelReady) {
-                body.addView(tvNote("Цвет показывает данные базы. Изменения доступны после проверки безопасности и подключения ADB."))
+                body.addView(tvNote(if (technicalUi) "Цвет показывает данные базы. Изменения доступны после проверки безопасности и подключения ADB."
+                    else "Для отключения и восстановления приложений нужен доступ."))
                 body.addView(adbButton())
             }
             val list = LinearLayout(this).apply {
@@ -7001,7 +7086,7 @@ class MainActivity : Activity() {
                 val yellowFound = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW }
                 val unresolved = rows.count { it.preview?.evidence?.eligible == true &&
                     it.preview.dependenciesVerified == false && !it.preview.isProtected }
-                if (unresolved > 0) list.addView(tvNote("Не завершена проверка безопасности: $unresolved. Эти приложения заблокированы; подробности — по кнопке i."))
+                if (technicalUi && unresolved > 0) list.addView(tvNote("Не завершена проверка безопасности: $unresolved. Эти приложения заблокированы; подробности — по кнопке i."))
                 val rawMatches = rows.count { it.preview?.rawPrimaryMatch == true }
                 val donorMatched = rows.count { it.preview?.evidence?.eligible == true }
                 val protectedRecommendations = rows.count {
@@ -7018,7 +7103,7 @@ class MainActivity : Activity() {
                     val red = rows.size - green - yellowFound
                     " · Зелёные: $green · Жёлтые: $yellowFound · Красные: $red"
                 } else ""
-                list.addView(tvNote("Пакеты · ${filtered.size} из ${rows.size}$description").apply { tag = "manual-package-count" })
+                list.addView(tvNote((if (technicalUi) "Пакеты" else "Приложения") + " · ${filtered.size} из ${rows.size}$description").apply { tag = "manual-package-count" })
                 // This action is intentionally only on the Manual/YELLOW filter.
                 // All entries start unchecked and the confirmed set is revalidated
                 // by the controller before every reversible state change.
@@ -7286,6 +7371,9 @@ class MainActivity : Activity() {
                 scheduleVisibleIcons()
             }
 
+            if (!technicalUi) body.addView(tvNote("Зелёные — безопасно. Жёлтые — с предупреждением. Красные — не изменять.").apply {
+                tag = "manual-color-guide"
+            })
             val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             val filters = linkedMapOf<String, TextView>()
             fun updateFilterLabels() {
@@ -7487,7 +7575,7 @@ class MainActivity : Activity() {
         dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         val isCatalog = title == "Каталог приложений"
-        val isTvManagerPanel = title in setOf("Ручная очистка", "Автоматическая очистка", "Данные по ТВ", "Настройки менеджера", "Журнал операций") || title.startsWith("Пакет ·")
+        val isTvManagerPanel = title in setOf("Ручная очистка", "Автоматическая очистка", "Данные по ТВ", "Настройки менеджера", "Доступ к очистке", "Восстановление приложений", "Журнал операций") || title.startsWith("Пакет ·")
         val perf = if (isCatalog) beginOverlayPerf("app_catalog") else null
         val backdropSnapshot = perf?.let { captureBackdropSnapshot(it) }
         releaseOverlayBackdrop()

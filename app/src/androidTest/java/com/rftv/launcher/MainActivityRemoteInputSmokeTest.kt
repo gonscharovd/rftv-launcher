@@ -42,10 +42,26 @@ class MainActivityRemoteInputSmokeTest {
                     launcher.tvManagerTechnicalUiOverrideForTest = false
                     launcher.showTvManagerSettings()
                 }
-                waitForView(decor, "tv-restore-rftv")
-                waitForView(decor, "tv-enable-all")
+                val recovery = waitForView(decor, "tv-recovery-open")
+                assertNull(findViewOnMain(decor) { it.tag == "tv-restore-rftv" || it.tag == "tv-enable-all" })
                 assertNull(findViewOnMain(decor) { it.tag == "tv-manager-journal" })
+                val reads = java.util.concurrent.atomic.AtomicInteger()
+                launcher.beforeRecoveryPreviewForTest = { reads.incrementAndGet() }
+                focus(recovery)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val scoped = waitForView(decor, "tv-restore-rftv") as TextView
+                val broad = waitForView(decor, "tv-enable-all") as TextView
+                waitUntilTrue("Recommended recovery gets focus at $scale%") { focusedView(decor) === scoped }
+                assertTrue(scoped.text.contains("рекомендуется"))
+                assertTrue(broad.text.contains("до RFTV"))
+                assertEquals("Opening choices is not a recovery operation", 0, reads.get())
+                recordBounds("Рекомендуемое восстановление $scale%", listOf(scoped))
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("Broader recovery is deliberate and reachable") { focusedView(decor) === broad }
+                recordBounds("Расширенное восстановление $scale%", listOf(broad))
+                launcher.beforeRecoveryPreviewForTest = null
                 instrumentation.runOnMainSync { launcher.openManualInventoryFromSettings() }
+                waitForView(decor, "manual-color-guide")
                 val inventory = waitForView(decor, "manual-packages")
                 waitForView(decor, "manual-package-count")
                 assertNull(findViewOnMain(decor) { it.tag == "manual-report" })
@@ -228,7 +244,7 @@ class MainActivityRemoteInputSmokeTest {
             val manager = waitUntil("Settings exposes TV Manager") {
                 findViewOnMain(decor) { view ->
                     view is android.widget.LinearLayout && view.isFocusable && findView(view) {
-                        it is android.widget.TextView && it.text == "TV Manager"
+                        it is android.widget.TextView && it.text == "ТВ-менеджер"
                     } != null
                 }
             }
@@ -666,7 +682,7 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 focus(input)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
-                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1 · подключён")), WAIT_TIMEOUT_MS))
+                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1")), WAIT_TIMEOUT_MS))
                 press(KeyEvent.KEYCODE_BACK)
                 focus(input)
                 pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -1516,7 +1532,7 @@ class MainActivityRemoteInputSmokeTest {
             assertSame("Inventory must not redirect Control Center focus to Dock", settings, focusedView(decor))
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Settings exposes TV Manager") {
-                findViewOnMain(decor) { view -> view is android.widget.TextView && view.text == "TV Manager" }
+                findViewOnMain(decor) { view -> view is android.widget.TextView && view.text == "ТВ-менеджер" }
             }
         }
     }
@@ -1536,7 +1552,7 @@ class MainActivityRemoteInputSmokeTest {
             val manager = waitUntil("Settings exposes TV Manager") {
                 findViewOnMain(decor) { view ->
                     view is android.widget.LinearLayout && view.isFocusable && findView(view) {
-                        it is android.widget.TextView && it.text == "TV Manager"
+                        it is android.widget.TextView && it.text == "ТВ-менеджер"
                     } != null
                 }
             }
@@ -1714,7 +1730,7 @@ class MainActivityRemoteInputSmokeTest {
             val manager = waitUntil("Settings exposes TV Manager") {
                 findViewOnMain(decor) { view ->
                     view is android.widget.LinearLayout && view.isFocusable && findView(view) {
-                        it is android.widget.TextView && it.text == "TV Manager"
+                        it is android.widget.TextView && it.text == "ТВ-менеджер"
                     } != null
                 }
             }
@@ -1994,6 +2010,81 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun fiveSettingsSectionsExposeDirectEverydayActionsAtAllScales() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, screensaverModeOverride = ScreensaverDisplayPolicy.MODE_SYSTEM) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                instrumentation.runOnMainSync { launcher.tvManagerTechnicalUiOverrideForTest = false }
+                waitForDockFavorite(decor)
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Open launcher settings") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                for (section in SettingsNavigationSpec.sections) {
+                    val nav = waitForView(decor, "settings-nav-${section.name}") as ViewGroup
+                    focus(nav)
+                    instrumentation.runOnMainSync {
+                        val label = nav.getChildAt(1) as TextView
+                        assertEquals(section.title, label.text.toString())
+                        for (line in 0 until label.lineCount) assertEquals(0, label.layout.getEllipsisCount(line))
+                    }
+                    when (section) {
+                        SettingsNavigationSpec.Section.SCREENSAVER_WEATHER -> {
+                            waitForView(decor, "system-weather-city")
+                            assertNull(findViewOnMain(decor) { it.tag == "screensaver-timeout-5" || it.tag == "screensaver-brightness-50" })
+                        }
+                        SettingsNavigationSpec.Section.APPLICATIONS -> {
+                            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                            waitUntilTrue("Add shortcuts is first") { focusedView(decor)?.tag == "rftv-settings-add-dock-shortcuts" }
+                            press(KeyEvent.KEYCODE_DPAD_LEFT)
+                        }
+                        SettingsNavigationSpec.Section.TV_MANAGER -> {
+                            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                            val destinations = listOf(SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
+                                SettingsNavigationSpec.RETURN_TV_CLEANUP, SettingsNavigationSpec.RETURN_TV_DISABLED,
+                                SettingsNavigationSpec.RETURN_TV_RECOVERY, SettingsNavigationSpec.RETURN_TV_DEVICE_INFO)
+                            for ((index, tag) in destinations.withIndex()) {
+                                if (index > 0) press(KeyEvent.KEYCODE_DPAD_DOWN)
+                                waitUntilTrue("Manager action $tag at $scale%") { focusedView(decor)?.tag == tag }
+                            }
+                            press(KeyEvent.KEYCODE_DPAD_UP)
+                            press(KeyEvent.KEYCODE_DPAD_CENTER)
+                            waitForView(decor, "tv-restore-rftv")
+                            waitForView(decor, "tv-enable-all")
+                            assertNull(findViewOnMain(decor) { it.tag == "tv-recovery-open" || it.tag == "tv-manager-journal" })
+                            press(KeyEvent.KEYCODE_BACK)
+                            waitUntilTrue("Back returns to Restore apps") { focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_RECOVERY }
+                            focus(waitForView(decor, SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS))
+                            press(KeyEvent.KEYCODE_DPAD_CENTER)
+                            waitForView(decor, "tv-adb-connect")
+                            assertNull(findViewOnMain(decor) { it.tag == "tv-restore-rftv" || it.tag == "tv-enable-all" })
+                            press(KeyEvent.KEYCODE_BACK)
+                            waitUntilTrue("Back returns to Access") { focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }
+                            press(KeyEvent.KEYCODE_DPAD_LEFT)
+                        }
+                        SettingsNavigationSpec.Section.ABOUT -> {
+                            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                            waitUntilTrue("Home choice is first") { focusedView(decor)?.tag == "system-home-picker" }
+                            waitForView(decor, "ota-status")
+                            assertNotNull(findViewOnMain(decor) { it is TextView && it.text.startsWith("Версия ") })
+                            assertNull(findViewOnMain(decor) { it is TextView && it.text.contains("Android TV · package") })
+                            press(KeyEvent.KEYCODE_DPAD_LEFT)
+                        }
+                        else -> Unit
+                    }
+                }
+                assertNull(findViewOnMain(decor) { it.tag == "settings-nav-SYSTEM" })
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            }
+        }
+    }
+
+    @Test
     fun darkHomeAndSettingsKeepClockAndNavigationVisible() {
         withMainActivity(themeMode = 1) { activity ->
             val decor = activity.window.decorView
@@ -2013,14 +2104,14 @@ class MainActivityRemoteInputSmokeTest {
                 findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
             })
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            for ((index, title) in listOf("Внешний вид", "Заставка и погода", "Приложения", "TV Manager", "О лаунчере", "Система").withIndex()) {
+            for ((index, title) in listOf("Внешний вид", "Заставка и погода", "Приложения и ярлыки", "ТВ-менеджер", "Лаунчер и обновления").withIndex()) {
                 if (index != 0) press(KeyEvent.KEYCODE_DPAD_DOWN)
                 waitUntil("Sidebar must focus $title") {
                     findViewOnMain(decor) { view ->
                         view.isFocused && findView(view) { it is android.widget.TextView && it.text == title } != null
                     }
                 }
-                if (title == "О лаунчере") waitUntil("About must show the installed version") {
+                if (title == "Лаунчер и обновления") waitUntil("About must show the installed version") {
                     findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Версия ") }
                 }
             }
@@ -2105,7 +2196,7 @@ class MainActivityRemoteInputSmokeTest {
                 val tvNav = waitForView(decor, "settings-nav-TV_MANAGER")
                 focus(tvNav)
                 press(KeyEvent.KEYCODE_DPAD_RIGHT)
-                val tvTile = waitForView(decor, SettingsNavigationSpec.RETURN_TV_DEVICE_INFO)
+                val tvTile = waitForView(decor, SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS)
                 waitUntilTrue("TV Manager tile must receive focus at scale $scale") { focusedView(decor) == tvTile }
                 instrumentation.runOnMainSync {
                     val visible = android.graphics.Rect()
@@ -2696,7 +2787,7 @@ class MainActivityRemoteInputSmokeTest {
             val applicationsSection = waitUntil("Settings must expose the Applications navigation item") {
                 findViewOnMain(decor) { view ->
                     view is android.widget.LinearLayout && view.isFocusable && findView(view) {
-                        it is android.widget.TextView && it.text == "Приложения"
+                        it is android.widget.TextView && it.text == "Приложения и ярлыки"
                     } != null
                 }
             }
@@ -2704,10 +2795,13 @@ class MainActivityRemoteInputSmokeTest {
             assertTrue("Settings focus must remain inside the Activity window", isDescendantOf(nextSettingsFocus!!, decor))
 
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            val addEntry = waitForView(decor, "rftv-settings-add-dock-shortcuts")
+            assertSame("RIGHT enters Add shortcuts, the first Applications action", addEntry, focusedView(decor))
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
             val appCatalogEntry = waitUntil("the Applications section must expose its catalog subpage") {
                 findViewOnMain(decor) { it.tag == SETTINGS_APP_CATALOG_TAG }
             }
-            assertSame("RIGHT from the Settings sidebar must enter its detail column", appCatalogEntry, focusedView(decor))
+            waitUntilTrue("Down reaches the catalog") { focusedView(decor) === appCatalogEntry }
 
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("the Settings catalog subpage must open") {
@@ -2738,7 +2832,7 @@ class MainActivityRemoteInputSmokeTest {
             val tvManagerSection = waitUntil("TV Manager must be the next Settings section") {
                 findViewOnMain(decor) { view ->
                     view.isFocusable && findView(view) {
-                        it is android.widget.TextView && it.text == "TV Manager"
+                        it is android.widget.TextView && it.text == "ТВ-менеджер"
                     } != null
                 }
             }
@@ -2746,18 +2840,23 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
 
             val tvSectionTags = listOf(
-                SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
                 SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
                 SettingsNavigationSpec.RETURN_TV_CLEANUP,
-                SettingsNavigationSpec.RETURN_TV_DISABLED
+                SettingsNavigationSpec.RETURN_TV_DISABLED,
+                SettingsNavigationSpec.RETURN_TV_RECOVERY,
+                SettingsNavigationSpec.RETURN_TV_DEVICE_INFO
             )
             tvSectionTags.forEach { tag ->
                 assertNotNull("TV Manager must expose destination $tag", findViewOnMain(decor) { it.tag == tag })
             }
             assertTrue(
                 "The first TV Manager destination must receive focus",
-                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
+                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
             )
+            for (tag in tvSectionTags.drop(1)) {
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("Down follows the five manager actions in order") { focusedView(decor)?.tag == tag }
+            }
             fun openManagerTile(title: String) {
                 val tile = waitUntil("TV Manager must expose $title") {
                     findViewOnMain(decor) { view ->
@@ -2814,15 +2913,15 @@ class MainActivityRemoteInputSmokeTest {
             waitUntilTrue("Back from device info must restore its entry tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO }?.hasFocus() == true
             }
-            press(KeyEvent.KEYCODE_DPAD_DOWN)
-            waitUntilTrue("DPAD_DOWN must focus Manager Settings") {
-                findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS }?.hasFocus() == true
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            waitUntilTrue("Up from TV info reaches Recovery") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_RECOVERY
             }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitForText("Получить доступ")
+            waitForText("Восстановление приложений")
             val recovery = waitForView(decor, "tv-restore-rftv")
-            recordBounds("Настройки менеджера", listOf(waitForView(decor, "tv-panel-heading"),
-                waitForView(decor, "tv-adb-status"), waitForView(decor, "tv-adb-connect"), recovery))
+            focus(recovery)
+            recordBounds("Восстановление приложений", listOf(recovery))
             focus(recovery)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertTrue(UiDevice.getInstance(instrumentation).wait(
@@ -2843,6 +2942,18 @@ class MainActivityRemoteInputSmokeTest {
             assertTrue(UiDevice.getInstance(instrumentation).wait(
                 Until.hasObject(By.text(Pattern.compile("(?s)Можно включить: 0.*Заблокировано:.*"))), 5000))
             press(KeyEvent.KEYCODE_BACK)
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from Recovery restores its own tile") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_RECOVERY
+            }
+            repeat(3) { press(KeyEvent.KEYCODE_DPAD_UP) }
+            waitUntilTrue("Up reaches access") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitForText("Доступ к очистке")
+            waitForText("Получить доступ")
+            assertNull(findViewOnMain(decor) { it.tag == "tv-restore-rftv" || it.tag == "tv-enable-all" })
             if (android.os.Build.VERSION.SDK_INT < 30) {
                 val attempts = java.util.concurrent.atomic.AtomicInteger()
                 val finish = java.util.concurrent.CountDownLatch(1)
@@ -2875,9 +2986,9 @@ class MainActivityRemoteInputSmokeTest {
                 assertEquals(1, attempts.get())
                 assertEquals("Настройки ТВ", connect.text.toString())
                 recordBounds("ADB error", listOf(waitForView(decor, "tv-adb-status"), connect))
-                val enableAll = waitForView(decor, "tv-enable-all")
+                val accessStatus = waitForView(decor, "tv-adb-status")
                 instrumentation.runOnMainSync {
-                    assertEquals(enableAll.width, connect.width)
+                    assertEquals(accessStatus.width, connect.width)
                 }
                 assertSame(connect, focusedView(decor))
             }
@@ -3389,10 +3500,14 @@ class MainActivityRemoteInputSmokeTest {
                     "vnd.android.cursor.item/channel", "tv.inputs", connected, type, true, null)
             val candidates = listOf(
                 source("hdmi1", "HDMI 1", "подключён", android.media.tv.TvInputInfo.TYPE_HDMI, true),
+                source("hdmi2", "HDMI 2", "в ожидании", android.media.tv.TvInputInfo.TYPE_HDMI, false),
+                source("hdmi3", "HDMI 3", "не подключён", android.media.tv.TvInputInfo.TYPE_HDMI, false),
                 source("av", "AV", "состояние неизвестно", android.media.tv.TvInputInfo.TYPE_COMPOSITE, false),
                 source("stream", "Приложение", "подключён", android.media.tv.TvInputInfo.TYPE_OTHER, true)
             )
             val original = launcher.inputSourceReader
+            val shownDialog = AtomicReference<android.app.AlertDialog>()
+            launcher.inputSourceDialogShownForTest = { shownDialog.set(it) }
             launcher.inputSourceReader = {
                 started.countDown()
                 try {
@@ -3419,20 +3534,37 @@ class MainActivityRemoteInputSmokeTest {
                 // The controlled reader has returned; allow its posted result to run.
                 SystemClock.sleep(250)
                 instrumentation.waitForIdleSync()
-                assertFalse(device.hasObject(By.text("HDMI 1 · подключён")))
+                assertFalse(device.hasObject(By.text("HDMI 1")))
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
 
                 launcher.inputSourceReader = { candidates }
                 focus(input)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
-                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1 · подключён")), WAIT_TIMEOUT_MS))
-                assertTrue(device.hasObject(By.text("AV · состояние неизвестно")))
-                assertFalse(device.hasObject(By.text("Приложение · подключён")))
+                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1")), WAIT_TIMEOUT_MS))
+                assertTrue(device.hasObject(By.text("AV")))
+                assertTrue(device.hasObject(By.text("HDMI 2")))
+                assertTrue(device.hasObject(By.text("HDMI 3")))
+                assertFalse(device.hasObject(By.text("Приложение")))
+                assertFalse(device.hasObject(By.text(Pattern.compile(".* · (подключён|в ожидании|не подключён|состояние неизвестно)"))))
+                instrumentation.runOnMainSync {
+                    val list = requireNotNull(shownDialog.get()).listView
+                    val expected = mapOf("HDMI 1" to 0xFF22C55E.toInt(),
+                        "HDMI 2" to 0xFF9CA3AF.toInt(), "HDMI 3" to 0xFF9CA3AF.toInt(), "AV" to 0xFF9CA3AF.toInt())
+                    assertEquals(4, list.childCount)
+                    for (i in 0 until list.childCount) {
+                        val row = list.getChildAt(i)
+                        val label = (row as? TextView) ?: row.findViewById<TextView>(android.R.id.text1)
+                        val dot = label.compoundDrawablesRelative[2] as android.graphics.drawable.GradientDrawable
+                        assertEquals(expected[label.text.toString()], dot.color?.defaultColor)
+                        assertTrue(dot.bounds.width() > 0 && dot.bounds.width() < label.height)
+                    }
+                }
                 press(KeyEvent.KEYCODE_BACK)
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
             } finally {
                 release.countDown()
                 launcher.inputSourceReader = original
+                launcher.inputSourceDialogShownForTest = null
             }
         }
     }
@@ -3480,7 +3612,7 @@ class MainActivityRemoteInputSmokeTest {
                 release.countDown()
                 assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
                 instrumentation.waitForIdleSync()
-                assertFalse(device.hasObject(By.text("HDMI 1 · подключён")))
+                assertFalse(device.hasObject(By.text("HDMI 1")))
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
             } finally { release.countDown() }
         }
@@ -4274,7 +4406,7 @@ class MainActivityRemoteInputSmokeTest {
                                  seedFavorites: Boolean = true, lightWallpaperMembers: Set<Int>? = null,
                                  minimumFavorites: Int = 7, hiddenAppCount: Int = 0, emptyDock: Boolean = false,
                                  missingDockFavorite: Boolean = false, defaultInputShortcut: Boolean = false,
-                                 block: (Activity) -> Unit) {
+                                 screensaverModeOverride: String? = null, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -4287,6 +4419,7 @@ class MainActivityRemoteInputSmokeTest {
             if (seedFavorites) seedLaunchableFavorites(context, minimumFavorites)
             if (defaultInputShortcut) check(preferences.edit().remove("dock_input_shortcut_position")
                 .remove("dock_input_shortcut_enabled").commit())
+            if (screensaverModeOverride != null) check(preferences.edit().putString("screensaver_mode", screensaverModeOverride).commit())
             if (emptyDock || missingDockFavorite) check(preferences.edit().putString("favorite_packages_order",
                 if (missingDockFavorite) "rftv.test.uninstalled.fixture" else "")
                 .putBoolean("favorites_initialized", true).remove("dock_input_shortcut_enabled").commit())

@@ -15,12 +15,12 @@ class SettingsNavigationSpecTest {
 
     @Test
     fun everySettingsSectionHasAnIcon() {
-        assertEquals(6, SettingsNavigationSpec.SECTION_ICONS.size)
+        assertEquals(5, SettingsNavigationSpec.SECTION_ICONS.size)
     }
 
     @Test
     fun missingFutureIconUsesSafeFallbackInsteadOfThrowing() {
-        assertEquals("info", SettingsNavigationSpec.iconFor(6))
+        assertEquals("info", SettingsNavigationSpec.iconFor(5))
     }
 
     @Test
@@ -30,17 +30,15 @@ class SettingsNavigationSpecTest {
         assertEquals("apps", SettingsNavigationSpec.iconFor(2))
         assertEquals("tv", SettingsNavigationSpec.iconFor(3))
         assertEquals("info", SettingsNavigationSpec.iconFor(4))
-        assertEquals("settings", SettingsNavigationSpec.iconFor(5))
     }
 
     @Test
     fun sectionIdentityAndLabelsStayStableWhenScreensaverIsSeparated() {
         val sections = SettingsNavigationSpec.sections
-        assertEquals(listOf("Внешний вид", "Заставка и погода", "Приложения", "TV Manager", "О лаунчере", "Система"),
+        assertEquals(listOf("Внешний вид", "Заставка и погода", "Приложения и ярлыки", "ТВ-менеджер", "Лаунчер и обновления"),
             sections.map { it.title })
         assertEquals(SettingsNavigationSpec.Section.SCREENSAVER_WEATHER, sections[1])
         assertEquals(SettingsNavigationSpec.Section.ABOUT, sections[4])
-        assertEquals(SettingsNavigationSpec.Section.SYSTEM, sections[5])
         assertEquals(sections.size, sections.toSet().size)
     }
 
@@ -56,10 +54,11 @@ class SettingsNavigationSpecTest {
             SettingsNavigationSpec.RETURN_HIDDEN_APPS,
             SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
             SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
+            SettingsNavigationSpec.RETURN_TV_RECOVERY,
             SettingsNavigationSpec.RETURN_TV_CLEANUP,
             SettingsNavigationSpec.RETURN_TV_DISABLED,
         )
-        assertEquals(6, tags.size)
+        assertEquals(7, tags.size)
         assertEquals(tags.size, tags.toSet().size)
         assertFalse(tags.any { it.isBlank() })
     }
