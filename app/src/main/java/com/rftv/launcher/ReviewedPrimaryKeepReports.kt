@@ -51,6 +51,19 @@ internal object ReviewedPrimaryKeepReports {
                 "com.hisilicon.tv.service", "com.hisilicon.tv.menu", "com.hisilicon.rmservice"))
     )
 
+    /** One documented G07 exception for a negative observation only. The
+     * reported fingerprint says AR20 while ro.build.version.incremental is AR07.
+     * Do not turn a short device code or conflicting build into positive evidence.
+     */
+    fun matchesG07ReportedIdentity(profile: CleanYourTvReferenceDatabase.ProfileReference,
+                                   device: ManualPackageEvidence.Device): Boolean =
+        profile.id == "tcl-75p635" && profile.source == SOURCE + profile.id &&
+            profile.primaryProductCode == "G07_4K_GB_NF" && profile.device == "G07" &&
+            profile.primaryFirmwareIdentity?.fingerprint == "TCL/G07_4K_GB_NF/G07:11/RP1A.200622.001/AR20:user/release-keys" &&
+            device.fingerprint == "TCL/G07_4K_GB_NF/G07:11/RP1A.200622.001/AR20:user/release-keys" &&
+            device.buildId == "RP1A.200622.001" && device.incremental == "AR07" &&
+            device.product == "G07_4K_GB_NF" && device.deviceCode == "G07" && device.sdk == 30
+
     fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?,
                  product: String?, device: String?, board: String?): Set<String> {
         if (revision != REVISION || source != SOURCE + id || type != "upstream_owner_debloat_record") return emptySet()
