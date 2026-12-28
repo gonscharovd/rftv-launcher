@@ -7363,7 +7363,11 @@ class MainActivity : Activity() {
                             tvManagerFocusPackage = null
                         }
                     }
-                    val canReconcile = owned != null && !owned.enableRollback &&
+                    // Reconciliation does not require ADB or alter the application.
+                    // This includes an unsuccessful enable whose disabled state is
+                    // already restored; otherwise the owner can be stuck with a
+                    // pending journal entry even though no further command is needed.
+                    val canReconcile = owned != null &&
                         owned.originalEnabledSetting == preview?.enabledSetting && owned.applicationEnabled == app.enabled
                     val canRecover = preview?.localTrafficLight != PackageTrafficLightPolicy.Status.RED &&
                         preview?.dependenciesVerified == true && !protected && !toggleEnabled && channelReady
