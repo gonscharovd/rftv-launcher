@@ -2344,9 +2344,12 @@ class MainActivityRemoteInputSmokeTest {
             focus(report)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntilTrue("Report opens without a package action") { !decor.hasWindowFocus() }
-            assertTrue("Report explains source recommendations even without available switches",
+            val buildInfo = activity.packageManager.getPackageInfo(activity.packageName, 0)
+            val buildCode = if (android.os.Build.VERSION.SDK_INT >= 28) buildInfo.longVersionCode else buildInfo.versionCode.toLong()
+            val buildLabel = Pattern.quote("RFTV ${buildInfo.versionName} ($buildCode)")
+            assertTrue("Report identifies the installed launcher and explains source recommendations even without available switches",
                 UiDevice.getInstance(instrumentation).wait(Until.hasObject(By.text(Pattern.compile(
-                    "(?s).*Доступно из них · 0.*(?:Сопоставленные отчёты|Подходящих рекомендаций из базы нет).*"
+                    "(?s).*$buildLabel.*Доступно из них · 0.*(?:Сопоставленные отчёты|Подходящих рекомендаций из базы нет).*"
                 ))), 5000))
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back returns to report button") { decor.hasWindowFocus() && focusedView(decor) === report }
