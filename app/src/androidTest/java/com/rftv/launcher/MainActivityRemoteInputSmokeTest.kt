@@ -741,11 +741,11 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(favorites.size >= 2)
 
                 fun order(): List<String> {
-                    val result = AtomicReference<List<String>>()
+                    val result = AtomicReference<List<String>>(emptyList())
                     instrumentation.runOnMainSync {
-                        val all = decor.findViewWithTag<View>(ALL_APPS_TAG)
-                        val row = all.parent as ViewGroup
-                        result.set((0 until row.childCount).map { row.getChildAt(it).tag as String })
+                        val row = decor.findViewWithTag<View>(ALL_APPS_TAG)?.parent as? ViewGroup
+                            ?: return@runOnMainSync
+                        result.set((0 until row.childCount).mapNotNull { row.getChildAt(it).tag as? String })
                     }
                     return result.get()
                 }
