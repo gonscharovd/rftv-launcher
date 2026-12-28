@@ -8,8 +8,24 @@ package com.rftv.launcher
 internal object ReviewedPrimaryRebootReports {
     private const val REVISION = "eb7624ec0eaea2a2d255b114655594d25deb7d63"
     private const val SOURCE = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/"
-    private data class Report(val fingerprint: String, val packages: Set<String>)
+    private data class Report(val fingerprint: String, val packages: Set<String>, val androidModel: String? = null)
+    private val g08Ordinary = setOf("com.google.android.feedback", "com.tcl.logkit", "com.tcl.esticker", "com.tcl.repairguide")
     private val reports = mapOf(
+        // AS34 AU readback after reboot; exact same Android model and fingerprint as the
+        // EU report, but regional preloads differ. Only ordinary rows verified independently.
+        "tcl-g08-au-android12" to Report(
+            "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS34:user/release-keys",
+            g08Ordinary, "Smart TV Pro"),
+        // French AS34 third unit: feedback/sticker and the primary help/log rows
+        // stayed disabled through two reboots. Do not review AS36-only or role-bearing rows.
+        "tcl-g08-eu-android12" to Report(
+            "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS34:user/release-keys",
+            g08Ordinary, "Smart TV Pro"),
+        // AU02 primary: two weeks of use, no re-enable, actual HDMI/remote;
+        // the Portugal unit also read back after two reboots. Not a complete automatic list.
+        "tcl-g08-au-android14" to Report(
+            "TCL/G08_4K_GB/G08:14/UTT2.250416.001/AU02:user/release-keys",
+            g08Ordinary, "Smart TV Pro"),
         // Primary EU set, seven batches, two reboots and real remote/HDMI; account re-enabled. Do not review HOME, voice, cleaner, input or account.
         "tcl-es560" to Report(
             "TCL/UnionTV/UnionTV:9/PPR2.180905.006.A1/builder.20201115.105034:user/release-keys",
@@ -53,6 +69,9 @@ internal object ReviewedPrimaryRebootReports {
                 "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.videos", "com.google.android.play.games",
                 "com.google.android.music", "com.android.printspooler", "com.google.android.syncadapters.calendar"))
     )
+
+    fun model(revision: String, id: String, source: String, type: String, fingerprint: String?): String? =
+        if (packages(revision, id, source, type, fingerprint).isNotEmpty()) reports[id]?.androidModel else null
 
     fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?): Set<String> {
         if (revision != REVISION || source != SOURCE + id || type != "upstream_owner_debloat_record") return emptySet()
