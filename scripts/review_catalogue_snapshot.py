@@ -24,6 +24,34 @@ old, new = (json.loads(Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:
 before, after, current = rows(old["baseline"]), rows(new["baseline"]), rows(new["current"])
 assert before.keys() == after.keys(), "Baseline fixture sets differ"
 assert old["revision"] != new["revision"], "Catalogue revision did not change"
+# Named single-ID synthetic source cases are reported separately from the
+# standard profile inventory fixtures. They are never physical package counts.
+targeted = sorted(key for key in before if key.startswith("review:"))
+assert set(targeted) == {key for key in current if key.startswith("review:")}
+targeted_auto = []
+targeted_summary = Counter()
+for key in targeted:
+    a, m, ac, conflict_a = before[key]
+    b, n, bc, conflict_b = after[key]
+    category = key.split(":", 2)[1]
+    targeted_summary[category, "inputs"] += 1
+    targeted_summary[category, "manual_before"] += len(m)
+    targeted_summary[category, "manual_after"] += len(n)
+    targeted_summary[category, "conflict_before"] += len(conflict_a)
+    targeted_summary[category, "conflict_after"] += len(conflict_b)
+    if a != b or m != n or conflict_a != conflict_b or ac != bc:
+        print("Targeted source-only change", key, "manual", sorted(m), "->", sorted(n),
+              "conflict", sorted(conflict_a), "->", sorted(conflict_b))
+    if b - a or current[key][0] - a:
+        targeted_auto.append(key)
+assert not targeted_auto, f"Unexpected targeted automatic source-stage grants: {targeted_auto}"
+for category in sorted({key[0] for key in targeted_summary}):
+    print("Targeted source-only summary", category,
+          {metric: targeted_summary[category, metric] for metric in
+           ("inputs", "manual_before", "manual_after", "conflict_before", "conflict_after")})
+before = {key: value for key, value in before.items() if not key.startswith("review:")}
+after = {key: value for key, value in after.items() if not key.startswith("review:")}
+current = {key: value for key, value in current.items() if not key.startswith("review:")}
 gains = losses = 0
 auto_gains = []
 manual_added, manual_removed = Counter(), Counter()

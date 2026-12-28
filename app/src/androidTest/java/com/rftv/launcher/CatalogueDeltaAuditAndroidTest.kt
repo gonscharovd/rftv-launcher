@@ -32,6 +32,51 @@ class CatalogueDeltaAuditAndroidTest {
             buildId = build, incremental = inc, brand = p.manufacturer.orEmpty(),
             fingerprint = fp, product = p.primaryProductCode.orEmpty()))
     }
+    // Explicit primary source facts from the same pinned upstream revision.
+    // These are synthetic single-ID inventory inputs, not extra physical TVs.
+    // Keep them separate from the 554 standard model fixtures so a targeted
+    // eligibility gain cannot be mistaken for broad compatibility.
+    private fun targetedReviewFixtures(): List<Fixture> {
+        data class Source(val id: String, val maker: String, val sdk: Int, val product: String, val device: String,
+                          val fingerprint: String, val positive: Set<String>, val keep: Set<String>)
+        val sources = listOf(
+            Source("sony-kd-43x8200e", "Sony", 28, "BRAVIA_ATV2_PA", "BRAVIA_ATV2",
+                "Sony/BRAVIA_ATV2_PA/BRAVIA_ATV2:9/PTT1.190515.001.S54/672201:user/release-keys",
+                setOf("tv.samba.ssm", "com.sony.dtv.sonyselect", "com.sony.dtv.discovery", "com.sony.dtv.bivlinfo",
+                    "android.autoinstalls.config.sony.bravia", "com.sony.dtv.sonybugreportsys", "com.google.android.tv.bugreportsender",
+                    "com.google.android.feedback", "com.sony.dtv.customersupport", "com.sony.dtv.smarthelp",
+                    "com.sony.dtv.imanual", "com.google.android.youtube.tvmusic", "com.google.android.videos", "com.google.android.play.games"),
+                setOf("com.sony.dtv.tvx", "com.sony.dtv.tvinput.external", "com.sony.dtv.tvinput.tuner",
+                    "com.sony.dtv.scrums.action", "com.google.android.tv.remote.service")),
+            Source("jvc-4k-isdb-ktc-hongkong", "JVC", 30, "KTC_JVC_4K_ISDB_22GV1", "hongkong",
+                "JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
+                setOf("com.google.android.play.games", "com.google.android.videos"),
+                setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair", "com.mediatek.network",
+                    "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx",
+                    "com.google.android.tungsten.setupwraith")))
+        return buildList {
+            for (p in sources) {
+                val parts = p.fingerprint.split('/')
+                val build = parts[3]
+                val inc = parts[4].substringBefore(':')
+                fun unit(id: String, maker: String) = ManualPackageEvidence.Device(
+                    manufacturer = maker, model = "Unknown retail model", board = "",
+                    firmware = listOf(p.fingerprint, build, inc), installedPackages = setOf(id),
+                    deviceCode = p.device, sdk = p.sdk, buildId = build, incremental = inc,
+                    brand = maker, fingerprint = p.fingerprint, product = p.product)
+                for (id in p.positive.sorted())
+                    add(Fixture("review:sparse:${p.id}:$id", unit(id, "Different ODM label")))
+                for (id in p.keep.sorted()) {
+                    val exact = unit(id, p.maker)
+                    add(Fixture("review:keep:${p.id}:$id", exact))
+                    add(Fixture("review:unrelated:${p.id}:$id",
+                        exact.copy(deviceCode = "OTHER_DEVICE", product = "OTHER_PRODUCT",
+                            fingerprint = "", firmware = listOf("other.999"), buildId = "other", incremental = "999")))
+                }
+            }
+        }
+    }
+
     private fun strings(a: JSONArray): List<String> = (0 until a.length()).map { a.getString(it) }
     private fun encode(f: Fixture): JSONObject {
         val d = f.device
@@ -59,7 +104,10 @@ class CatalogueDeltaAuditAndroidTest {
         var revision = ""
         val profiles = CleanYourTvReferenceDatabase.load(context) { revision = it }
         assertTrue(profiles.size >= 500)
-        val current = profiles.mapNotNull(::fixture).sortedBy { it.id }
+        val reviewed = targetedReviewFixtures()
+        assertEquals(42, reviewed.size)
+        assertEquals(reviewed.size, reviewed.map { it.id }.toSet().size)
+        val current = (profiles.mapNotNull(::fixture) + reviewed).sortedBy { it.id }
         val baselineAsset = runCatching {
             instrumentation.context.assets.open("catalogue-review-fixtures.json")
                 .bufferedReader().use { JSONArray(it.readText()) }
