@@ -2394,6 +2394,7 @@
         "fingerprint": "CHiQ/DVB99CQ/changi:11/RTMA.250416.195/13988618:user/release-keys"
       },
       "primaryProductCode": "DVB99CQ",
+      "primaryReportedAndroidModel": "AI PONT",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -4497,6 +4498,7 @@
         "fingerprint": "Hisense/huashan_na/hayward:14/UKNV.260706.001/15791684:user/release-keys"
       },
       "primaryProductCode": "huashan_na",
+      "primaryReportedAndroidModel": "SmartTV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -7757,6 +7759,7 @@
         "fingerprint": "MASTER-G/MASTER-G/R1:9/PTT1.201001.001/259:user/release-keys"
       },
       "primaryProductCode": "MASTER-G",
+      "primaryReportedAndroidModel": "ATV R1",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -9977,6 +9980,7 @@
         "fingerprint": "Philips/PH0M_LT_T32/PH0M_EA_T32:11/RTM2.210929.098/200321:user/release-keys"
       },
       "primaryProductCode": "PH0M_LT_T32",
+      "primaryReportedAndroidModel": "2020/2021 UHD Android TV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -10091,6 +10095,7 @@
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
       },
       "primaryProductCode": "PH1M_EA_9970A",
+      "primaryReportedAndroidModel": "2021_22_Philips_UHD_Android_TV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -10151,6 +10156,7 @@
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
       },
       "primaryProductCode": "PH1M_EA_9970A",
+      "primaryReportedAndroidModel": "2021/22 Philips UHD Android TV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -10429,6 +10435,7 @@
         "fingerprint": "Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys"
       },
       "primaryProductCode": "PH1M_EA_9970A",
+      "primaryReportedAndroidModel": "2021/22 Philips UHD Android TV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -10806,6 +10813,7 @@
         "fingerprint": "Philips/PH9M_EA_5599/PH9M_EA_5599:12/STT2.230526.001/4215:user/release-keys"
       },
       "primaryProductCode": "PH9M_EA_5599",
+      "primaryReportedAndroidModel": "TPM191E",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -10919,6 +10927,7 @@
         "fingerprint": "Philips/PH9M_EA_5599/PH9M_EA_5599:12/STT2.230526.001/4215:user/release-keys"
       },
       "primaryProductCode": "PH9M_EA_5599",
+      "primaryReportedAndroidModel": "TPM191E",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -18464,6 +18473,7 @@
         "fingerprint": "TCL/BeyondTV/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys"
       },
       "primaryProductCode": "BeyondTV",
+      "primaryReportedAndroidModel": "BeyondTV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -19099,6 +19109,7 @@
         "fingerprint": "TCL/BeyondTV2/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys"
       },
       "primaryProductCode": "BeyondTV2",
+      "primaryReportedAndroidModel": "BeyondTV2",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -20205,6 +20216,7 @@
         "fingerprint": "TCL/BeyondTV/BeyondTV:11/PPR1.180610.011/AR06:user/release-keys"
       },
       "primaryProductCode": "BeyondTV",
+      "primaryReportedAndroidModel": "BeyondTV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -20566,6 +20578,7 @@
         "fingerprint": "TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP03:user/release-keys"
       },
       "primaryProductCode": "BeyondTV2",
+      "primaryReportedAndroidModel": "BeyondTV2",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -21135,6 +21148,7 @@
         "fingerprint": "TCL/BeyondTV2/BeyondTV:11/PPR1.180610.011/AR05:user/release-keys"
       },
       "primaryProductCode": "BeyondTV2",
+      "primaryReportedAndroidModel": "BeyondTV2",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -21190,6 +21204,7 @@
         "fingerprint": "TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP08:user/release-keys"
       },
       "primaryProductCode": "BeyondTV2",
+      "primaryReportedAndroidModel": "BeyondTV2",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -21543,6 +21558,7 @@
         "fingerprint": "TCL/UnionTV/UnionTV:9/PPR2.180905.006.A1/builder.20201115.105034:user/release-keys"
       },
       "primaryProductCode": "UnionTV",
+      "primaryReportedAndroidModel": "UnionTV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -21895,6 +21911,7 @@
         "fingerprint": "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS34:user/release-keys"
       },
       "primaryProductCode": "G08_4K_GB",
+      "primaryReportedAndroidModel": "Smart TV Pro",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -21951,6 +21968,7 @@
         "fingerprint": "TCL/G08_4K_GB/G08:14/UTT2.250416.001/AU02:user/release-keys"
       },
       "primaryProductCode": "G08_4K_GB",
+      "primaryReportedAndroidModel": "Smart TV Pro",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -22013,6 +22031,7 @@
         "fingerprint": "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS34:user/release-keys"
       },
       "primaryProductCode": "G08_4K_GB",
+      "primaryReportedAndroidModel": "Smart TV Pro",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -22661,6 +22680,7 @@
         "fingerprint": "TCL/UnionTV/UnionTV:9/PPR2.180905.006.A1/builder.20201115.105034:user/release-keys"
       },
       "primaryProductCode": "UnionTV",
+      "primaryReportedAndroidModel": "UnionTV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -22942,6 +22962,7 @@
         "fingerprint": "THOMSON/SPPL_2K_RT41/sauve:14/UKRE.260524.055/16101080:user/release-keys"
       },
       "primaryProductCode": "SPPL_2K_RT41",
+      "primaryReportedAndroidModel": "SPPL 2K ANDROID TV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -23149,6 +23170,7 @@
         "fingerprint": "THOMSON/THOMSON/R1:9/PTT1.210114.001/337:user/release-keys"
       },
       "primaryProductCode": "THOMSON",
+      "primaryReportedAndroidModel": "ATV R1",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -23340,6 +23362,7 @@
         "fingerprint": "Tornado/SW4H_Tornado/SW4H:11/RTM5.220609.106/20231126:user/release-keys"
       },
       "primaryProductCode": "SW4H_Tornado",
+      "primaryReportedAndroidModel": "TORNADO Android TV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -23391,6 +23414,7 @@
         "fingerprint": "Toshiba/huashan_emT/hayward:11/RTMA.250416.097/13725141:user/release-keys"
       },
       "primaryProductCode": "huashan_emT",
+      "primaryReportedAndroidModel": "Toshiba TV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -23434,6 +23458,7 @@
         "fingerprint": "Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.05.04:user/release-keys"
       },
       "primaryProductCode": "songshan_emT_FFM",
+      "primaryReportedAndroidModel": "Toshiba TV with MIC",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -23470,6 +23495,7 @@
         "fingerprint": "Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.02.01:user/release-keys"
       },
       "primaryProductCode": "songshan_emT_FFM",
+      "primaryReportedAndroidModel": "Toshiba TV with MIC",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -23562,6 +23588,7 @@
         "fingerprint": "Vestel/Cosmos170/yeoksam:11/RTOC.251019.001/14296264:user/release-keys"
       },
       "primaryProductCode": "Cosmos170",
+      "primaryReportedAndroidModel": "Cosmos",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -24374,6 +24401,7 @@
         "fingerprint": "wanbo/Vali1_Pro/coorg:14/UKN6.260116.042/15032136:user/release-keys"
       },
       "primaryProductCode": "Vali1_Pro",
+      "primaryReportedAndroidModel": "Vali1 Pro",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -24839,6 +24867,7 @@
         "fingerprint": "XGIMI/Product_raptor/snake_deep:12/SP1A.210812.016/v6.13.113:user/dev-keys"
       },
       "primaryProductCode": "Product_raptor",
+      "primaryReportedAndroidModel": "XGIMI TV",
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"

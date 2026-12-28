@@ -268,6 +268,12 @@ com.vendor.unchecked # keep if used
         self.assertEqual({"one": ["additionalLists"]}, diff["changedSafety"])
         self.assertEqual({"one": {"added": ["com.acme.new"], "removed": ["com.acme.old"]}}, diff["changedPrimaryLists"])
         self.assertEqual(["com.acme.new"], diff["addedPackages"])
+        # Intake of a model observation changes identity metadata, not safety or membership.
+        observed = {"sourceRevision": "same", "profiles": [{"id": "one", "primaryReportedAndroidModel": "TV"}], "commonPackages": []}
+        comparison = summarize({"sourceRevision": "same", "profiles": [{"id": "one"}], "commonPackages": []}, observed)
+        self.assertEqual({"one": ["primaryReportedAndroidModel"]}, comparison["changedIdentity"])
+        self.assertEqual({}, comparison["changedSafety"])
+        self.assertEqual({}, comparison["changedPrimaryLists"])
 
     def test_reported_model_must_be_bound_to_the_first_fingerprint(self):
         f = next(self.root.glob("examples/*/debloat.txt"))
@@ -403,6 +409,35 @@ com.vendor.unchecked # keep if used
                        'Retail TV (model string "Android TV", product TVPROD / OTHER)',
                        'Retail TV\n# Second unit (model string "Android TV", product TVPROD)']:
             self.assertNotIn("primaryAndroidModel", evidence(header), header)
+
+    def test_explicit_reported_model_stays_separate_from_exact_identity(self):
+        path = next(self.root.glob("examples/*/debloat.txt"))
+        fp = "Maker/G08_4K_GB/G08:12/STT2.221228.001/AS34:user/release-keys"
+        def evidence(header, fingerprint=fp):
+            path.write_text(f"# {header}\n# Fingerprint: {fingerprint}\ncom.acme.music\n", encoding="utf-8")
+            return importer.primary_report_evidence(path)
+        for header, expected in (
+                ('Retail TV, ro.product.model "Smart TV Pro", device G08, product G08_4K_GB', 'Smart TV Pro'),
+                ('Retail TV, `ro.product.model` Smart TV Pro, device G08', 'Smart TV Pro'),
+                ('Retail TV, ro.product.model=Smart TV Pro  ro.product.device=G08', 'Smart TV Pro'),
+                ('Retail TV, Android model string: "Smart TV Pro".', 'Smart TV Pro'),
+                ('Retail TV, reports model "Smart TV Pro", product G08_4K_GB, device G08', 'Smart TV Pro'),
+                ('Retail TV\n# Model "Smart TV Pro", device G08', 'Smart TV Pro'),
+                ('Retail TV, ro.product.model="Smart TV Pro". 1920x1080', 'Smart TV Pro'),
+                ('Retail TV, reports model/device strings "ATV G08"/"G08"', 'ATV G08')):
+            result = evidence(header)
+            self.assertEqual(expected, result.get('primaryReportedAndroidModel'), header)
+            self.assertNotIn('primaryAndroidModel', result, header)
+        for header in ('Retail TV model Smart TV Pro',
+                       'Retail TV\n# Second unit: ro.product.model "Smart TV Pro"',
+                       'Retail TV, ro.product.model "Smart TV Pro", device G07',
+                       'Retail TV, ro.product.model "Smart TV Pro", product OTHER',
+                       'Retail TV, ro.product.model "Smart TV Pro", product G08_4K_GB/OTHER',
+                       'Retail TV, reports model/device strings "ATV G08"/"G07"',
+                       'Retail TV, ro.product.model "Smart TV Pro", ro.product.model "Different"'):
+            result = evidence(header)
+            self.assertNotIn('primaryReportedAndroidModel', result, header)
+        self.assertNotIn('primaryReportedAndroidModel', evidence('Retail TV ro.product.model "Smart TV Pro"', fp.rsplit(':', 1)[0]))
 
     def test_unnumbered_owner_choice_and_explicit_row_conditions_are_not_automatic(self):
         rows = ["# Promo apps", "com.acme.promo", "", "# Google apps, off by the owner's choice",
