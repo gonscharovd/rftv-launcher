@@ -211,6 +211,62 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun slowWeatherDoesNotBlockReadOnlyUpdateCheck() {
+        val cache = instrumentation.targetContext.getSharedPreferences("rftv_weather_cache", 0)
+        val snapshot = cache.getString("snapshot", null)
+        val weatherStarted = java.util.concurrent.CountDownLatch(1)
+        val weatherRelease = java.util.concurrent.CountDownLatch(1)
+        val otaStarted = java.util.concurrent.CountDownLatch(1)
+        check(cache.edit().remove("snapshot").commit())
+        RftvWeatherRepository.providerFailureForTest = {
+            weatherStarted.countDown()
+            check(weatherRelease.await(20, java.util.concurrent.TimeUnit.SECONDS))
+            throw java.io.IOException("Offline weather fixture")
+        }
+        try {
+            withMainActivity(seedFavorites = false) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                try {
+                    assertTrue("Weather worker must be blocked before About opens",
+                        weatherStarted.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    launcher.beforeOtaReleaseLookupForTest = {
+                        otaStarted.countDown()
+                        throw java.io.IOException("Offline update fixture")
+                    }
+                    focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                    focus(waitUntil("Open launcher settings") {
+                        findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                    })
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    repeat(SettingsNavigationSpec.sections.indexOf(SettingsNavigationSpec.Section.ABOUT)) {
+                        press(KeyEvent.KEYCODE_DPAD_DOWN)
+                    }
+                    val status = waitForView(decor, "ota-status") as android.widget.TextView
+                    assertTrue("Read-only OTA lookup must run while weather remains blocked",
+                        otaStarted.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    assertEquals(1L, weatherRelease.count)
+                    waitUntilTrue("Failed lookup has a truthful result and disables installer") {
+                        status.text.startsWith("Не удалось проверить обновления") &&
+                            findViewOnMain(decor) { it.tag == "ota-install" && !it.isEnabled } != null
+                    }
+                } finally {
+                    launcher.beforeOtaReleaseLookupForTest = null
+                    weatherRelease.countDown()
+                }
+            }
+        } finally {
+            weatherRelease.countDown()
+            RftvWeatherRepository.providerFailureForTest = null
+            val restore = cache.edit()
+            if (snapshot == null) restore.remove("snapshot") else restore.putString("snapshot", snapshot)
+            check(restore.commit())
+        }
+    }
+
+    @Test
     fun citySelectionIsVisibleBeforeSlowOfflineRefreshCompletes() {
         val context = instrumentation.targetContext
         val cache = context.getSharedPreferences("rftv_weather_cache", 0)
