@@ -70,7 +70,11 @@ internal object CleanYourTvReferenceDatabase {
         val primaryProductCode: String? = null,
         // Explicit primary KEEP observations scoped to recorded hardware, not
         // a brand-wide veto on unrelated models sharing a package name.
-        val identityScopedKeepPackages: Set<String> = emptySet()
+        val identityScopedKeepPackages: Set<String> = emptySet(),
+        // Separately reviewed source model for strict manual identification only.
+        // Never feed this value to exact automatic matching or primary projections.
+        val reviewedAndroidModel: String? = null,
+        val reviewedModelPackages: Set<String> = emptySet()
     ) {
         fun forDevice(target: ManualPackageEvidence.Device): ProfileReference {
             val projection = primaryProjection ?: return this
@@ -308,6 +312,11 @@ internal object CleanYourTvReferenceDatabase {
                                     profile.optionalString("primaryFingerprintPrefix") else null,
                                 primaryProductCode = if (revisioned) profile.optionalString("primaryProductCode") else null,
                                 identityScopedKeepPackages = scopedKeep,
+                                reviewedAndroidModel = if (revisioned)
+                                    ReviewedPrimaryRebootReports.model(root.optString("sourceRevision"),
+                                        id, source, kind, primaryFirmwareIdentity?.fingerprint) else null,
+                                reviewedModelPackages = reviewedAdditionalPrimary.intersect(primary) -
+                                    excluded - keep - manualOnly - conditionalBatch,
                                 keepIfUsedPackages = if (revisioned && usage.isNotEmpty() &&
                                     ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved))
                                     usage - excluded - manualOnly else emptySet()
