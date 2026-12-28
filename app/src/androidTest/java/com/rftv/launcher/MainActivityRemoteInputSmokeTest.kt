@@ -304,6 +304,53 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun newCityIsSavedWhilePreviousCityForecastIsBlocked() {
+        val context = instrumentation.targetContext
+        val cache = context.getSharedPreferences("rftv_weather_cache", 0)
+        val before = cache.all.toMap()
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val old = RftvWeatherRepository.Location("Екатеринбург", 56.84, 60.61, "Asia/Yekaterinburg")
+        val current = RftvWeatherRepository.Location("Томск", 56.5, 84.95, "Asia/Tomsk")
+        try {
+            check(cache.edit().clear().commit())
+            check(RftvWeatherRepository.setLocation(context, old))
+            RftvWeatherRepository.providerFailureForTest = {
+                started.countDown()
+                check(release.await(20, java.util.concurrent.TimeUnit.SECONDS))
+                throw java.io.IOException("Old city offline fixture")
+            }
+            withMainActivity(seedFavorites = false) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                try {
+                    assertTrue("Previous city's forecast is blocked", started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    instrumentation.runOnMainSync { launcher.saveWeatherLocationAndRefresh(current) }
+                    val city = waitForView(decor, "rftv-home-weather-city") as android.widget.TextView
+                    waitUntilTrue("New preference and visible city saved before releasing old network call") {
+                        RftvWeatherRepository.selectedLocation(context) == current && city.text.toString() == current.name
+                    }
+                    assertEquals(1L, release.count)
+                    release.countDown()
+                    val worker = MainActivity::class.java.getDeclaredField("networkExecutor").apply { isAccessible = true }
+                        .get(activity) as java.util.concurrent.ExecutorService
+                    worker.submit {}.get(15, java.util.concurrent.TimeUnit.SECONDS)
+                    instrumentation.waitForIdleSync()
+                    assertEquals(current, RftvWeatherRepository.selectedLocation(context))
+                    assertEquals(current.name, city.text.toString())
+                    assertNull(RftvWeatherRepository.cached(context))
+                } finally { release.countDown() }
+            }
+        } finally {
+            release.countDown()
+            RftvWeatherRepository.providerFailureForTest = null
+            val restore = cache.edit().clear()
+            before.forEach { (key, value) -> restore.putString(key, value as String) }
+            check(restore.commit())
+        }
+    }
+
+    @Test
     fun abandonedWeatherCitySearchCannotOpenLateResultsOnHome() {
         val started = java.util.concurrent.CountDownLatch(1)
         val release = java.util.concurrent.CountDownLatch(1)
@@ -361,8 +408,8 @@ class MainActivityRemoteInputSmokeTest {
                     waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
                     release.countDown()
                     assertTrue(completed.await(5, java.util.concurrent.TimeUnit.SECONDS))
-                    // Wait behind the actual serialized network work, then drain the posted callback.
-                    val worker = MainActivity::class.java.getDeclaredField("networkExecutor").apply { isAccessible = true }
+                    // Wait behind the actual serialized city lookup, then drain its posted callback.
+                    val worker = MainActivity::class.java.getDeclaredField("weatherLocationExecutor").apply { isAccessible = true }
                         .get(activity) as java.util.concurrent.ExecutorService
                     worker.submit {}.get(10, java.util.concurrent.TimeUnit.SECONDS)
                     instrumentation.waitForIdleSync()
