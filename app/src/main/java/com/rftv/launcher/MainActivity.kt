@@ -203,6 +203,7 @@ class MainActivity : Activity() {
     private var catalogFocusedPackage: String? = null
     private data class CatalogArtwork(val grid: ViewGroup, val requests: List<Pair<String, ImageView>>, val sizeDp: Int)
     private var currentCatalogArtwork: CatalogArtwork? = null
+    private var currentDockArtwork: CatalogArtwork? = null
     private var catalogLaunchPending = false
     private var returnFocusToCatalogButton = false
     private var glassBackdropCacheKey: String? = null
@@ -1196,7 +1197,7 @@ class MainActivity : Activity() {
         val previousDockBindings = previousDockOrder.mapNotNull { previousById[it]?.let { app -> app.packageName to app.label } }
         val nextDockBindings = favoritePackages.mapNotNull { availableById[it]?.let { app -> app.packageName to app.label } }
         val needsDockRebuild = AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
-            previousDockBindings, nextDockBindings, invalidatedArtwork)
+            previousDockBindings, nextDockBindings, emptySet())
         // Clear only invalidations that were already known when this scan began.
         dirtyAppArtwork.entries.iterator().let { iterator ->
             while (iterator.hasNext()) if (iterator.next().value <= requestedArtworkRevision) iterator.remove()
@@ -1225,6 +1226,13 @@ class MainActivity : Activity() {
                     val target = targetTag?.let { dockContent.findViewWithTag<View>(it) }
                     if (target?.requestFocus() != true) focusFirstApp()
                 }
+            }
+        } else if (wasHome && ::dockContent.isInitialized) {
+            currentDockArtwork?.takeIf { it.grid.isAttachedToWindow }?.let { artwork ->
+                // A package broadcast can invalidate artwork without changing the
+                // visible Dock. Refresh only those images; never detach live focus.
+                val changedIcons = artwork.requests.filter { (id, _) -> id in invalidatedArtwork }
+                if (changedIcons.isNotEmpty()) loadVisibleCatalogIcons(artwork.grid, changedIcons, artwork.sizeDp)
             }
         } else if (catalogWasVisible) {
             val nextCatalogBindings = installedApps.filter { it.packageName !in hiddenPackages }
@@ -2111,6 +2119,15 @@ class MainActivity : Activity() {
 
         items.forEach { app -> addTile(app.label, app.packageName) }
         addTile("Все приложения", null, "apps")
+        val artwork = CatalogArtwork(row, iconRequests.toList(), iconSizeDp)
+        currentDockArtwork = artwork
+        row.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+            override fun onViewDetachedFromWindow(view: View) {
+                if (currentDockArtwork === artwork) currentDockArtwork = null
+                row.removeOnAttachStateChangeListener(this)
+            }
+        })
         loadVisibleCatalogIcons(row, iconRequests, iconSizeDp)
         dockTiles.forEachIndexed { index, tile ->
             tile.nextFocusLeftId = dockTiles.getOrNull(index - 1)?.id ?: tile.id
