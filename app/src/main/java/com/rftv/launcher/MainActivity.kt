@@ -6226,11 +6226,24 @@ class MainActivity : Activity() {
     private var adbFeedback = ""
     private var settingsUnavailable = false
 
+    internal var adbSettingsLauncher: (String) -> Unit = { action -> startActivity(Intent(action)) }
+
     private fun openAdbSettings() {
+        returningFromAdbSettings = true
+        settingsUnavailable = false
         try {
-            returningFromAdbSettings = true
-            startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-        } catch (error: RuntimeException) {
+            adbSettingsLauncher(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            return
+        } catch (_: RuntimeException) {
+            // OEMs may expose developer options only inside their general TV
+            // Settings, not via the standard development-settings Intent.
+        }
+        try {
+            adbFeedback = "Открой в настройках ТВ раздел «Для разработчиков» и включи отладку по сети, если она есть. После возврата проверим доступ."
+            updateAdbButton()
+            adbSettingsLauncher(Settings.ACTION_SETTINGS)
+            Toast.makeText(this, "В настройках ТВ найди «Для разработчиков» и отладку по сети.", Toast.LENGTH_LONG).show()
+        } catch (_: RuntimeException) {
             returningFromAdbSettings = false
             settingsUnavailable = true
             adbFeedback = "ТВ не открыл настройки разработчика. Если в меню ТВ нет отладки по сети, доступен только просмотр."
