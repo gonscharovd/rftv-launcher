@@ -2620,6 +2620,16 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             val reopened = waitForView(decor, "manual-packages") as ViewGroup
             waitForView(decor, "manual-package-count")
+            // Successful direct retry retains both its authoritative cache and
+            // the selected red filter across reopening. Select All before
+            // asserting the full installed-package set, and wait for fresh data.
+            focus(waitForView(decor, "manual-filter:Все"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("All filter and current inventory must be ready") {
+                findViewOnMain(decor) { it.tag == "manual-filter:Все" && it.isSelected } != null &&
+                    findViewOnMain(decor) { it.tag == "manual-refreshing" } == null &&
+                    findViewOnMain(decor) { it.tag == "manual-report" && it.isEnabled } != null
+            }
             instrumentation.runOnMainSync {
                 assertFalse(inventory.isAttachedToWindow)
                 // The inventory can contain untagged section/divider views between colour groups.
