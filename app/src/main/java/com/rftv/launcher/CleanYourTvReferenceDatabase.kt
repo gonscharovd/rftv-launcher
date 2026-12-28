@@ -178,23 +178,6 @@ internal object CleanYourTvReferenceDatabase {
                                     profile.optString("id"), profile.optString("source"),
                                     profile.optString("evidenceType"), primaryFirmwareIdentity?.fingerprint)
                                 else emptySet()
-                            // The importer preserves explicitly reported Android models separately
-                            // from exact automatic identity. Only independently reviewed reboot rows
-                            // can use the manual model route. A conflicting curated value fails closed.
-                            val observedAndroidModel = if (revisioned)
-                                profile.optionalString("primaryReportedAndroidModel") else null
-                            val curatedAndroidModel = if (revisioned)
-                                ReviewedPrimaryRebootReports.model(root.optString("sourceRevision"),
-                                    profile.optString("id"), profile.optString("source"),
-                                    profile.optString("evidenceType"), primaryFirmwareIdentity?.fingerprint) else null
-                            val individuallyReviewedModelRows = reviewedAdditionalPrimary + reviewedToshibaPrimary
-                            val reviewedAndroidModel = when {
-                                individuallyReviewedModelRows.isEmpty() -> null
-                                curatedAndroidModel != null && observedAndroidModel != null &&
-                                    curatedAndroidModel != observedAndroidModel -> null
-                                curatedAndroidModel != null -> curatedAndroidModel
-                                else -> observedAndroidModel
-                            }
                             val scopedKeep = if (revisioned) ReviewedPrimaryKeepReports.packages(
                                 root.optString("sourceRevision"), profile.optString("id"), profile.optString("source"),
                                 profile.optString("evidenceType"), primaryFirmwareIdentity?.fingerprint,
@@ -329,10 +312,11 @@ internal object CleanYourTvReferenceDatabase {
                                     profile.optionalString("primaryFingerprintPrefix") else null,
                                 primaryProductCode = if (revisioned) profile.optionalString("primaryProductCode") else null,
                                 identityScopedKeepPackages = scopedKeep,
-                                reviewedAndroidModel = reviewedAndroidModel,
-                                reviewedModelPackages = if (reviewedAndroidModel != null)
-                                    individuallyReviewedModelRows.intersect(primary) -
-                                        excluded - keep - manualOnly - conditionalBatch else emptySet(),
+                                reviewedAndroidModel = if (revisioned)
+                                    ReviewedPrimaryRebootReports.model(root.optString("sourceRevision"),
+                                        id, source, kind, primaryFirmwareIdentity?.fingerprint) else null,
+                                reviewedModelPackages = reviewedAdditionalPrimary.intersect(primary) -
+                                    excluded - keep - manualOnly - conditionalBatch,
                                 keepIfUsedPackages = if (revisioned && usage.isNotEmpty() &&
                                     ManualPackageEvidence.acceptsOwnerList(id, source, kind, notes, primaryRebootObserved))
                                     usage - excluded - manualOnly else emptySet()
