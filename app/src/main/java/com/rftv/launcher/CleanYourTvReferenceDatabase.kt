@@ -127,7 +127,7 @@ internal object CleanYourTvReferenceDatabase {
                             // An active line in a prerequisite/owner-choice block is
                             // still hardware footprint evidence, but not a standalone
                             // positive disable observation or a universal KEEP.
-                            val conditionalBatch = profile.packageIds("conditionalBatchPackages").intersect(primary)
+                            val conditionalBatch = profile.packageIds("conditionalBatchPackages").intersect(primary).toMutableSet()
                             val excluded = profile.packageIds("nonPositivePrimaryPackages").toMutableSet()
                             val manualOnly = (profile.packageIds("manualOnlyPrimaryPackages") +
                                 profile.packageIds("ownerChoiceKeepPackages")).intersect(primary)
@@ -149,6 +149,12 @@ internal object CleanYourTvReferenceDatabase {
                                 if (buildId == null || incremental == null) null
                                 else FirmwareIdentity(buildId, incremental, it.optionalString("fingerprint"))
                             } else null
+                            val reviewedConditions = if (revisioned) ReviewedPrimaryConditionalReports.evidence(
+                                root.optString("sourceRevision"), profile.optString("id"), profile.optString("source"),
+                                profile.optString("evidenceType"), primaryFirmwareIdentity?.fingerprint)
+                                else ReviewedPrimaryConditionalReports.Evidence()
+                            conditionalBatch += reviewedConditions.conditional.intersect(primary)
+                            excluded += reviewedConditions.nonPersistent.intersect(primary)
                             // Both reviewed source revisions contain byte-identical primary README, tv.json and list.
                             val reviewedSonyPrimary = if (revisioned && root.optString("sourceRevision") in setOf(
                                 "d91ee8b08864e39164218bc880ddebe323ac41c1",
