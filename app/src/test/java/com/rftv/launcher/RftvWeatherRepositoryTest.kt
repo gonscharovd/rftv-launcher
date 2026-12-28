@@ -28,6 +28,8 @@ class RftvWeatherRepositoryTest {
         val otherKey = RftvWeatherRepository.locationKey(59.9343, 30.3351)
         assertTrue(RftvWeatherRepository.cacheMatchesLocation("", defaultKey))
         assertFalse(RftvWeatherRepository.cacheMatchesLocation("", otherKey))
+        assertFalse(RftvWeatherRepository.cacheMatchesLocation("", ""))
+        assertFalse(RftvWeatherRepository.cacheMatchesLocation(defaultKey, ""))
     }
 
     @Test

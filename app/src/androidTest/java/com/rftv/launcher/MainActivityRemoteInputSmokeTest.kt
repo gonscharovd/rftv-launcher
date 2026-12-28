@@ -173,10 +173,13 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun firstRunWithEmptyCacheAndUnavailableWeatherStillReachesHome() {
-        val cache = instrumentation.targetContext.getSharedPreferences("rftv_weather_cache", 0)
-        val previousSnapshot = cache.getString("snapshot", null)
+        val context = instrumentation.targetContext
+        val cache = context.getSharedPreferences("rftv_weather_cache", 0)
+        val previous = cache.all.toMap()
         val failures = java.util.concurrent.atomic.AtomicInteger()
         check(cache.edit().remove("snapshot").commit())
+        check(RftvWeatherRepository.setLocation(context, RftvWeatherRepository.Location(
+            "Екатеринбург", 56.8389, 60.6057, "Asia/Yekaterinburg")))
         RftvWeatherRepository.providerFailureForTest = {
             failures.incrementAndGet()
             throw java.io.IOException("Weather provider unavailable in test")
@@ -222,7 +225,57 @@ class MainActivityRemoteInputSmokeTest {
             }
         } finally {
             RftvWeatherRepository.providerFailureForTest = null
-            check(cache.edit().putString("snapshot", previousSnapshot).commit())
+            val restore = cache.edit().clear()
+            previous.forEach { (key, value) -> restore.putString(key, value as String) }
+            check(restore.commit())
+        }
+    }
+
+    @Test
+    fun freshInstallCanSkipCityWithoutWeatherRequestsAndChooseItLater() {
+        val context = instrumentation.targetContext
+        val cache = context.getSharedPreferences("rftv_weather_cache", 0)
+        val previous = cache.all.toMap()
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        try {
+            for (scale in listOf(50, 75, 100, 125)) {
+                check(cache.edit().clear().commit())
+                RftvWeatherRepository.providerFailureForTest = {
+                    calls.incrementAndGet()
+                    throw java.io.IOException("No provider request is expected without a city")
+                }
+                withMainActivity(firstRunPending = true, seedFavorites = false, launcherScale = scale) { activity ->
+                    val decor = activity.window.decorView
+                    val summary = waitForView(decor, "first-run-city-status") as TextView
+                    assertEquals("Город пока не выбран.", summary.text.toString())
+                    focus(waitForView(decor, "first-run-finish"))
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    val pill = waitForView(decor, "rftv-home-weather-pill")
+                    val status = waitForView(pill, "rftv-home-weather-status") as TextView
+                    waitUntilTrue("No-city Home invites city selection") { status.text == "Выбрать город" }
+                    assertFalse(RftvWeatherRepository.selectedLocation(context).isConfigured)
+                    assertNull(RftvWeatherRepository.cached(context))
+                    assertEquals(0, calls.get())
+                    focus(pill)
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    val city = waitForView(decor, "system-weather-city")
+                    waitUntilTrue("Weather opens the city picker route") { focusedView(decor) === city }
+                    assertNull(findViewOnMain(decor) { it.tag == "system-weather-refresh" })
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    val device = UiDevice.getInstance(instrumentation)
+                    assertTrue(device.wait(Until.hasObject(By.text("Выбрать город")), WAIT_TIMEOUT_MS))
+                    press(KeyEvent.KEYCODE_BACK)
+                    if (!device.wait(Until.gone(By.text("Выбрать город")), 1200)) press(KeyEvent.KEYCODE_BACK)
+                    waitUntilTrue("Return to city settings") { activity.hasWindowFocus() }
+                    assertEquals(0, calls.get())
+                    assertNull(cache.getString("snapshot", null))
+                }
+            }
+        } finally {
+            RftvWeatherRepository.providerFailureForTest = null
+            val restore = cache.edit().clear()
+            previous.forEach { (key, value) -> restore.putString(key, value as String) }
+            check(restore.commit())
         }
     }
 
@@ -269,8 +322,11 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun slowWeatherDoesNotBlockReadOnlyUpdateCheck() {
-        val cache = instrumentation.targetContext.getSharedPreferences("rftv_weather_cache", 0)
-        val snapshot = cache.getString("snapshot", null)
+        val context = instrumentation.targetContext
+        val cache = context.getSharedPreferences("rftv_weather_cache", 0)
+        val previous = cache.all.toMap()
+        check(RftvWeatherRepository.setLocation(context, RftvWeatherRepository.Location(
+            "Екатеринбург", 56.8389, 60.6057, "Asia/Yekaterinburg")))
         val weatherStarted = java.util.concurrent.CountDownLatch(1)
         val weatherRelease = java.util.concurrent.CountDownLatch(1)
         val otaStarted = java.util.concurrent.CountDownLatch(1)
@@ -317,8 +373,8 @@ class MainActivityRemoteInputSmokeTest {
         } finally {
             weatherRelease.countDown()
             RftvWeatherRepository.providerFailureForTest = null
-            val restore = cache.edit()
-            if (snapshot == null) restore.remove("snapshot") else restore.putString("snapshot", snapshot)
+            val restore = cache.edit().clear()
+            previous.forEach { (key, value) -> restore.putString(key, value as String) }
             check(restore.commit())
         }
     }
@@ -1146,9 +1202,11 @@ class MainActivityRemoteInputSmokeTest {
     fun homeWeatherKeepsCityAndConditionsReadableAtEveryScale() {
         val context = instrumentation.targetContext
         val cache = context.getSharedPreferences("rftv_weather_cache", 0)
-        val previousSnapshot = cache.getString("snapshot", null)
+        val previous = cache.all.toMap()
         val place = "Петропавловск-Камчатский"
         try {
+            check(RftvWeatherRepository.setLocation(context, RftvWeatherRepository.Location(
+                place, 53.0, 158.65, "Asia/Kamchatka")))
             for ((code, expected) in listOf(1 to "-5° · Почти ясно", 2 to "-5° · Перем. облачность")) {
                 val snapshot = org.json.JSONObject()
                     .put("place", "$place, Камчатский край")
@@ -1191,7 +1249,9 @@ class MainActivityRemoteInputSmokeTest {
                 }
             }
         } finally {
-            check(cache.edit().putString("snapshot", previousSnapshot).commit())
+            val restore = cache.edit().clear()
+            previous.forEach { (key, value) -> restore.putString(key, value as String) }
+            check(restore.commit())
         }
     }
 
@@ -3736,43 +3796,57 @@ class MainActivityRemoteInputSmokeTest {
     fun screensaverReusesHeadlineRowsAndUnchangedWeatherAcrossRefreshes() {
         withMainActivity { activity ->
             instrumentation.runOnMainSync {
-                val dashboard = ScreensaverDashboardView(activity)
-                val root = dashboard.root
-                val news = root.findViewWithTag<android.widget.LinearLayout>("screensaver-news-list")
-                val weather = root.findViewWithTag<android.widget.TextView>("screensaver-weather-value")
-                val rates = root.findViewWithTag<android.widget.TextView>("screensaver-rates-value")
-                val caption = root.findViewWithTag<android.widget.TextView>("screensaver-rates-caption")
-                val first = ScreensaverDashboardRepository.Snapshot("−5 °C", "USD 90 ₽",
-                    listOf("Первая новость", "Вторая новость"), listOf("Мировая новость"), 1L, false)
-                dashboard.renderDashboard(first)
-                assertEquals(3, news.childCount)
-                val retained = (0 until news.childCount).map { news.getChildAt(it) }
-                val weatherUpdates = java.util.concurrent.atomic.AtomicInteger()
-                val ratesUpdates = java.util.concurrent.atomic.AtomicInteger()
-                fun watch(target: android.widget.TextView, count: java.util.concurrent.atomic.AtomicInteger) {
-                    target.addTextChangedListener(object : android.text.TextWatcher {
-                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-                        override fun afterTextChanged(s: android.text.Editable?) { count.incrementAndGet() }
-                    })
+                val cache = activity.getSharedPreferences("rftv_weather_cache", 0)
+                val previous = cache.all.toMap()
+                check(RftvWeatherRepository.setLocation(activity, RftvWeatherRepository.Location(
+                    "Екатеринбург", 56.8389, 60.6057, "Asia/Yekaterinburg")))
+                try {
+                    val dashboard = ScreensaverDashboardView(activity)
+                    val root = dashboard.root
+                    val news = root.findViewWithTag<android.widget.LinearLayout>("screensaver-news-list")
+                    val weather = root.findViewWithTag<android.widget.TextView>("screensaver-weather-value")
+                    val rates = root.findViewWithTag<android.widget.TextView>("screensaver-rates-value")
+                    val caption = root.findViewWithTag<android.widget.TextView>("screensaver-rates-caption")
+                    val first = ScreensaverDashboardRepository.Snapshot("−5 °C", "USD 90 ₽",
+                        listOf("Первая новость", "Вторая новость"), listOf("Мировая новость"), 1L, false)
+                    dashboard.renderDashboard(first)
+                    assertEquals(3, news.childCount)
+                    val retained = (0 until news.childCount).map { news.getChildAt(it) }
+                    val weatherUpdates = java.util.concurrent.atomic.AtomicInteger()
+                    val ratesUpdates = java.util.concurrent.atomic.AtomicInteger()
+                    fun watch(target: android.widget.TextView, count: java.util.concurrent.atomic.AtomicInteger) {
+                        target.addTextChangedListener(object : android.text.TextWatcher {
+                            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                            override fun afterTextChanged(s: android.text.Editable?) { count.incrementAndGet() }
+                        })
+                    }
+                    watch(weather, weatherUpdates)
+                    watch(rates, ratesUpdates)
+                    dashboard.renderDashboard(first.copy(updatedAt = 2L))
+                    retained.forEachIndexed { i, view -> assertSame(view, news.getChildAt(i)) }
+                    assertEquals(0, weatherUpdates.get())
+                    assertEquals(0, ratesUpdates.get())
+                    val changed = first.copy(weather = "−4 °C", russia = listOf("Новая новость", "Вторая новость"), ratesStale = true)
+                    dashboard.renderDashboard(changed)
+                    retained.forEachIndexed { i, view -> assertSame(view, news.getChildAt(i)) }
+                    assertNotNull(findView(news) { it is android.widget.TextView && it.text == "Новая новость" })
+                    assertEquals(1, weatherUpdates.get())
+                    assertEquals(0, ratesUpdates.get())
+                    assertTrue(caption.text.contains("АРХИВ"))
+                    dashboard.renderDashboard(changed.copy(russia = emptyList(), world = emptyList()))
+                    assertEquals(1, news.childCount)
+                    assertSame(retained.first(), news.getChildAt(0))
+                    assertEquals("Новости пока недоступны", (news.getChildAt(0) as android.widget.TextView).text.toString())
+                    // An unconfigured city must hide even a stale supplied forecast.
+                    check(cache.edit().clear().commit())
+                    dashboard.renderDashboard(changed)
+                    assertFalse(weather.text.contains("−4 °C"))
+                } finally {
+                    val restore = cache.edit().clear()
+                    previous.forEach { (key, value) -> restore.putString(key, value as String) }
+                    check(restore.commit())
                 }
-                watch(weather, weatherUpdates)
-                watch(rates, ratesUpdates)
-                dashboard.renderDashboard(first.copy(updatedAt = 2L))
-                retained.forEachIndexed { i, view -> assertSame(view, news.getChildAt(i)) }
-                assertEquals(0, weatherUpdates.get())
-                assertEquals(0, ratesUpdates.get())
-                val changed = first.copy(weather = "−4 °C", russia = listOf("Новая новость", "Вторая новость"), ratesStale = true)
-                dashboard.renderDashboard(changed)
-                retained.forEachIndexed { i, view -> assertSame(view, news.getChildAt(i)) }
-                assertNotNull(findView(news) { it is android.widget.TextView && it.text == "Новая новость" })
-                assertEquals(1, weatherUpdates.get())
-                assertEquals(0, ratesUpdates.get())
-                assertTrue(caption.text.contains("АРХИВ"))
-                dashboard.renderDashboard(changed.copy(russia = emptyList(), world = emptyList()))
-                assertEquals(1, news.childCount)
-                assertSame(retained.first(), news.getChildAt(0))
-                assertEquals("Новости пока недоступны", (news.getChildAt(0) as android.widget.TextView).text.toString())
             }
         }
     }
