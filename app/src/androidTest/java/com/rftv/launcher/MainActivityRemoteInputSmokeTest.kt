@@ -55,9 +55,10 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(scoped.text.contains("рекомендуется"))
                 assertTrue(broad.text.contains("до RFTV"))
                 assertEquals("Opening choices is not a recovery operation", 0, reads.get())
+                recordBounds("Рекомендуемое восстановление $scale%", listOf(scoped))
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
                 waitUntilTrue("Broader recovery is deliberate and reachable") { focusedView(decor) === broad }
-                recordBounds("Восстановление $scale%", listOf(scoped, broad))
+                recordBounds("Расширенное восстановление $scale%", listOf(broad))
                 launcher.beforeRecoveryPreviewForTest = null
                 instrumentation.runOnMainSync { launcher.openManualInventoryFromSettings() }
                 waitForView(decor, "manual-color-guide")
