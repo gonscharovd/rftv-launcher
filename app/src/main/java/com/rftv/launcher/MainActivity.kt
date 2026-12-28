@@ -2599,7 +2599,8 @@ class MainActivity : Activity() {
         val location = RftvWeatherRepository.selectedLocation(this)
         val weatherView = homeWeatherText
         val cached = RftvWeatherRepository.cached(this)
-        homeWeatherTextSafeUpdate(cached, location.name, loading = true)
+        homeWeatherTextSafeUpdate(cached, location.name, loading = location.isConfigured)
+        if (!location.isConfigured) return
         networkExecutor.execute {
             val result = try {
                 RftvWeatherRepository.load(this@MainActivity, force = false)
@@ -2617,6 +2618,15 @@ class MainActivity : Activity() {
     }
 
     private fun showWeather() {
+        if (!RftvWeatherRepository.selectedLocation(this).isConfigured) {
+            // A skipped first-run setup still leaves a discoverable city picker.
+            settingsSelectedIndex = SettingsNavigationSpec.sections.indexOf(SettingsNavigationSpec.Section.SCREENSAVER_WEATHER)
+            settingsSidebarScrollY = 0
+            settingsDetailScrollY = 0
+            settingsReturnFocusTag = "system-weather-city"
+            showLauncherSettings()
+            return
+        }
         showPanel("Погода", fullScreen = true, showHeader = false) { body ->
             val location = RftvWeatherRepository.selectedLocation(this)
             val darkTheme = isDarkTheme()
@@ -3652,8 +3662,9 @@ class MainActivity : Activity() {
 
     private fun refreshFirstRunSummary() {
         if (!::root.isInitialized || activePanelTitle != FirstRunSetupPolicy.TITLE) return
+        val selectedCity = RftvWeatherRepository.selectedLocation(this)
         root.findViewWithTag<TextView>("first-run-city-status")?.text =
-            "Город погоды: " + RftvWeatherRepository.selectedLocation(this).name
+            if (selectedCity.isConfigured) "Город погоды: " + selectedCity.name else "Город пока не выбран."
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val selected = runCatching {
             val installed = packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -3681,7 +3692,7 @@ class MainActivity : Activity() {
             requestWeatherLocationPermission()
         }.apply { tag = "system-weather-location" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        body.addView(controlTile("Обновить погоду", "Загрузить данные для выбранного города") {
+        if (selected.isConfigured) body.addView(controlTile("Обновить погоду", "Загрузить данные для выбранного города") {
             refreshSelectedWeather()
         }.apply { tag = "system-weather-refresh" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
@@ -3918,10 +3929,14 @@ class MainActivity : Activity() {
     ) {
         if (!::homeWeatherText.isInitialized || page != "home") return
         val pill = root.findViewWithTag<View>("rftv-home-weather-pill") ?: return
-        val key = RftvWeatherRepository.selectedLocation(this).key
-        val snapshot = candidate?.takeIf { RftvWeatherRepository.cacheMatchesLocation(it.locationKey, key) }
+        val location = RftvWeatherRepository.selectedLocation(this)
+        val snapshot = candidate?.takeIf { RftvWeatherRepository.cacheMatchesLocation(it.locationKey, location.key) }
         val city = RftvWeatherRepository.shortPlace(snapshot?.place ?: fallbackName)
-        val unavailable = if (loading) "Получаем погоду…" else "Погода временно недоступна"
+        val unavailable = when {
+            !location.isConfigured -> "Выбрать город"
+            loading -> "Получаем погоду…"
+            else -> "Погода временно недоступна"
+        }
         val fullStatus = snapshot?.let { "${it.temperature}° · ${RftvWeatherRepository.weatherDescription(it.code)}" }
             ?: unavailable
         val compactStatus = when (snapshot?.code) {
@@ -3931,13 +3946,15 @@ class MainActivity : Activity() {
         }
         homeWeatherCity.text = city
         homeWeatherText.text = compactStatus
-        pill.contentDescription = "Погода. $city. $fullStatus. OK — прогноз"
+        pill.contentDescription = if (location.isConfigured) "Погода. $city. $fullStatus. OK — прогноз"
+            else "Погода. Город не выбран. OK — выбрать город"
         root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode(snapshot?.code)
     }
 
     private fun refreshSelectedWeather() {
         val appContext = applicationContext
         val location = RftvWeatherRepository.selectedLocation(this)
+        if (!location.isConfigured) return
         networkExecutor.execute {
             if (RftvWeatherRepository.selectedLocation(appContext) != location) return@execute
             val result = try { RftvWeatherRepository.loadResult(appContext, force = true) }

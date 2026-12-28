@@ -1,6 +1,6 @@
 /*
  * Adapted from tvOS Launcher Weather.java by techgenius (Copyright 2026 techgenius).
- * Modified for RFTV: fixed Chelyabinsk coordinates, Android/Kotlin integration,
+ * Modified for RFTV: configurable location, Android/Kotlin integration,
  * app-wide cache and Home/forecast/screensaver consumers.
  * Licensed under the Apache License, Version 2.0. See third_party/tvos-launcher/LICENSE.
  */
@@ -50,9 +50,13 @@ internal object RftvWeatherRepository {
     @Volatile internal var searchLocationsForTest: ((String) -> List<Location>)? = null
 
     data class Location(val name: String, val latitude: Double, val longitude: Double, val timeZoneId: String) {
-        val key: String get() = RftvWeatherRepository.locationKey(latitude, longitude)
+        val isConfigured: Boolean get() = name.isNotBlank() && latitude.isFinite() && longitude.isFinite() &&
+            latitude in -90.0..90.0 && longitude in -180.0..180.0
+        val key: String get() = if (isConfigured) RftvWeatherRepository.locationKey(latitude, longitude) else ""
     }
-    private val defaultLocation = Location(DEFAULT_PLACE, DEFAULT_LAT, DEFAULT_LON, DEFAULT_TIME_ZONE)
+    // Only the old implicit-city forecast can carry this location forward.
+    private val legacyDefaultLocation = Location(DEFAULT_PLACE, DEFAULT_LAT, DEFAULT_LON, DEFAULT_TIME_ZONE)
+    private fun unconfiguredLocation() = Location("Город не выбран", Double.NaN, Double.NaN, TimeZone.getDefault().id)
 
     fun selectedLocation(context: Context): Location {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -60,9 +64,20 @@ internal object RftvWeatherRepository {
         val lon = p.getString(LOCATION_LON_KEY, null)?.toDoubleOrNull()
         val name = p.getString(LOCATION_NAME_KEY, null)?.trim()?.takeIf { it.isNotBlank() }
         val zone = p.getString(LOCATION_TZ_KEY, null)?.trim()
-        return if (lat != null && lon != null && lat.isFinite() && lon.isFinite() &&
+        if (lat != null && lon != null && lat.isFinite() && lon.isFinite() &&
             lat in -90.0..90.0 && lon in -180.0..180.0 && name != null
-        ) Location(name, lat, lon, zone?.takeIf { it.isNotBlank() } ?: DEFAULT_TIME_ZONE) else defaultLocation
+        ) return Location(name, lat, lon, zone?.takeIf { it.isNotBlank() } ?: TimeZone.getDefault().id)
+
+        // Existing users with a valid legacy default-city forecast keep it.
+        // On a fresh install (or if location data is missing/corrupt) do not
+        // assume the viewer lives in Chelyabinsk or issue a weather request.
+        if (listOf(LOCATION_NAME_KEY, LOCATION_LAT_KEY, LOCATION_LON_KEY).none { p.contains(it) }) {
+            val previous = p.getString(CACHE_KEY, null)?.let(::decode)
+            if (previous != null && cacheMatchesLocation(previous.locationKey, legacyDefaultLocation.key)) {
+                return legacyDefaultLocation
+            }
+        }
+        return unconfiguredLocation()
     }
 
     fun setLocation(context: Context, location: Location): Boolean {
@@ -73,7 +88,7 @@ internal object RftvWeatherRepository {
                 .putString(LOCATION_NAME_KEY, location.name.trim())
                 .putString(LOCATION_LAT_KEY, location.latitude.toString())
                 .putString(LOCATION_LON_KEY, location.longitude.toString())
-                .putString(LOCATION_TZ_KEY, location.timeZoneId.ifBlank { DEFAULT_TIME_ZONE }).commit()
+                .putString(LOCATION_TZ_KEY, location.timeZoneId.ifBlank { TimeZone.getDefault().id }).commit()
         }
     }
 
@@ -81,7 +96,8 @@ internal object RftvWeatherRepository {
         String.format(Locale.US, "%.4f,%.4f", latitude, longitude)
 
     internal fun cacheMatchesLocation(cachedKey: String, selectedKey: String): Boolean =
-        cachedKey == selectedKey || (cachedKey.isBlank() && selectedKey == defaultLocation.key)
+        selectedKey.isNotBlank() &&
+            (cachedKey == selectedKey || (cachedKey.isBlank() && selectedKey == legacyDefaultLocation.key))
 
     fun searchLocations(context: Context, query: String): List<Location> {
         val q = query.trim()
@@ -102,7 +118,7 @@ internal object RftvWeatherRepository {
             val display = listOf(name, region.takeIf { it.isNotBlank() && it != name })
                 .filterNotNull().joinToString(", ")
             Location(display.ifBlank { name }, lat, lon,
-                item.optString("timezone").takeIf { it.isNotBlank() } ?: DEFAULT_TIME_ZONE)
+                item.optString("timezone").takeIf { it.isNotBlank() } ?: TimeZone.getDefault().id)
         }.distinctBy { it.key }.take(8)
     }
 
@@ -136,6 +152,7 @@ internal object RftvWeatherRepository {
     fun cached(context: Context): Snapshot? = cachedFor(context, selectedLocation(context))
 
     private fun cachedFor(context: Context, location: Location): Snapshot? {
+        if (!location.isConfigured) return null
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CACHE_KEY, null)
             ?: return null
         val snapshot = decode(raw) ?: return null
@@ -157,6 +174,7 @@ internal object RftvWeatherRepository {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val location = selectedLocation(appContext)
+        check(location.isConfigured) { "Сначала выбери город" }
         val cached = cachedFor(appContext, location)
         fun requireCurrentLocation() {
             if (selectedLocation(appContext) != location) throw LocationChanged()

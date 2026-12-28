@@ -15,6 +15,51 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class ScreensaverWeatherCityAndroidTest {
     @Test
+    fun freshCityIsUnconfiguredAndLegacyOrExplicitSelectionSurvives() {
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefix = "weather_neutral_test_" + UUID.randomUUID().toString() + "_"
+        val context = object : ContextWrapper(base) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                base.getSharedPreferences(prefix + name, mode)
+        }
+        try {
+            val weather = context.getSharedPreferences("rftv_weather_cache", Context.MODE_PRIVATE)
+            assertFalse(RftvWeatherRepository.selectedLocation(context).isConfigured)
+            assertEquals(null, RftvWeatherRepository.cached(context))
+            val calls = java.util.concurrent.atomic.AtomicInteger()
+            RftvWeatherRepository.providerFailureForTest = { calls.incrementAndGet() }
+            assertTrue(runCatching { RftvWeatherRepository.load(context, force = true) }.isFailure)
+            assertEquals(0, calls.get())
+            val now = System.currentTimeMillis()
+            val dashboard = context.getSharedPreferences("screensaver_cache", Context.MODE_PRIVATE)
+            assertTrue(dashboard.edit().putString("rates", "USD 90 ₽").putLong("rates_at", now)
+                .putString("russia", "Россия").putLong("russia_at", now)
+                .putString("world", "Мир").putLong("world_at", now).commit())
+            assertTrue("Weather is optional until a city is chosen", ScreensaverDashboardRepository.isFresh(context, now))
+            assertEquals("", ScreensaverDashboardRepository.load(context).weather)
+            assertEquals(0, calls.get())
+
+            // An old untagged forecast was always the implicit Chelyabinsk location.
+            val legacy = org.json.JSONObject()
+                .put("place", "Челябинск").put("temperature", -5).put("code", 0)
+                .put("fetchedAt", now).put("days", org.json.JSONArray())
+            assertTrue(weather.edit().putString("snapshot", legacy.toString()).commit())
+            assertEquals("Челябинск", RftvWeatherRepository.selectedLocation(context).name)
+            assertEquals(-5, RftvWeatherRepository.cached(context)?.temperature)
+            val chosen = RftvWeatherRepository.Location("Томск", 56.5, 84.95, "Asia/Tomsk")
+            assertTrue(RftvWeatherRepository.setLocation(context, chosen))
+            assertEquals(chosen, RftvWeatherRepository.selectedLocation(context))
+            assertEquals(null, RftvWeatherRepository.cached(context))
+            assertEquals(0, calls.get())
+        } finally {
+            RftvWeatherRepository.providerFailureForTest = null
+            base.deleteSharedPreferences(prefix + "screensaver_cache")
+            base.deleteSharedPreferences(prefix + "rftv_weather_cache")
+        }
+    }
+
+    @Test
     fun cityChangeNeverDisplaysPreviousOrUntaggedDashboardWeather() {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
         val prefix = "weather_city_test_" + UUID.randomUUID().toString() + "_"

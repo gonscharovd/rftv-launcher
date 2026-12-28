@@ -109,8 +109,9 @@ internal object ScreensaverDashboardRepository {
             val timestamp = cache.getLong(timestampKey, fallbackTimestamp)
             return value.isNotBlank() && isSourceFresh(timestamp, now)
         }
-        return weatherMatchesLocation(context, cache.getString(WEATHER_LOCATION_KEY, null)) && sourceFresh("weather", "weather_at") &&
-            sourceFresh("rates", "rates_at") &&
+        val weatherFresh = !RftvWeatherRepository.selectedLocation(context).isConfigured ||
+            (weatherMatchesLocation(context, cache.getString(WEATHER_LOCATION_KEY, null)) && sourceFresh("weather", "weather_at"))
+        return weatherFresh && sourceFresh("rates", "rates_at") &&
             sourceFresh("russia", "russia_at") &&
             sourceFresh("world", "world_at")
     }
@@ -136,13 +137,15 @@ internal object ScreensaverDashboardRepository {
             val timestamp = cache.getLong(timestampKey, legacyTimestamp)
             return value.isNotBlank() && isSourceFresh(timestamp, System.currentTimeMillis())
         }
-        val plan = DashboardRefreshPolicy.create(
+        val weatherConfigured = RftvWeatherRepository.selectedLocation(context).isConfigured
+        val requestedPlan = DashboardRefreshPolicy.create(
             force = force,
             weatherFresh = weatherMatchesLocation(context, cache.getString(WEATHER_LOCATION_KEY, null)) && sourceFresh("weather", "weather_at"),
             ratesFresh = sourceFresh("rates", "rates_at"),
             russiaFresh = sourceFresh("russia", "russia_at"),
             worldFresh = sourceFresh("world", "world_at")
         )
+        val plan = requestedPlan.copy(weather = weatherConfigured && requestedPlan.weather)
         if (!plan.any) return cached
 
         // Refresh only stale sources. A fresh feed must not be downloaded again just

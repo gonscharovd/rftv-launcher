@@ -73,7 +73,8 @@ internal class ScreensaverDashboardView(private val context: Context) {
 
     fun renderDashboard(data: ScreensaverDashboardRepository.Snapshot) {
         if (!::weather.isInitialized) return
-        weather.setTextIfChanged(data.weather.ifBlank { "Погодные данные пока недоступны" })
+        weather.setTextIfChanged(if (!RftvWeatherRepository.selectedLocation(context).isConfigured)
+            "Выбери город в настройках" else data.weather.ifBlank { "Погодные данные пока недоступны" })
         rates.setTextIfChanged(data.rates.ifBlank { "Курсы ЦБ РФ пока недоступны" })
         ratesCaption.setTextIfChanged(if (data.ratesStale && data.rates.isNotBlank()) {
             "КУРСЫ ЦБ РФ · АРХИВ"
@@ -180,7 +181,8 @@ internal class ScreensaverDashboardView(private val context: Context) {
         weatherCard.addView(cardCaption("ПОГОДА · " + RftvWeatherRepository.shortPlace(RftvWeatherRepository.selectedLocation(context).name).uppercase(Locale("ru"))))
         weather = TextView(context).apply {
             tag = "screensaver-weather-value"
-            text = "Загрузка текущих условий…"
+            text = if (RftvWeatherRepository.selectedLocation(context).isConfigured) "Загрузка текущих условий…"
+                else "Выбери город в настройках"
             textSize = sp(15f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
