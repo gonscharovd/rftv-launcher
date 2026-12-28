@@ -32,6 +32,46 @@ class MainActivityRemoteInputSmokeTest {
         get() = InstrumentationRegistry.getInstrumentation()
 
     @Test
+    fun ordinaryTvManagerHidesDiagnosticsButKeepsSafetyAndRecovery() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                instrumentation.runOnMainSync {
+                    launcher.tvManagerTechnicalUiOverrideForTest = false
+                    launcher.showTvManagerSettings()
+                }
+                waitForView(decor, "tv-restore-rftv")
+                waitForView(decor, "tv-enable-all")
+                assertNull(findViewOnMain(decor) { it.tag == "tv-manager-journal" })
+                instrumentation.runOnMainSync { launcher.openManualInventoryFromSettings() }
+                val inventory = waitForView(decor, "manual-packages")
+                waitForView(decor, "manual-package-count")
+                assertNull(findViewOnMain(decor) { it.tag == "manual-report" })
+                val red = waitForView(decor, "manual-filter:Красные")
+                focus(red)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "package-row:RED:" + launcher.packageName)
+                val row = waitForView(decor, "package-row:RED:" + launcher.packageName)
+                instrumentation.runOnMainSync {
+                    val control = findView(row) { it is android.widget.Switch } as android.widget.Switch
+                    assertFalse(control.isEnabled || control.isClickable || control.isFocusable)
+                }
+                val info = waitForView(decor, "manual-info:" + launcher.packageName)
+                focus(info)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "package-purpose")
+                waitForView(decor, "package-availability")
+                assertNull(findViewOnMain(decor) { it.tag == "package-evidence" || it.tag == "package-diagnostics-toggle" })
+                assertNull(findViewOnMain(decor) { it is android.widget.Switch })
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, "manual-package-count")
+                assertNull(findViewOnMain(decor) { it.tag == "manual-report" })
+            }
+        }
+    }
+
+    @Test
     fun basicInstalledAppInventoryPreservesEveryLaunchableLabelAndIntent() {
         val context = instrumentation.targetContext
         val pm = context.packageManager

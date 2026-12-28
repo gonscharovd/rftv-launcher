@@ -5817,6 +5817,11 @@ class MainActivity : Activity() {
         }
     }
 
+    @Volatile internal var tvManagerTechnicalUiOverrideForTest: Boolean? = null
+
+    private fun tvManagerTechnicalUi() = tvManagerTechnicalUiOverrideForTest ?:
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
+
     internal fun showTvManagerSettings(restoreJournalFocus: Boolean = false) {
         tvManagerInventoryGeneration++
         showPanel("Настройки менеджера", fullScreen = true, compactHeader = true,
@@ -5845,10 +5850,12 @@ class MainActivity : Activity() {
             val journal = tvButton("Журнал операций и восстановление") {
                 navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true) }) { showTvOperationLog() }
             }.apply { tag = "tv-manager-journal" }
-            addSetting(journal)
-            body.addView(tvNote("Справочник CleanYourTV входит в текущую версию RFTV. " +
-                "Он содержит опыт других устройств, не разрешения на отключение. " +
-                "Обновление справочника выполняется с обновлением лаунчера."))
+            if (tvManagerTechnicalUi()) {
+                addSetting(journal)
+                body.addView(tvNote("Справочник CleanYourTV входит в текущую версию RFTV. " +
+                    "Он содержит опыт других устройств, не разрешения на отключение. " +
+                    "Обновление справочника выполняется с обновлением лаунчера."))
+            }
         }
         maybeReconnectTvManagerAdb()
     }
@@ -6075,6 +6082,7 @@ class MainActivity : Activity() {
     @Volatile internal var afterPackageDetailsScanForTest: (() -> Unit)? = null
 
     internal fun showTvPackageDetails(app: ApplicationInfo, scan: DecisionTrace) {
+        val technicalUi = tvManagerTechnicalUi()
         val generation = ++tvManagerInventoryGeneration
         val detached = java.util.concurrent.atomic.AtomicBoolean()
         showPanel("Пакет · ${app.packageName}") { body ->
@@ -6113,7 +6121,7 @@ class MainActivity : Activity() {
         if (obsolete()) return@execute
         val requested = packageInfo.requestedPermissions ?: emptyArray()
         val permissions = mutableListOf<Triple<String, Boolean, String>>()
-        for (permission in requested) {
+        for (permission in if (technicalUi) requested else emptyArray<String>()) {
             if (obsolete()) return@execute
             beforePackageDetailsPermissionReadForTest?.invoke(permission)
             if (obsolete()) return@execute
@@ -6205,8 +6213,14 @@ class MainActivity : Activity() {
             })
             val status = inventoryStatus(app, packagePreview)
             val statusLabel = PackageTrafficLightPolicy.label(status)
+            val simpleStatus = when (status) {
+                PackageTrafficLightPolicy.Status.GREEN -> "Проверено для этой прошивки."
+                PackageTrafficLightPolicy.Status.YELLOW -> "Предположительно безопасно. Изменение возможно только после предупреждения."
+                PackageTrafficLightPolicy.Status.RED -> "Пакет связан с работой системы или его безопасность не подтверждена. Изменение недоступно."
+            }
             body.addView(infoCard("СВЕТОФОР · $statusLabel",
-                operationStatus.first, operationStatus.second).apply { tag = "package-availability" })
+                operationStatus.first, if (technicalUi) operationStatus.second else simpleStatus).apply { tag = "package-availability" })
+            if (technicalUi) {
             val evidence = packagePreview?.evidence
             val source = when {
                 evidence?.conflict == true -> "В справочнике есть предупреждение или указание оставить пакет включённым."
@@ -6279,6 +6293,7 @@ class MainActivity : Activity() {
             }.apply { tag = "package-diagnostics-toggle" }
             body.addView(toggleDiagnostics, LinearLayout.LayoutParams(-1, -2))
             body.addView(diagnostics, LinearLayout.LayoutParams(-1, -2))
+            }
 
             }
             }
@@ -6510,6 +6525,7 @@ class MainActivity : Activity() {
 
     internal fun showTvAutomaticCleanup() {
         val generation = ++tvManagerInventoryGeneration
+        val technicalUi = tvManagerTechnicalUi()
         val channelReady = verifiedAdbAccessReady()
         val operationGate = TvManagerScreenOperationGate()
         val detached = java.util.concurrent.atomic.AtomicBoolean()
@@ -6554,7 +6570,8 @@ class MainActivity : Activity() {
                 resultContainer.addView(tvNote(TvManagerPresentation.automaticStatus(
                     scanFailed, profileSupported, channelReady, candidates.size)))
                 if (scanFailed) {
-                    resultContainer.addView(tvNote("Проверь журнал операций и повтори проверку. Пакеты не изменены."))
+                    resultContainer.addView(tvNote(if (technicalUi) "Проверь журнал операций и повтори проверку. Пакеты не изменены."
+                        else "Проверка не завершена. Повтори попытку. Пакеты не изменены."))
                     resultContainer.addView(tvButton("Повторить проверку") { showTvAutomaticCleanup() })
                 }
                 if (!scanFailed && !profileSupported) resultContainer.addView(tvNote(
@@ -6562,15 +6579,16 @@ class MainActivity : Activity() {
                 if (!scanFailed && candidates.isNotEmpty()) {
                     candidates.forEach { candidate ->
                         resultContainer.addView(infoCard(
-                            candidate.label,
-                            candidate.packageName,
-                            "${candidate.profileNote ?: "Нет подтверждённого описания"}\nПроверено для этой прошивки. Данные приложения сохранятся."
+                            if (technicalUi) candidate.label else "ПРИЛОЖЕНИЕ",
+                            if (technicalUi) candidate.packageName else candidate.label,
+                            if (technicalUi) "${candidate.profileNote ?: "Нет подтверждённого описания"}\nПроверено для этой прошивки. Данные приложения сохранятся."
+                            else "Проверено для этой прошивки. Данные приложения сохранятся."
                         ))
                     }
                 }
                 if (candidates.isNotEmpty() && channelReady) {
                     resultContainer.addView(tvButton("Отключить безопасные пакеты") {
-                        val summary = candidates.joinToString("\n") { "• ${it.label} — ${it.packageName}" }
+                        val summary = candidates.joinToString("\n") { if (technicalUi) "• ${it.label} — ${it.packageName}" else "• ${it.label}" }
                         RftvDialogThemePolicy.builder(this, isDarkTheme())
                             .setTitle("Запустить автоматическую очистку?")
                             .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
@@ -6694,7 +6712,7 @@ class MainActivity : Activity() {
             DecisionTrace.unavailable(it.app.packageName, null, TraceCode.NO_PREVIEW))
     }
 
-    private fun openManualInventoryFromSettings() {
+    internal fun openManualInventoryFromSettings() {
         val rows = neutralManualRows(manualDisplayRows)
         showTvManualCleanup(if (rows.isEmpty()) "Все" else tvManagerManualFilter, previousRows = rows)
     }
@@ -6706,6 +6724,7 @@ class MainActivity : Activity() {
                                     focusTag: String? = null) {
         val generation = ++tvManagerInventoryGeneration
         val displayEpoch = manualDisplayEpoch
+        val technicalUi = tvManagerTechnicalUi()
         tvManagerManualFilter = initialFilter
         val channelReady = verifiedAdbAccessReady()
         showPanel("Ручная очистка", fullScreen = true, compactHeader = true,
@@ -6819,8 +6838,9 @@ class MainActivity : Activity() {
                 val yellowAvailable = rows.count(::availableYellow)
                 val description = if (!inventoryLoaded) " · Обновляем сведения"
                 else if (selectedTrafficFilter == "Жёлтые")
-                    TvManagerPresentation.manualYellowSummary(rawMatches, donorMatched, protectedRecommendations,
+                    if (technicalUi) TvManagerPresentation.manualYellowSummary(rawMatches, donorMatched, protectedRecommendations,
                         yellowFound, yellowAvailable)
+                    else " · Можно отключить: $yellowAvailable"
                 else if (selectedTrafficFilter == "Все") {
                     val green = rows.count { it.status == PackageTrafficLightPolicy.Status.GREEN }
                     val red = rows.size - green - yellowFound
@@ -7132,7 +7152,7 @@ class MainActivity : Activity() {
                 tag = "manual-report"
                 isEnabled = false
             }
-            filterRow.addView(report, LinearLayout.LayoutParams(0, -2, 1f))
+            if (technicalUi) filterRow.addView(report, LinearLayout.LayoutParams(0, -2, 1f))
             updateFilterLabels()
             filterRow.tag = "manual-package-filters"
             body.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
