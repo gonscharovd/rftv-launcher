@@ -6466,6 +6466,9 @@ class MainActivity : Activity() {
         else -> "Только просмотр. Для изменений нужен доступ."
     }
 
+    private fun showAdbRetryAction(): Boolean = !tvManagerAdbInFlight &&
+        !verifiedAdbAccessReady() && adbFeedback.isNotEmpty() && !settingsUnavailable
+
     private fun adbButton(managerSettings: Boolean = false) = LinearLayout(this).apply {
         // Manager errors can grow to several lines after the focused button is pressed.
         // Measure that message at the full panel width, independently of the action.
@@ -6483,11 +6486,28 @@ class MainActivity : Activity() {
                 else connectTvManagerAdb()
             }
         }.apply { tag = "tv-adb-connect" }, LinearLayout.LayoutParams(if (managerSettings) -1 else -2, -2))
+        if (managerSettings) {
+            // If Settings already exists, a failed connection used to leave only
+            // the Settings action. Retry directly after a transient timeout or
+            // an RSA prompt, without another trip through the system menu.
+            addView(tvButton("Повторить подключение") {
+                if (showAdbRetryAction()) connectTvManagerAdb()
+            }.apply {
+                tag = "tv-adb-retry"
+                visibility = if (showAdbRetryAction()) View.VISIBLE else View.GONE
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
     }
 
     private fun updateAdbButton() {
-        root.findViewWithTag<TextView>("tv-adb-connect")?.text = adbLabel()
+        val primary = root.findViewWithTag<TextView>("tv-adb-connect")
+        primary?.text = adbLabel()
         root.findViewWithTag<TextView>("tv-adb-status")?.text = adbStatus()
+        root.findViewWithTag<View>("tv-adb-retry")?.let { retry ->
+            val visible = showAdbRetryAction()
+            if (!visible && retry.hasFocus()) primary?.requestFocus()
+            retry.visibility = if (visible) View.VISIBLE else View.GONE
+        }
     }
 
     private var adbWork: Future<*>? = null
