@@ -3301,6 +3301,55 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun blockedInputServiceCannotDelayRamDisplayAfterBack() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val device = UiDevice.getInstance(instrumentation)
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val finished = java.util.concurrent.CountDownLatch(1)
+            launcher.inputSourceReader = {
+                entered.countDown()
+                try {
+                    // Simulate an OEM Binder call that does not honor interruption.
+                    val deadline = SystemClock.elapsedRealtime() + 20000L
+                    while (release.count > 0L && SystemClock.elapsedRealtime() < deadline) {
+                        try { release.await(200, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                        catch (_: InterruptedException) { }
+                    }
+                    listOf(TvInputSourceCandidate("hdmi1", "HDMI 1", "подключён",
+                        "content://android.media.tv/passthrough/hdmi1", "vnd.android.cursor.item/channel",
+                        "tv.inputs", true, android.media.tv.TvInputInfo.TYPE_HDMI, true, null))
+                } finally { finished.countDown() }
+            }
+            launcher.ramMemoryReader = { RamCleanupPolicy.Memory(1000L, 300L) }
+            try {
+                focus(waitForView(decor, "rftv-dock-input"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue(device.wait(Until.hasObject(By.text("Получаем источники сигнала…")), WAIT_TIMEOUT_MS))
+                press(KeyEvent.KEYCODE_BACK)
+                assertTrue(device.wait(Until.gone(By.text("Получаем источники сигнала…")), WAIT_TIMEOUT_MS))
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                val ram = waitForView(overlay, "control-center-ram")
+                waitUntilTrue("RAM must be available even while OEM input lookup is still blocked") {
+                    ram.contentDescription.toString().contains("RAM · 70%")
+                }
+                assertEquals("Input service remains blocked during the independent read", 1L, finished.count)
+                release.countDown()
+                assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+                assertFalse(device.hasObject(By.text("HDMI 1 · подключён")))
+                assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+            } finally { release.countDown() }
+        }
+    }
+
+    @Test
     fun dockActionsDialogDismissesWithBackAndRestoresTheFocusedTile() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
