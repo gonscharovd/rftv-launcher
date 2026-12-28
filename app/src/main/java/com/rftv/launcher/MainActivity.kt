@@ -205,6 +205,7 @@ class MainActivity : Activity() {
     private data class CatalogArtwork(val grid: ViewGroup, val requests: List<Pair<String, ImageView>>, val sizeDp: Int)
     private var currentCatalogArtwork: CatalogArtwork? = null
     private var currentDockArtwork: CatalogArtwork? = null
+    private var currentHiddenArtwork: CatalogArtwork? = null
     private var catalogLaunchPending = false
     private var returnFocusToCatalogButton = false
     private var glassBackdropCacheKey: String? = null
@@ -1181,6 +1182,8 @@ class MainActivity : Activity() {
         val catalogWasVisible = page == "panel" && activePanelTitle == "Каталог приложений"
         val installedAppsWereVisible = page == "panel" && activePanelTitle == "Все приложения"
         val hiddenAppsWereVisible = page == "panel" && activePanelTitle == "Скрытые приложения"
+        val previousHiddenBindings = if (hiddenAppsWereVisible) previousApps.filter { it.packageName in hiddenPackages }
+            .map { it.packageName to it.label } else emptyList()
         val previousCatalogFocus = catalogFocusedPackage ?: focusedPackage
 
         installedApps.clear()
@@ -1259,9 +1262,27 @@ class MainActivity : Activity() {
                 if (changedIcons.isNotEmpty()) loadVisibleCatalogIcons(artwork.grid, changedIcons, artwork.sizeDp)
             }
         } else if (installedAppsWereVisible) {
-            showInstalledAppsTable(focusedPackage)
+            val nextTableBindings = installedApps.filter { it.packageName !in hiddenPackages }
+                .sortedBy { it.label.lowercase(Locale.getDefault()) }.map { it.packageName to it.label }
+            // APK updates can change date/size even when the visible label is
+            // identical; those broadcasts and explicit Details returns still
+            // re-read metadata. An unchanged scan must keep the live table.
+            if (AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
+                    previousCatalogBindings, nextTableBindings, invalidatedArtwork)) {
+                showInstalledAppsTable(focusedPackage)
+            }
         } else if (hiddenAppsWereVisible) {
-            showHiddenAppsPage()
+            val nextHiddenBindings = installedApps.filter { it.packageName in hiddenPackages }
+                .map { it.packageName to it.label }
+            val artwork = currentHiddenArtwork
+            if (AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
+                    previousHiddenBindings, nextHiddenBindings, emptySet()) ||
+                    (nextHiddenBindings.isNotEmpty() && artwork?.grid?.isAttachedToWindow != true)) {
+                showHiddenAppsPage(focusedPackage)
+            } else if (artwork != null) {
+                val changedIcons = artwork.requests.filter { (id, _) -> id in invalidatedArtwork }
+                if (changedIcons.isNotEmpty()) loadVisibleCatalogIcons(artwork.grid, changedIcons, artwork.sizeDp)
+            }
         }
 
         val completion = pendingAppCatalogCompletion
@@ -2703,6 +2724,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHiddenApps(body: LinearLayout) {
+        currentHiddenArtwork = null
         val hidden = installedApps.filter { it.packageName in hiddenPackages }
         if (hidden.isEmpty()) {
             body.addView(infoCard("Скрытых приложений нет", "Список пуст", "Здесь появятся приложения, скрытые из каталога."))
@@ -2781,6 +2803,15 @@ class MainActivity : Activity() {
             })
             iconRequests.add(app.packageName to icon)
         }
+        val artwork = CatalogArtwork(grid, iconRequests.toList(), iconSize)
+        currentHiddenArtwork = artwork
+        grid.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+            override fun onViewDetachedFromWindow(view: View) {
+                if (currentHiddenArtwork === artwork) currentHiddenArtwork = null
+                grid.removeOnAttachStateChangeListener(this)
+            }
+        })
         loadVisibleCatalogIcons(grid, iconRequests, iconSize)
         tiles.forEachIndexed { index, tile ->
             val column = index % columns
@@ -2796,9 +2827,12 @@ class MainActivity : Activity() {
         // Keep the original compact panel size; only suppress the duplicate subsection title.
         showPanel("Скрытые приложения", showHeader = false) { body -> showHiddenApps(body) }
         if (focusPackage != null) {
-            root.post {
-                val target = root.findViewWithTag<View>(focusPackage)
-                if (target?.requestFocus() != true) requestFirstFocusable(root)
+            val panelRoot = root
+            panelRoot.post {
+                if (activityDestroyed || root !== panelRoot || page != "panel" ||
+                    activePanelTitle != "Скрытые приложения" || !panelRoot.isAttachedToWindow) return@post
+                val target = panelRoot.findViewWithTag<View>(focusPackage)
+                if (target?.requestFocus() != true) requestFirstFocusable(panelRoot)
             }
         }
     }

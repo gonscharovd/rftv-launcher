@@ -1837,6 +1837,43 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun unchangedInventoryKeepsLiveAppTableAndSkipsMetadataReads() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            instrumentation.runOnMainSync { launcher.showInstalledAppsTable() }
+            val gear = waitUntil("Actual app table system settings button") {
+                findViewOnMain(decor) { it.contentDescription?.toString()?.startsWith("Системные настройки приложения ") == true }
+            }
+            val packageId = gear.tag.toString()
+            focus(gear)
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            val unchanged = java.util.concurrent.CountDownLatch(1)
+            launcher.beforeAppTableMetadataReadForTest = { attempts.incrementAndGet() }
+            try {
+                instrumentation.runOnMainSync { launcher.loadInstalledApps { unchanged.countDown() } }
+                assertTrue(unchanged.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+                assertSame("Unchanged inventory keeps live table settings focus", gear, focusedView(decor))
+                assertTrue(gear.isAttachedToWindow)
+                assertEquals("No redundant APK metadata reads for unchanged table", 0, attempts.get())
+
+                val dirty = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync {
+                    launcher.invalidateAppArtwork(packageId)
+                    launcher.loadInstalledApps { dirty.countDown() }
+                }
+                assertTrue(dirty.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                waitUntilTrue("Package update still reads fresh metadata and replaces old table") {
+                    attempts.get() > 0 && !gear.isAttachedToWindow &&
+                        findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Установлено:") } != null
+                }
+            } finally { launcher.beforeAppTableMetadataReadForTest = null }
+        }
+    }
+
+    @Test
     fun hiddenAppsGridFitsAndOkRestoresRatherThanLaunching() {
         for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, hiddenAppCount = 6) { activity ->
             val decor = activity.window.decorView
@@ -1869,6 +1906,26 @@ class MainActivityRemoteInputSmokeTest {
             }
             val tile = requireNotNull(focusedView(decor))
             val restored = tile.tag as String
+            if (scale == 100) {
+                val launcher = activity as MainActivity
+                waitUntil("Hidden tile has actual decoded artwork") {
+                    findViewOnMain(tile) { it is android.widget.ImageView && it.drawable is android.graphics.drawable.BitmapDrawable }
+                }
+                val refreshed = java.util.concurrent.CountDownLatch(1)
+                val decoded = java.util.concurrent.CountDownLatch(1)
+                launcher.beforeAppIconDecodeForTest = { id, _ -> if (id == restored) decoded.countDown() }
+                try {
+                    instrumentation.runOnMainSync {
+                        launcher.invalidateAppArtwork(restored)
+                        launcher.loadInstalledApps { refreshed.countDown() }
+                    }
+                    assertTrue(refreshed.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                    assertTrue(decoded.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                    instrumentation.waitForIdleSync()
+                    assertSame("Artwork-only hidden refresh preserves current restoration target", tile, focusedView(decor))
+                    assertSame(grid, tile.parent)
+                } finally { launcher.beforeAppIconDecodeForTest = null }
+            }
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntilTrue("OK restores the selected package to the catalog") {
                 prefs.getStringSet("hidden_packages", emptySet())?.toSet() == before - restored
