@@ -983,6 +983,27 @@ class MainActivityRemoteInputSmokeTest {
             assertSame("Unchanged favorites keep the exact live tile", favorite, sameFavorite)
             assertSame(favorite, focusedView(decor))
 
+            val packageId = favorite.tag.toString()
+            waitUntil("Initial live Dock artwork decoded") {
+                findViewOnMain(favorite) { it is android.widget.ImageView && it.drawable is android.graphics.drawable.BitmapDrawable }
+            }
+            val decoded = java.util.concurrent.CountDownLatch(1)
+            val artworkRefresh = java.util.concurrent.CountDownLatch(1)
+            launcher.beforeAppIconDecodeForTest = { id, _ -> if (id == packageId) decoded.countDown() }
+            try {
+                instrumentation.runOnMainSync {
+                    launcher.invalidateAppArtwork(packageId)
+                    launcher.loadInstalledApps { artworkRefresh.countDown() }
+                }
+                assertTrue(artworkRefresh.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue("Dirty visible Dock artwork decodes again", decoded.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+                val (liveCatalog, liveFavorite) = waitForDockFavorite(decor)
+                assertSame("Artwork-only broadcast must preserve All Apps view", catalog, liveCatalog)
+                assertSame("Artwork-only broadcast must preserve the actual favorite", favorite, liveFavorite)
+                assertSame(favorite, focusedView(decor))
+            } finally { launcher.beforeAppIconDecodeForTest = null }
+
             val forced = java.util.concurrent.CountDownLatch(1)
             instrumentation.runOnMainSync { launcher.loadInstalledApps(forceDockRebuild = true) { forced.countDown() } }
             assertTrue("Explicit Details-style refresh completes", forced.await(15, java.util.concurrent.TimeUnit.SECONDS))
