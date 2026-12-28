@@ -25,9 +25,14 @@ class ReviewedPrimaryRebootReportsTest {
                     "com.google.android.feedback", "com.sony.dtv.customersupport", "com.sony.dtv.smarthelp", "com.sony.dtv.imanual",
                     "com.google.android.youtube.tvmusic", "com.google.android.videos", "com.google.android.play.games")),
             Expected("jvc-4k-isdb-ktc-hongkong", "JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
-                setOf("com.google.android.play.games", "com.google.android.videos"))
+                setOf("com.google.android.play.games", "com.google.android.videos")),
+            Expected("tcl-65x10", "TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP03:user/release-keys",
+                setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.tv.bugreportsender",
+                    "com.google.android.partnersetup", "com.google.android.onetimeinitializer", "android.autoinstalls.config.tcl.device",
+                    "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.videos", "com.google.android.play.games",
+                    "com.google.android.music", "com.android.printspooler", "com.google.android.syncadapters.calendar"))
         )
-        assertEquals(47, expected.sumOf { it.ids.size })
+        assertEquals(60, expected.sumOf { it.ids.size })
         for (row in expected) {
             val result = ReviewedPrimaryRebootReports.packages(revision, row.id, source + row.id, kind, row.fp)
             assertEquals(row.id, row.ids, result)
@@ -43,7 +48,8 @@ class ReviewedPrimaryRebootReportsTest {
                 "com.google.android.apps.nbu.smartconnect.tv", "fusion.android.tv.demo", "com.mediatek.testpq",
                 "com.google.android.apps.tv.dreamx", "com.google.android.backdrop", "com.sony.dtv.da.service",
                 "com.qterics.da.product", "com.sony.dtv.b2b.vendorprotocol", "com.sony.dtv.tvlaunchercustomizer",
-                "com.google.android.tv.remote.service", "com.google.android.marvin.talkback"))
+                "com.google.android.tv.remote.service", "com.google.android.marvin.talkback",
+                "com.tcl.notereminder", "com.tcl.smartalexa", "tv.wuaki.apptv", "com.tcl.partnercustomizer"))
                 assertFalse(excluded, excluded in result)
         }
     }
