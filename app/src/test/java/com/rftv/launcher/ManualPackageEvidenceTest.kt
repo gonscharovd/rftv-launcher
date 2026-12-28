@@ -387,6 +387,43 @@ class ManualPackageEvidenceTest {
         assertFalse(check(unit, row, report("risk", "Высокий")).eligible)
     }
 
+    @Test fun reviewedShortDeviceModelRequiresLiteralFirmwareAndIndividualRebootRow() {
+        val fp = "TCL/G08_4K_GB/G08:12/STT2.221228.001/AS34:user/release-keys"
+        val rows = setOf(id) + (1..20).map { "com.tcl.other$it" }
+        val row = report("Retail sale label").copy(manufacturer = "TCL", android = "Android TV 12",
+            firmware = fp, device = "G08", primaryProductCode = "G08_4K_GB",
+            primaryFirmwareIdentity = CleanYourTvReferenceDatabase.FirmwareIdentity("STT2.221228.001", "AS34", fp),
+            primaryPackages = rows, rebootCheckedPackages = setOf(id), ownerListedPackages = setOf(id),
+            reviewedAndroidModel = "Smart TV Pro", reviewedModelPackages = setOf(id), exactOwnerProfile = false)
+        val actual = ManualPackageEvidence.Device("TCL", "Smart TV Pro", "", listOf(fp), setOf(id),
+            "G08", 31, "STT2.221228.001", "AS34", "TCL", fp, "G08_4K_GB")
+        fun assessment(d: ManualPackageEvidence.Device = actual,
+                       p: CleanYourTvReferenceDatabase.ProfileReference = row) =
+            ManualPackageEvidence.assess(id, listOf(p), d)
+        val evidence = assessment()
+        assertTrue(evidence.eligible && evidence.strictManual)
+        assertEquals(DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, evidence.observations.single().basis)
+        assertTrue(evidence.capabilityFirmwares.isEmpty())
+        assertEquals(evidence, ManualPackageEvidence.Scan(actual).assess(id, listOf(row)))
+        assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(row), actual).isEmpty())
+        for (wrong in listOf(actual.copy(model = "Other model"), actual.copy(manufacturer = "Other"),
+            actual.copy(product = "G08_4K_US"), actual.copy(deviceCode = "G07"),
+            actual.copy(sdk = 34), actual.copy(buildId = "Other"), actual.copy(incremental = "AS36"),
+            actual.copy(fingerprint = fp.replace("AS34", "AS36")), actual.copy(fingerprint = ""),
+            actual.copy(installedPackages = emptySet()))) {
+            assertFalse(wrong.toString(), assessment(wrong).eligible)
+        }
+        for (wrong in listOf(row.copy(reviewedAndroidModel = null),
+            row.copy(reviewedModelPackages = emptySet()), row.copy(rebootCheckedPackages = emptySet()),
+            row.copy(conditionalBatchPackages = setOf(id)), row.copy(keepPackages = setOf(id)),
+            row.copy(provisional = true), row.copy(board = "wrong"))) {
+            assertFalse(assessment(actual, wrong).eligible)
+        }
+        val keep = row.copy(id = "keep", keepPackages = setOf(id), packages = emptyList(),
+            rebootCheckedPackages = emptySet(), reviewedModelPackages = emptySet())
+        assertFalse(ManualPackageEvidence.assess(id, listOf(row, keep), actual).eligible)
+    }
+
     @Test fun explicitProductPropertiesMatchRetailAliasesOnlyWithFullIdentityAndFootprint() {
         val donor = report("Retail TV").copy(manufacturer = "Different retail brand",
             primaryProductIdentity = CleanYourTvReferenceDatabase.ProductIdentity("ODM", "Android TV", "board123"),
