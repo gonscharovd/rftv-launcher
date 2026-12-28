@@ -1221,6 +1221,64 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun adbSettingsFallsBackToGeneralTvSettingsWhenOemHasNoDirectEntry() {
+        org.junit.Assume.assumeTrue("Legacy denial fixture", android.os.Build.VERSION.SDK_INT < 30)
+        withMainActivity { activity ->
+            // The legacy connection is injected only to avoid any real ADB
+            // authorization on the emulator. General Settings is launched for real.
+            val launcher = activity as MainActivity
+            val decor = launcher.window.decorView
+            waitForDockFavorite(decor)
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            val routes = java.util.concurrent.CopyOnWriteArrayList<String>()
+            val generic = android.provider.Settings.ACTION_SETTINGS
+            val development = android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS
+            val settingsPackage = requireNotNull(Intent(generic).resolveActivity(activity.packageManager)).packageName
+            launcher.legacyAdbConnect = {
+                attempts.incrementAndGet()
+                throw SecurityException("OEM test denies ADB")
+            }
+            launcher.adbSettingsLauncher = { action ->
+                routes.add(action)
+                if (action == development) throw android.content.ActivityNotFoundException("No direct development menu")
+                launcher.startActivity(Intent(action))
+            }
+            val remote = UiDevice.getInstance(instrumentation)
+            try {
+                instrumentation.runOnMainSync { launcher.showTvManagerSettings() }
+                val connect = waitForView(decor, "tv-adb-connect") as android.widget.TextView
+                val status = waitForView(decor, "tv-adb-status") as android.widget.TextView
+                focus(connect)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("ADB denial offers system settings") { connect.text == "Настройки ТВ" }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("General system settings actually takes foreground") {
+                    !activity.hasWindowFocus() && remote.currentPackageName == settingsPackage
+                }
+                assertEquals(listOf(development, generic), routes.toList())
+                assertTrue(status.text.contains("После возврата проверим доступ"))
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Returning from general Settings attempts ADB again, without granting access") {
+                    activity.hasWindowFocus() && attempts.get() == 2 && connect.text == "Настройки ТВ"
+                }
+                launcher.adbSettingsLauncher = { action ->
+                    routes.add(action)
+                    throw android.content.ActivityNotFoundException("Neither settings route exists")
+                }
+                focus(connect)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("If both routes are absent, remain read-only with explicit retry") {
+                    connect.text == "Получить доступ" && status.text.contains("доступен только просмотр")
+                }
+                assertEquals(listOf(development, generic, development, generic), routes.toList())
+                assertEquals(2, attempts.get())
+            } finally {
+                launcher.adbSettingsLauncher = { action -> launcher.startActivity(Intent(action)) }
+            }
+        }
+    }
+
+    @Test
     fun manualInventoryRefreshesOnReturnFromSystemSettingsWithoutStaleActions() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
