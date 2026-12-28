@@ -725,6 +725,84 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun inputShortcutMovesAcrossAppsAndCanBeRestoredFromNonemptyDock() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, minimumFavorites = 2, defaultInputShortcut = true) { activity ->
+                val decor = activity.window.decorView
+                val prefs = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+                val launcher = activity as MainActivity
+                val loaded = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync { launcher.loadInstalledApps { loaded.countDown() } }
+                assertTrue(loaded.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                waitForDockFavorite(decor)
+                val inputTag = "rftv-dock-input"
+                val positionKey = "dock_input_shortcut_position"
+                val favorites = prefs.getString("favorite_packages_order", "").orEmpty().split('|').filter { it.isNotBlank() }
+                assertTrue(favorites.size >= 2)
+
+                fun order(): List<String> {
+                    val result = AtomicReference<List<String>>()
+                    instrumentation.runOnMainSync {
+                        val all = decor.findViewWithTag<View>(ALL_APPS_TAG)
+                        val row = all.parent as ViewGroup
+                        result.set((0 until row.childCount).map { row.getChildAt(it).tag as String })
+                    }
+                    return result.get()
+                }
+                fun action(tag: String, label: String) {
+                    focus(waitForView(decor, tag))
+                    pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+                    val modal = waitForView(decor, "rftv-dock-actions-modal")
+                    val button = waitUntil("Dock action $label") {
+                        findViewOnMain(modal) { it is TextView && it.text == label }
+                    }
+                    focus(button)
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                }
+                fun expectOrder(expected: List<String>) {
+                    waitUntilTrue("Dock order at $scale%: $expected") { order() == expected + ALL_APPS_TAG }
+                }
+                val end = favorites + inputTag
+                val moved = favorites.dropLast(1) + inputTag + favorites.last()
+                expectOrder(end)
+
+                action(inputTag, "Переместить")
+                press(KeyEvent.KEYCODE_DPAD_LEFT)
+                expectOrder(moved)
+                assertEquals(Int.MAX_VALUE, prefs.getInt(positionKey, Int.MAX_VALUE))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Input position saved") { prefs.getInt(positionKey, -1) == favorites.lastIndex }
+                expectOrder(moved)
+                assertEquals(favorites.joinToString("|"), prefs.getString("favorite_packages_order", null))
+                press(KeyEvent.KEYCODE_HOME)
+                expectOrder(moved)
+
+                // Ordinary apps can cross the source tile. Cancel must restore both orders.
+                action(favorites.last(), "Переместить")
+                press(KeyEvent.KEYCODE_DPAD_LEFT)
+                expectOrder(end)
+                press(KeyEvent.KEYCODE_BACK)
+                expectOrder(moved)
+                assertEquals(favorites.lastIndex, prefs.getInt(positionKey, -1))
+
+                action(inputTag, "Убрать с главного экрана")
+                expectOrder(favorites)
+                assertFalse(prefs.getBoolean("dock_input_shortcut_enabled", true))
+                assertNull(findViewOnMain(decor) { it.tag == "rftv-dock-add" })
+                focus(waitForView(decor, ALL_APPS_TAG))
+                pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+                val restored = waitForView(decor, inputTag)
+                focus(restored)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, ALL_APPS_TAG)
+                expectOrder(moved)
+                assertTrue(prefs.getBoolean("dock_input_shortcut_enabled", false))
+                assertEquals(favorites.joinToString("|"), prefs.getString("favorite_packages_order", null))
+            }
+        }
+    }
+
+    @Test
     fun uninstalledLastFavoriteAndUnavailableInputsLeaveHomeUsable() {
         withMainActivity(seedFavorites = false, missingDockFavorite = true) { activity ->
             val launcher = activity as MainActivity
@@ -4189,7 +4267,8 @@ class MainActivityRemoteInputSmokeTest {
     private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
                                  seedFavorites: Boolean = true, lightWallpaperMembers: Set<Int>? = null,
                                  minimumFavorites: Int = 7, hiddenAppCount: Int = 0, emptyDock: Boolean = false,
-                                 missingDockFavorite: Boolean = false, block: (Activity) -> Unit) {
+                                 missingDockFavorite: Boolean = false, defaultInputShortcut: Boolean = false,
+                                 block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -4200,6 +4279,8 @@ class MainActivityRemoteInputSmokeTest {
         var activity: Activity? = null
         try {
             if (seedFavorites) seedLaunchableFavorites(context, minimumFavorites)
+            if (defaultInputShortcut) check(preferences.edit().remove("dock_input_shortcut_position")
+                .remove("dock_input_shortcut_enabled").commit())
             if (emptyDock || missingDockFavorite) check(preferences.edit().putString("favorite_packages_order",
                 if (missingDockFavorite) "rftv.test.uninstalled.fixture" else "")
                 .putBoolean("favorites_initialized", true).remove("dock_input_shortcut_enabled").commit())
