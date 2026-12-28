@@ -59,6 +59,7 @@ internal object RftvIconResources {
         "input" -> R.drawable.lucide_log_in
         "weather" -> R.drawable.lucide_cloud_sun
         "apps" -> R.drawable.lucide_layout_grid
+        "plus" -> R.drawable.rftv_dock_plus
         else -> R.drawable.lucide_info
     }
 

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
+import android.widget.TextView
 import android.view.ViewGroup
 import java.util.concurrent.atomic.AtomicReference
 import java.util.regex.Pattern
@@ -638,6 +639,122 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 assertTrue(favorite.isFocusable && favorite.isClickable)
             } finally { expected.recycle() }
+        }
+    }
+
+    @Test
+    fun emptyDockOffersAddAndRemovableInputAcrossScales() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, seedFavorites = false, emptyDock = true) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                val prefs = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+                val device = UiDevice.getInstance(instrumentation)
+                val loaded = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync { launcher.loadInstalledApps { loaded.countDown() } }
+                assertTrue(loaded.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                val add = waitForView(decor, "rftv-dock-add")
+                val input = waitForView(decor, "rftv-dock-input")
+                val allApps = waitForView(decor, ALL_APPS_TAG)
+                assertEquals("", prefs.getString("favorite_packages_order", null))
+                assertSame(add.parent, allApps.parent)
+                assertSame(add.parent, input.parent)
+                launcher.inputSourceReader = {
+                    listOf(TvInputSourceCandidate("hdmi1", "HDMI 1", "подключён",
+                        "content://android.media.tv/passthrough/hdmi1", "vnd.android.cursor.item/channel",
+                        "tv.inputs", true, android.media.tv.TvInputInfo.TYPE_HDMI, true, null))
+                }
+                focus(input)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1 · подключён")), WAIT_TIMEOUT_MS))
+                press(KeyEvent.KEYCODE_BACK)
+                focus(input)
+                pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
+                val modal = waitForView(decor, "rftv-dock-actions-modal")
+                val remove = waitUntil("Input shortcut can be removed") {
+                    findViewOnMain(modal) { it is TextView && it.text == "Убрать с главного экрана" }
+                }
+                focus(remove)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Input shortcut removed and persisted") {
+                    !prefs.getBoolean("dock_input_shortcut_enabled", true) &&
+                        findViewOnMain(decor) { it.tag == "rftv-dock-input" } == null
+                }
+                val newAdd = waitForView(decor, "rftv-dock-add")
+                val newAllApps = waitForView(decor, ALL_APPS_TAG)
+                instrumentation.runOnMainSync {
+                    val row = newAdd.parent as ViewGroup
+                    assertEquals(2, row.childCount)
+                    assertSame(row, newAllApps.parent)
+                    // The compact two-tile capsule remains centered and neither tile clips.
+                    val scroll = row.parent as android.widget.HorizontalScrollView
+                    assertTrue(row.width >= newAllApps.right)
+                    assertTrue(scroll.isFillViewport)
+                }
+                focus(newAdd)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val restore = waitForView(decor, "rftv-dock-input")
+                focus(restore)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, ALL_APPS_TAG)
+                val restored = waitForView(decor, "rftv-dock-input")
+                assertTrue(prefs.getBoolean("dock_input_shortcut_enabled", false))
+                assertEquals("", prefs.getString("favorite_packages_order", null))
+                assertSame(restored.parent, waitForView(decor, ALL_APPS_TAG).parent)
+                focus(waitForView(decor, "rftv-dock-add"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val app = waitUntil("An ordinary app can be added directly") {
+                    findViewOnMain(decor) { view ->
+                        view is TextView && (view.tag as? String)?.let { id ->
+                            activity.packageManager.getLeanbackLaunchIntentForPackage(id) != null ||
+                                activity.packageManager.getLaunchIntentForPackage(id) != null
+                        } == true
+                    }
+                }
+                val appId = app.tag as String
+                focus(app)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, ALL_APPS_TAG)
+                waitUntilTrue("One favorite, input and All Apps remain") {
+                    prefs.getString("favorite_packages_order", null) == appId &&
+                        findViewOnMain(decor) { it.tag == "rftv-dock-add" } == null
+                }
+                assertNotNull(findViewOnMain(decor) { it.tag == appId })
+            }
+        }
+    }
+
+    @Test
+    fun uninstalledLastFavoriteAndUnavailableInputsLeaveHomeUsable() {
+        withMainActivity(seedFavorites = false, missingDockFavorite = true) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val prefs = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            val loaded = java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync { launcher.loadInstalledApps { loaded.countDown() } }
+            assertTrue(loaded.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals("", prefs.getString("favorite_packages_order", null))
+            assertNotNull(waitForView(decor, "rftv-dock-add"))
+            val input = waitForView(decor, "rftv-dock-input")
+            val discovery = java.util.concurrent.CountDownLatch(1)
+            launcher.inputSourceReader = {
+                discovery.countDown()
+                throw java.io.IOException("No TV input service fixture")
+            }
+            focus(input)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue(discovery.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            SystemClock.sleep(300)
+            instrumentation.waitForIdleSync()
+            assertTrue(activity.hasWindowFocus())
+            val allApps = waitForView(decor, ALL_APPS_TAG)
+            focus(allApps)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Catalog remains reachable after missing favorite and input failure") {
+                (focusedView(decor)?.parent as? android.widget.GridLayout)
+            }
+            press(KeyEvent.KEYCODE_BACK)
+            assertNotNull(waitForView(decor, "rftv-dock-add"))
         }
     }
 
@@ -3969,7 +4086,8 @@ class MainActivityRemoteInputSmokeTest {
 
     private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
                                  seedFavorites: Boolean = true, lightWallpaperMembers: Set<Int>? = null,
-                                 minimumFavorites: Int = 7, hiddenAppCount: Int = 0, block: (Activity) -> Unit) {
+                                 minimumFavorites: Int = 7, hiddenAppCount: Int = 0, emptyDock: Boolean = false,
+                                 missingDockFavorite: Boolean = false, block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -3980,6 +4098,9 @@ class MainActivityRemoteInputSmokeTest {
         var activity: Activity? = null
         try {
             if (seedFavorites) seedLaunchableFavorites(context, minimumFavorites)
+            if (emptyDock || missingDockFavorite) check(preferences.edit().putString("favorite_packages_order",
+                if (missingDockFavorite) "rftv.test.uninstalled.fixture" else "")
+                .putBoolean("favorites_initialized", true).remove("dock_input_shortcut_enabled").commit())
             if (hiddenAppCount > 0) {
                 val hidden = preferences.getString("favorite_packages_order", "").orEmpty()
                     .split('|').filter { it.isNotBlank() }.take(hiddenAppCount).toSet()
@@ -4084,7 +4205,7 @@ class MainActivityRemoteInputSmokeTest {
                     // focusFirstApp() targets row child 0. Do not mistake the last
                     // favorite immediately before All Apps for the first Dock tile.
                     val favorite = row.getChildAt(0)
-                    if (favorite.tag is String && favorite.tag != ALL_APPS_TAG) {
+                    if (favorite.tag is String && favorite.tag !in setOf(ALL_APPS_TAG, "rftv-dock-input", "rftv-dock-add")) {
                         result.set(allApps to favorite)
                     }
                 }

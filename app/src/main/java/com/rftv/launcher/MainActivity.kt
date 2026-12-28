@@ -367,6 +367,12 @@ class MainActivity : Activity() {
     private var otaInstallerPreparationInProgress = false
     private var otaCheckInProgress = false
     private val favoritePackages = mutableListOf<String>()
+    private val dockInputTag = "rftv-dock-input"
+    private val dockAddTag = "rftv-dock-add"
+    private val dockInputPreference = "dock_input_shortcut_enabled"
+    private val dockAddTitle = "Добавить ярлыки"
+    private var dockAddInventoryFailed = false
+    private fun dockInputEnabled() = prefs.getBoolean(dockInputPreference, true)
     private val hiddenPackages = mutableSetOf<String>()
 
 
@@ -729,6 +735,10 @@ class MainActivity : Activity() {
     }
 
     private fun navigateBack() {
+        if (inputSourceOverlay != null) {
+            cancelInputSourceRequest()
+            return
+        }
         if (dockReorderPackage != null) {
             finishDockReorder(save = false)
             return
@@ -1183,6 +1193,7 @@ class MainActivity : Activity() {
         ) && ::dockContent.isInitialized && canRestoreDockFocus(dockContent)
         val focusWasInDock = wasHome && focusedView != null &&
             ::dockContent.isInitialized && isDescendantOf(focusedView, dockContent)
+        val dockAddWasVisible = page == "panel" && activePanelTitle == dockAddTitle
         val catalogWasVisible = page == "panel" && activePanelTitle == "Каталог приложений"
         val installedAppsWereVisible = page == "panel" && activePanelTitle == "Все приложения"
         val hiddenAppsWereVisible = page == "panel" && activePanelTitle == "Скрытые приложения"
@@ -1193,6 +1204,7 @@ class MainActivity : Activity() {
         installedApps.clear()
         installedApps.addAll(loadedApps)
         appCatalogLoaded = true
+        dockAddInventoryFailed = false
         val available = installedApps.map { it.packageName }.toSet()
         favoritePackages.clear()
         favoritePackages.addAll(
@@ -1230,8 +1242,8 @@ class MainActivity : Activity() {
                 // refreshes, including a user-selected All Apps tile.
                 postDockFocus {
                     val availableDockOrder = favoritePackages.filter { it !in hiddenPackages }
-                    val targetTag = if (focusedPackage == CatalogReturnPolicy.ALL_APPS_DOCK_TAG) {
-                        CatalogReturnPolicy.ALL_APPS_DOCK_TAG
+                    val targetTag = if (focusedPackage in setOf(CatalogReturnPolicy.ALL_APPS_DOCK_TAG, dockInputTag, dockAddTag)) {
+                        focusedPackage
                     } else {
                         AppCatalogPolicy.resolveFocusPackage(
                             focusedPackage, previousDockOrder, availableDockOrder
@@ -1248,6 +1260,10 @@ class MainActivity : Activity() {
                 val changedIcons = artwork.requests.filter { (id, _) -> id in invalidatedArtwork }
                 if (changedIcons.isNotEmpty()) loadVisibleCatalogIcons(artwork.grid, changedIcons, artwork.sizeDp)
             }
+        } else if (dockAddWasVisible) {
+            if (!alreadyLoaded || forcedRebuild || previousCatalogBindings != installedApps
+                    .filter { it.packageName !in hiddenPackages }.sortedBy { it.label.lowercase(Locale.getDefault()) }
+                    .map { it.packageName to it.label }) showAddDockShortcuts(focusedPackage)
         } else if (catalogWasVisible) {
             val nextCatalogBindings = installedApps.filter { it.packageName !in hiddenPackages }
                 .sortedBy { it.label.lowercase(Locale.getDefault()) }.map { it.packageName to it.label }
@@ -1299,6 +1315,7 @@ class MainActivity : Activity() {
         pendingForcedDockRebuild = false
         if (!activityDestroyed) {
             android.util.Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
+            dockAddInventoryFailed = true
             if (!appCatalogLoaded) {
                 appCatalogLoaded = true
                 if (AppCatalogPolicy.shouldFocusInitialDock(
@@ -1310,6 +1327,7 @@ class MainActivity : Activity() {
                     postDockFocus { focusFirstApp() }
                 }
             }
+            if (page == "panel" && activePanelTitle == dockAddTitle) showAddDockShortcuts()
         }
     }
 
@@ -1758,6 +1776,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        cancelInputSourceRequest()
         invalidateManualDisplay()
         if (activePanelTitle == FirstRunSetupPolicy.TITLE) {
             prefs.edit().putString(FirstRunSetupPolicy.KEY, FirstRunSetupPolicy.DONE).apply()
@@ -2040,10 +2059,11 @@ class MainActivity : Activity() {
         dockContent.removeAllViews()
         val visibleApps = installedApps.filter { it.packageName !in hiddenPackages }
         val visibleByPackage = visibleApps.associateBy { it.packageName }
-        // Dock membership and ordering are explicit: removing the final app leaves
-        // the All Apps entry instead of silently repopulating the Dock.
+        // An explicitly empty Dock never silently repopulates. Keep a direct add
+        // shortcut and the separate All Apps entry, even without physical inputs.
         val firstRow = favoritePackages.mapNotNull { visibleByPackage[it] }
-        dockTileCount = firstRow.size + 1
+        dockTileCount = firstRow.size + 1 + (if (dockInputEnabled()) 1 else 0) +
+            (if (firstRow.isEmpty()) 1 else 0)
         dockContent.addView(buildAppRow(firstRow), LinearLayout.LayoutParams(-1, dp(dockHeightDp)))
         dock.post { updateDockWidth(dockTileCount) }
     }
@@ -2063,7 +2083,7 @@ class MainActivity : Activity() {
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            isFillViewport = false
+            isFillViewport = true
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             clipChildren = false
             clipToPadding = false
@@ -2076,7 +2096,9 @@ class MainActivity : Activity() {
             clipToPadding = false
         }
 
-        fun addTile(label: String, packageName: String?, glyph: String? = null) {
+        fun addTile(label: String, packageName: String?, glyph: String? = null,
+                    shortcutTag: String? = null, shortcutClick: ((View) -> Unit)? = null,
+                    shortcutLongClick: (() -> Unit)? = null) {
             val glyphView = glyph?.let {
                 RftvControlIconView(this, it).apply {
                     setTint(RftvDesignSystem.primaryText(isDarkTheme()))
@@ -2099,7 +2121,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 contentDescription = label
-                tag = packageName ?: CatalogReturnPolicy.ALL_APPS_DOCK_TAG
+                tag = packageName ?: shortcutTag ?: CatalogReturnPolicy.ALL_APPS_DOCK_TAG
                 setPadding(
                     dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_HORIZONTAL),
                     dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_TOP),
@@ -2125,7 +2147,11 @@ class MainActivity : Activity() {
                     // App names are shown only in the floating tooltip for the focused tile.
                     updateDockTooltip(label, focused && dockReorderPackage == null, view)
                 }
-                setOnClickListener { packageName?.let(::launchApp) ?: showAppCatalog() }
+                setOnClickListener { clicked ->
+                    if (shortcutClick != null) shortcutClick(clicked)
+                    else packageName?.let(::launchApp) ?: showAppCatalog()
+                }
+                if (shortcutLongClick != null) setOnLongClickListener { shortcutLongClick(); true }
                 if (packageName != null) {
                     setOnLongClickListener {
                         val app = items.firstOrNull { it.packageName == packageName }
@@ -2150,6 +2176,9 @@ class MainActivity : Activity() {
         }
 
         items.forEach { app -> addTile(app.label, app.packageName) }
+        if (items.isEmpty()) addTile(dockAddTitle, null, "plus", dockAddTag, { showAddDockShortcuts() })
+        if (dockInputEnabled()) addTile("Источник сигнала", null, "input", dockInputTag,
+            { anchor -> showInputSources(anchor) }, { showDockInputActions() })
         addTile("Все приложения", null, "apps")
         val artwork = CatalogArtwork(row, iconRequests.toList(), iconSizeDp)
         currentDockArtwork = artwork
@@ -2203,6 +2232,54 @@ class MainActivity : Activity() {
         val rowScroll = dockContent.getChildAt(0) as? HorizontalScrollView ?: return
         val row = rowScroll.getChildAt(0) as? LinearLayout ?: return
         row.getChildAt(0)?.requestFocus()
+    }
+
+    private fun showDockInputActions() {
+        if (dockActionsModal != null || page != "home" || !dockInputEnabled()) return
+        showAppActionsOverlay("Источник сигнала", listOf(
+            glassButton("Убрать с главного экрана") {
+                dismissDockActionsOverlay(restoreFocus = false)
+                prefs.edit().putBoolean(dockInputPreference, false).apply()
+                buildDockContent()
+                dockContent.post { focusFirstApp() }
+            },
+            glassButton("Отмена") { dismissDockActionsOverlay(restoreFocus = true) }
+        ), dockInputTag, "rftv-dock-actions-modal")
+    }
+
+    private fun showAddDockShortcuts(preferredTag: String? = null) {
+        showPanel(dockAddTitle, preferredFocusTag = preferredTag) { body ->
+            if (!dockInputEnabled()) {
+                body.addView(glassButton("Источник сигнала") {
+                    prefs.edit().putBoolean(dockInputPreference, true).apply()
+                    showHome()
+                    dockContent.post { dockContent.findViewWithTag<View>(dockInputTag)?.requestFocus() }
+                }.apply { tag = dockInputTag }, LinearLayout.LayoutParams(-1, -2))
+            }
+            val candidates = installedApps.filter { it.packageName !in hiddenPackages && it.packageName !in favoritePackages }
+                .sortedBy { it.label.lowercase(Locale.getDefault()) }
+            if (dockAddInventoryFailed) {
+                body.addView(tvNote("Не удалось обновить список приложений."))
+                body.addView(glassButton("Повторить") {
+                    dockAddInventoryFailed = false
+                    showAddDockShortcuts()
+                    loadInstalledApps(forceDockRebuild = true)
+                }, LinearLayout.LayoutParams(-1, -2))
+            } else if (candidates.isEmpty()) body.addView(tvNote(
+                if (!appCatalogLoaded) "Загружаем приложения…"
+                else "Нет новых приложений для добавления."))
+            candidates.forEach { app ->
+                body.addView(glassButton(app.label) {
+                    if (installedApps.any { it.packageName == app.packageName } &&
+                        app.packageName !in hiddenPackages && app.packageName !in favoritePackages) {
+                        favoritePackages.add(app.packageName)
+                        persistAppLists()
+                        showHome()
+                        dockContent.post { dockContent.findViewWithTag<View>(app.packageName)?.requestFocus() }
+                    } else showAddDockShortcuts()
+                }.apply { tag = app.packageName }, LinearLayout.LayoutParams(-1, -2))
+            }
+        }
     }
 
     private fun showDockAppActions(app: TvApp) {
@@ -3187,15 +3264,17 @@ class MainActivity : Activity() {
         dialog?.dismiss()
     }
 
-    private fun showInputSources() {
-        val overlay = root.findViewWithTag<View>("rftv-control-center") ?: return
+    private fun showInputSources(dockAnchor: View? = null) {
+        val overlay = dockAnchor ?: root.findViewWithTag<View>("rftv-control-center") ?: return
         if (activityDestroyed || isFinishing || isDestroyed || page != "home" || inputSourceOverlay === overlay) return
         cancelInputSourceRequest()
         val generation = inputSourceGeneration
         inputSourceOverlay = overlay
         fun current(): Boolean = generation == inputSourceGeneration && !activityDestroyed &&
             !isFinishing && !isDestroyed && page == "home" && overlay.isAttachedToWindow &&
-            root.findViewWithTag<View>("rftv-control-center") === overlay
+            (if (dockAnchor != null) ::dockContent.isInitialized &&
+                dockContent.findViewWithTag<View>(dockInputTag) === overlay
+            else root.findViewWithTag<View>("rftv-control-center") === overlay)
         // Normally the list is quick; show loading only for a slow OEM response.
         val loading = Runnable {
             if (current()) {
@@ -4615,6 +4694,11 @@ class MainActivity : Activity() {
                         "Скрытые приложения",
                         "Восстановить приложения, скрытые из Dock и каталога"
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                    detail.addView(nestedSettingsTile(
+                        "rftv-settings-add-dock-shortcuts",
+                        "Добавить ярлыки",
+                        "Добавить приложения и источник сигнала на главный экран"
+                    ) { showAddDockShortcuts() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                 }
                 SettingsNavigationSpec.Section.TV_MANAGER -> {
                     detail.addView(nestedSettingsTile(
@@ -7311,6 +7395,7 @@ class MainActivity : Activity() {
         preferredFocusTag: String? = null,
         content: (LinearLayout) -> Unit
     ) {
+        cancelInputSourceRequest()
         dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         val isCatalog = title == "Каталог приложений"
