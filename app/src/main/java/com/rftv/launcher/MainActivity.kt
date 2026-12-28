@@ -175,6 +175,11 @@ class MainActivity : Activity() {
         })
     }
     private var pendingAppCatalogCompletion: (() -> Unit)? = null
+    // Rebuild visible Dock art only for an accepted refresh of a changed app.
+    // An older result must not consume a newer PackageManager broadcast.
+    private var appArtworkRevision = 0L
+    private val dirtyAppArtwork = mutableMapOf<String, Long>()
+    private var pendingForcedDockRebuild = false
     // Scale and physical display density affect raster size. Never reuse a
     // small bitmap when a larger representation of the same app is required.
     private data class AppIconKey(val packageId: String, val pixels: Int) {
@@ -253,6 +258,7 @@ class MainActivity : Activity() {
                     packageName,
                     intent?.getBooleanExtra(Intent.EXTRA_REPLACING, false) == true
                 )) return
+            changedPackage?.let { dirtyAppArtwork[it] = ++appArtworkRevision }
             handler.removeCallbacks(packageRefreshTask)
             // Package replacement emits multiple broadcasts; coalesce them so
             // the catalog is rebuilt once after PackageManager settles.
@@ -536,7 +542,7 @@ class MainActivity : Activity() {
         if (appDetailsPendingRefresh) {
             appDetailsPendingRefresh = false
             val inputGeneration = homeFocusInputGeneration
-            loadInstalledApps {
+            loadInstalledApps(forceDockRebuild = true) {
                 val returnPackage = appDetailsReturnFocusPackage
                 appDetailsReturnFocusPackage = null
                 if (page == "home" && ::dockContent.isInitialized && homeFocusInputGeneration == inputGeneration) {
@@ -1077,9 +1083,11 @@ class MainActivity : Activity() {
         return false
     }
 
-    internal fun loadInstalledApps(onLoaded: (() -> Unit)? = null) {
+    internal fun loadInstalledApps(forceDockRebuild: Boolean = false, onLoaded: (() -> Unit)? = null) {
         if (activityDestroyed) return
         if (onLoaded != null) pendingAppCatalogCompletion = onLoaded
+        pendingForcedDockRebuild = pendingForcedDockRebuild || forceDockRebuild
+        val requestedArtworkRevision = appArtworkRevision
 
         // PackageManager and app resource reads use only the application context on a worker.
         val appContext = applicationContext
@@ -1117,7 +1125,7 @@ class MainActivity : Activity() {
                 }
             },
             onResult = { loadedApps ->
-                activityReference.get()?.applyInstalledAppsResult(loadedApps)
+                activityReference.get()?.applyInstalledAppsResult(loadedApps, requestedArtworkRevision)
             },
             onFailure = { error ->
                 activityReference.get()?.onInstalledAppsLoadFailure(error)
@@ -1125,13 +1133,18 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun applyInstalledAppsResult(loadedApps: List<TvApp>) {
+    private fun applyInstalledAppsResult(loadedApps: List<TvApp>, requestedArtworkRevision: Long) {
         if (activityDestroyed) return
+        val alreadyLoaded = appCatalogLoaded
+        val forcedRebuild = pendingForcedDockRebuild
+        pendingForcedDockRebuild = false
+        val invalidatedArtwork = dirtyAppArtwork.filterValues { it <= requestedArtworkRevision }.keys.toSet()
 
         // Capture the current focus at delivery time, not request time: the user may
         // navigate while PackageManager is reading the inventory.
         val previousApps = installedApps.toList()
-        val previousAvailable = previousApps.map { it.packageName }.toSet()
+        val previousById = previousApps.associateBy { it.packageName }
+        val previousAvailable = previousById.keys
         val previousFavoriteOrder = favoritePackages.toList()
         val previousDockOrder = favoritePackages.filter {
             it !in hiddenPackages && it in previousAvailable
@@ -1175,8 +1188,17 @@ class MainActivity : Activity() {
                 .forEach { favoritePackages.add(it.packageName) }
         }
         persistAppLists()
+        val availableById = installedApps.associateBy { it.packageName }
+        val previousDockBindings = previousDockOrder.mapNotNull { previousById[it]?.let { app -> app.packageName to app.label } }
+        val nextDockBindings = favoritePackages.mapNotNull { availableById[it]?.let { app -> app.packageName to app.label } }
+        val needsDockRebuild = AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
+            previousDockBindings, nextDockBindings, invalidatedArtwork)
+        // Clear only invalidations that were already known when this scan began.
+        dirtyAppArtwork.entries.iterator().let { iterator ->
+            while (iterator.hasNext()) if (iterator.next().value <= requestedArtworkRevision) iterator.remove()
+        }
 
-        if (wasHome && ::dockContent.isInitialized) {
+        if (wasHome && ::dockContent.isInitialized && needsDockRebuild) {
             buildDockContent()
             if (shouldFocusInitialDock) {
                 // The temporary All Apps-only row may already hold programmatic default
@@ -1220,6 +1242,7 @@ class MainActivity : Activity() {
 
     private fun onInstalledAppsLoadFailure(error: Exception) {
         pendingAppCatalogCompletion = null
+        pendingForcedDockRebuild = false
         if (!activityDestroyed) {
             android.util.Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
             if (!appCatalogLoaded) {

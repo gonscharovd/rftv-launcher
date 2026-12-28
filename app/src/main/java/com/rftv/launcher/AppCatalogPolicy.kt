@@ -12,6 +12,15 @@ internal object AppCatalogPolicy {
         userInteractedBeforeLoad: Boolean
     ): Boolean = wasHome && previousInventoryEmpty && !userInteractedBeforeLoad
 
+    /** A background inventory may update other apps without replacing live Dock
+     * views. A changed visible label/order/artwork or explicit Details refresh
+     * still rebuilds; the latest launch intents are applied independently.
+     */
+    fun shouldRebindDock(alreadyLoaded: Boolean, forced: Boolean,
+                         before: List<Pair<String, String>>, after: List<Pair<String, String>>,
+                         invalidatedArtwork: Set<String>): Boolean =
+        !alreadyLoaded || forced || before != after || after.any { (packageName, _) -> packageName in invalidatedArtwork }
+
     /** Keep up to four rows in the first viewport, expanding cells when the catalog is sparse. */
     fun columnsFor(appCount: Int, maxColumns: Int = 4): Int {
         if (appCount <= 1) return 1
