@@ -843,6 +843,46 @@ class ManualEvidenceAndroidTest {
         }
     }
 
+    @Test fun reviewedPrimaryPrerequisitesAndRebootDriftStayFootprintOnly() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val index = TvManagerReferenceIndex.profilesByPackage(profiles)
+        val expected = mapOf(
+            "philips-65oled807" to setOf("org.droidtv.candeebug", "org.droidtv.gel", "org.droidtv.nettvrecommender",
+                "org.droidtv.recommendation", "com.google.android.tungsten.setupwraith", "com.google.android.tvrecommendations"),
+            "tcl-65x10" to setOf("com.tcl.partnercustomizer", "com.tcl.tvweishi", "com.tcl.appmarket2",
+                "com.google.android.backdrop", "com.google.android.tvlauncher"),
+            "tcl-75p635" to setOf("com.google.android.tungsten.setupwraith"),
+            "philips-32e1s5900" to setOf("tv.fun.tvupgrade", "com.tpv.xmic.ota", "com.bestv.ott"))
+        for ((profileId, conditional) in expected) {
+            val p = profiles.single { it.id == profileId }
+            val drift = if (profileId == "tcl-75p635") setOf("com.tcl.notereminder") else emptySet()
+            val withheld = conditional + drift
+            assertTrue(profileId, p.primaryPackages.containsAll(withheld))
+            assertTrue(profileId, p.conditionalBatchPackages.containsAll(conditional))
+            assertTrue(profileId, p.conditionalBatchPackages.intersect(drift).isEmpty())
+            assertTrue(profileId, p.rebootCheckedPackages.intersect(withheld).isEmpty())
+            assertTrue(profileId, p.ownerListedPackages.intersect(withheld).isEmpty())
+            assertTrue(profileId, p.ownerTestedPackages.intersect(withheld).isEmpty())
+            val f = requireNotNull(p.primaryFirmwareIdentity)
+            val fp = requireNotNull(f.fingerprint)
+            val sdk = (24..36).first { ExactCatalogueProfilePolicy.androidMatches(p.android, it) }
+            val d = ManualPackageEvidence.Device(p.primaryProductIdentity?.manufacturer ?: p.manufacturer.orEmpty(),
+                p.primaryProductIdentity?.model ?: p.primaryAndroidModel ?: p.model.orEmpty(), p.board.orEmpty(),
+                listOf(fp, f.buildId, f.incremental), p.primaryPackages, p.device.orEmpty(), sdk,
+                f.buildId, f.incremental, p.manufacturer.orEmpty(), fp, p.primaryProductCode.orEmpty())
+            assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(p), d).intersect(withheld).isEmpty())
+            for (id in withheld) {
+                assertTrue("$profileId / $id still in the reference footprint", index[id].orEmpty().any { it.id == profileId })
+                assertFalse("$profileId / $id cannot grant a standalone positive from this source",
+                    ManualPackageEvidence.assess(id, listOf(p), d).eligible)
+            }
+        }
+        // An ordinary row outside a prerequisite block retains the observed list evidence.
+        val philips = profiles.single { it.id == "philips-65oled807" }
+        assertTrue("com.google.android.feedback" in philips.ownerListedPackages)
+        assertFalse("com.google.android.feedback" in philips.conditionalBatchPackages)
+    }
+
     @Test fun commonFeatureEvidenceRequiresIndependentSameAndroidFirmwareReports() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val id = OptionalPlatformFeaturePolicy.PRINT
