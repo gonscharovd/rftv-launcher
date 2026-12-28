@@ -2656,6 +2656,35 @@ class MainActivityRemoteInputSmokeTest {
                 launcher.beforeManualInventoryScan = null
                 failScan.countDown()
             }
+            val failedList = waitForView(decor, "manual-packages")
+            val retryRead = java.util.concurrent.CountDownLatch(1)
+            val retryRelease = java.util.concurrent.CountDownLatch(1)
+            val retryCalls = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeManualInventoryScan = {
+                retryCalls.incrementAndGet()
+                retryRead.countDown()
+                check(retryRelease.await(20, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            try {
+                focus(waitForView(decor, "manual-inventory-retry"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(retryRead.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                val retryList = waitForView(decor, "manual-packages")
+                assertNotSame(failedList, retryList)
+                assertNoInventoryActions()
+                val retryFilter = waitForView(decor, "manual-filter:Красные")
+                instrumentation.runOnMainSync { assertTrue(retryFilter.isSelected) }
+                retryRelease.countDown()
+                waitUntilTrue("Retry must show fresh inventory and retain the selected filter") {
+                    findViewOnMain(decor) { it.tag == "manual-report" && it.isEnabled } != null &&
+                    findViewOnMain(decor) { it.tag == "manual-inventory-retry" } == null &&
+                    focusedView(decor)?.tag == "manual-filter:Красные"
+                }
+                assertEquals(1, retryCalls.get())
+            } finally {
+                retryRelease.countDown()
+                launcher.beforeManualInventoryScan = null
+            }
             press(KeyEvent.KEYCODE_BACK)
             waitUntilTrue("Back from Manual cleanup must restore its exact Settings tile") {
                 findViewOnMain(decor) { it.tag == SettingsNavigationSpec.RETURN_TV_DISABLED }?.hasFocus() == true
@@ -2668,6 +2697,16 @@ class MainActivityRemoteInputSmokeTest {
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             val reopened = waitForView(decor, "manual-packages") as ViewGroup
             waitForView(decor, "manual-package-count")
+            // Successful direct retry retains both its authoritative cache and
+            // the selected red filter across reopening. Select All before
+            // asserting the full installed-package set, and wait for fresh data.
+            focus(waitForView(decor, "manual-filter:Все"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("All filter and current inventory must be ready") {
+                findViewOnMain(decor) { it.tag == "manual-filter:Все" && it.isSelected } != null &&
+                    findViewOnMain(decor) { it.tag == "manual-refreshing" } == null &&
+                    findViewOnMain(decor) { it.tag == "manual-report" && it.isEnabled } != null
+            }
             instrumentation.runOnMainSync {
                 assertFalse(inventory.isAttachedToWindow)
                 // The inventory can contain untagged section/divider views between colour groups.
