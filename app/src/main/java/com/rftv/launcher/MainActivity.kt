@@ -230,6 +230,14 @@ class MainActivity : Activity() {
     private val otaConnection = AtomicReference<HttpURLConnection?>()
     private val tvManagerExecutor = Executors.newSingleThreadExecutor()
     private val tvManagerAdbExecutor = Executors.newSingleThreadExecutor()
+    // OEM TV-input Binder calls may be very slow even after the viewer presses
+    // Back. Keep them away from RAM reporting and TV-manager operations.
+    private val inputSourceExecutor = ThreadPoolExecutor(
+        1, 1, 30L, TimeUnit.SECONDS, LinkedBlockingQueue()
+    ).apply { allowCoreThreadTimeOut(true) }
+    private val inputSourceTasks = LatestRequestTask<List<TvInputSourceCandidate>>(
+        inputSourceExecutor, Executor { command -> handler.post(command); Unit }
+    )
     private var ramCleanupInFlight = false
     @Volatile private var ramDisplayGeneration = 0
     private var lastRamDisplayMeasurement = RamCleanupPolicy.Memory(0L, 0L)
@@ -711,6 +719,8 @@ class MainActivity : Activity() {
         networkExecutor.shutdownNow()
         weatherLocationExecutor.shutdownNow()
         otaExecutor.shutdownNow()
+        inputSourceTasks.close()
+        inputSourceExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -2241,7 +2251,7 @@ class MainActivity : Activity() {
                 dismissDockActionsOverlay(restoreFocus = false)
                 prefs.edit().putBoolean(dockInputPreference, false).apply()
                 buildDockContent()
-                dockContent.post { focusFirstApp() }
+                postDockFocus { focusFirstApp() }
             },
             glassButton("Отмена") { dismissDockActionsOverlay(restoreFocus = true) }
         ), dockInputTag, "rftv-dock-actions-modal")
@@ -2253,7 +2263,7 @@ class MainActivity : Activity() {
                 body.addView(glassButton("Источник сигнала") {
                     prefs.edit().putBoolean(dockInputPreference, true).apply()
                     showHome()
-                    dockContent.post { dockContent.findViewWithTag<View>(dockInputTag)?.requestFocus() }
+                    postDockFocus { dockContent.findViewWithTag<View>(dockInputTag)?.requestFocus() }
                 }.apply { tag = dockInputTag }, LinearLayout.LayoutParams(-1, -2))
             }
             val candidates = installedApps.filter { it.packageName !in hiddenPackages && it.packageName !in favoritePackages }
@@ -2275,7 +2285,7 @@ class MainActivity : Activity() {
                         favoritePackages.add(app.packageName)
                         persistAppLists()
                         showHome()
-                        dockContent.post { dockContent.findViewWithTag<View>(app.packageName)?.requestFocus() }
+                        postDockFocus { dockContent.findViewWithTag<View>(app.packageName)?.requestFocus() }
                     } else showAddDockShortcuts()
                 }.apply { tag = app.packageName }, LinearLayout.LayoutParams(-1, -2))
             }
@@ -3255,6 +3265,7 @@ class MainActivity : Activity() {
 
     private fun cancelInputSourceRequest() {
         inputSourceGeneration++
+        inputSourceTasks.cancel()
         inputSourceOverlay = null
         inputSourceLoadingTask?.let { handler.removeCallbacks(it) }
         inputSourceLoadingTask = null
@@ -3293,19 +3304,20 @@ class MainActivity : Activity() {
         inputSourceLoadingTask = loading
         handler.postDelayed(loading, 160L)
         val reader = inputSourceReader
-        tvManagerExecutor.execute {
-            if (generation != inputSourceGeneration || activityDestroyed) return@execute
-            val sources = runCatching { TvInputSourcePolicy.selectable(reader()) }.getOrElse {
-                Log.w("RFTVInputs", "Unable to read physical sources", it)
-                emptyList()
-            }
-            handler.post {
-                if (generation != inputSourceGeneration) return@post
-                val shouldShow = current()
-                cancelInputSourceRequest()
-                if (shouldShow) renderInputSources(sources)
-            }
+        fun finish(sources: List<TvInputSourceCandidate>) {
+            if (generation != inputSourceGeneration) return
+            val shouldShow = current()
+            cancelInputSourceRequest()
+            if (shouldShow) renderInputSources(sources)
         }
+        inputSourceTasks.submit(
+            load = { TvInputSourcePolicy.selectable(reader()) },
+            onResult = ::finish,
+            onFailure = { error ->
+                Log.w("RFTVInputs", "Unable to read physical sources", error)
+                finish(emptyList())
+            }
+        )
     }
 
     private fun renderInputSources(sources: List<TvInputSourceCandidate>) {
