@@ -1561,6 +1561,53 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun adbRetryAfterTransientFailureDoesNotReopenSystemSettings() {
+        org.junit.Assume.assumeTrue("Legacy denial fixture", android.os.Build.VERSION.SDK_INT < 30)
+        for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale) { activity ->
+            val launcher = activity as MainActivity
+            val decor = launcher.window.decorView
+            waitForDockFavorite(decor)
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            val settingsCalls = java.util.concurrent.atomic.AtomicInteger()
+            val started = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            launcher.legacyAdbConnect = {
+                if (attempts.incrementAndGet() == 2) {
+                    started.countDown()
+                    check(release.await(12, java.util.concurrent.TimeUnit.SECONDS))
+                }
+                throw SecurityException("Transient ADB denial fixture")
+            }
+            launcher.adbSettingsLauncher = { settingsCalls.incrementAndGet() }
+            try {
+                instrumentation.runOnMainSync { launcher.showTvManagerSettings() }
+                val connect = waitForView(decor, "tv-adb-connect") as TextView
+                val retry = waitForView(decor, "tv-adb-retry")
+                assertEquals(View.GONE, retry.visibility)
+                focus(connect)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Failed connection exposes a direct retry") {
+                    connect.text == "Настройки ТВ" && retry.visibility == View.VISIBLE
+                }
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                assertSame(retry, focusedView(decor))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                waitUntilTrue("In-flight retry cannot be pressed again; focus returns to primary") {
+                    retry.visibility == View.GONE && connect.hasFocus()
+                }
+                assertEquals(0, settingsCalls.get())
+                release.countDown()
+                waitUntilTrue("Second failure remains safely read-only with explicit retry") {
+                    attempts.get() == 2 && connect.text == "Настройки ТВ" && retry.visibility == View.VISIBLE
+                }
+                assertEquals(0, settingsCalls.get())
+                assertEquals("Настройки ТВ", connect.text.toString())
+            } finally { release.countDown() }
+        }
+    }
+
+    @Test
     fun manualInventoryRefreshesOnReturnFromSystemSettingsWithoutStaleActions() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
