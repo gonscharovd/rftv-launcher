@@ -5,10 +5,9 @@ internal object SettingsNavigationSpec {
     enum class Section(val title: String, val icon: String) {
         APPEARANCE("Внешний вид", "theme"),
         SCREENSAVER_WEATHER("Заставка и погода", "clock"),
-        APPLICATIONS("Приложения", "apps"),
-        TV_MANAGER("TV Manager", "tv"),
-        ABOUT("О лаунчере", "info"),
-        SYSTEM("Система", "settings")
+        APPLICATIONS("Приложения и ярлыки", "apps"),
+        TV_MANAGER("ТВ-менеджер", "tv"),
+        ABOUT("Лаунчер и обновления", "info")
     }
 
     val sections = Section.entries.toList()
@@ -18,6 +17,7 @@ internal object SettingsNavigationSpec {
     const val RETURN_HIDDEN_APPS = "settings:return:hidden-apps"
     const val RETURN_TV_DEVICE_INFO = "settings:return:tv-device-info"
     const val RETURN_TV_MANAGER_SETTINGS = "settings:return:tv-manager-settings"
+    const val RETURN_TV_RECOVERY = "settings:return:tv-recovery"
     const val RETURN_TV_CLEANUP = "settings:return:tv-cleanup"
     const val RETURN_TV_DISABLED = "settings:return:tv-disabled"
 
