@@ -283,8 +283,18 @@ class MainActivityRemoteInputSmokeTest {
                     val input = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000)
                     assertNotNull(input)
                     input!!.text = query
-                    val find = device.wait(Until.findObject(By.text("Найти")), 5000)
-                    assertNotNull(find)
+                    // The native TV dialog button can be rendered in uppercase;
+                    // use its platform ID rather than exact visual capitalization.
+                    val positive = By.res("android", "button1")
+                    var find = device.wait(Until.findObject(positive), 1500)
+                    if (find == null) {
+                        // The TV IME can cover the bottom button while entering text.
+                        press(KeyEvent.KEYCODE_BACK)
+                        assertTrue("Dismiss only the keyboard, not the city dialog",
+                            device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
+                        find = device.wait(Until.findObject(positive), 5000)
+                    }
+                    assertNotNull("Native search confirmation button", find)
                     find!!.click()
                 }
                 try {
