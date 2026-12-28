@@ -28,6 +28,9 @@ for path in sorted(Path("app/build/outputs/androidTest-results").rglob("TEST-*.x
             print(failure.get("message", "")[:2000])
             print((failure.text or "")[:8000])
 PYTEST
+    # A process crash can leave an empty instrumentation XML failure. Capture
+    # the bounded Android crash buffer before the emulator is torn down.
+    adb -e logcat -b crash -d -t 160 || true
     exit "$status"
   fi
 done
