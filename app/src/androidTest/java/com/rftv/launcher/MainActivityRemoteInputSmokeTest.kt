@@ -4124,6 +4124,17 @@ class MainActivityRemoteInputSmokeTest {
             }
             assertBlocked(snapshot.copy(operationId = "wrong-state", originalEnabledSetting = if (enabled == 0) 1 else 0))
             assertBlocked(snapshot.copy(operationId = "wrong-signer", signingCertificateSha256 = "0".repeat(64)))
+            // A real enabled application must not be reported as a successful
+            // rollback to disabled merely because there is an authenticated record.
+            assertTrue(app.enabled)
+            val enableRollback = snapshot.copy(operationId = "failed-enable", originalEnabledSetting = 3,
+                applicationEnabled = false, enableRollback = true)
+            assertTrue(store.saveSnapshotBeforeChange(enableRollback))
+            val pending = prefs.all
+            assertFalse(controller.reconcileAlreadyRestored(enableRollback).success)
+            assertEquals(pending, prefs.all)
+            assertEquals(enabled, pm.getApplicationEnabledSetting(id))
+            assertTrue(store.finishEnable(enableRollback, false)) // isolated fixture cleanup
             assertTrue(store.saveSnapshotBeforeChange(snapshot))
             val authenticMac = prefs.getString("active_snapshots_hmac", null)
             assertTrue(prefs.edit().putString("active_snapshots_hmac", "invalid").commit())
