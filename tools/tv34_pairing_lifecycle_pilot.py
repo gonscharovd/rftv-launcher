@@ -61,10 +61,62 @@ def listeners(port):
     except RuntimeError:
         return None
 
+def wifi_state():
+    # AOSP WifiShellCommand status. Never print SSID/BSSID, addresses or raw output.
+    try:
+        value = shell("cmd", "wifi", "status")
+        connected = bool(re.search(r"(?m)^Wifi is connected to ", value))
+        fixture = bool(re.search(r'(?m)^Wifi is connected to "?AndroidWifi"?(?:\\s|$)', value))
+        return connected, fixture
+    except RuntimeError:
+        return False, False
+
+def prepare_fixture_wifi():
+    before, fixture = wifi_state()
+    print("WIFI_CONNECTED_BEFORE=" + str(before).lower(), flush=True)
+    if not before:
+        # Official emulator's simulated open AP, test setup only.
+        # This is not a debug access grant; the native consent remains required.
+        try:
+            shell("cmd", "wifi", "set-wifi-enabled", "enabled")
+            time.sleep(2)
+            shell("cmd", "wifi", "connect-network", "AndroidWifi", "open")
+        except RuntimeError:
+            pass
+    for _ in range(12):
+        connected, fixture = wifi_state()
+        if connected:
+            break
+        time.sleep(1)
+    print("WIFI_CONNECTED_AFTER=" + str(connected).lower(), flush=True)
+    print("EMULATOR_AP_CONNECTED=" + str(fixture).lower(), flush=True)
+    return connected and fixture
+
+def enable_with_consent():
+    consent_seen = False
+    for _ in range(10):
+        if shell("settings", "get", "global", "adb_wifi_enabled").strip() == "1":
+            print("NATIVE_CONSENT_OBSERVED=" + str(consent_seen).lower(), flush=True)
+            return True
+        tree = screen()
+        text = " ".join(n.get("text", "") for n in tree.iter("node")).casefold()
+        if "allow wireless debugging on this network" in text:
+            consent_seen = True
+            hits = nodes(tree, "Allow")
+            # User's test authorization covers this isolated emulator's AP only.
+            # Do not toggle persistent authorization, bypass consent, or click unknown dialogs.
+            if len(hits) == 1 and wifi_state() == (True, True):
+                click(tree, hits[0])
+        time.sleep(1)
+    print("NATIVE_CONSENT_OBSERVED=" + str(consent_seen).lower(), flush=True)
+    return shell("settings", "get", "global", "adb_wifi_enabled").strip() == "1"
+
 def main():
     sdk = shell("getprop", "ro.build.version.sdk").strip()
-    if sdk != "34" or "feature:android.software.leanback" not in shell("pm", "list", "features"):
+    if sdk != "34" or shell("getprop", "ro.kernel.qemu").strip() != "1" or "feature:android.software.leanback" not in shell("pm", "list", "features"):
         raise RuntimeError("unexpected test environment")
+    if not prepare_fixture_wifi():
+        return result("EMULATOR_WIFI_ASSOCIATION_NOT_CONFIRMED")
     shell("am", "start", "-a", "android.settings.APPLICATION_DEVELOPMENT_SETTINGS")
     time.sleep(2)
     item = find("Wireless debugging", scroll=True)
@@ -77,9 +129,8 @@ def main():
         if not item:
             return result("WIRELESS_DEBUG_ENABLE_UI_NOT_OBSERVED")
         click(*item)
-        # Consent may be shown on a disposable emulator network; do not bypass it.
-        if shell("settings", "get", "global", "adb_wifi_enabled").strip() != "1":
-            return result("WIRELESS_DEBUG_ACCESS_NOT_ENABLED")
+        if not enable_with_consent():
+            return result("WIRELESS_DEBUG_ACCESS_NOT_ENABLED_ON_CONFIRMED_WIFI")
     item = find("Pair device with pairing code")
     if not item:
         return result("PAIRING_CODE_MENU_NOT_OBSERVED")
