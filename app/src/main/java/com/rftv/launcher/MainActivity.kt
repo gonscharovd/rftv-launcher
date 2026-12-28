@@ -214,6 +214,10 @@ class MainActivity : Activity() {
     private var dockBackdropGeneration = 0
     private var dockBackdropRequestKey: DockBackdropKey? = null
     private val networkExecutor = Executors.newSingleThreadExecutor()
+    // OTA may wait for a slow mirror or download. Keep its serial sequence separate
+    // from city/forecast requests; both executors create a worker only when used.
+    private val otaExecutor = Executors.newSingleThreadExecutor()
+    @Volatile internal var beforeOtaReleaseLookupForTest: (() -> Unit)? = null
     private var otaCheckFuture: Future<*>? = null
     private var otaReleaseFuture: Future<*>? = null
     private var otaDownloadFuture: Future<*>? = null
@@ -692,6 +696,7 @@ class MainActivity : Activity() {
         otaUpdateButtonView = null
         otaProgressView = null
         networkExecutor.shutdownNow()
+        otaExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -3822,6 +3827,7 @@ class MainActivity : Activity() {
         ))
         val status = TextView(this).apply {
             text = otaStatus
+            tag = "ota-status"
             textSize = sp(RftvDesignSystem.Size.OTA_STATUS_SP)
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
             setPadding(dp(4), dp(8), dp(4), dp(8))
@@ -3836,6 +3842,7 @@ class MainActivity : Activity() {
         val updateButton = glassButton("Скачать и установить обновление") {
             downloadLatestAndInstall(status, progress)
         }.apply {
+            tag = "ota-install"
             isEnabled = false
             alpha = 0.55f
         }
@@ -3944,6 +3951,7 @@ class MainActivity : Activity() {
     }
 
     private fun fetchOtaRelease(): OtaRelease {
+        beforeOtaReleaseLookupForTest?.invoke()
         try {
             return otaRequest(OtaReleaseLookup.API) { connection ->
                 if (connection.responseCode !in 200..299) throw IllegalStateException("GitHub HTTP ${connection.responseCode}")
@@ -4002,7 +4010,7 @@ class MainActivity : Activity() {
         updateButton.isEnabled = false
         updateButton.alpha = 0.55f
         val installedVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
-        otaCheckFuture = networkExecutor.submit {
+        otaCheckFuture = otaExecutor.submit {
             try {
                 val release = fetchOtaRelease()
                 val identity = release.identity
@@ -4065,7 +4073,7 @@ class MainActivity : Activity() {
         statusView.text = otaStatus
         progressView.progress = 0
 
-        otaReleaseFuture = networkExecutor.submit {
+        otaReleaseFuture = otaExecutor.submit {
             try {
                 val release = fetchOtaRelease()
                 val identity = release.identity
@@ -4207,7 +4215,7 @@ class MainActivity : Activity() {
         }
         otaStatus = "Загрузка обновления…"
         otaProgress = 0
-        otaDownloadFuture = networkExecutor.submit {
+        otaDownloadFuture = otaExecutor.submit {
             var connection: java.net.HttpURLConnection? = null
             val apk = pendingOtaApk()
             val directory = apk.parentFile ?: filesDir
@@ -4293,7 +4301,7 @@ class MainActivity : Activity() {
         otaInstallerPreparationInProgress = true
         otaStatus = "Подготавливаем установку обновления…"
         otaStatusView?.text = otaStatus
-        networkExecutor.submit {
+        otaExecutor.submit {
             var uncommittedSessionId: Int? = null
             try {
                 // Recheck the exact downloaded artifact immediately before staging,
