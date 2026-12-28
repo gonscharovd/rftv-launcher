@@ -106,6 +106,7 @@ class MainActivity : Activity() {
     private val weatherLocationPermissionRequest = 7401
     private var locationListenerReference: android.location.LocationListener? = null
     private lateinit var prefs: SharedPreferences
+    private var launcherReportBuild: PackageDecisionReport.LauncherBuild? = null
     private lateinit var root: FrameLayout
     private lateinit var dock: FrameLayout
     private lateinit var dockContent: LinearLayout
@@ -434,6 +435,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
         val installInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        launcherReportBuild = PackageDecisionReport.buildIdentity(installInfo)
         val showSetup = FirstRunSetupPolicy.shouldShow(prefs.getString(FirstRunSetupPolicy.KEY, null),
             prefs.all.isNotEmpty(), installInfo?.firstInstallTime ?: 0L, installInfo?.lastUpdateTime ?: -1L)
         if (!prefs.contains(FirstRunSetupPolicy.KEY)) {
@@ -7020,7 +7022,7 @@ class MainActivity : Activity() {
                         TvManagerPresentation.SourceRow(item.app.packageName, item.preview?.evidence, availableYellow(item))
                     })
                     showDecisionReport(PackageDecisionReport(rows.map { it.trace }, Build.VERSION.SDK_INT,
-                        tvManagerController.catalogueRevision, channelReady), summary, generation)
+                        tvManagerController.catalogueRevision, channelReady, launcherReportBuild), summary, generation)
                 }
             }.apply {
                 tag = "manual-report"
