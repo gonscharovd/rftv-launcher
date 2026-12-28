@@ -757,9 +757,13 @@ class ManualEvidenceAndroidTest {
         // negative-evidence scope may bridge this discrepancy, never an auto grant.
         val g07 = profiles.single { it.id == "tcl-75p635" }
         val g07Unit = unit(g07, 30).copy(incremental = "AR07")
-        assertTrue(ManualPackageEvidence.assess("com.tcl.suspension", listOf(g07), g07Unit).conflict)
-        assertFalse(ManualPackageEvidence.assess("com.tcl.suspension", listOf(g07),
-            g07Unit.copy(product = "OTHER_PRODUCT")).conflict)
+        assertTrue("The recorded G07 AR07 property and AR20 fingerprint must retain the Source key",
+            ManualPackageEvidence.assess("com.tcl.suspension", listOf(g07), g07Unit).conflict)
+        for (different in listOf(g07Unit.copy(product = "OTHER_PRODUCT"), g07Unit.copy(deviceCode = "OTHER"),
+            g07Unit.copy(fingerprint = "other"), g07Unit.copy(sdk = 28), g07Unit.copy(incremental = "AR99"))) {
+            assertFalse("The literal G07 negative exception cannot leak to unrelated identity $different",
+                ManualPackageEvidence.assess("com.tcl.suspension", listOf(g07), different).conflict)
+        }
         assertFalse("Unknown China-model file explorer is not universally protected by this report",
             ManualPackageEvidence.assess("com.estrongs.android.pop",
                 listOf(profiles.single { it.id == "philips-32e1s5900" }), g07Unit).conflict)
