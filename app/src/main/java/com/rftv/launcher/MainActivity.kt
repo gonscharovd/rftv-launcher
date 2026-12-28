@@ -3292,27 +3292,31 @@ class MainActivity : Activity() {
     private fun readTvInputCandidates(): List<TvInputSourceCandidate> {
         val manager = getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
         return try {
-            manager?.tvInputList.orEmpty().mapNotNull { input ->
+            TvInputSourcePolicy.readIndependently(manager?.tvInputList.orEmpty(), { error ->
+                Log.w("RFTVInputs", "Unable to read one TV input", error)
+            }) { input ->
                 val typeLabel = TvInputSourcePolicy.physicalKind(
                     input.type, input.isPassthroughInput, input.parentId
-                ) ?: return@mapNotNull null
+                ) ?: return@readIndependently null
                 val uri = TvContract.buildChannelUriForPassthroughInput(input.id)
                 val mimeType = "vnd.android.cursor.item/channel"
                 val viewIntent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType)
                 val resolved = packageManager.resolveActivity(
                     viewIntent, PackageManager.MATCH_DEFAULT_ONLY
-                ) ?: return@mapNotNull null
+                ) ?: return@readIndependently null
                 val handlerPackage = resolved.activityInfo
                     ?.takeIf {
                         it.packageName.isNotBlank() &&
                             it.packageName != "android" &&
                             !it.name.endsWith("ResolverActivity")
-                    }?.packageName ?: return@mapNotNull null
+                    }?.packageName ?: return@readIndependently null
                 val title = TvInputSourcePolicy.portTitle(
                     typeLabel, input.loadLabel(this@MainActivity)?.toString()
                 )
                 val state = try {
                     manager?.getInputState(input.id)
+                } catch (error: InterruptedException) {
+                    throw error
                 } catch (_: Exception) {
                     null
                 }
@@ -3330,6 +3334,8 @@ class MainActivity : Activity() {
                     parentId = input.parentId
                 )
             }
+        } catch (error: InterruptedException) {
+            throw error
         } catch (error: Exception) {
             Log.w("RFTVInputs", "Unable to enumerate TV inputs", error)
             emptyList()

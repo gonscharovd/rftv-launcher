@@ -3729,7 +3729,13 @@ class MainActivityRemoteInputSmokeTest {
                 assertFalse(device.hasObject(By.text("HDMI 1")))
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
 
-                launcher.inputSourceReader = { candidates }
+                launcher.inputSourceReader = {
+                    TvInputSourcePolicy.readIndependently(candidates + source("broken", "HDMI 4",
+                        "состояние неизвестно", android.media.tv.TvInputInfo.TYPE_HDMI, false), {}) { candidate ->
+                        if (candidate.inputId == "broken") throw SecurityException("Unavailable OEM input")
+                        candidate
+                    }
+                }
                 focus(input)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 assertTrue(device.wait(Until.hasObject(By.text("HDMI 1")), WAIT_TIMEOUT_MS))
