@@ -15,11 +15,11 @@ class DecisionReportTest(unittest.TestCase):
                     canDisable=disable, canEnable=enable, canRestore=False, reviewRequirements=[],
                     checks=[dict(stage="fixture", source="fixture", code=code) for code in codes])
 
-    def load(self, rows, count=None, channel=True, policy="0.9.51-63"):
+    def load(self, rows, count=None, channel=True, policy="0.9.51-63", **metadata):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "report.jsonl"
             header = dict(schema=1, policy=policy, channelReady=channel,
-                          count=len(rows) if count is None else count)
+                          count=len(rows) if count is None else count, **metadata)
             path.write_text("".join(json.dumps(x) + "\n" for x in [header] + rows), encoding="utf-8")
             return report.read_report(path)
 
@@ -58,6 +58,19 @@ class DecisionReportTest(unittest.TestCase):
         self.assertEqual(1, result["counts"]["RED"])
         with self.assertRaises(ValueError):
             self.load([dict(locked, status="YELLOW")], policy="scoped-reboot-evidence-v2")
+
+    def test_optional_launcher_build_identity_preserves_old_reports(self):
+        old, _ = self.load([])
+        self.assertNotIn("launcherVersion", old)
+        new, _ = self.load([], launcherVersion="0.9.71", launcherVersionCode=83)
+        self.assertEqual("0.9.71", new["launcherVersion"])
+        self.assertEqual(83, new["launcherVersionCode"])
+        for fields in ({"launcherVersion": "0.9.71"}, {"launcherVersionCode": 83},
+                       {"launcherVersion": "bad value", "launcherVersionCode": 83},
+                       {"launcherVersion": "0.9.71", "launcherVersionCode": True},
+                       {"launcherVersion": "0.9.71", "launcherVersionCode": 0}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                self.load([], **fields)
 
     def test_compares_facts_even_if_colour_is_unchanged(self):
         old = self.row("org.fixture", "RED", "PROTECTED", "TV_INPUT")
