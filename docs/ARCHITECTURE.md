@@ -1,6 +1,6 @@
 # RFTV Launcher — архитектура
 
-**Stable** v0.9.30/42 · main `52e6603e49bbb3f2a1f1d0d58f3000aed988a567`. Кандидат 0.9.31/43 сохраняет Android Views и локальный ADB.
+**Stable** v0.9.74/86. Аудит текущего кода: main `6d918538c99387b55551fb5e7b9f82f77a8daa1d` (29.12.2026), после #333; следующий номер версии ещё не выпущен. Android Views и локальный ADB сохранены.
 **Package / namespace:** com.rftv.launcher
 **Build:** Kotlin 2.0.21, Android Views, Gradle 8.9, AGP 8.7.3, JDK 17, compileSdk 35, minSdk 24, targetSdk 28.
 
@@ -10,7 +10,7 @@
 
 ### Главный экран и оболочка
 
-- MainActivity.kt — HOME/LEANBACK entry point, Home, Dock, каталог, overlays, Control Center, Settings, weather and OTA entry points. Файл 6,473 строки; в нём сосредоточено много UI/поведения.
+- MainActivity.kt — HOME/LEANBACK entry point, Home, Dock, каталог, overlays, Control Center, Settings, weather and OTA entry points. Файл 8 313 строк; в нём сосредоточено много UI/поведения.
 - RftvDesignSystem.kt — семантические цветовые/размерные токены, surfaces, focus и motion helpers.
 - RftvControlIconView.kt, RftvWeatherIconView.kt, DockTooltipDrawable.kt — переиспользуемые элементы визуального слоя.
 - AppCatalogLoader.kt, AppCatalogPolicy.kt, CatalogReturnPolicy.kt — инвентаризация, правила каталога и возврат фокуса.
@@ -36,7 +36,7 @@
 
 - tvmanager/TvManagerScreen.kt — пользовательский entry/navigation.
 - TvManagerPackageController.kt — preview, policy gates, package operations, verification and rollback.
-- PackageAnalysisPolicy.kt, PackageTrafficLightPolicy.kt, PackageOperationPolicy.kt, TvManagerDynamicProtectionPolicy.kt — анализ, RED/YELLOW/GREEN, операция и защита.
+- PackageAnalysisPolicy.kt, PackageTrafficLightPolicy.kt, PackageOperationPolicy.kt — анализ, RED/YELLOW/GREEN, операция и защита. Фактические динамические роли и неполные данные проверяет TvManagerPackageController; старый TvManagerDynamicProtectionPolicy используется только в отдельном модульном тесте.
 - TvManagerProfiles.kt, TvManagerReferenceIndex.kt, CleanYourTvReferenceDatabase.kt, ManualPackageEvidence.kt — точный профиль для автоочистки и отдельные наблюдения для ручной проверки.
 - TvManagerOperationStore.kt, TvManagerStoreIntegrityPolicy.kt — snapshots, journal и integrity checks.
 - LocalAdbShellBridge.java — embedded pure JVM ADB host bridge; AIDL contract в app/src/main/aidl.
@@ -47,7 +47,7 @@
 
 - ReleaseVersionPolicy.kt — release version comparison/policy.
 - OtaInstallReceiver.kt — install result/receiver handling.
-- DashboardRefreshPolicy.kt, AdbAccessDiagnostics.kt, OverlayDiagnosticsStore.kt, TvInputSourcePolicy.kt — изолированные политики/данные.
+- DashboardRefreshPolicy.kt, OverlayDiagnosticsStore.kt, TvInputSourcePolicy.kt — изолированные политики/данные.
 
 ## TV Manager transport
 
@@ -64,13 +64,13 @@
 - Kadb 1.2.1 и pure-JVM SPAKE2 implementation для встроенного ADB.
 - JUnit 4.13.2 для JVM tests.
 
-В проекте нет нативных ADB .so; CI проверяет отсутствие native libraries в APK. Release v0.9.28 прошёл signed artifact verification; CI проверяет отсутствие неожиданных native payload/ABI и подпись. Не менять зависимость/исключения без проверки итогового APK. Не менять зависимость/исключения без проверки итогового APK.
+В проекте нет нативных ADB .so; CI проверяет отсутствие native libraries в APK. Release v0.9.28 прошёл signed artifact verification; CI проверяет отсутствие неожиданных native payload/ABI и подпись. Не менять зависимость/исключения без проверки итогового APK.
 
 ## Build and verification
 
 - Android CI запускает JVM tests, Android Lint, Debug build/metadata checks, wallpaper asset validation и Release build/signature/metadata checks в соответствующих событиях.
 - Publisher запускается после успешного Main CI и публикует только проверенный signed artifact с увеличенным versionCode и постоянным сертификатом.
-- В репозитории нет Android instrumentation/screenshot/full DPAD traversal test suite.
+- Android instrumentation: полный remote-input набор на Android 9/API28, целевые TV Manager/ADB тесты на Android 11/API30; отдельные официальные ТВ-образы API24, API28 720p и API34. Тесты проверяют реальную навигацию пультом, границы UI, фокус, действия по тестовым инвентарям, но не заменяют физическую проверку каждого OEM.
 - Успешный CI не заменяет физическую проверку на Sber TV.
 
 ## Ограничения сопровождения
