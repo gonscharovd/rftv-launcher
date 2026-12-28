@@ -921,6 +921,53 @@ class ManualEvidenceAndroidTest {
         assertFalse("com.google.android.feedback" in philips.conditionalBatchPackages)
     }
 
+    @Test fun recordedG08ModelRecoversSparseReviewWithoutAutomaticOrRegionalAuthority() {
+        val context = instrumentation.targetContext
+        val profiles = CleanYourTvReferenceDatabase.load(context)
+        val ids = setOf("com.google.android.feedback", "com.tcl.logkit", "com.tcl.esticker", "com.tcl.repairguide")
+        val sources = listOf("tcl-g08-au-android12", "tcl-g08-eu-android12", "tcl-g08-au-android14")
+        for (source in sources) {
+            val p = profiles.single { it.id == source }
+            val fw = requireNotNull(p.primaryFirmwareIdentity)
+            val fp = requireNotNull(fw.fingerprint)
+            val sdk = if (source.endsWith("14")) 34 else 31
+            assertEquals("Smart TV Pro", p.reviewedAndroidModel)
+            assertEquals(ids, p.reviewedModelPackages)
+            assertTrue(source, ids.all { it in p.rebootCheckedPackages })
+            assertFalse(p.exactOwnerProfile)
+            assertNull(p.primaryAndroidModel)
+            assertFalse(p.reviewedModelPackages.any { it in setOf("com.tcl.guard", "com.google.android.tungsten.setupwraith",
+                "com.tcl.channelplus", "com.mediatek.backgrounddetection", "com.google.android.apps.tv.launcherx") })
+            for (id in ids) {
+                val actual = ManualPackageEvidence.Device("TCL", "Smart TV Pro", "",
+                    listOf(fp), setOf(id), "G08", sdk, fw.buildId, fw.incremental, "TCL", fp, "G08_4K_GB")
+                val e = ManualPackageEvidence.assess(id, listOf(p), actual)
+                assertTrue("$source / $id", e.eligible && e.strictManual)
+                assertTrue(e.capabilityFirmwares.isEmpty())
+                assertEquals(DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, e.observations.single().basis)
+                assertTrue(ExactCatalogueProfilePolicy.trustedPackages(profiles, actual).isEmpty())
+                assertEquals(e, ManualPackageEvidence.Scan(actual).assess(id, listOf(p)))
+                for (other in listOf(actual.copy(model = "Other"), actual.copy(product = "G08_4K_US"),
+                    actual.copy(fingerprint = "", firmware = emptyList()), actual.copy(incremental = "different"))) {
+                    assertFalse(ManualPackageEvidence.assess(id, listOf(p), other).eligible)
+                }
+            }
+        }
+        // Real owner snapshots differ by region despite the identical AS34 fingerprint.
+        // Neither the two-region overlap nor the new reviewed model can certify an automatic set.
+        val a = profiles.single { it.id == sources[0] }
+        val b = profiles.single { it.id == sources[1] }
+        assertEquals(a.primaryFirmwareIdentity, b.primaryFirmwareIdentity)
+        val f = requireNotNull(a.primaryFirmwareIdentity)
+        val fp = requireNotNull(f.fingerprint)
+        val id = "com.google.android.feedback"
+        val actual = ManualPackageEvidence.Device("TCL", "Smart TV Pro", "", listOf(fp),
+            setOf(id), "G08", 31, f.buildId, f.incremental, "TCL", fp, "G08_4K_GB")
+        val both = ManualPackageEvidence.assess(id, listOf(a, b), actual)
+        assertTrue(both.eligible && both.strictManual && both.capabilityFirmwares.isEmpty())
+        assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(a, b), actual).isEmpty())
+    }
+
     @Test fun commonFeatureEvidenceRequiresIndependentSameAndroidFirmwareReports() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val id = OptionalPlatformFeaturePolicy.PRINT
