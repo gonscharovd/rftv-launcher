@@ -995,6 +995,53 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun catalogRefreshRetainsLiveGridForUnchangedBindingsAndArtworkOnlyUpdates() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = launcher.window.decorView
+            val (allApps, _) = waitForDockFavorite(decor)
+            focus(allApps)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val tile = waitUntil("Catalog has an actual focused tile") {
+                focusedView(decor)?.takeIf { it.parent is android.widget.GridLayout }
+            }
+            val grid = tile.parent as android.widget.GridLayout
+            val packageId = tile.tag.toString()
+            waitUntil("Initial live catalogue artwork decoded") {
+                findViewOnMain(tile) { it is android.widget.ImageView &&
+                    it.drawable is android.graphics.drawable.BitmapDrawable }
+            }
+            val unchanged = java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync { launcher.loadInstalledApps { unchanged.countDown() } }
+            assertTrue("Actual unchanged inventory completes", unchanged.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            assertSame("Do not detach a live grid if labels/order did not change", grid, tile.parent)
+            assertSame(tile, focusedView(decor))
+
+            val decoded = java.util.concurrent.CountDownLatch(1)
+            val refreshed = java.util.concurrent.CountDownLatch(1)
+            launcher.beforeAppIconDecodeForTest = { id, _ -> if (id == packageId) decoded.countDown() }
+            try {
+                instrumentation.runOnMainSync {
+                    launcher.invalidateAppArtwork(packageId)
+                    launcher.loadInstalledApps { refreshed.countDown() }
+                }
+                assertTrue("Actual artwork-only inventory refresh completes", refreshed.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue("Visible invalidated artwork is decoded again", decoded.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+                assertSame("Artwork-only update preserves exact focused tile", tile, focusedView(decor))
+                assertSame("Artwork-only update preserves live grid", grid, tile.parent)
+                val down = grid.getChildAt(grid.indexOfChild(tile) + grid.columnCount)
+                assertNotNull("Catalog has another row", down)
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("Remote Down still reaches the corresponding live tile") { focusedView(decor) === down }
+            } finally {
+                launcher.beforeAppIconDecodeForTest = null
+            }
+        }
+    }
+
+    @Test
     fun backgroundInventoryRefreshPreservesTopActionAndControlCenterFocus() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
