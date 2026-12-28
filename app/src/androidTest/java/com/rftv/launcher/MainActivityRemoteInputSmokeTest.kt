@@ -1701,6 +1701,43 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun unchangedInventoryKeepsLiveAppTableAndSkipsMetadataReads() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            instrumentation.runOnMainSync { launcher.showInstalledAppsTable() }
+            val gear = waitUntil("Actual app table system settings button") {
+                findViewOnMain(decor) { it.contentDescription?.toString()?.startsWith("Системные настройки приложения ") == true }
+            }
+            val packageId = gear.tag.toString()
+            focus(gear)
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            val unchanged = java.util.concurrent.CountDownLatch(1)
+            launcher.beforeAppTableMetadataReadForTest = { attempts.incrementAndGet() }
+            try {
+                instrumentation.runOnMainSync { launcher.loadInstalledApps { unchanged.countDown() } }
+                assertTrue(unchanged.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+                assertSame("Unchanged inventory keeps live table settings focus", gear, focusedView(decor))
+                assertTrue(gear.isAttachedToWindow)
+                assertEquals("No redundant APK metadata reads for unchanged table", 0, attempts.get())
+
+                val dirty = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync {
+                    launcher.invalidateAppArtwork(packageId)
+                    launcher.loadInstalledApps { dirty.countDown() }
+                }
+                assertTrue(dirty.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                waitUntilTrue("Package update still reads fresh metadata and replaces old table") {
+                    attempts.get() > 0 && !gear.isAttachedToWindow &&
+                        findViewOnMain(decor) { it is android.widget.TextView && it.text.startsWith("Установлено:") } != null
+                }
+            } finally { launcher.beforeAppTableMetadataReadForTest = null }
+        }
+    }
+
+    @Test
     fun hiddenAppsGridFitsAndOkRestoresRatherThanLaunching() {
         for (scale in listOf(50, 75, 100, 125)) withMainActivity(launcherScale = scale, hiddenAppCount = 6) { activity ->
             val decor = activity.window.decorView
