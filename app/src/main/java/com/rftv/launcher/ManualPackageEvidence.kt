@@ -315,10 +315,10 @@ internal object ManualPackageEvidence {
     }
 
     private fun recordedPrefixEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
-                                       device: Device): Nearby? {
+                                       device: Device, scan: Scan?): Nearby? {
         if (id !in profile.primaryPackages || id !in profile.rebootCheckedPackages ||
             id in profile.conditionalBatchPackages || profile.provisional ||
-            id !in device.installedPackages || !matchesRecordedPrefix(profile, device) ||
+            id !in device.installedPackages || !(scan?.prefix(profile) ?: matchesRecordedPrefix(profile, device)) ||
             id == "android" || platformPrefixes.any { id.lowercase(java.util.Locale.ROOT).startsWith(it) }) return null
         return Nearby(11500, "совпадают записанные данные сборки; модель не подтверждена отдельно",
             DecisionTrace.MatchBasis.PREFIX_REBOOT, profile.primaryPackages.count { it in device.installedPackages },
@@ -343,7 +343,8 @@ internal object ManualPackageEvidence {
         return true
     }
 
-    private fun matchesIdentityScopedKeep(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device): Boolean {
+    private fun matchesIdentityScopedKeep(profile: CleanYourTvReferenceDatabase.ProfileReference, device: Device,
+                                          scan: Scan? = null): Boolean {
         if (!ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk)) return false
         val fw = profile.primaryFirmwareIdentity
         val exact = fw?.fingerprint?.let { fp ->
@@ -353,14 +354,14 @@ internal object ManualPackageEvidence {
         } == true
         // A proven product/device pair can share a newer vendor build; the
         // recorded contraindication is conservative for that same family.
-        return exact || matchesRecordedProduct(profile, device)
+        return exact || (scan?.product(profile) ?: matchesRecordedProduct(profile, device))
     }
 
     private fun recordedProductEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
-                                        device: Device): Nearby? {
+                                        device: Device, scan: Scan?): Nearby? {
         if (id !in profile.primaryPackages || id !in profile.rebootCheckedPackages ||
             id in profile.conditionalBatchPackages || profile.provisional || id !in device.installedPackages ||
-            !matchesRecordedProduct(profile, device) || id == "android" ||
+            !(scan?.product(profile) ?: matchesRecordedProduct(profile, device)) || id == "android" ||
             platformPrefixes.any { id.lowercase(java.util.Locale.ROOT).startsWith(it) }) return null
         // Product/codename alone can describe multiple regional builds. Require
         // full actual firmware identity or two other reboot-checked OEM anchors.
@@ -387,6 +388,8 @@ internal object ManualPackageEvidence {
         private val projections = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, CleanYourTvReferenceDatabase.ProfileReference>()
         private val proximity = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, Nearby?>()
         private val prefixes = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, Boolean>()
+        private val products = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, Boolean>()
+        private val scopedKeeps = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, Boolean>()
         private val variantMatches = java.util.IdentityHashMap<CleanYourTvReferenceDatabase.ProfileReference, List<CleanYourTvReferenceDatabase.VariantManualReport>>()
 
         // Null means "not nearby"; remember that result as well as a positive match.
@@ -398,6 +401,12 @@ internal object ManualPackageEvidence {
         }
         internal fun prefix(profile: CleanYourTvReferenceDatabase.ProfileReference) =
             profile.primaryFingerprintPrefix != null && prefixes.getOrPut(profile) { matchesRecordedPrefix(profile, device) }
+        // Product parsing and exact scoped KEEP identification depend on the same
+        // immutable device and profile identity, not the package being considered.
+        internal fun product(profile: CleanYourTvReferenceDatabase.ProfileReference) =
+            profile.primaryProductCode != null && products.getOrPut(profile) { matchesRecordedProduct(profile, device) }
+        internal fun scopedKeep(profile: CleanYourTvReferenceDatabase.ProfileReference) =
+            scopedKeeps.getOrPut(profile) { matchesIdentityScopedKeep(profile, device, this) }
         internal fun variants(profile: CleanYourTvReferenceDatabase.ProfileReference) =
             if (profile.variantManualReports.isEmpty()) emptyList() else
                 variantMatches.getOrPut(profile) { profile.variantManualReports.filter { it.matches(device) } }
@@ -429,10 +438,10 @@ internal object ManualPackageEvidence {
                 // A related KEEP is negative evidence; an unrelated OEM preference
                 // does not veto an otherwise compatible owner observation. Unknown
                 // identity remains conservative, and explicit high risk always vetoes.
-                (if (packageId in profile.identityScopedKeepPackages) matchesIdentityScopedKeep(profile, device)
+                (if (packageId in profile.identityScopedKeepPackages) (scan?.scopedKeep(profile) ?: matchesIdentityScopedKeep(profile, device))
                 else (profile.manufacturer.isNullOrBlank() || sameMaker(profile, device) || sameProduct(profile, device) ||
                     (if (scan != null) scan.prefix(profile) else matchesRecordedPrefix(profile, device)) ||
-                    matchesRecordedProduct(profile, device) ||
+                    (scan?.product(profile) ?: matchesRecordedProduct(profile, device)) ||
                     (if (scan != null) scan.nearby(profile) else nearby(profile, device)) != null))
             }
         // An unconditional KEEP wins regardless of source order. A usage caveat
@@ -476,7 +485,7 @@ internal object ManualPackageEvidence {
         }.ifEmpty { positives.mapNotNull { profile -> (if (scan != null) scan.nearby(profile) else nearby(profile, device))?.let { profile to it } } }
             .ifEmpty {
                 if (conflict) emptyList() else positives.mapNotNull { profile ->
-                    (recordedPrefixEvidence(packageId, profile, device) ?: recordedProductEvidence(packageId, profile, device) ?: primaryEvidence(packageId, profile, device))?.let { profile to it }
+                    (recordedPrefixEvidence(packageId, profile, device, scan) ?: recordedProductEvidence(packageId, profile, device, scan) ?: primaryEvidence(packageId, profile, device))?.let { profile to it }
                 }
             }
             .ifEmpty {

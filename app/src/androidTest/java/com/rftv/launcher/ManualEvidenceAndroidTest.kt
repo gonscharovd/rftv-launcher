@@ -712,6 +712,25 @@ class ManualEvidenceAndroidTest {
                 fw?.buildId.orEmpty(), fw?.incremental.orEmpty(), p.manufacturer.orEmpty(),
                 fw?.fingerprint.orEmpty(), p.primaryProductCode.orEmpty())
         }
+        // Repeated same-device checks must match independent fresh evaluations
+        // for every reviewed scoped warning (including a changed target identity).
+        for ((profileId, ids) in expected) {
+            val p = profiles.single { it.id == profileId }
+            val sdk = (24..36).first { ExactCatalogueProfilePolicy.androidMatches(p.android, it) }
+            val target = unit(p, sdk)
+            val unrelatedDevice = target.copy(deviceCode = "OTHER_DEVICE", product = "OTHER_PRODUCT",
+                fingerprint = "", buildId = "other", incremental = "other")
+            val scan = ManualPackageEvidence.Scan(target)
+            val unrelatedScan = ManualPackageEvidence.Scan(unrelatedDevice)
+            for (packageId in ids + p.rebootCheckedPackages) {
+                val rows = index[packageId].orEmpty()
+                assertEquals("$profileId / $packageId", ManualPackageEvidence.assess(packageId, rows, target),
+                    scan.assess(packageId, rows))
+                val unrelatedAssessment = ManualPackageEvidence.assess(packageId, rows, unrelatedDevice)
+                assertEquals(unrelatedAssessment, unrelatedScan.assess(packageId, rows))
+                assertEquals(unrelatedAssessment, scan.assess(packageId, rows, unrelatedDevice))
+            }
+        }
         for ((profileId, packageId, sdk) in listOf(
                 Triple("sony-kd-43x8200e", "com.sony.dtv.scrums.action", 28),
                 Triple("jvc-4k-isdb-ktc-hongkong", "fusion.android.tv.demo", 30))) {
