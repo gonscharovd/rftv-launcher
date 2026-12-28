@@ -41,6 +41,25 @@ class ReviewedPrimaryKeepReportsTest {
         }
     }
 
+    @Test fun additionalInputWarningsDoNotCreateBrandWideKeeps() {
+        val reports = mapOf(
+            "tcl-65x10" to Pair("TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP03:user/release-keys",
+                setOf("com.tcl.tv", "com.tcl.tvinput", "com.tcl.tvpassthrough", "com.tcl.sourcemananger",
+                    "com.tcl.keycustomfunctionservice", "com.tcl.tcl_bt_rcu_service", "com.tcl.autopair", "com.google.android.tv.remote.service")),
+            "tcl-75p635" to Pair("TCL/G07_4K_GB_NF/G07:11/RP1A.200622.001/AR20:user/release-keys", setOf("com.tcl.suspension")),
+            "philips-32e1s5900" to Pair("PHILIPS/Hi3751V560_TPV_EBONY/EBONY_V560:9/PPR1.180610.011/10230833:userdebug/dev-keys",
+                setOf("com.estrongs.android.pop", "com.tpv.tvinput", "com.tpv.cecframework",
+                    "com.hisilicon.tv.service", "com.hisilicon.tv.menu", "com.hisilicon.rmservice")))
+        assertEquals(15, reports.values.sumOf { it.second.size })
+        for ((id, report) in reports) {
+            fun checked(fp: String?) = ReviewedPrimaryKeepReports.packages(revision, id, source + id, kind, fp, null, null, null)
+            assertEquals(id, report.second, checked(report.first))
+            assertTrue(checked(report.first + "-other").isEmpty())
+            assertTrue(checked(null).isEmpty())
+            assertFalse("com.google.android.videos" in checked(report.first))
+        }
+    }
+
     @Test fun teliaRequiresTheRecordedProductDeviceAndBoardWithoutInventingFingerprint() {
         val id = "telia-tv-sdmc-dv8919x"
         fun check(product: String? = "Telia-LT-STB", device: String? = "DV8919-KLT", board: String? = "ohm",

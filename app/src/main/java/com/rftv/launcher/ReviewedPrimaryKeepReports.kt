@@ -33,8 +33,36 @@ internal object ReviewedPrimaryKeepReports {
         "jvc-4k-isdb-ktc-hongkong" to Report("JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
             setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair",
                 "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx",
-                "com.google.android.tungsten.setupwraith"))
+                "com.google.android.tungsten.setupwraith")),
+        // AP03 report explicitly retains load-bearing input/remote services on this
+        // board. Scope to the recorded product/device and Android build family.
+        "tcl-65x10" to Report("TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP03:user/release-keys",
+            setOf("com.tcl.tv", "com.tcl.tvinput", "com.tcl.tvpassthrough", "com.tcl.sourcemananger",
+                "com.tcl.keycustomfunctionservice", "com.tcl.tcl_bt_rcu_service", "com.tcl.autopair", "com.google.android.tv.remote.service")),
+        // G07 report: suspension owns the real Source-key menu. Fingerprint says
+        // AR20 but actual incremental is AR07; this is a contraindication, never
+        // positive proof for that build, and the recorded device/product scope applies.
+        "tcl-75p635" to Report("TCL/G07_4K_GB_NF/G07:11/RP1A.200622.001/AR20:user/release-keys",
+            setOf("com.tcl.suspension")),
+        // China-market EBONY: ES File Explorer actually opens HDMI/AV inputs;
+        // the five named tuner/CEC/system services are explicitly load-bearing.
+        "philips-32e1s5900" to Report("PHILIPS/Hi3751V560_TPV_EBONY/EBONY_V560:9/PPR1.180610.011/10230833:userdebug/dev-keys",
+            setOf("com.estrongs.android.pop", "com.tpv.tvinput", "com.tpv.cecframework",
+                "com.hisilicon.tv.service", "com.hisilicon.tv.menu", "com.hisilicon.rmservice"))
     )
+
+    /** One documented G07 exception for a negative observation only. The
+     * reported fingerprint says AR20 while ro.build.version.incremental is AR07.
+     * Do not turn a short device code or conflicting build into positive evidence.
+     */
+    fun matchesG07ReportedIdentity(profile: CleanYourTvReferenceDatabase.ProfileReference,
+                                   device: ManualPackageEvidence.Device): Boolean =
+        profile.id == "tcl-75p635" && profile.source == SOURCE + profile.id &&
+            profile.primaryProductCode == "G07_4K_GB_NF" && profile.device == "G07" &&
+            profile.primaryFirmwareIdentity?.fingerprint == "TCL/G07_4K_GB_NF/G07:11/RP1A.200622.001/AR20:user/release-keys" &&
+            device.fingerprint == "TCL/G07_4K_GB_NF/G07:11/RP1A.200622.001/AR20:user/release-keys" &&
+            device.buildId == "RP1A.200622.001" && device.incremental == "AR07" &&
+            device.product == "G07_4K_GB_NF" && device.deviceCode == "G07" && device.sdk == 30
 
     fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?,
                  product: String?, device: String?, board: String?): Set<String> {

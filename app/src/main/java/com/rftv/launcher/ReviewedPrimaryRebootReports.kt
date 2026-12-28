@@ -41,7 +41,17 @@ internal object ReviewedPrimaryRebootReports {
         // screensaver, and Assistant/TalkBack re-enable on every boot.
         "jvc-4k-isdb-ktc-hongkong" to Report(
             "JVC/KTC_JVC_4K_ISDB_22GV1/hongkong:11/RTM7.230903.140/11267555:user/release-keys",
-            setOf("com.google.android.play.games", "com.google.android.videos"))
+            setOf("com.google.android.play.games", "com.google.android.videos")),
+        // France AP03 primary, actual group readback/reboot and Home/Input/streaming
+        // checked. Five OEM entries re-enable at every reboot; never review them.
+        // Leave stock HOME/Input customization, voice, provider, cleaner,
+        // updater, contacts and screensaver outside this ordinary subset.
+        "tcl-65x10" to Report(
+            "TCL/BeyondTV2/BeyondTV:9/PPR1.180610.011/AP03:user/release-keys",
+            setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.tv.bugreportsender",
+                "com.google.android.partnersetup", "com.google.android.onetimeinitializer", "android.autoinstalls.config.tcl.device",
+                "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.videos", "com.google.android.play.games",
+                "com.google.android.music", "com.android.printspooler", "com.google.android.syncadapters.calendar"))
     )
 
     fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?): Set<String> {

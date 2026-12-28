@@ -352,6 +352,10 @@ internal object ManualPackageEvidence {
                 !profile.device.isNullOrBlank() && profile.device == device.deviceCode &&
                 (profile.board.isNullOrBlank() || comparable(profile.board, device.board))
         } == true
+        // The G07 primary owner documented a mismatched fingerprint and
+        // incremental property. Match that literal negative-evidence case
+        // only; never relax the product-code positive route (G07 is short).
+        if (ReviewedPrimaryKeepReports.matchesG07ReportedIdentity(profile, device)) return true
         // A proven product/device pair can share a newer vendor build; the
         // recorded contraindication is conservative for that same family.
         return exact || (scan?.product(profile) ?: matchesRecordedProduct(profile, device))

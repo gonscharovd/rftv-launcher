@@ -696,7 +696,12 @@ class ManualEvidenceAndroidTest {
             "telia-tv-sdmc-dv8919x" to setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey", "com.sdmc.tms", "com.sdmc.tms.daemon"),
             "sony-kd-43x8200e" to setOf("com.sony.dtv.tvx", "com.sony.dtv.tvinput.external", "com.sony.dtv.tvinput.tuner", "com.sony.dtv.scrums.action", "com.google.android.tv.remote.service"),
             "jvc-4k-isdb-ktc-hongkong" to setOf("ktc.factorymenu.ui", "fusion.android.tv.demo", "com.mediatek.autopair",
-                "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith"))
+                "com.mediatek.network", "com.mediatek.wwtv.mediaplayer", "com.google.android.tv.remote.service", "com.google.android.apps.tv.launcherx", "com.google.android.tungsten.setupwraith"),
+            "tcl-65x10" to setOf("com.tcl.tv", "com.tcl.tvinput", "com.tcl.tvpassthrough", "com.tcl.sourcemananger",
+                "com.tcl.keycustomfunctionservice", "com.tcl.tcl_bt_rcu_service", "com.tcl.autopair", "com.google.android.tv.remote.service"),
+            "tcl-75p635" to setOf("com.tcl.suspension"),
+            "philips-32e1s5900" to setOf("com.estrongs.android.pop", "com.tpv.tvinput", "com.tpv.cecframework",
+                "com.hisilicon.tv.service", "com.hisilicon.tv.menu", "com.hisilicon.rmservice"))
         for ((id, ids) in expected) {
             val p = profiles.single { it.id == id }
             assertEquals(id, ids, p.identityScopedKeepPackages)
@@ -733,7 +738,10 @@ class ManualEvidenceAndroidTest {
         }
         for ((profileId, packageId, sdk) in listOf(
                 Triple("sony-kd-43x8200e", "com.sony.dtv.scrums.action", 28),
-                Triple("jvc-4k-isdb-ktc-hongkong", "fusion.android.tv.demo", 30))) {
+                Triple("jvc-4k-isdb-ktc-hongkong", "fusion.android.tv.demo", 30),
+                Triple("tcl-65x10", "com.tcl.keycustomfunctionservice", 28),
+                Triple("tcl-75p635", "com.tcl.suspension", 30),
+                Triple("philips-32e1s5900", "com.estrongs.android.pop", 28))) {
             val p = profiles.single { it.id == profileId }
             val exactUnit = unit(p, sdk)
             val actual = ManualPackageEvidence.assess(packageId, index[packageId].orEmpty(), exactUnit)
@@ -744,6 +752,22 @@ class ManualEvidenceAndroidTest {
                 fingerprint = "", buildId = "other", incremental = "other")
             assertFalse(profileId, ManualPackageEvidence.assess(packageId, listOf(p), unrelatedDevice).conflict)
         }
+        // G07 report explicitly says the fingerprint carries AR20 while the
+        // actual incremental property is AR07: only the recorded product/device
+        // negative-evidence scope may bridge this discrepancy, never an auto grant.
+        val g07 = profiles.single { it.id == "tcl-75p635" }
+        val g07Unit = unit(g07, 30).copy(incremental = "AR07")
+        assertTrue("The recorded G07 AR07 property and AR20 fingerprint must retain the Source key",
+            ManualPackageEvidence.assess("com.tcl.suspension", listOf(g07), g07Unit).conflict)
+        for (different in listOf(g07Unit.copy(product = "OTHER_PRODUCT"), g07Unit.copy(deviceCode = "OTHER"),
+            g07Unit.copy(fingerprint = "other"), g07Unit.copy(sdk = 28), g07Unit.copy(incremental = "AR99"))) {
+            assertFalse("The literal G07 negative exception cannot leak to unrelated identity $different",
+                ManualPackageEvidence.assess("com.tcl.suspension", listOf(g07), different).conflict)
+        }
+        assertFalse("Unknown China-model file explorer is not universally protected by this report",
+            ManualPackageEvidence.assess("com.estrongs.android.pop",
+                listOf(profiles.single { it.id == "philips-32e1s5900" }), g07Unit).conflict)
+
         // Two primary reports explicitly disagree about the same retail-demo
         // package: JVC needs Input key functionality; KAGIS tested StoreMode.
         val jvc = profiles.single { it.id == "jvc-uk-4k-sadang" }
@@ -792,7 +816,11 @@ class ManualEvidenceAndroidTest {
                 "android.autoinstalls.config.sony.bravia", "com.sony.dtv.sonybugreportsys", "com.google.android.tv.bugreportsender",
                 "com.google.android.feedback", "com.sony.dtv.customersupport", "com.sony.dtv.smarthelp", "com.sony.dtv.imanual",
                 "com.google.android.youtube.tvmusic", "com.google.android.videos", "com.google.android.play.games"),
-            "jvc-4k-isdb-ktc-hongkong" to setOf("com.google.android.play.games", "com.google.android.videos"))
+            "jvc-4k-isdb-ktc-hongkong" to setOf("com.google.android.play.games", "com.google.android.videos"),
+            "tcl-65x10" to setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.tv.bugreportsender",
+                "com.google.android.partnersetup", "com.google.android.onetimeinitializer", "android.autoinstalls.config.tcl.device",
+                "com.tcl.messagebox", "com.tcl.esticker", "com.google.android.videos", "com.google.android.play.games",
+                "com.google.android.music", "com.android.printspooler", "com.google.android.syncadapters.calendar"))
         for ((id, ids) in expected) {
             val p = profiles.single { it.id == id }
             assertEquals(id, ids, p.rebootCheckedPackages)
@@ -801,7 +829,8 @@ class ManualEvidenceAndroidTest {
         }
         for ((profileId, packageId, sdk) in listOf(
                 Triple("sony-kd-43x8200e", "com.sony.dtv.discovery", 28),
-                Triple("jvc-4k-isdb-ktc-hongkong", "com.google.android.videos", 30))) {
+                Triple("jvc-4k-isdb-ktc-hongkong", "com.google.android.videos", 30),
+                Triple("tcl-65x10", "com.tcl.bi", 28))) {
             val report = profiles.single { it.id == profileId }
             val fw = requireNotNull(report.primaryFirmwareIdentity)
             val fingerprint = requireNotNull(fw.fingerprint)
