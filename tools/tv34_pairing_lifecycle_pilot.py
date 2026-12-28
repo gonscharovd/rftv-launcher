@@ -102,20 +102,23 @@ def main():
     print("PAIRING_ENDPOINT_OBSERVED=true", flush=True)
     if before is not True:
         return result("PAIRING_LISTENER_NOT_OBSERVABLE_WHILE_RESUMED")
-    shell("am", "start", "-n", "com.rftv.launcher/.MainActivity")
+    # This first check isolates the native Settings lifecycle; it does not install or open RFTV.
+    before_activity = [line.strip() for line in shell("dumpsys", "activity", "activities").splitlines() if "mResumedActivity" in line or "topResumedActivity" in line]
+    shell("input", "keyevent", "KEYCODE_HOME")
     time.sleep(2)
-    resumed = shell("dumpsys", "activity", "activities")
-    if not any("com.rftv.launcher" in line for line in resumed.splitlines() if "mResumedActivity" in line or "topResumedActivity" in line):
-        return result("RFTV_RETURN_NOT_OBSERVED")
+    after_activity = [line.strip() for line in shell("dumpsys", "activity", "activities").splitlines() if "mResumedActivity" in line or "topResumedActivity" in line]
+    if not before_activity or not after_activity or before_activity == after_activity:
+        return result("NATIVE_HOME_TRANSITION_NOT_OBSERVED")
+    print("NATIVE_HOME_TRANSITION_OBSERVED=true", flush=True)
     after = []
     for _ in range(3):
         after.append(listeners(port))
         time.sleep(1)
     if all(v is False for v in after):
-        return result("PAIRING_LISTENER_CLOSED_AFTER_RETURN")
+        return result("PAIRING_LISTENER_CLOSED_AFTER_NATIVE_HOME")
     if all(v is True for v in after):
-        return result("PAIRING_LISTENER_PERSISTED_AFTER_RETURN")
-    return result("PAIRING_LISTENER_AFTER_RETURN_INCONCLUSIVE")
+        return result("PAIRING_LISTENER_PERSISTED_AFTER_NATIVE_HOME")
+    return result("PAIRING_LISTENER_AFTER_NATIVE_HOME_INCONCLUSIVE")
 
 try:
     main()
