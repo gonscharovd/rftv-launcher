@@ -2072,7 +2072,7 @@ class MainActivityRemoteInputSmokeTest {
     @Test
     fun fiveSettingsSectionsExposeDirectEverydayActionsAtAllScales() {
         for (scale in listOf(50, 75, 100, 125)) {
-            withMainActivity(launcherScale = scale, screensaverModeOverride = ScreensaverDisplayPolicy.MODE_SYSTEM) { activity ->
+            withMainActivity(launcherScale = scale, minimumFavorites = 1, screensaverModeOverride = ScreensaverDisplayPolicy.MODE_SYSTEM) { activity ->
                 val launcher = activity as MainActivity
                 val decor = activity.window.decorView
                 instrumentation.runOnMainSync { launcher.tvManagerTechnicalUiOverrideForTest = false }
