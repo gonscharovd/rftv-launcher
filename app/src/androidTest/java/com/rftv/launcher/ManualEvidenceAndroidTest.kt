@@ -968,6 +968,42 @@ class ManualEvidenceAndroidTest {
         assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(a, b), actual).isEmpty())
     }
 
+    @Test fun importedModelsGrantOnlyIndividuallyReviewedManualRows() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val cases = listOf(
+            Triple("tcl-es560", "UnionTV", 28),
+            Triple("tcl-55c815", "BeyondTV2", 30),
+            Triple("tcl-65x10", "BeyondTV2", 28),
+            Triple("tcl-beyondtv2-android-11", "BeyondTV2", 30),
+            Triple("toshiba-55m550", "Toshiba TV with MIC", 30))
+        val id = "com.google.android.feedback"
+        for ((source, model, sdk) in cases) {
+            val p = profiles.single { it.id == source }
+            val fw = requireNotNull(p.primaryFirmwareIdentity)
+            val fp = requireNotNull(fw.fingerprint)
+            assertEquals(source, model, p.reviewedAndroidModel)
+            assertNull(source, p.primaryAndroidModel)
+            assertTrue(source, id in p.reviewedModelPackages)
+            assertTrue(source, p.rebootCheckedPackages.containsAll(p.reviewedModelPackages))
+            assertTrue(source, p.reviewedModelPackages.intersect(p.keepPackages + p.conditionalBatchPackages).isEmpty())
+            val actual = ManualPackageEvidence.Device(p.manufacturer.orEmpty(), model, p.board.orEmpty(),
+                listOf(fp), setOf(id), p.device.orEmpty(), sdk, fw.buildId, fw.incremental,
+                p.manufacturer.orEmpty(), fp, p.primaryProductCode.orEmpty())
+            val evidence = ManualPackageEvidence.assess(id, listOf(p), actual)
+            assertTrue("$source / $id", evidence.eligible && evidence.strictManual)
+            assertTrue(source, evidence.capabilityFirmwares.isEmpty())
+            val before = p.copy(reviewedAndroidModel = null, reviewedModelPackages = emptySet())
+            assertEquals(source, ExactCatalogueProfilePolicy.trustedPackages(listOf(before), actual),
+                ExactCatalogueProfilePolicy.trustedPackages(listOf(p), actual))
+        }
+        // An imported model is not a review and cannot create its own permission.
+        for (source in listOf("hisense-40a4h", "chiq-u43qm8v", "thomson-43rt1055", "wanbo-vali-1-pro", "xgimi-z9x-china")) {
+            val p = profiles.single { it.id == source }
+            assertNull(source, p.reviewedAndroidModel)
+            assertTrue(source, p.reviewedModelPackages.isEmpty())
+        }
+    }
+
     @Test fun commonFeatureEvidenceRequiresIndependentSameAndroidFirmwareReports() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val id = OptionalPlatformFeaturePolicy.PRINT
