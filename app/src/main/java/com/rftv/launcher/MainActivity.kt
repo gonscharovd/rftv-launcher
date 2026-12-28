@@ -2009,6 +2009,7 @@ class MainActivity : Activity() {
         }
         dock.post { refreshDockGlassBackdrop() }
         dockTooltip = TextView(this).apply {
+            tag = "rftv-dock-tooltip"
             textSize = sp(RftvDesignSystem.Size.TOOLTIP_TEXT_SP)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             val tooltipColors = RftvDesignSystem.dockTooltipColors(isDarkTheme())
@@ -2225,7 +2226,7 @@ class MainActivity : Activity() {
         return scroll
     }
 
-    private fun updateDockTooltip(label: String, visible: Boolean, anchor: View? = null) {
+    internal fun updateDockTooltip(label: String, visible: Boolean, anchor: View? = null) {
         val tooltip = dockTooltip ?: return
         tooltip.animate().cancel()
         if (visible) {
@@ -2236,15 +2237,28 @@ class MainActivity : Activity() {
             tooltip.visibility = View.VISIBLE
             tooltip.alpha = 1f
             tooltip.post {
-                if (tooltip.visibility != View.VISIBLE || anchor?.isShown != true) return@post
+                // Ignore stale callbacks after rapid DPAD moves or a Home rebuild.
+                if (dockTooltip !== tooltip || tooltip.visibility != View.VISIBLE ||
+                    anchor?.isShown != true || !anchor.isFocused || tooltip.text.toString() != label ||
+                    root.width <= 0) return@post
                 val rootLocation = IntArray(2)
                 val anchorLocation = IntArray(2)
                 root.getLocationOnScreen(rootLocation)
                 anchor.getLocationOnScreen(anchorLocation)
                 val centerX = anchorLocation[0] - rootLocation[0] + anchor.width / 2f
-                val halfTooltip = tooltip.width / 2f
-                val minCenter = halfTooltip + dp(8)
-                val maxCenter = root.width - halfTooltip - dp(8)
+                // A temporary smaller TV window (resolution/scale change) must
+                // not make the clamp range empty or let a long name clip the viewport.
+                val margin = dp(8).coerceAtMost((root.width - 1).coerceAtLeast(0) / 2)
+                val width = minOf(dp(340), (root.width - 2 * margin).coerceAtLeast(1))
+                val params = tooltip.layoutParams
+                if (params.width != width) {
+                    params.width = width
+                    tooltip.maxWidth = width
+                    tooltip.layoutParams = params
+                }
+                val halfTooltip = width / 2f
+                val minCenter = halfTooltip + margin
+                val maxCenter = root.width - halfTooltip - margin
                 tooltip.translationX = centerX.coerceIn(minCenter, maxCenter) - root.width / 2f
             }
         } else {

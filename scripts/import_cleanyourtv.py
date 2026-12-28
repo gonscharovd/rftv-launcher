@@ -303,6 +303,42 @@ def primary_model(header: list[str], identity: dict[str, str], fingerprint: str)
     return model if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _./-]{1,79}", model) else None
 
 
+def primary_reported_android_model(header: list[str], device: str) -> str | None:
+    """Explicit first-unit model metadata only; never automatic profile evidence."""
+    first = HARDWARE_BOUNDARY.split("\n".join(primary_header(header)), maxsplit=1)[0]
+    # An explicitly ambiguous product list is not a single primary identity.
+    if re.search(r"\bproduct[ \t]+[A-Za-z0-9._-]+[ \t]*/[ \t]*[A-Za-z0-9._-]+", first, re.I):
+        return None
+    # Check labelled device values even when a primary line ends right after
+    # the code (no comma). A conflicting explicit identifier must fail closed.
+    token = HARDWARE_TOKEN
+    devices = set(re.findall(rf'\bro\.product\.device`?[ \t]*(?:[:=][ \t]*)?"?({token})"?(?=[ \t]*(?:[,;)/]|$)|[ \t]+ro\.)', first, re.I | re.M))
+    devices.update(re.findall(rf'(?:^|[(,;:/])[ \t]*(?:device|codename)[ \t]+"?({token})"?(?=[ \t]*(?:[,;)/]|$))', first, re.I | re.M))
+    if devices - {device}:
+        return None
+    # getprop examples can be quoted, backticked, or plain key/value fields.
+    # Delimit the value at the next property or an actual field separator.
+    explicit = re.compile(
+        r'\bro\.product\.model`?[ \t]*(?:[:=][ \t]*)?'
+        r'(?:"([^"\n]+)"|([A-Za-z0-9][A-Za-z0-9 _./-]{0,79}?))'
+        r'(?=[ \t]+(?:ro\.|/[ \t]*device\b)|\.(?=[ \t]|$)|[,;()]|\n|$)', re.I | re.M)
+    models = {next(x for x in m.groups() if x is not None).strip()
+              for m in explicit.finditer(first)}
+    models.update(re.findall(r'\b(?:reports model|(?:Android )?model string)[ \t]*:?[ \t]*"([^"\n]+)"', first, re.I))
+    # A labelled Model/device line beside the full source fingerprint is an
+    # Android observation, unlike a bare retail model in the title.
+    models.update(re.findall(r'^Model[ \t]+"([^"\n]+)"[ \t]*,[ \t]*device\b', first, re.I | re.M))
+    # Explicit paired model/device values may describe generic retail labels.
+    pairs = re.findall(r'\breports model/device strings[ \t]+"([^"\n]+)"[ \t]*/[ \t]*"([^"\n]+)"', first, re.I)
+    if any(code != device for _, code in pairs):
+        return None
+    models.update(model for model, _ in pairs)
+    if len(models) != 1:
+        return None
+    model = next(iter(models))
+    return model if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _./-]{1,79}", model) else None
+
+
 def conditional_batches(lines: list[str]) -> list[str]:
     """Keep coupled, owner-specific and order-dependent batches out of automation."""
     excluded = set()
@@ -379,7 +415,14 @@ def primary_report_evidence(path: Path) -> dict[str, Any]:
     if firmware_identity and firmware_identity.get("fingerprint"):
         model = primary_model(header, identity, firmware_identity["fingerprint"])
         fingerprint_device = firmware_identity["fingerprint"].split("/", 2)[-1].split(":", 1)[0]
-        if model and primary_device_code(path.parent, {}) == fingerprint_device:
+        source_device = primary_device_code(path.parent, {})
+        if source_device == fingerprint_device and not model and product_code == firmware_identity["fingerprint"].split("/")[1]:
+            reported = primary_reported_android_model(header, fingerprint_device)
+            if reported:
+                # Separate from primaryAndroidModel: this is metadata intake
+                # awaiting individual source/package review, not exact authority.
+                result["primaryReportedAndroidModel"] = reported
+        if model and source_device == fingerprint_device:
             result["primaryAndroidModel"] = model
             excluded = conditional_batches(path.read_text(encoding="utf-8-sig").splitlines())
             if excluded:

@@ -881,6 +881,49 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun longDockLabelEllipsizesAndStaysInsideScreenAcrossScales() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, minimumFavorites = 2) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                val (allApps, first) = waitForDockFavorite(decor)
+                val tooltip = waitForView(decor, "rftv-dock-tooltip") as TextView
+                val longLabel = "Очень длинное название приложения для просмотра телевидения и фильмов ".repeat(5)
+                for (anchor in listOf(first, allApps)) {
+                    focus(anchor)
+                    // Same update path as the real focused tile; use a synthetic long
+                    // localized app label rather than install an extra APK.
+                    instrumentation.runOnMainSync {
+                        launcher.updateDockTooltip("Предыдущий ярлык", true, anchor)
+                        launcher.updateDockTooltip(longLabel, true, anchor)
+                    }
+                    waitUntilTrue("Long tooltip is measured and ellipsized at $scale%") {
+                        val ok = java.util.concurrent.atomic.AtomicBoolean(false)
+                        instrumentation.runOnMainSync {
+                            val layout = tooltip.layout
+                            val bounds = android.graphics.Rect()
+                            val rootBounds = android.graphics.Rect()
+                            ok.set(tooltip.text.toString() == longLabel &&
+                                tooltip.visibility == View.VISIBLE && tooltip.isShown &&
+                                layout != null && layout.lineCount == 1 && layout.getEllipsisCount(0) > 0 &&
+                                tooltip.getGlobalVisibleRect(bounds) && decor.getGlobalVisibleRect(rootBounds) &&
+                                bounds.width() == tooltip.width && rootBounds.contains(bounds))
+                        }
+                        ok.get()
+                    }
+                }
+                // Real focus navigation must replace the synthetic label, not reopen the old post.
+                press(KeyEvent.KEYCODE_DPAD_LEFT)
+                waitUntilTrue("DPAD restores the current app label at $scale%") {
+                    val tile = focusedView(decor)
+                    tile != null && tile !== allApps &&
+                        tooltip.text.toString() == tile.contentDescription?.toString()
+                }
+            }
+        }
+    }
+
+    @Test
     fun ordinaryFavoriteMoveRemoveAndAddPersistWithoutBreakingDockAcrossScales() {
         for (scale in listOf(50, 75, 100, 125)) {
             withMainActivity(launcherScale = scale, defaultInputShortcut = true) { activity ->
