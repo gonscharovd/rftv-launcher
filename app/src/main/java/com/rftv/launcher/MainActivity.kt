@@ -217,6 +217,9 @@ class MainActivity : Activity() {
     private var dockBackdropGeneration = 0
     private var dockBackdropRequestKey: DockBackdropKey? = null
     private val networkExecutor = Executors.newSingleThreadExecutor()
+    // Explicit city lookup and preference save must not wait behind an old
+    // forecast. This serial worker is created only when the viewer uses it.
+    private val weatherLocationExecutor = Executors.newSingleThreadExecutor()
     // OTA may wait for a slow mirror or download. Keep its serial sequence separate
     // from city/forecast requests; both executors create a worker only when used.
     private val otaExecutor = Executors.newSingleThreadExecutor()
@@ -700,6 +703,7 @@ class MainActivity : Activity() {
         otaUpdateButtonView = null
         otaProgressView = null
         networkExecutor.shutdownNow()
+        weatherLocationExecutor.shutdownNow()
         otaExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
         super.onDestroy()
@@ -3592,7 +3596,7 @@ class MainActivity : Activity() {
                 }
                 dialog.dismiss()
                 val appContext = applicationContext
-                networkExecutor.execute {
+                weatherLocationExecutor.execute {
                     if (generation != weatherCitySearchGeneration) return@execute
                     val results = try { RftvWeatherRepository.searchLocations(appContext, query) }
                     catch (error: Exception) {
@@ -3719,35 +3723,46 @@ class MainActivity : Activity() {
 
     internal fun saveWeatherLocationAndRefresh(location: RftvWeatherRepository.Location) {
         val appContext = applicationContext
-        networkExecutor.execute {
-            val saved = RftvWeatherRepository.setLocation(appContext, location)
-            handler.post {
-                if (activityDestroyed || isFinishing) return@post
-                if (!saved) {
-                    Toast.makeText(this, "Не удалось сохранить город", Toast.LENGTH_LONG).show()
-                    return@post
+        if (activityDestroyed) return
+        try {
+            weatherLocationExecutor.execute {
+                val saved = RftvWeatherRepository.setLocation(appContext, location)
+                handler.post preferenceResult@ {
+                    if (activityDestroyed || isFinishing) return@preferenceResult
+                    if (!saved) {
+                        Toast.makeText(this, "Не удалось сохранить город", Toast.LENGTH_LONG).show()
+                        return@preferenceResult
+                    }
+                    if (RftvWeatherRepository.selectedLocation(this) != location) return@preferenceResult
+                    homeWeatherTextSafeUpdate(RftvWeatherRepository.cached(this), location.name, loading = true)
+                    Toast.makeText(this, "Город погоды: " + location.name, Toast.LENGTH_SHORT).show()
+                    if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
+                    if (settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.SCREENSAVER_WEATHER) {
+                        settingsReturnFocusTag = "system-weather-city"
+                        refreshSettingsDetail()
+                    }
+                    // Preference feedback is delivered before joining the serial
+                    // weather worker. Older pending refreshes must not repopulate
+                    // a cache for a city the viewer has already replaced.
+                    networkExecutor.execute forecastRefresh@ {
+                        if (RftvWeatherRepository.selectedLocation(appContext) != location) return@forecastRefresh
+                        ScreensaverDashboardRepository.invalidateWeather(appContext)
+                        if (RftvWeatherRepository.selectedLocation(appContext) != location) return@forecastRefresh
+                        val snapshot = try {
+                            RftvWeatherRepository.load(appContext, force = true)
+                        } catch (error: Exception) {
+                            Log.w("RFTVWeather", "Weather refresh after location change failed", error)
+                            null
+                        }
+                        handler.post forecastResult@ {
+                            if (activityDestroyed || isFinishing || RftvWeatherRepository.selectedLocation(this) != location) return@forecastResult
+                            homeWeatherTextSafeUpdate(snapshot ?: RftvWeatherRepository.cached(this), location.name)
+                        }
+                    }
                 }
-                if (RftvWeatherRepository.selectedLocation(this).key != location.key) return@post
-                homeWeatherTextSafeUpdate(RftvWeatherRepository.cached(this), location.name, loading = true)
-                Toast.makeText(this, "Город погоды: " + location.name, Toast.LENGTH_SHORT).show()
-                if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
-                if (settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.SCREENSAVER_WEATHER) {
-                    settingsReturnFocusTag = "system-weather-city"
-                    refreshSettingsDetail()
-                }
             }
-            if (!saved) return@execute
-            ScreensaverDashboardRepository.invalidateWeather(appContext)
-            val snapshot = try {
-                RftvWeatherRepository.load(appContext, force = true)
-            } catch (error: Exception) {
-                Log.w("RFTVWeather", "Weather refresh after location change failed", error)
-                null
-            }
-            handler.post {
-                if (activityDestroyed || isFinishing || RftvWeatherRepository.selectedLocation(this).key != location.key) return@post
-                homeWeatherTextSafeUpdate(snapshot ?: RftvWeatherRepository.cached(this), location.name)
-            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // The outgoing Activity may already have shut its workers down.
         }
     }
 
