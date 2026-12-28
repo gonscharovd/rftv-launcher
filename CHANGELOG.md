@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.72 - overnight performance, TV Manager and remote usability (versionCode 84)
+
+- Keep live Dock, catalog, application-table and hidden-app focus across unchanged inventory and artwork-only updates. Load visible artwork and wallpaper thumbnails on demand, coalesce duplicate icon requests, abandon stale work when leaving a screen. Preserve intentional forced refreshes.
+- Improve weather and first-run city handling: readable city and conditions, truthful cached/offline states, no late search dialogs, save the selected city while old forecasts are pending, separate OTA checks from weather. Keep native HOME consent user-controlled.
+- TV Manager: clearer package purposes, decision reasons and verified report context; asynchronous inventory, diagnostics, journal, recovery and retry paths. Keep local protection, dependency, ADB, journal and firmware checks. Never grant automatic cleanup from a similar model alone.
+- Refresh the embedded CleanYourTV reference catalogue from 562 to 565 primary profiles, 1992 to 1995 unique IDs. Scope reboot-confirmed evidence and explicit KEEP to applicable identities; exclude conditional/nonpersistent and unrelated alternate lists from standalone positive evidence.
+- Improve compact (720p) layout, four appearance scales, wallpaper selection, long-press navigation, RAM status, and physical HDMI/AV source discovery. Verified official Android TV API24, API28 720p, API30 and API34 emulator scenarios. Physical device acceptance remains separate.
+- Keep OTA restricted to the owned stable GitHub asset and verified redirects, size, digest, signing certificate, manifest and version. See [complete overnight sprint report](docs/NIGHT_SPRINT_20261228.md) for all verified changes and measurements.
+
 ## 0.9.71 - manual cleanup return and RAM label (versionCode 83)
 
 - Return from package details to the previous list immediately, keeping the selected filter, scroll position and Info focus. The list remains read-only during a fresh scan. Switches, batch actions, recovery and report export are available only after the current scan confirms them.
