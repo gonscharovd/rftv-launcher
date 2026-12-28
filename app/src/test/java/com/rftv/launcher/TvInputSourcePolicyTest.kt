@@ -22,6 +22,36 @@ class TvInputSourcePolicyTest {
     )
 
     @Test
+    fun oneBrokenOemInputCannotHideOtherPhysicalSockets() {
+        val errors = mutableListOf<Exception>()
+        val sources = TvInputSourcePolicy.readIndependently(listOf("hdmi1", "broken", "skip", "av"),
+            { errors.add(it) }) { id ->
+            when (id) {
+                "broken" -> throw SecurityException("OEM input unavailable")
+                "skip" -> null
+                "av" -> candidate(id, "AV", TvInputInfo.TYPE_COMPOSITE, connected = false)
+                else -> candidate(id, "HDMI 1")
+            }
+        }
+        assertEquals(listOf("hdmi1", "av"), TvInputSourcePolicy.selectable(sources).map { it.inputId })
+        assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun cancelledInputReadDoesNotContinueWithRemainingSockets() {
+        val attempted = mutableListOf<String>()
+        val result = runCatching {
+            TvInputSourcePolicy.readIndependently(listOf("first", "second"),
+                { error("Cancellation must not be logged as an OEM failure") }) { id ->
+                attempted.add(id)
+                throw InterruptedException()
+            }
+        }
+        assertEquals(true, result.exceptionOrNull() is InterruptedException)
+        assertEquals(listOf("first"), attempted)
+    }
+
+    @Test
     fun onlyResolvableSourcesAreShown() {
         val sources = TvInputSourcePolicy.selectable(listOf(
             candidate("hdmi1", "HDMI 1"),

@@ -98,21 +98,24 @@ internal object CleanYourTvReferenceDatabase {
 
     }
 
-    fun load(context: Context, onRevision: (String) -> Unit = {}): List<ProfileReference> {
+    fun load(context: Context, onRevision: (String) -> Unit = {}): List<ProfileReference> =
+        loadAssets({ assetName ->
+            context.applicationContext.assets.open("tv_manager/$assetName")
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }, onRevision)
+
+    /** Read each bundled source independently, including missing/corrupt assets. */
+    internal fun loadAssets(readAsset: (String) -> String?, onRevision: (String) -> Unit = {}): List<ProfileReference> {
         return try {
-            val assets = context.applicationContext.assets
-            val names = assets.list("tv_manager")?.toSet().orEmpty()
             // The generated v2 catalogue does not contain the two curated Sber profiles
             // from v1. Load both sources so those device-specific observations remain visible.
             val assetNames = listOf("tv_profiles.json", "cleanyourtv-reference.json")
-                .filter { it in names }
             val commonPackages = mutableMapOf<String, PackageReference>()
             val catalogues = mutableListOf<List<ProfileReference>>()
 
             assetNames.forEach { assetName ->
                 try {
-                    val raw = assets.open("tv_manager/$assetName")
-                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val raw = readAsset(assetName) ?: return@forEach
                     val root = JSONObject(raw)
                     val schemaVersion = root.optInt("schemaVersion")
                     if (schemaVersion !in setOf(1, 2) ||
@@ -120,13 +123,16 @@ internal object CleanYourTvReferenceDatabase {
                         !root.optString("source").startsWith("https://github.com/Gathin23/cleanyourtv")
                     ) return@forEach
 
-                    appendObjectPackages(root.optJSONArray("commonPackages"), commonPackages)
                     val profiles = root.optJSONArray("profiles") ?: return@forEach
+                    // A rejected source must not leak its package labels or risk
+                    // declarations into a subsequent, independently valid source.
+                    val assetCommon = commonPackages.toMutableMap()
+                    appendObjectPackages(root.optJSONArray("commonPackages"), assetCommon)
                     val parsedProfiles = buildList<ProfileReference> {
                         for (index in 0 until profiles.length()) {
                             val profile = profiles.optJSONObject(index) ?: continue
                             val entries = mutableListOf<PackageReference>()
-                            appendPackages(profile.optJSONArray("packages"), entries, commonPackages)
+                            appendPackages(profile.optJSONArray("packages"), entries, assetCommon)
                             val primary = entries.mapTo(mutableSetOf()) { it.packageName }
                             // An active line in a prerequisite/owner-choice block is
                             // still hardware footprint evidence, but not a standalone
@@ -215,7 +221,7 @@ internal object CleanYourTvReferenceDatabase {
                                 val variants = profile.optJSONArray("additionalLists")
                                 for (variantIndex in 0 until (variants?.length() ?: 0)) {
                                     val variant = variants?.optJSONObject(variantIndex) ?: continue
-                                    appendPackages(variant.optJSONArray("packages"), entries, commonPackages)
+                                    appendPackages(variant.optJSONArray("packages"), entries, assetCommon)
                                     // Additional lists remain visible as references; their positive
                                     // rows do not belong to the primary model/firmware. A separately
                                     // verified variant has its own identity-bound manual route.
@@ -323,7 +329,9 @@ internal object CleanYourTvReferenceDatabase {
                             ))
                         }
                     }
+                    if (parsedProfiles.isEmpty()) return@forEach
                     catalogues += parsedProfiles
+                    commonPackages.putAll(assetCommon)
                     if (schemaVersion == 2) root.optString("sourceRevision")
                         .takeIf { it.matches(Regex("[a-f0-9]{40}")) }?.let(onRevision)
                 } catch (_: Exception) {

@@ -18,6 +18,20 @@ internal data class TvInputSourceCandidate(
 )
 
 internal object TvInputSourcePolicy {
+    /** A broken OEM input must not hide otherwise usable physical sockets. */
+    fun <T> readIndependently(inputs: List<T>, onError: (Exception) -> Unit,
+        read: (T) -> TvInputSourceCandidate?): List<TvInputSourceCandidate> = inputs.mapNotNull { input ->
+        if (Thread.currentThread().isInterrupted) throw InterruptedException()
+        try {
+            read(input)
+        } catch (error: InterruptedException) {
+            throw error
+        } catch (error: Exception) {
+            onError(error)
+            null
+        }
+    }
+
     fun physicalKind(inputType: Int, passthrough: Boolean, parentId: String?): String? {
         // A logical HDMI-CEC device is not an additional physical socket.
         if (!passthrough || !parentId.isNullOrBlank()) return null

@@ -1262,8 +1262,9 @@ internal class TvManagerPackageController(
                 info.firstInstallTime, digest) || snapshot.deviceFingerprint != Build.FINGERPRINT) return failed
         val alreadyRestored = currentState(snapshot.packageName) == snapshot.originalEnabledSetting
         if (!alreadyRestored && !restoreEnabledAttempt(verifiedService() ?: return failed, snapshot)) return failed
-        if (!runCatching { store.finishEnable(snapshot, false) }.getOrDefault(false)) return failed
-        return OperationResult(true, "Исходное отключённое состояние подтверждено.")
+        // The same authenticated, read-only reconciliation verifies effective
+        // disabled state as well as the raw setting, even after an ADB disconnect.
+        return reconcileAlreadyRestored(snapshot)
     }
 
     fun journal(): List<TvManagerOperationStore.JournalEntry> = store.journal()

@@ -243,10 +243,13 @@ internal class TvManagerOperationStore(context: Context) {
 
     @Synchronized
     fun reconcileRestored(snapshot: Snapshot, verifyCurrentState: () -> Boolean): Boolean {
-        if (integrityStatus() != IntegrityStatus.VERIFIED || snapshot.enableRollback ||
+        if (integrityStatus() != IntegrityStatus.VERIFIED ||
             !snapshot.hasPackageIdentity() || activeSnapshot(snapshot.packageName) != snapshot ||
             !verifyCurrentState()) return false
-        return recordRestored(snapshot, snapshot.originalEnabledSetting, verified = true)
+        // A failed attempt to enable an already-disabled app can also be
+        // reconciled without issuing a command. Keep the correct journal action.
+        return if (snapshot.enableRollback) finishEnable(snapshot, enabled = false)
+        else recordRestored(snapshot, snapshot.originalEnabledSetting, verified = true)
     }
 
     @Synchronized
