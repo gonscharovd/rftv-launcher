@@ -1257,7 +1257,15 @@ class MainActivity : Activity() {
                 if (changedIcons.isNotEmpty()) loadVisibleCatalogIcons(artwork.grid, changedIcons, artwork.sizeDp)
             }
         } else if (installedAppsWereVisible) {
-            showInstalledAppsTable(focusedPackage)
+            val nextTableBindings = installedApps.filter { it.packageName !in hiddenPackages }
+                .sortedBy { it.label.lowercase(Locale.getDefault()) }.map { it.packageName to it.label }
+            // APK updates can change date/size even when the visible label is
+            // identical; those broadcasts and explicit Details returns still
+            // re-read metadata. An unchanged scan must keep the live table.
+            if (AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
+                    previousCatalogBindings, nextTableBindings, invalidatedArtwork)) {
+                showInstalledAppsTable(focusedPackage)
+            }
         } else if (hiddenAppsWereVisible) {
             showHiddenAppsPage()
         }
