@@ -968,7 +968,7 @@ class ManualEvidenceAndroidTest {
         assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(a, b), actual).isEmpty())
     }
 
-    @Test fun importedModelsGrantOnlyIndividuallyReviewedManualRows() {
+    @Test fun knownLongDeviceCodesAlreadyMatchWithoutImportedModelAuthority() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val cases = listOf(
             Triple("tcl-es560", "UnionTV", 28),
@@ -977,26 +977,26 @@ class ManualEvidenceAndroidTest {
             Triple("tcl-beyondtv2-android-11", "BeyondTV2", 30),
             Triple("toshiba-55m550", "Toshiba TV with MIC", 30))
         val id = "com.google.android.feedback"
+        // These longer device codes already match ordinary identity. Do not
+        // change the priority or treat observed model strings as automatic proof.
         for ((source, model, sdk) in cases) {
             val p = profiles.single { it.id == source }
             val fw = requireNotNull(p.primaryFirmwareIdentity)
             val fp = requireNotNull(fw.fingerprint)
-            assertEquals(source, model, p.reviewedAndroidModel)
             assertNull(source, p.primaryAndroidModel)
-            assertTrue(source, id in p.reviewedModelPackages)
-            assertTrue(source, p.rebootCheckedPackages.containsAll(p.reviewedModelPackages))
-            assertTrue(source, p.reviewedModelPackages.intersect(p.keepPackages + p.conditionalBatchPackages).isEmpty())
+            assertNull(source, p.reviewedAndroidModel)
+            assertFalse(source, p.exactOwnerProfile)
+            assertTrue(source, id in p.rebootCheckedPackages)
             val actual = ManualPackageEvidence.Device(p.manufacturer.orEmpty(), model, p.board.orEmpty(),
                 listOf(fp), setOf(id), p.device.orEmpty(), sdk, fw.buildId, fw.incremental,
                 p.manufacturer.orEmpty(), fp, p.primaryProductCode.orEmpty())
             val evidence = ManualPackageEvidence.assess(id, listOf(p), actual)
-            assertTrue("$source / $id", evidence.eligible && evidence.strictManual)
-            assertTrue(source, evidence.capabilityFirmwares.isEmpty())
-            val before = p.copy(reviewedAndroidModel = null, reviewedModelPackages = emptySet())
-            assertEquals(source, ExactCatalogueProfilePolicy.trustedPackages(listOf(before), actual),
-                ExactCatalogueProfilePolicy.trustedPackages(listOf(p), actual))
+            assertTrue("$source / $id: $evidence", evidence.eligible)
+            assertEquals(source, DecisionTrace.MatchBasis.IDENTITY, evidence.observations.single().basis)
+            assertEquals(source, evidence, ManualPackageEvidence.Scan(actual).assess(id, listOf(p)))
+            assertTrue(source, ExactCatalogueProfilePolicy.trustedPackages(listOf(p), actual).isEmpty())
         }
-        // An imported model is not a review and cannot create its own permission.
+        // A newly extracted model is not a review and cannot create its own permission.
         for (source in listOf("hisense-40a4h", "chiq-u43qm8v", "thomson-43rt1055", "wanbo-vali-1-pro", "xgimi-z9x-china")) {
             val p = profiles.single { it.id == source }
             assertNull(source, p.reviewedAndroidModel)
