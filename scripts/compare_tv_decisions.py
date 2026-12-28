@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import json
+import re
 from pathlib import Path
 
 
@@ -47,6 +48,11 @@ def read_report(path):
         header = json.loads(stream.readline())
         if header["schema"] != 1 or type(header["channelReady"]) is not bool:
             raise ValueError("Unsupported schema or invalid channel state")
+        if "launcherVersion" in header or "launcherVersionCode" in header:
+            name, code = header.get("launcherVersion"), header.get("launcherVersionCode")
+            if (not isinstance(name, str) or not re.fullmatch(r"[0-9A-Za-z._-]{1,48}", name)
+                    or type(code) is not int or code <= 0):
+                raise ValueError("Invalid launcher build identity")
         rows = {}
         for line in stream:
             row = json.loads(line)
