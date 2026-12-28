@@ -396,20 +396,29 @@ class ManualEvidenceAndroidTest {
         val failed = controller.newDisplayPreview(ids, false)(apps.first(), false)
         assertNull(failed.preview)
         assertTrue(TraceCode.STORE_UNVERIFIED in failed.trace.codes)
-        val report = PackageDecisionReport(rows, android.os.Build.VERSION.SDK_INT, controller.catalogueRevision, true)
+        val installed = context.packageManager.getPackageInfo(context.packageName, 0)
+        val build = requireNotNull(PackageDecisionReport.buildIdentity(installed))
+        val report = PackageDecisionReport(rows, android.os.Build.VERSION.SDK_INT, controller.catalogueRevision, true, build)
         val writer = java.io.StringWriter()
         report.write(writer)
         val lines = writer.toString().trimEnd().lines().map { org.json.JSONObject(it) }
         assertEquals(1, lines.first().getInt("schema"))
         assertEquals("scoped-reboot-evidence-v2", lines.first().getString("policy"))
+        assertTrue(report.visibleContext().contains("RFTV ${installed.versionName} (${build.code})"))
+        assertEquals(installed.versionName, lines.first().getString("launcherVersion"))
+        val installedCode = if (android.os.Build.VERSION.SDK_INT >= 28) installed.longVersionCode else installed.versionCode.toLong()
+        assertEquals(installedCode, lines.first().getLong("launcherVersionCode"))
+        assertNull(PackageDecisionReport.buildIdentity(null))
         assertTrue(report.visibleContext().contains("База CleanYourTV: eb7624e"))
         assertTrue(report.visibleContext().contains("Доступ для очистки: получен"))
         assertTrue(PackageDecisionReport(emptyList(), 28, null, false).visibleContext().contains("только просмотр"))
         assertTrue(PackageDecisionReport(emptyList(), 28, "invalid", false).visibleContext().contains("версия неизвестна"))
         assertEquals(ids.size, lines.first().getInt("count"))
         assertEquals(ids.sorted(), lines.drop(1).map { it.getString("id") })
-        assertEquals(setOf("schema", "policy", "sdk", "catalogue", "channelReady", "count"),
+        assertEquals(setOf("schema", "policy", "sdk", "catalogue", "channelReady", "count", "launcherVersion", "launcherVersionCode"),
             lines.first().keys().asSequence().toSet())
+        val unknown = java.io.StringWriter().also { PackageDecisionReport(emptyList(), 28, null, false).write(it) }
+        assertFalse(org.json.JSONObject(unknown.toString().trim()).has("launcherVersion"))
         for (row in lines.drop(1)) {
             assertEquals(setOf("id", "setting", "mode", "status", "checked", "individualWarning",
                 "canDisable", "canEnable", "canRestore", "checks", "donors", "riskProfile",
