@@ -835,6 +835,69 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun recoveryPreviewIgnoresRepeatedRemoteRequestsAndBackDiscardsStaleResults() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = launcher.window.decorView
+            waitForDockFavorite(decor)
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val finished = java.util.concurrent.CountDownLatch(1)
+            val reads = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeRecoveryPreviewForTest = {
+                reads.incrementAndGet()
+                entered.countDown()
+                check(release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            launcher.afterRecoveryPreviewForTest = { finished.countDown() }
+            val device = UiDevice.getInstance(instrumentation)
+            try {
+                instrumentation.runOnMainSync { launcher.showTvManagerSettings() }
+                val scoped = waitForView(decor, "tv-restore-rftv")
+                val broad = waitForView(decor, "tv-enable-all")
+                val progress = waitForView(decor, "tv-recovery-progress")
+                focus(scoped)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue("Actual read-only recovery preview starts", entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                waitUntilTrue("Visible recovery progress while the worker is blocked") { progress.isShown }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                focus(broad)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertEquals(1, reads.get())
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                release.countDown()
+                assertTrue("Abandoned preview exits", finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+                assertFalse(device.hasObject(By.text(Pattern.compile("(?s)Можно включить:.*"))))
+                assertEquals("No queued duplicate or stale recovery read", 1, reads.get())
+
+                launcher.beforeRecoveryPreviewForTest = { reads.incrementAndGet() }
+                launcher.afterRecoveryPreviewForTest = null
+                instrumentation.runOnMainSync { launcher.showTvManagerSettings() }
+                focus(waitForView(decor, "tv-restore-rftv"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text(Pattern.compile(
+                    "(?s)Можно включить: 0.*Другие отключённые пакеты не изменятся.*"))), 8000))
+                press(KeyEvent.KEYCODE_BACK)
+                val newProgress = waitForView(decor, "tv-recovery-progress")
+                waitUntilTrue("Closing the preview releases its gate") { !newProgress.isShown }
+                focus(waitForView(decor, "tv-enable-all"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text(Pattern.compile(
+                    "(?s)Можно включить: 0.*Заблокировано:.*"))), 8000))
+                assertEquals("Both new read-only previews remain usable", 3, reads.get())
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("No recovery operation was accepted") { !newProgress.isShown }
+            } finally {
+                release.countDown()
+                launcher.beforeRecoveryPreviewForTest = null
+                launcher.afterRecoveryPreviewForTest = null
+            }
+        }
+    }
+
+    @Test
     fun leavingTvDataStopsObsoletePackageReads() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity

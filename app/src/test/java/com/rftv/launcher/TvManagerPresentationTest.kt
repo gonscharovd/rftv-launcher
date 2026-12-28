@@ -66,6 +66,30 @@ class TvManagerPresentationTest {
         assertTrue(TvManagerPresentation.automaticStatus(true, true, true, 3).contains("Только просмотр"))
     }
 
+    @Test fun recoveryGateBlocksRepeatedPreviewsAndRequiresCurrentConfirmation() {
+        val gate = TvManagerRecoveryScreenGate()
+        assertFalse(gate.tryPreview(false))
+        assertFalse(gate.tryApply(true))
+        assertTrue(gate.tryPreview(true))
+        assertFalse(gate.tryPreview(true))
+        assertFalse(gate.tryApply(true))
+        assertFalse(gate.previewReady(false))
+        assertTrue(gate.previewReady(true))
+        assertFalse(gate.tryPreview(true))
+        assertFalse(gate.tryApply(false))
+        assertTrue(gate.dismissPreview())
+        assertFalse(gate.tryApply(true))
+        assertTrue(gate.tryPreview(true))
+        assertTrue(gate.previewReady(true))
+        assertTrue(gate.tryApply(true))
+        assertFalse(gate.dismissPreview())
+        assertFalse(gate.tryPreview(true))
+        assertFalse(gate.tryApply(true))
+        gate.finishApply()
+        assertTrue(gate.tryPreview(true))
+        assertTrue(gate.dismissPreview())
+    }
+
     @Test fun recommendationColorDoesNotImplyAvailableSwitch() {
         val yellow = PackageTrafficLightPolicy.Status.YELLOW
         val red = PackageTrafficLightPolicy.Status.RED
