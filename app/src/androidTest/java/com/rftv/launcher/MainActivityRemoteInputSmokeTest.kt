@@ -304,6 +304,84 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun abandonedWeatherCitySearchCannotOpenLateResultsOnHome() {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val completed = java.util.concurrent.CountDownLatch(1)
+        val searches = java.util.concurrent.atomic.AtomicInteger()
+        RftvWeatherRepository.providerFailureForTest = { throw java.io.IOException("Offline fixture") }
+        RftvWeatherRepository.searchLocationsForTest = { query ->
+            searches.incrementAndGet()
+            if (query == "Tomsk") {
+                started.countDown()
+                try { check(release.await(15, java.util.concurrent.TimeUnit.SECONDS)) }
+                finally { completed.countDown() }
+                listOf(RftvWeatherRepository.Location("Томск", 56.5, 84.95, "Asia/Tomsk"))
+            } else listOf(RftvWeatherRepository.Location("Казань", 55.8, 49.1, "Europe/Moscow"))
+        }
+        try {
+            withMainActivity(seedFavorites = false) { activity ->
+                val decor = activity.window.decorView
+                val device = UiDevice.getInstance(instrumentation)
+                fun openCitySearch(query: String) {
+                    focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                    focus(waitUntil("Open launcher settings") {
+                        findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                    })
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    press(KeyEvent.KEYCODE_DPAD_DOWN)
+                    val city = waitForView(decor, "system-weather-city")
+                    focus(city)
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    assertTrue(device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
+                    val input = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000)
+                    assertNotNull(input)
+                    input!!.text = query
+                    // The native TV dialog button can be rendered in uppercase;
+                    // use its platform ID rather than exact visual capitalization.
+                    val positive = By.res("android", "button1")
+                    var find = device.wait(Until.findObject(positive), 1500)
+                    if (find == null) {
+                        // The TV IME can cover the bottom button while entering text.
+                        press(KeyEvent.KEYCODE_BACK)
+                        assertTrue("Dismiss only the keyboard, not the city dialog",
+                            device.wait(Until.hasObject(By.text("Выбрать город")), 5000))
+                        find = device.wait(Until.findObject(positive), 5000)
+                    }
+                    assertNotNull("Native search confirmation button", find)
+                    find!!.click()
+                }
+                try {
+                    openCitySearch("Tomsk")
+                    assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    waitUntilTrue("Search dialog closes while lookup is pending") { activity.hasWindowFocus() }
+                    press(KeyEvent.KEYCODE_BACK)
+                    waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                    release.countDown()
+                    assertTrue(completed.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    // Wait behind the actual serialized network work, then drain the posted callback.
+                    val worker = MainActivity::class.java.getDeclaredField("networkExecutor").apply { isAccessible = true }
+                        .get(activity) as java.util.concurrent.ExecutorService
+                    worker.submit {}.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                    instrumentation.waitForIdleSync()
+                    assertFalse(device.hasObject(By.text("Выбери населённый пункт")))
+                    assertTrue(activity.hasWindowFocus())
+                    openCitySearch("Kazan")
+                    assertTrue(device.wait(Until.hasObject(By.text("Казань")), 5000))
+                    assertEquals(2, searches.get())
+                    press(KeyEvent.KEYCODE_BACK)
+                } finally { release.countDown() }
+            }
+        } finally {
+            release.countDown()
+            RftvWeatherRepository.searchLocationsForTest = null
+            RftvWeatherRepository.providerFailureForTest = null
+        }
+    }
+
+    @Test
     fun offlineRequestCannotReturnAnotherCityAfterLocationChanges() {
         val context = instrumentation.targetContext
         val cache = context.getSharedPreferences("rftv_weather_cache", 0)

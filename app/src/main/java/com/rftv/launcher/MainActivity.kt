@@ -103,6 +103,7 @@ class MainActivity : Activity() {
         var screenshotBitmapBytes: Int = 0
     )
 
+    @Volatile private var weatherCitySearchGeneration = 0L
     private val weatherLocationPermissionRequest = 7401
     private var locationListenerReference: android.location.LocationListener? = null
     private lateinit var prefs: SharedPreferences
@@ -596,6 +597,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         rememberTvManagerBeforePause()
         super.onPause()
+        weatherCitySearchGeneration++
         cancelInputSourceRequest()
         invalidateManualDisplay()
         cancelDockPress()
@@ -3526,6 +3528,15 @@ class MainActivity : Activity() {
 
     private fun showWeatherCitySearchDialog() {
         val fromFirstRun = activePanelTitle == FirstRunSetupPolicy.TITLE
+        val entryTag = if (fromFirstRun) "first-run-city" else "system-weather-city"
+        val entry = root.findViewWithTag<View>(entryTag) ?: return
+        val generation = ++weatherCitySearchGeneration
+        fun currentSearch(): Boolean = generation == weatherCitySearchGeneration &&
+            !activityDestroyed && !isFinishing && !isDestroyed && page == "panel" &&
+            entry.isAttachedToWindow && entry.isShown && root.findViewWithTag<View>(entryTag) === entry &&
+            (if (fromFirstRun) activePanelTitle == FirstRunSetupPolicy.TITLE
+             else settingsNavigationActive && settingsHubVisible &&
+                 SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.SCREENSAVER_WEATHER)
         val input = android.widget.EditText(this).apply {
             hint = "Например, Екатеринбург"
             setSingleLine(true)
@@ -3541,21 +3552,21 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val query = input.text?.toString()?.trim().orEmpty()
-                if (query.length < 2) {
-                    input.error = "Введи название города"
+                if (query.length !in 2..80) {
+                    input.error = "Введи название города (от 2 до 80 символов)"
                     return@setOnClickListener
                 }
                 dialog.dismiss()
                 val appContext = applicationContext
                 networkExecutor.execute {
+                    if (generation != weatherCitySearchGeneration) return@execute
                     val results = try { RftvWeatherRepository.searchLocations(appContext, query) }
                     catch (error: Exception) {
                         Log.w("RFTVWeather", "City search failed", error)
                         emptyList()
                     }
                     handler.post {
-                        if (activityDestroyed || isFinishing ||
-                            (fromFirstRun && activePanelTitle != FirstRunSetupPolicy.TITLE)) return@post
+                        if (!currentSearch()) return@post
                         if (results.isEmpty()) {
                             Toast.makeText(this, "Город не найден или нет подключения", Toast.LENGTH_LONG).show()
                             return@post
@@ -3563,7 +3574,7 @@ class MainActivity : Activity() {
                         RftvDialogThemePolicy.builder(this, isDarkTheme())
                             .setTitle("Выбери населённый пункт")
                             .setItems(results.map { it.name }.toTypedArray()) { _, index ->
-                                results.getOrNull(index)?.let { applyWeatherLocation(it) }
+                                if (currentSearch()) results.getOrNull(index)?.let { applyWeatherLocation(it) }
                             }
                             .setNegativeButton("Отмена", null)
                             .show()
@@ -4726,6 +4737,7 @@ class MainActivity : Activity() {
         }
     }
     private fun clearSettingsViewReferences() {
+        weatherCitySearchGeneration++
         settingsDetailFocusListener?.let { listener ->
             if (::root.isInitialized && root.viewTreeObserver.isAlive) {
                 root.viewTreeObserver.removeOnGlobalFocusChangeListener(listener)
