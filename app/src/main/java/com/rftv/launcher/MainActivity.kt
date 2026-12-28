@@ -200,6 +200,8 @@ class MainActivity : Activity() {
     private var overlayBlurBitmap: Bitmap? = null
     private var overlayBlurGeneration = 0
     private var catalogFocusedPackage: String? = null
+    private data class CatalogArtwork(val grid: ViewGroup, val requests: List<Pair<String, ImageView>>, val sizeDp: Int)
+    private var currentCatalogArtwork: CatalogArtwork? = null
     private var catalogLaunchPending = false
     private var returnFocusToCatalogButton = false
     private var glassBackdropCacheKey: String? = null
@@ -244,21 +246,12 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             invalidateManualDisplay()
             val changedPackage = intent?.data?.schemeSpecificPart
-            changedPackage?.let {
-                synchronized(appIconRequestLock) {
-                    appIconCache.snapshot().keys.filter { key -> key.packageId == it }
-                        .forEach { key -> appIconCache.remove(key) }
-                    appIconRequests.keys.filter { key -> key.packageId == it }
-                        .forEach { key -> appIconRequests.remove(key) }
-                }
-            }
-            if (!PackageChangePolicy.shouldRefresh(
-                    intent?.action,
-                    changedPackage,
-                    packageName,
-                    intent?.getBooleanExtra(Intent.EXTRA_REPLACING, false) == true
-                )) return
-            changedPackage?.let { dirtyAppArtwork[it] = ++appArtworkRevision }
+            val refresh = PackageChangePolicy.shouldRefresh(
+                intent?.action, changedPackage, packageName,
+                intent?.getBooleanExtra(Intent.EXTRA_REPLACING, false) == true
+            )
+            changedPackage?.let { invalidateAppArtwork(it, refresh) }
+            if (!refresh) return
             handler.removeCallbacks(packageRefreshTask)
             // Package replacement emits multiple broadcasts; coalesce them so
             // the catalog is rebuilt once after PackageManager settles.
@@ -492,6 +485,14 @@ class MainActivity : Activity() {
         loadInstalledApps()
         if (showSetup) showFirstRunSetup() else showHome()
         registerPackageChangeReceiver()
+    }
+
+    internal fun invalidateAppArtwork(packageId: String, requiresRefresh: Boolean = true) {
+        synchronized(appIconRequestLock) {
+            appIconCache.snapshot().keys.filter { it.packageId == packageId }.forEach { appIconCache.remove(it) }
+            appIconRequests.keys.filter { it.packageId == packageId }.forEach { appIconRequests.remove(it) }
+        }
+        if (requiresRefresh) dirtyAppArtwork[packageId] = ++appArtworkRevision
     }
 
     private fun registerPackageChangeReceiver() {
@@ -1149,8 +1150,9 @@ class MainActivity : Activity() {
         val previousDockOrder = favoritePackages.filter {
             it !in hiddenPackages && it in previousAvailable
         }
-        val previousCatalogOrder = previousApps.filter { it.packageName !in hiddenPackages }
-            .map { it.packageName }
+        val previousCatalogBindings = previousApps.filter { it.packageName !in hiddenPackages }
+            .sortedBy { it.label.lowercase(Locale.getDefault()) }.map { it.packageName to it.label }
+        val previousCatalogOrder = previousCatalogBindings.map { it.first }
         val focusedView = currentFocus
         val focusedPackage = if (page == "panel" && activePanelTitle == "Все приложения") {
             appDetailsReturnFocusPackage ?: (focusedView?.tag as? String)
@@ -1223,12 +1225,22 @@ class MainActivity : Activity() {
                 }
             }
         } else if (catalogWasVisible) {
-            val availableCatalogOrder = installedApps.filter { it.packageName !in hiddenPackages }
-                .map { it.packageName }
-            catalogFocusedPackage = AppCatalogPolicy.resolveFocusPackage(
-                previousCatalogFocus, previousCatalogOrder, availableCatalogOrder
-            )
-            showAppCatalog()
+            val nextCatalogBindings = installedApps.filter { it.packageName !in hiddenPackages }
+                .sortedBy { it.label.lowercase(Locale.getDefault()) }.map { it.packageName to it.label }
+            val artwork = currentCatalogArtwork
+            val needsCatalogRebind = AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
+                previousCatalogBindings, nextCatalogBindings, emptySet())
+            if (needsCatalogRebind || (nextCatalogBindings.isNotEmpty() && artwork?.grid?.isAttachedToWindow != true)) {
+                catalogFocusedPackage = AppCatalogPolicy.resolveFocusPackage(
+                    previousCatalogFocus, previousCatalogOrder, nextCatalogBindings.map { it.first }
+                )
+                showAppCatalog()
+            } else if (artwork != null) {
+                val changedIcons = artwork.requests.filter { (id, _) -> id in invalidatedArtwork }
+                // Artwork-only changes must not detach the actively navigated
+                // catalog grid. Reuse its lazy visible-image loading.
+                if (changedIcons.isNotEmpty()) loadVisibleCatalogIcons(artwork.grid, changedIcons, artwork.sizeDp)
+            }
         } else if (installedAppsWereVisible) {
             showInstalledAppsTable(focusedPackage)
         } else if (hiddenAppsWereVisible) {
@@ -4716,11 +4728,28 @@ class MainActivity : Activity() {
 
     /** Respect both horizontal picker and vertical settings viewports, even when clipping is disabled. */
     private fun loadVisibleImages(container: ViewGroup, requests: List<Pair<View, () -> Unit>>) {
+        if (requests.isEmpty()) return
         val pending = requests.toMutableList()
         val bounds = Rect()
         val viewportBounds = Rect()
         var observer: android.view.ViewTreeObserver? = null
-        val loadVisible = Runnable {
+        lateinit var loadVisible: Runnable
+        lateinit var onScroll: android.view.ViewTreeObserver.OnScrollChangedListener
+        lateinit var onVisibility: android.view.ViewTreeObserver.OnPreDrawListener
+        lateinit var onLayout: View.OnLayoutChangeListener
+        lateinit var onAttach: View.OnAttachStateChangeListener
+        fun stopObserving() {
+            observer?.takeIf { it.isAlive }?.let {
+                it.removeOnScrollChangedListener(onScroll)
+                it.removeOnPreDrawListener(onVisibility)
+            }
+            observer = null
+            container.removeCallbacks(loadVisible)
+            container.removeOnLayoutChangeListener(onLayout)
+            container.removeOnAttachStateChangeListener(onAttach)
+            pending.clear()
+        }
+        loadVisible = Runnable {
             if (container.isAttachedToWindow) {
                 val viewports = mutableListOf<View>()
                 var ancestor = container.parent
@@ -4738,6 +4767,9 @@ class MainActivity : Activity() {
                         load()
                     }
                 }
+                // A finished batch need not keep scroll/pre-draw/layout listeners
+                // for the lifetime of a subsequently retained catalogue grid.
+                if (pending.isEmpty()) stopObserving()
             }
         }
         fun schedule() {
@@ -4745,11 +4777,9 @@ class MainActivity : Activity() {
             container.removeCallbacks(loadVisible)
             container.postOnAnimation(loadVisible)
         }
-        val onScroll = android.view.ViewTreeObserver.OnScrollChangedListener { schedule() }
-        // INVISIBLE to VISIBLE can redraw without a layout or scroll event.
-        // Observe the visibility edge before drawing, not every frame as work.
+        onScroll = android.view.ViewTreeObserver.OnScrollChangedListener { schedule() }
         var wasShown = false
-        val onVisibility = android.view.ViewTreeObserver.OnPreDrawListener {
+        onVisibility = android.view.ViewTreeObserver.OnPreDrawListener {
             if (pending.isNotEmpty()) {
                 val shown = container.isShown
                 if (shown && !wasShown) schedule()
@@ -4765,19 +4795,13 @@ class MainActivity : Activity() {
             }
             schedule()
         }
-        container.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedule() }
-        container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        onLayout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedule() }
+        onAttach = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) { attached() }
-            override fun onViewDetachedFromWindow(view: View) {
-                observer?.takeIf { it.isAlive }?.let {
-                    it.removeOnScrollChangedListener(onScroll)
-                    it.removeOnPreDrawListener(onVisibility)
-                }
-                observer = null
-                container.removeCallbacks(loadVisible)
-                pending.clear()
-            }
-        })
+            override fun onViewDetachedFromWindow(view: View) { stopObserving() }
+        }
+        container.addOnLayoutChangeListener(onLayout)
+        container.addOnAttachStateChangeListener(onAttach)
         if (container.isAttachedToWindow) attached()
     }
 
@@ -4787,6 +4811,7 @@ class MainActivity : Activity() {
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
 
         showPanel("Каталог приложений") { body ->
+            currentCatalogArtwork = null
             if (visibleApps.isEmpty()) {
                 body.addView(TextView(this).apply {
                     text = "Нет приложений"
@@ -4874,6 +4899,14 @@ class MainActivity : Activity() {
                 })
                 iconRequests.add(app.packageName to icon)
             }
+            val artwork = CatalogArtwork(grid, iconRequests.toList(), iconSize)
+            currentCatalogArtwork = artwork
+            grid.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = Unit
+                override fun onViewDetachedFromWindow(view: View) {
+                    if (currentCatalogArtwork === artwork) currentCatalogArtwork = null
+                }
+            })
             loadVisibleCatalogIcons(grid, iconRequests, iconSize)
             tiles.forEachIndexed { index, tile ->
                 val column = index % columns
