@@ -1286,6 +1286,12 @@ class MainActivityRemoteInputSmokeTest {
                 } as android.widget.TextView
             val model = field("Модель:")
             val firmware = field("Прошивка:")
+            // Standard Android TV firmware identifiers must not depend on StarOS.
+            val standardBuild = listOf(android.os.Build.DISPLAY, android.os.Build.VERSION.INCREMENTAL, android.os.Build.ID)
+                .map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals("unknown", true) }
+            if (standardBuild != null && !firmware.text.startsWith("Прошивка: StarOS ")) {
+                assertEquals("Прошивка: $standardBuild", firmware.text.toString())
+            }
             val androidVersion = field("Android ")
             val installed = field("Установленных пакетов:")
             val disabled = field("Отключённых пакетов:")
