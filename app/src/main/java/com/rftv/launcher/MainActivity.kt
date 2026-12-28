@@ -6692,6 +6692,11 @@ class MainActivity : Activity() {
                 }
                 if (scanError != null) {
                     list.addView(infoCard("ПРОВЕРКА НЕДОСТУПНА", "Список не подтверждён · изменения заблокированы", scanError ?: "Неизвестная ошибка"))
+                    list.addView(tvButton("Повторить проверку") {
+                        if (currentManualPanel() && operationGate.message == null) {
+                            showTvManualCleanup(selectedTrafficFilter, focusTag = "manual-filter:$selectedTrafficFilter")
+                        }
+                    }.apply { tag = "manual-inventory-retry" }, LinearLayout.LayoutParams(-1, -2))
                     return
                 }
                 if (storeBlocked) {
