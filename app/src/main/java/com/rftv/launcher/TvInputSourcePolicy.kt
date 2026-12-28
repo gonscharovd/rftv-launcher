@@ -46,8 +46,16 @@ internal object TvInputSourcePolicy {
         else -> "состояние неизвестно"
     }
 
-    fun dialogLabel(source: TvInputSourceCandidate): String =
-        if (source.subtitle.isBlank()) source.title else "${source.title} · ${source.subtitle}"
+    // Android reports connection state, not actual decoded video. Standby and
+    // unknown are deliberately never marked active.
+    fun hasActiveConnection(state: Int?): Boolean = state == TvInputManager.INPUT_STATE_CONNECTED
+
+    fun indicatorColor(active: Boolean): Int = if (active) 0xFF22C55E.toInt() else 0xFF9CA3AF.toInt()
+
+    fun dialogLabel(source: TvInputSourceCandidate): String = source.title
+
+    fun accessibleLabel(source: TvInputSourceCandidate): String =
+        if (source.subtitle.isBlank()) source.title else "${source.title}. ${source.subtitle}"
 
     fun selectable(candidates: List<TvInputSourceCandidate>): List<TvInputSourceCandidate> =
         candidates

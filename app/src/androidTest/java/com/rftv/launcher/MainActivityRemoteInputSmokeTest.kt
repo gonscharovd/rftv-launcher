@@ -42,10 +42,26 @@ class MainActivityRemoteInputSmokeTest {
                     launcher.tvManagerTechnicalUiOverrideForTest = false
                     launcher.showTvManagerSettings()
                 }
-                waitForView(decor, "tv-restore-rftv")
-                waitForView(decor, "tv-enable-all")
+                val recovery = waitForView(decor, "tv-recovery-open")
+                assertNull(findViewOnMain(decor) { it.tag == "tv-restore-rftv" || it.tag == "tv-enable-all" })
                 assertNull(findViewOnMain(decor) { it.tag == "tv-manager-journal" })
+                val reads = java.util.concurrent.atomic.AtomicInteger()
+                launcher.beforeRecoveryPreviewForTest = { reads.incrementAndGet() }
+                focus(recovery)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val scoped = waitForView(decor, "tv-restore-rftv") as TextView
+                val broad = waitForView(decor, "tv-enable-all") as TextView
+                waitUntilTrue("Recommended recovery gets focus at $scale%") { focusedView(decor) === scoped }
+                assertTrue(scoped.text.contains("рекомендуется"))
+                assertTrue(broad.text.contains("до RFTV"))
+                assertEquals("Opening choices is not a recovery operation", 0, reads.get())
+                recordBounds("Рекомендуемое восстановление $scale%", listOf(scoped))
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("Broader recovery is deliberate and reachable") { focusedView(decor) === broad }
+                recordBounds("Расширенное восстановление $scale%", listOf(broad))
+                launcher.beforeRecoveryPreviewForTest = null
                 instrumentation.runOnMainSync { launcher.openManualInventoryFromSettings() }
+                waitForView(decor, "manual-color-guide")
                 val inventory = waitForView(decor, "manual-packages")
                 waitForView(decor, "manual-package-count")
                 assertNull(findViewOnMain(decor) { it.tag == "manual-report" })
@@ -666,7 +682,7 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 focus(input)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
-                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1 · подключён")), WAIT_TIMEOUT_MS))
+                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1")), WAIT_TIMEOUT_MS))
                 press(KeyEvent.KEYCODE_BACK)
                 focus(input)
                 pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -3389,10 +3405,14 @@ class MainActivityRemoteInputSmokeTest {
                     "vnd.android.cursor.item/channel", "tv.inputs", connected, type, true, null)
             val candidates = listOf(
                 source("hdmi1", "HDMI 1", "подключён", android.media.tv.TvInputInfo.TYPE_HDMI, true),
+                source("hdmi2", "HDMI 2", "в ожидании", android.media.tv.TvInputInfo.TYPE_HDMI, false),
+                source("hdmi3", "HDMI 3", "не подключён", android.media.tv.TvInputInfo.TYPE_HDMI, false),
                 source("av", "AV", "состояние неизвестно", android.media.tv.TvInputInfo.TYPE_COMPOSITE, false),
                 source("stream", "Приложение", "подключён", android.media.tv.TvInputInfo.TYPE_OTHER, true)
             )
             val original = launcher.inputSourceReader
+            val shownDialog = AtomicReference<android.app.AlertDialog>()
+            launcher.inputSourceDialogShownForTest = { shownDialog.set(it) }
             launcher.inputSourceReader = {
                 started.countDown()
                 try {
@@ -3419,20 +3439,37 @@ class MainActivityRemoteInputSmokeTest {
                 // The controlled reader has returned; allow its posted result to run.
                 SystemClock.sleep(250)
                 instrumentation.waitForIdleSync()
-                assertFalse(device.hasObject(By.text("HDMI 1 · подключён")))
+                assertFalse(device.hasObject(By.text("HDMI 1")))
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
 
                 launcher.inputSourceReader = { candidates }
                 focus(input)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
-                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1 · подключён")), WAIT_TIMEOUT_MS))
-                assertTrue(device.hasObject(By.text("AV · состояние неизвестно")))
-                assertFalse(device.hasObject(By.text("Приложение · подключён")))
+                assertTrue(device.wait(Until.hasObject(By.text("HDMI 1")), WAIT_TIMEOUT_MS))
+                assertTrue(device.hasObject(By.text("AV")))
+                assertTrue(device.hasObject(By.text("HDMI 2")))
+                assertTrue(device.hasObject(By.text("HDMI 3")))
+                assertFalse(device.hasObject(By.text("Приложение")))
+                assertFalse(device.hasObject(By.text(Pattern.compile(".* · (подключён|в ожидании|не подключён|состояние неизвестно)"))))
+                instrumentation.runOnMainSync {
+                    val list = requireNotNull(shownDialog.get()).listView
+                    val expected = mapOf("HDMI 1" to 0xFF22C55E.toInt(),
+                        "HDMI 2" to 0xFF9CA3AF.toInt(), "HDMI 3" to 0xFF9CA3AF.toInt(), "AV" to 0xFF9CA3AF.toInt())
+                    assertEquals(4, list.childCount)
+                    for (i in 0 until list.childCount) {
+                        val row = list.getChildAt(i)
+                        val label = (row as? TextView) ?: row.findViewById<TextView>(android.R.id.text1)
+                        val dot = label.compoundDrawablesRelative[2] as android.graphics.drawable.GradientDrawable
+                        assertEquals(expected[label.text.toString()], dot.color?.defaultColor)
+                        assertTrue(dot.bounds.width() > 0 && dot.bounds.width() < label.height)
+                    }
+                }
                 press(KeyEvent.KEYCODE_BACK)
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
             } finally {
                 release.countDown()
                 launcher.inputSourceReader = original
+                launcher.inputSourceDialogShownForTest = null
             }
         }
     }
@@ -3480,7 +3517,7 @@ class MainActivityRemoteInputSmokeTest {
                 release.countDown()
                 assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
                 instrumentation.waitForIdleSync()
-                assertFalse(device.hasObject(By.text("HDMI 1 · подключён")))
+                assertFalse(device.hasObject(By.text("HDMI 1")))
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
             } finally { release.countDown() }
         }
