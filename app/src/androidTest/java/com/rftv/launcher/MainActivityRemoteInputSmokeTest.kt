@@ -905,6 +905,33 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun unchangedInventoryRefreshRetainsTheActualFocusedDockTile() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = launcher.window.decorView
+            val (catalog, favorite) = waitForDockFavorite(decor)
+            focus(favorite)
+            val unchanged = java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync { launcher.loadInstalledApps { unchanged.countDown() } }
+            assertTrue("Actual unchanged inventory completes", unchanged.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            val (sameCatalog, sameFavorite) = waitForDockFavorite(decor)
+            assertSame("Unchanged catalogue must not recreate the Dock entry", catalog, sameCatalog)
+            assertSame("Unchanged favorites keep the exact live tile", favorite, sameFavorite)
+            assertSame(favorite, focusedView(decor))
+
+            val forced = java.util.concurrent.CountDownLatch(1)
+            instrumentation.runOnMainSync { launcher.loadInstalledApps(forceDockRebuild = true) { forced.countDown() } }
+            assertTrue("Explicit Details-style refresh completes", forced.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            val (_, updatedFavorite) = waitForDockFavorite(decor)
+            assertNotSame("Explicit refresh still replaces the Dock art views", favorite, updatedFavorite)
+            assertEquals(favorite.tag, updatedFavorite.tag)
+            waitUntilTrue("Explicit rebind returns to the same favorite") { focusedView(decor) === updatedFavorite }
+        }
+    }
+
+    @Test
     fun backgroundInventoryRefreshPreservesTopActionAndControlCenterFocus() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
@@ -913,7 +940,7 @@ class MainActivityRemoteInputSmokeTest {
             val gear = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
             focus(gear)
             val loaded = java.util.concurrent.CountDownLatch(1)
-            instrumentation.runOnMainSync { launcher.loadInstalledApps { loaded.countDown() } }
+            instrumentation.runOnMainSync { launcher.loadInstalledApps(forceDockRebuild = true) { loaded.countDown() } }
             assertTrue("Actual inventory refresh completes", loaded.await(15, java.util.concurrent.TimeUnit.SECONDS))
             instrumentation.waitForIdleSync()
             assertSame("Background inventory must retain the selected top action", gear, focusedView(decor))
@@ -924,7 +951,7 @@ class MainActivityRemoteInputSmokeTest {
             }
             focus(settings)
             val refreshed = java.util.concurrent.CountDownLatch(1)
-            instrumentation.runOnMainSync { launcher.loadInstalledApps { refreshed.countDown() } }
+            instrumentation.runOnMainSync { launcher.loadInstalledApps(forceDockRebuild = true) { refreshed.countDown() } }
             assertTrue("Actual inventory refresh completes with Control Center open", refreshed.await(15, java.util.concurrent.TimeUnit.SECONDS))
             instrumentation.waitForIdleSync()
             assertSame("Inventory must not redirect Control Center focus to Dock", settings, focusedView(decor))
