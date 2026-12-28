@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.74 - clearer settings and universal weather setup (versionCode 86)
+
+- Organize settings into five sections: appearance, screensaver and weather, applications and shortcuts, TV Manager, launcher and updates. Keep the existing visual style and remote-control navigation.
+- Make the physical HDMI/AV shortcut movable alongside app shortcuts and restorable at its previous position; use small green/gray connection indicators instead of status text.
+- Make cleanup access and recovery understandable without exposing debug reports. Keep scoped recovery first, explicit confirmation and protected package safeguards.
+- Display standard Android firmware fields on non-StarOS televisions; preserve the vendor-specific display where applicable. Offer a direct ADB retry after a transient failure.
+- On a fresh installation, let the user choose a weather city or skip; preserve existing configured cities and compatible legacy forecasts. Avoid weather requests until a city is available.
+- Verified Source/API28/API30 checks for #317–#319, combined #321 and #322. Physical acceptance of this release remains pending. No new automatic cleanup authority or package-safety rules.
+
 ## 0.9.73 - simpler TV Manager and resilient Dock shortcuts (versionCode 85)
 
 - Ordinary TV Manager shows only the information needed for safe decisions: automatic cleanup of verified packages, warned manual recommendations, locked protected packages and recovery. Technical diagnostics remain debug-only. Safety classification and operation gates are unchanged.
