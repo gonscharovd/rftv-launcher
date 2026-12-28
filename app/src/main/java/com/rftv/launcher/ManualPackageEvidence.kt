@@ -361,6 +361,38 @@ internal object ManualPackageEvidence {
         return exact || (scan?.product(profile) ?: matchesRecordedProduct(profile, device))
     }
 
+    /**
+     * A reviewed, explicitly reported Android model can disambiguate a short
+     * device code (e.g. G08). Only a literal full firmware and product match,
+     * and individually reviewed reboot rows, may use this strict manual route.
+     * It never changes ExactCatalogueProfilePolicy or corroborates a dependency.
+     */
+    private fun recordedModelEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
+                                      device: Device): Nearby? {
+        val model = profile.reviewedAndroidModel ?: return null
+        val fw = profile.primaryFirmwareIdentity ?: return null
+        val fingerprint = fw.fingerprint ?: return null
+        val parts = fingerprint.split('/')
+        if (id !in profile.reviewedModelPackages || id !in profile.primaryPackages ||
+            id !in profile.rebootCheckedPackages || id in profile.conditionalBatchPackages ||
+            profile.provisional || id !in device.installedPackages || model != device.model ||
+            !comparable(profile.manufacturer, device.manufacturer) ||
+            fingerprint != device.fingerprint || fw.buildId != device.buildId ||
+            fw.incremental != device.incremental || parts.size != 6 ||
+            device.product.isBlank() || device.product != profile.primaryProductCode || parts[1] != device.product ||
+            device.deviceCode.isBlank() || device.deviceCode != profile.device ||
+            parts[2].substringBefore(':') != device.deviceCode || parts[3] != device.buildId ||
+            parts[4].substringBefore(':') != device.incremental ||
+            !ExactCatalogueProfilePolicy.androidMatches(profile.android, device.sdk) ||
+            !ExactCatalogueProfilePolicy.androidMatches("Android " + parts[2].substringAfter(':'), device.sdk) ||
+            (!profile.board.isNullOrBlank() && !comparable(profile.board, device.board)) ||
+            (profile.primaryProductIdentity != null && !sameProduct(profile, device)) ||
+            id == "android" || platformPrefixes.any { id.lowercase(java.util.Locale.ROOT).startsWith(it) }) return null
+        return Nearby(11300, "совпадают системная модель, код продукта и полная проверенная сборка",
+            DecisionTrace.MatchBasis.PRODUCT_CODE_REBOOT, profile.primaryPackages.count { it in device.installedPackages },
+            profile.primaryPackages.size)
+    }
+
     private fun recordedProductEvidence(id: String, profile: CleanYourTvReferenceDatabase.ProfileReference,
                                         device: Device, scan: Scan?): Nearby? {
         if (id !in profile.primaryPackages || id !in profile.rebootCheckedPackages ||
@@ -489,7 +521,7 @@ internal object ManualPackageEvidence {
         }.ifEmpty { positives.mapNotNull { profile -> (if (scan != null) scan.nearby(profile) else nearby(profile, device))?.let { profile to it } } }
             .ifEmpty {
                 if (conflict) emptyList() else positives.mapNotNull { profile ->
-                    (recordedPrefixEvidence(packageId, profile, device, scan) ?: recordedProductEvidence(packageId, profile, device, scan) ?: primaryEvidence(packageId, profile, device))?.let { profile to it }
+                    (recordedPrefixEvidence(packageId, profile, device, scan) ?: recordedModelEvidence(packageId, profile, device) ?: recordedProductEvidence(packageId, profile, device, scan) ?: primaryEvidence(packageId, profile, device))?.let { profile to it }
                 }
             }
             .ifEmpty {
