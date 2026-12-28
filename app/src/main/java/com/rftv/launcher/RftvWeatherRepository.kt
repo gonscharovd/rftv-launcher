@@ -47,6 +47,7 @@ internal object RftvWeatherRepository {
     private val locationWriteLock = Any()
     private class LocationChanged : IllegalStateException("Город погоды изменился")
     @Volatile internal var providerFailureForTest: (() -> Unit)? = null
+    @Volatile internal var searchLocationsForTest: ((String) -> List<Location>)? = null
 
     data class Location(val name: String, val latitude: Double, val longitude: Double, val timeZoneId: String) {
         val key: String get() = RftvWeatherRepository.locationKey(latitude, longitude)
@@ -85,6 +86,7 @@ internal object RftvWeatherRepository {
     fun searchLocations(context: Context, query: String): List<Location> {
         val q = query.trim()
         require(q.length in 2..80) { "Укажи название города (от 2 до 80 символов)" }
+        searchLocationsForTest?.let { return it(q) }
         val encoded = URLEncoder.encode(q, "UTF-8")
         val payload = JSONObject(read("https://geocoding-api.open-meteo.com/v1/search?name=" +
             encoded + "&count=8&language=ru&format=json"))
