@@ -21,6 +21,14 @@ internal object AppCatalogPolicy {
                          invalidatedArtwork: Set<String>): Boolean =
         !alreadyLoaded || forced || before != after || after.any { (packageName, _) -> packageName in invalidatedArtwork }
 
+    /** Jump ranges index the existing sorted grid, never reorder or filter its apps.
+     * Keep the menu short enough for remote control even on a very large catalogue. */
+    fun jumpStarts(appCount: Int): List<Int> {
+        if (appCount < 40) return emptyList()
+        val stepSize = maxOf(12, ((appCount.toLong() + 7L) / 8L).toInt())
+        return (0 until appCount step stepSize).toList()
+    }
+
     /** Keep up to four rows in the first viewport, expanding cells when the catalog is sparse. */
     fun columnsFor(appCount: Int, maxColumns: Int = 4): Int {
         if (appCount <= 1) return 1
