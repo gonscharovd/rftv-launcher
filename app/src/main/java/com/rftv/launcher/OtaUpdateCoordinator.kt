@@ -27,7 +27,9 @@ internal class OtaUpdateCoordinator(
     private val isAlive: () -> Boolean,
     private val isAboutVisible: () -> Boolean,
     private val isSettingsVisible: () -> Boolean,
-    private val refreshSettings: () -> Unit
+    private val refreshSettings: () -> Unit,
+    private val otaArtifactRepository: OtaArtifactRepository = OtaArtifactRepository(),
+    private val otaApk: File = File(activity.filesDir, "rftv-update.apk")
 ) {
     private val packageManager get() = activity.packageManager
     private val packageName get() = activity.packageName
@@ -39,7 +41,6 @@ internal class OtaUpdateCoordinator(
     private var otaCheckFuture: Future<*>? = null
     private var otaReleaseFuture: Future<*>? = null
     private var otaDownloadFuture: Future<*>? = null
-    private val otaArtifactRepository = OtaArtifactRepository()
     private var otaStatusView: TextView? = null
     private var otaUpdateButtonView: TextView? = null
     private var otaProgressView: android.widget.ProgressBar? = null
@@ -180,12 +181,10 @@ internal class OtaUpdateCoordinator(
         statusView: TextView,
         progressView: android.widget.ProgressBar
     ) {
-        if (otaInProgress || otaInstallerPreparationInProgress) {
-            statusView.text = "Обновление уже выполняется."
-            return
-        }
+        if (otaCheckInProgress || otaInProgress || otaInstallerPreparationInProgress) return
         otaStatusView = statusView
         otaProgressView = progressView
+        otaUpdateButtonView?.apply { isEnabled = false; alpha = 0.55f }
         otaInProgress = true
         otaProgress = 0
         otaStatus = "Ищем последний стабильный релиз GitHub…"
@@ -238,9 +237,14 @@ internal class OtaUpdateCoordinator(
             } catch (error: Exception) {
                 postOtaCallback {
                     otaInProgress = false
-                    otaStatus = "Не удалось начать обновление. ${OtaReleaseLookup.message(error)}"
+                    otaStatus = "Не удалось начать обновление. Текущая версия не изменена. ${OtaReleaseLookup.message(error)}"
                     if (isAboutVisible()) {
                         (otaStatusView ?: statusView).text = otaStatus
+                        otaUpdateButtonView?.apply {
+                            text = "Скачать и установить обновление"
+                            isEnabled = false
+                            alpha = 0.55f
+                        }
                     }
                 }
             }
@@ -264,20 +268,28 @@ internal class OtaUpdateCoordinator(
                     otaProgress = 100
                     otaStatus = "Проверки пройдены · запускаем системный установщик"
                     update(100, otaStatus)
+                    otaInProgress = false
                     installOta(apk, identity)
                 }
             } catch (error: Exception) {
                 postOtaCallback {
-                    otaStatus = "OTA отменено. ${OtaReleaseLookup.message(error)}"
-                    update(otaProgress, otaStatus)
+                    otaInProgress = false
+                    otaProgress = 0
+                    otaStatus = "Загрузка не завершена. Текущая версия не изменена. ${OtaReleaseLookup.message(error)}"
+                    update(0, otaStatus)
+                    if (isAboutVisible()) {
+                        // A retry starts over with a fresh stable release lookup.
+                        otaUpdateButtonView?.apply {
+                            text = "Повторить загрузку"
+                            isEnabled = true
+                            alpha = 1f
+                        }
+                    }
                 }
-            } finally {
-                postOtaCallback { otaInProgress = false }
             }
         }
     }
-    private fun pendingOtaApk(): File =
-        File(filesDir, "rftv-update.apk")
+    private fun pendingOtaApk(): File = otaApk
 
     private fun clearPendingOtaPermission() {
         prefs.edit().remove("ota_install_pending_permission")
