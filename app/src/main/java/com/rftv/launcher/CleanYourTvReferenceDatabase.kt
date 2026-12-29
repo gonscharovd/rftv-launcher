@@ -143,6 +143,10 @@ internal object CleanYourTvReferenceDatabase {
                                 profile.packageIds("ownerChoiceKeepPackages")).intersect(primary)
                             val keep = profile.packageIds("keepPackages").toMutableSet()
                             val revisioned = schemaVersion == 2 && root.optString("sourceRevision").matches(Regex("[0-9a-f]{40}"))
+                            if (revisioned) keep += ReviewedCatalogueRefresh.sourceKeeps(root.optString("sourceRevision"),
+                                profile.optString("id"), profile.optString("source"), profile.optString("evidenceType"))
+                            if (revisioned) conditionalBatch += ReviewedCatalogueRefresh.sourceConditions(root.optString("sourceRevision"),
+                                profile.optString("id"), profile.optString("source"), profile.optString("evidenceType")).intersect(primary)
                             val usage = profile.packageIds("keepIfUsedPackages").intersect(primary).intersect(keep).toMutableSet()
                             val primaryRebootObserved = revisioned && profile.optBoolean("primaryRebootObserved")
                             val product = if (revisioned) profile.optJSONObject("primaryProductIdentity") else null
@@ -168,13 +172,12 @@ internal object CleanYourTvReferenceDatabase {
                             // Both reviewed source revisions contain byte-identical primary README, tv.json and list.
                             val reviewedSonyPrimary = if (revisioned && root.optString("sourceRevision") in setOf(
                                 "d91ee8b08864e39164218bc880ddebe323ac41c1",
-                                "eb7624ec0eaea2a2d255b114655594d25deb7d63") &&
+                                ReviewedCatalogueRefresh.PREVIOUS, ReviewedCatalogueRefresh.CURRENT) &&
                                 profile.optString("source") == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/sony-kd-55xf7596" &&
                                 profile.optString("evidenceType") == "upstream_owner_debloat_record")
                                 ManualPackageEvidence.reviewedSonyPrimaryPackages(profile.optString("id"), primaryFirmwareIdentity?.fingerprint)
                                 else emptySet()
-                            val reviewedToshibaPrimary = if (revisioned && root.optString("sourceRevision") ==
-                                "eb7624ec0eaea2a2d255b114655594d25deb7d63" &&
+                            val reviewedToshibaPrimary = if (revisioned && ReviewedCatalogueRefresh.carriesForward(root.optString("sourceRevision")) &&
                                 profile.optString("source") == "https://github.com/Gathin23/cleanyourtv/tree/main/examples/toshiba-55m550" &&
                                 profile.optString("evidenceType") == "upstream_owner_debloat_record")
                                 ManualPackageEvidence.reviewedToshibaPrimaryPackages(profile.optString("id"), primaryFirmwareIdentity?.fingerprint)
@@ -212,7 +215,7 @@ internal object CleanYourTvReferenceDatabase {
                                         root.optString("sourceRevision") in setOf(
                                             "2e51b2920d3c1162cdc1cbbcb760ff745a34e29a",
                                             "d91ee8b08864e39164218bc880ddebe323ac41c1",
-                                            "eb7624ec0eaea2a2d255b114655594d25deb7d63") ->
+                                            ReviewedCatalogueRefresh.PREVIOUS, ReviewedCatalogueRefresh.CURRENT) ->
                                         primary.intersect(ManualPackageEvidence.reviewedReportPackages(id, firmware, notes))
                                     else -> emptySet()
                                 } + primary.intersect(reviewedSonyPrimary + reviewedToshibaPrimary + reviewedAdditionalPrimary)
@@ -296,7 +299,8 @@ internal object CleanYourTvReferenceDatabase {
                                 firmware = if (reviewedSonyPrimary.isNotEmpty() || reviewedToshibaPrimary.isNotEmpty() ||
                                     reviewedAdditionalPrimary.isNotEmpty())
                                     primaryFirmwareIdentity?.fingerprint else firmware,
-                                android = profile.optString("android"),
+                                android = ReviewedCatalogueRefresh.primaryAndroidLabel(root.optString("sourceRevision"),
+                                    id, source, kind, profile.optString("android"), profile.optString("androidVersion"), firmware),
                                 source = profile.optString("source"),
                                 packages = entries.distinctBy { it.packageName },
                                 device = profile.optionalString("device"),

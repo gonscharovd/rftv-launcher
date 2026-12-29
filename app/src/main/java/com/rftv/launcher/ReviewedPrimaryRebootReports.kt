@@ -6,7 +6,6 @@ package com.rftv.launcher
  * profile, or substitute for local role/UID/dependency/feature/journal checks.
  */
 internal object ReviewedPrimaryRebootReports {
-    private const val REVISION = "eb7624ec0eaea2a2d255b114655594d25deb7d63"
     private const val SOURCE = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/"
     private data class Report(val fingerprint: String, val packages: Set<String>, val androidModel: String? = null)
     private val g08Ordinary = setOf("com.google.android.feedback", "com.tcl.logkit", "com.tcl.esticker", "com.tcl.repairguide")
@@ -74,7 +73,7 @@ internal object ReviewedPrimaryRebootReports {
         if (packages(revision, id, source, type, fingerprint).isNotEmpty()) reports[id]?.androidModel else null
 
     fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?): Set<String> {
-        if (revision != REVISION || source != SOURCE + id || type != "upstream_owner_debloat_record") return emptySet()
+        if (!ReviewedCatalogueRefresh.carriesForward(revision) || source != SOURCE + id || type != "upstream_owner_debloat_record") return emptySet()
         val report = reports[id] ?: return emptySet()
         return if (fingerprint == report.fingerprint) report.packages else emptySet()
     }

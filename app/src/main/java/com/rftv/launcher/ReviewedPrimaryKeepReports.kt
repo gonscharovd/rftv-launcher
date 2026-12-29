@@ -4,11 +4,13 @@ package com.rftv.launcher
  * Pinned report/identity only; never infer a brand-wide restriction or a positive.
  */
 internal object ReviewedPrimaryKeepReports {
-    private const val REVISION = "eb7624ec0eaea2a2d255b114655594d25deb7d63"
     private const val SOURCE = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/"
     private data class Report(val fingerprint: String?, val packages: Set<String>,
                               val product: String? = null, val device: String? = null, val board: String? = null)
     private val reports = mapOf(
+        // December 29 source correction: disabling setupwraith loses phone casting.
+        "toshiba-55m550" to Report("Toshiba/songshan_emT_FFM/songshan:11/RTT2.220118.001/01.03.05.04:user/release-keys",
+            setOf("com.google.android.tungsten.setupwraith")),
         // Primary report documents SOURCES drawer failure and persistent xtv retry loops.
         "philips-50pus8517" to Report("Philips/PH1M_EA_9970A/PH1M_EA_9970A:11/RTT2.211108.001/21029:user/release-keys",
             setOf("org.droidtv.eum", "org.droidtv.aurora")),
@@ -66,7 +68,8 @@ internal object ReviewedPrimaryKeepReports {
 
     fun packages(revision: String, id: String, source: String, type: String, fingerprint: String?,
                  product: String?, device: String?, board: String?): Set<String> {
-        if (revision != REVISION || source != SOURCE + id || type != "upstream_owner_debloat_record") return emptySet()
+        if (!ReviewedCatalogueRefresh.carriesForward(revision) || source != SOURCE + id || type != "upstream_owner_debloat_record") return emptySet()
+        if (id == "toshiba-55m550" && revision != ReviewedCatalogueRefresh.CURRENT) return emptySet()
         val r = reports[id] ?: return emptySet()
         val matches = if (r.fingerprint != null) fingerprint == r.fingerprint
             else fingerprint == null && product == r.product && device == r.device && board == r.board

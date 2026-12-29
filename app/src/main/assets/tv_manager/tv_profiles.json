@@ -2,12 +2,12 @@
   "schemaVersion": 2,
   "source": "https://github.com/Gathin23/cleanyourtv",
   "sourceBranch": "main",
-  "sourceRevision": "eb7624ec0eaea2a2d255b114655594d25deb7d63",
+  "sourceRevision": "bd19f087e7cad689bceea9c2f1d95c7c92c11d82",
   "license": "MIT",
   "copyright": "Copyright (c) 2026 Gathin",
-  "importedAt": "2026-12-27",
-  "profileCount": 565,
-  "packageCount": 1995,
+  "importedAt": "2026-12-29",
+  "profileCount": 568,
+  "packageCount": 2010,
   "safetyNote": "Все данные CleanYourTV — справочные наблюдения владельцев конкретных устройств. Попадание пакета в список отключения на одной модели не означает безопасность на другой. Импортированные записи никогда не устанавливают verifiedOptional, confidenceHigh или dependenciesVerified; они остаются false. GREEN требует отдельного точного профиля и независимой проверки RFTV. RED-защита платформы всегда имеет приоритет.",
   "profiles": [
     {
@@ -6109,6 +6109,84 @@
       "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
     },
     {
+      "id": "imc660-projector",
+      "title": "IMC660 white-label projector (no-name Ozon listing; firmware reports Askey ADT-3, Allwinner H723 EVB, 1 GB, 1080p)",
+      "manufacturer": "IMC",
+      "model": "IMC660 white-label projector (no-name Ozon listing; firmware reports Askey ADT-3, Allwinner H723 EVB, 1 GB, 1080p)",
+      "board": "h723-evb1",
+      "soc": "Allwinner H723",
+      "device": null,
+      "android": "Android 14",
+      "androidVersion": "Android 14",
+      "firmware": "reports the generic Askey ADT-3 / adt3 identity",
+      "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/imc660-projector",
+      "notes": "Newer `yccx`-vendor build of the `alwtniet-hy320-mini` Veng.projector family: vendor store, factory/burn-in tests, Google assistant/ads and AOSP junk off; the three persistent `com.yccx.*` daemons (`set_yccx`, `automatic`, `bootscreen`) NOT in the list — disabling them was followed by a no-reason kernel shutdown, though a second shutdown with them enabled leaves the cause open (header has the story); autofocus (`com.org.magic.af`) and BT remote pairing kept; stock launcher `com.feichen.atvlauncher` replaced via `STOCK_LAUNCHER`; firmware updaters off at owner request; wireless debugging does not restart after reboot — re-toggle it and read the new port; `ro.adb.secure=0`",
+      "packages": [
+        "com.amazon.amazonvideo.livingroom",
+        "com.android.adservices.api",
+        "com.android.backupconfirm",
+        "com.android.bips",
+        "com.android.bluetoothmidiservice",
+        "com.android.camera2",
+        "com.android.cameraextensions",
+        "com.android.chrome",
+        "com.android.companiondevicemanager",
+        "com.android.cts.ctsshim",
+        "com.android.cts.priv.ctsshim",
+        "com.android.dreams.basic",
+        "com.android.dynsystem",
+        "com.android.federatedcompute.services",
+        "com.android.gl2jni",
+        "com.android.health.connect.backuprestore",
+        "com.android.healthconnect.controller",
+        "com.android.hotspot2.osulogin",
+        "com.android.htmlviewer",
+        "com.android.localtransport",
+        "com.android.managedprovisioning",
+        "com.android.nfx",
+        "com.android.ondevicepersonalization.services",
+        "com.android.settings.intelligence",
+        "com.android.sharedstoragebackup",
+        "com.android.soundpicker",
+        "com.android.uwb.resources",
+        "com.android.virtualmachine.res",
+        "com.android.wallpaperbackup",
+        "com.bozee.usbdisplay",
+        "com.google.android.backdrop",
+        "com.google.android.katniss",
+        "com.google.android.onetimeinitializer",
+        "com.netflix.mediaclient",
+        "com.softwinner.TvdVideo",
+        "com.softwinner.agingdragonbox",
+        "com.softwinner.awlogsettings",
+        "com.softwinner.dragonatt",
+        "com.softwinner.dragonbox",
+        "com.softwinner.imageParser",
+        "com.softwinner.music",
+        "com.softwinner.runin",
+        "com.softwinner.runin.res",
+        "com.softwinner.settingsassist",
+        "com.softwinner.tvgif",
+        "com.softwinner.update",
+        "com.vipstech.vipstechmaturingtools",
+        "com.yccx.kitcontroller",
+        "com.yccx.otaupdate",
+        "com.yccx.screensaver",
+        "com.yccx.vipstore",
+        "com.yccx.xapkinstaller",
+        "io.github.luyzfernando08.sleeptimer",
+        "io.github.sds100.keymapper",
+        "org.chromium.webview_shell",
+        "ru.vk.store.tv"
+      ],
+      "additionalLists": [],
+      "packageListFiles": [
+        "debloat.txt"
+      ],
+      "evidenceType": "upstream_owner_debloat_record",
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+    },
+    {
       "id": "impex-evoq-4k",
       "title": "Impex evoQ 4K (Changhong, GTVU64IP, board alimos, MediaTek mt5896), India",
       "manufacturer": "Impex",
@@ -7002,11 +7080,11 @@
       "board": null,
       "soc": "MediaTek m7332",
       "device": null,
-      "android": "Android TV 10",
+      "android": "Android TV 10 and 11",
       "androidVersion": "Android TV 10",
       "firmware": "QTG3.200617.002",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/karbonn-swtv-20ae",
-      "notes": "Same SW4H platform as Panasonic 4KTV-0SU, also sold as Motorola SWTV-20AE and as the Thomson 43OATHPRO2000 by Super Plastronics (same build); Skyworth ACR, ad-row injector, ePop demo, e-manual, Airtel Xstream, Facebook and India-specific preloads; Google feedback and recommendation rows; 1.68 GB RAM, 32-bit armeabi-v7a; com.sky.market is a protected package (SecurityException); animation scales halved + background_process_limit 2 for extra performance on low RAM; Live TV is com.smartdevice.livetv; tvrecommendations caused 2 s system freezes (D-pad runaway) on the Motorola unit; firmware resets the screensaver at boot. Unit 4 is a Hyundai-branded set sold in Latin America (device SW4H, product SW4H_B, the same build, 1.72 GB RAM) with its own list, `debloat-hyundai-sw4h.txt`, which adds Home Workouts and the Beach Buggy demo to the same set",
+      "notes": "Same SW4H platform as Panasonic 4KTV-0SU, also sold as Motorola SWTV-20AE and as the Thomson 43OATHPRO2000 by Super Plastronics (same build); Skyworth ACR, ad-row injector, ePop demo, e-manual, Airtel Xstream, Facebook and India-specific preloads; Google feedback and recommendation rows; 1.68 GB RAM, 32-bit armeabi-v7a; com.sky.market is a protected package (SecurityException); animation scales halved + background_process_limit 2 for extra performance on low RAM; Live TV is com.smartdevice.livetv; tvrecommendations caused 2 s system freezes (D-pad runaway) on the Motorola unit; firmware resets the screensaver at boot. Unit 4 is a Hyundai-branded set sold in Latin America (device SW4H, product SW4H_B, the same build, 1.72 GB RAM) with its own list, `debloat-hyundai-sw4h.txt`, which adds Home Workouts and the Beach Buggy demo to the same set. Unit 5 is a Motorola SWTV-20AE on the Android 11 firmware (build RTM5.220609.106, 1280x720) with its own list, `debloat-motorola-swtv-20ae-android11.txt`: there set-home-activity holds only once the stock tvlauncher is disabled, the Input key works with the retail demo off, and the screensaver choice survives a reboot",
       "packages": [
         "android.autoinstalls.config.SW",
         "com.Smartdevice.emanual",
@@ -7058,10 +7136,34 @@
             "com.sugarapple.workout",
             "com.vectorunit.purple.googleplay"
           ]
+        },
+        {
+          "id": "motorola-swtv-20ae-android11",
+          "sourceFile": "debloat-motorola-swtv-20ae-android11.txt",
+          "packages": [
+            "android.autoinstalls.config.SW",
+            "com.Smartdevice.emanual",
+            "com.android.dreams.basic",
+            "com.android.printspooler",
+            "com.google.android.backdrop",
+            "com.google.android.feedback",
+            "com.google.android.leanbacklauncher.partnercustomizer",
+            "com.google.android.partnersetup",
+            "com.google.android.play.games",
+            "com.google.android.tvrecommendations",
+            "com.mstar.android.tv.disclaimercustomization",
+            "com.qjy.browser",
+            "com.smartdevice.acr.recommendation",
+            "com.smartdevice.epopplayer",
+            "com.smartdevice.leanbacklauncher.customizer",
+            "com.smartdevice.recommendation",
+            "fusion.android.tv.demo"
+          ]
         }
       ],
       "packageListFiles": [
         "debloat-hyundai-sw4h.txt",
+        "debloat-motorola-swtv-20ae-android11.txt",
         "debloat.txt"
       ],
       "evidenceType": "upstream_owner_debloat_record",
@@ -8201,6 +8303,34 @@
         "com.google.android.tts",
         "com.google.android.tungsten.setupwraith",
         "com.google.android.youtube.tvmusic"
+      ],
+      "additionalLists": [],
+      "packageListFiles": [
+        "debloat.txt"
+      ],
+      "evidenceType": "upstream_owner_debloat_record",
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+    },
+    {
+      "id": "nobel-plus-cvte-m7332",
+      "title": "NOBEL+ (CVTE board, MediaTek m7332, m7332_eu)",
+      "manufacturer": "NOBEL+",
+      "model": "(CVTE board, MediaTek m7332, m7332_eu)",
+      "board": null,
+      "soc": "MediaTek m7332",
+      "device": null,
+      "android": "Android 9",
+      "androidVersion": "Android 9",
+      "firmware": "m7332_eu-userdebug 9 PPR2.180905.006.A1 TVOS-04.16.031.01.12 dev-keys (userdebug",
+      "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/nobel-plus-cvte-m7332",
+      "notes": "6 packages disabled: CVTE ad screensaver, TV-Assistant cleaner, retail demo, feedback and timing telemetry, customer-service screen recorder. Casting, streaming apps, voice search and the firmware updater are left commented out (owner's choice); stock launcher kept, new Home via set-home-activity plus stock_home_redirect",
+      "packages": [
+        "com.cvte.tv.pictorial",
+        "com.cvte.tv.remotedebug",
+        "com.cvte.tv.steward",
+        "com.google.android.feedback",
+        "com.mediatek.TimeMeasurementAgent",
+        "fusion.android.tv.demo"
       ],
       "additionalLists": [],
       "packageListFiles": [
@@ -11213,9 +11343,9 @@
     },
     {
       "id": "philips-tpm191e",
-      "title": "Philips TPM191E / 50PUS8505 / 55OLED854 / 65OLED804 / 50PUS7354 / 43PUS7304 / 50PUS7304/12 / 65PUS8204 / 65PUS7354 / 70PUS8545 / 58PUS8505 / 65OLED894 / 65OLED855 (TP Vision, PH9M_EA_5599, MediaTek MT5887), Europe",
+      "title": "Philips TPM191E / 50PUS8505 / 55OLED854 / 65OLED804 / 50PUS7354 / 43PUS7304 / 50PUS7304/12 / 65PUS8204 / 65PUS7354 / 70PUS8545 / 58PUS8505 / 65OLED894 / 65OLED855 / 50PUS8804/12 (TP Vision, PH9M_EA_5599, MediaTek MT5887), Europe",
       "manufacturer": "Philips",
-      "model": "TPM191E / 50PUS8505 / 55OLED854 / 65OLED804 / 50PUS7354 / 43PUS7304 / 50PUS7304/12 / 65PUS8204 / 65PUS7354 / 70PUS8545 / 58PUS8505 / 65OLED894 / 65OLED855 (TP Vision, PH9M_EA_5599, MediaTek MT5887), Europe",
+      "model": "TPM191E / 50PUS8505 / 55OLED854 / 65OLED804 / 50PUS7354 / 43PUS7304 / 50PUS7304/12 / 65PUS8204 / 65PUS7354 / 70PUS8545 / 58PUS8505 / 65OLED894 / 65OLED855 / 50PUS8804/12 (TP Vision, PH9M_EA_5599, MediaTek MT5887), Europe",
       "board": null,
       "soc": "MediaTek MT5887",
       "device": "PH9M_EA_5599",
@@ -11223,7 +11353,7 @@
       "androidVersion": "Android TV 12",
       "firmware": "STT2.230526.001",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/philips-tpm191e",
-      "notes": "`org.droidtv` TP Vision list on Android 12: DAC analytics uploader, usage logging, demo mode, Top Picks, app gallery; voice, Prime Video, DLNA off by choice; Alexa, Chromecast and updates kept; DTS Play-Fi is re-enabled at every boot by the audio service, so it is left on; `eum`, `nettvbrowser`, `menudataapp` and `nettvregistration` kept, as on the 50PUS8517; for the 50PUS8505 and the 55OLED854, only an owner-selected subset and launcher handover were checked in one session, not the full list; the 55OLED854 found its remote's Settings button (scancode 357) and the OLED screensaver logo also seen on a different board; on one 65OLED804 tvrecommendations stayed off through restarts, and a held Home press needs `home_long_press_home`; another 65OLED804/12-reported unit had stock Home at observation and was not subjected to this list ([notes](philips-tpm191e/README.md)); a 50PUS7354 with the original remote needed `home_long_press_home` too, and had its Netflix (632) and Rakuten (779) keys remapped by scancode; a 43PUS7304 on Wi-Fi opened port 5555 with USB debugging alone (no Network debugging entry), kept Ambilight working, mapped the same 632/779 keys, and got a channel-list tile from `launch_actions` `org.droidtv.intent.action.CHANLIST`; a 65PUS8204 in the UK found that the remote's App Gallery (butterfly) button, scancode 695, does nothing once `org.droidtv.nettv.market` is disabled, and remapped it with `app_keys`; a 65PUS7354 in Portugal, on Ethernet, matched the 50PUS7354: the same 632/779/695 keys remapped, Home at power-on with `power_on_home_always`; a 70PUS8545 in France, on Wi-Fi, also disabled Fitness, Rakuten TV, FilmoTV, Whale Live, TED, Boosteroid and four web-app tiles over two weeks, and lost DNS after a power cut with Private DNS in hostname mode, as the 65PUS7354 did; a 58PUS8505 in Spain, on Wi-Fi, ran the list for two weeks with `home_long_press_home` replaced by an `app_keys` Home entry, remapped the TV button (`KEYCODE_TV`) and Rakuten (779), and found the Bluetooth remote's microphone (scancode 217) never reaches the key helper, so it cannot be remapped; on a 50PUS7304/12 session, the main DTS Play-Fi app re-enabled after reboot and was hidden by launcher settings; Guide and How-to tiles were hidden while tuner and HDMI services stayed registered; TCP 5555 answered with wireless debugging off (see [the unit note](philips-tpm191e/README.md)); a second 50PUS7354/12, in the Czech Republic on Ethernet, remapped the same 632/779/695 keys and found that some Philips-store tiles are stubs: the Sky tile only opens a Play Store page and was uninstalled by the Play Store seconds after it was opened (see [the unit note](philips-tpm191e/README.md)); a 65OLED894/12 in Austria, on Ethernet, kept the recommendation rows and Prime Video, saw Home Assistant's Android TV Remote and notifications keep working with the reference launcher, and found the OLED logo drawn over the launcher's own idle clock (see the header); a 65OLED855/12, on Ethernet, ran the reference launcher without its key helpers so that held volume keys keep repeating, and starts in Live TV with the new Home on the Home key (one session, see the header)",
+      "notes": "`org.droidtv` TP Vision list on Android 12: DAC analytics uploader, usage logging, demo mode, Top Picks, app gallery; voice, Prime Video, DLNA off by choice; Alexa, Chromecast and updates kept; DTS Play-Fi is re-enabled at every boot by the audio service, so it is left on; `eum`, `nettvbrowser`, `menudataapp` and `nettvregistration` kept, as on the 50PUS8517; for the 50PUS8505 and the 55OLED854, only an owner-selected subset and launcher handover were checked in one session, not the full list; the 55OLED854 found its remote's Settings button (scancode 357) and the OLED screensaver logo also seen on a different board; on one 65OLED804 tvrecommendations stayed off through restarts, and a held Home press needs `home_long_press_home`; another 65OLED804/12-reported unit had stock Home at observation and was not subjected to this list ([notes](philips-tpm191e/README.md)); a 50PUS7354 with the original remote needed `home_long_press_home` too, and had its Netflix (632) and Rakuten (779) keys remapped by scancode; a 43PUS7304 on Wi-Fi opened port 5555 with USB debugging alone (no Network debugging entry), kept Ambilight working, mapped the same 632/779 keys, and got a channel-list tile from `launch_actions` `org.droidtv.intent.action.CHANLIST`; a 65PUS8204 in the UK found that the remote's App Gallery (butterfly) button, scancode 695, does nothing once `org.droidtv.nettv.market` is disabled, and remapped it with `app_keys`; a 65PUS7354 in Portugal, on Ethernet, matched the 50PUS7354: the same 632/779/695 keys remapped, Home at power-on with `power_on_home_always`; a 70PUS8545 in France, on Wi-Fi, also disabled Fitness, Rakuten TV, FilmoTV, Whale Live, TED, Boosteroid and four web-app tiles over two weeks, and lost DNS after a power cut with Private DNS in hostname mode, as the 65PUS7354 did; a 58PUS8505 in Spain, on Wi-Fi, ran the list for two weeks with `home_long_press_home` replaced by an `app_keys` Home entry, remapped the TV button (`KEYCODE_TV`) and Rakuten (779), and found the Bluetooth remote's microphone (scancode 217) never reaches the key helper, so it cannot be remapped; on a 50PUS7304/12 session, the main DTS Play-Fi app re-enabled after reboot and was hidden by launcher settings; Guide and How-to tiles were hidden while tuner and HDMI services stayed registered; TCP 5555 answered with wireless debugging off (see [the unit note](philips-tpm191e/README.md)); a second 50PUS7354/12, in the Czech Republic on Ethernet, remapped the same 632/779/695 keys and found that some Philips-store tiles are stubs: the Sky tile only opens a Play Store page and was uninstalled by the Play Store seconds after it was opened (see [the unit note](philips-tpm191e/README.md)); a 65OLED894/12 in Austria, on Ethernet, kept the recommendation rows and Prime Video, saw Home Assistant's Android TV Remote and notifications keep working with the reference launcher, and found the OLED logo drawn over the launcher's own idle clock (see the header); a 65OLED855/12, on Ethernet, ran the reference launcher without its key helpers so that held volume keys keep repeating, and starts in Live TV with the new Home on the Home key (one session, see the header); a 50PUS8804/12 in Finland kept the stock launcher by choice, applied batches 1 and 2 and batch 3 except Play Movies and Play Music, saw the FAST channels consent wizard once after the first restart, and found no apps-only mode in the stock launcher's home screen settings",
       "packages": [
         "com.amazon.amazonvideo.livingroom",
         "com.google.android.feedback",
@@ -11544,6 +11674,29 @@
       ],
       "primaryFingerprintPrefix": "My/BODRUM/finch:14/UKNV.260428.001/15307670",
       "primaryProductCode": "BODRUM",
+      "additionalLists": [],
+      "packageListFiles": [
+        "debloat.txt"
+      ],
+      "evidenceType": "upstream_owner_debloat_record",
+      "safetyNote": "Пакеты перечислены в списке отключения автора для этой записи/прошивки. Это не универсальная гарантия и не подтверждение GREEN в RFTV. Проверяйте точную модель, прошивку, наличие пакета и зависимости."
+    },
+    {
+      "id": "qilive-fhd-android-tv-11",
+      "title": "Qilive FHD Android TV",
+      "manufacturer": "Qilive",
+      "model": "FHD Android TV",
+      "board": null,
+      "soc": "MediaTek m5621",
+      "device": null,
+      "android": "Android TV 11",
+      "androidVersion": "Android TV 11",
+      "firmware": "RTO3.260823.001",
+      "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/qilive-fhd-android-tv-11",
+      "notes": "Anoki ACR; stock tvlauncher and setupwraith kept on CVTE firmware; HomeKeyService redirect, held-volume repeat limited; 44 days of owner-reported use, Anoki still disabled at read-only follow-up; [firmware notes](../docs/devices/qilive-fhd-android-tv-11.md)",
+      "packages": [
+        "tv.anoki.acr.controller"
+      ],
       "additionalLists": [],
       "packageListFiles": [
         "debloat.txt"
@@ -23434,7 +23587,7 @@
       "androidVersion": "Android 11",
       "firmware": "RTT2.220118.001 / 01.03.05.04 (security patch 2026-04-01)",
       "source": "https://github.com/Gathin23/cleanyourtv/tree/main/examples/toshiba-55m550",
-      "notes": "Same `songshan_emT_FFM` board as `toshiba-55m550lp/` and `hisense-smarttv-4k-ffm-android11/` on build `01.03.05.04`: disables store demo, first-time experience, Google partner auto-install/setup/feedback, disclaimer, print/calendar/contacts, `com.hisense.uifac` disabled, `com.hisense.tv.protector` disabled, `com.hisense.tv.customerlauncher` disabled, and `com.google.android.tungsten.setupwraith` disabled (forget and re-join active Wi-Fi in Settings first so it moves off setupwraith); lived with for 2+ months; OTA, voice, Chromecast, AirPlay, Miracast and DLNA kept",
+      "notes": "Same `songshan_emT_FFM` board as `toshiba-55m550lp/` and `hisense-smarttv-4k-ffm-android11/` on build `01.03.05.04`: disables store demo, first-time experience, Google partner auto-install/setup/feedback, disclaimer, print/calendar/contacts, `com.hisense.uifac` disabled, `com.hisense.tv.protector` disabled, `com.hisense.tv.customerlauncher` disabled, and `com.google.android.tungsten.setupwraith` disabled (forget and re-join active Wi-Fi in Settings first so it moves off setupwraith); that also costs casting (Cast from the phone); lived with for 2+ months; OTA, voice, AirPlay, Miracast and DLNA kept; [platform note](../docs/devices/toshiba-55m550.md)",
       "packages": [
         "android.autoinstalls.config.google.gtvpai",
         "com.android.printspooler",
@@ -27119,9 +27272,9 @@
     },
     {
       "id": "xiaomi-tv-a-pro-2026",
-      "title": "Xiaomi TV A Pro 55\"/75\" 2026 (MiTV-MZTU0, river, MediaTek)",
+      "title": "Xiaomi TV A Pro 43\"/55\"/75\" 2026 (MiTV-MZTU0, river, MediaTek)",
       "manufacturer": "Xiaomi",
-      "model": "TV A Pro 55\"/75\" 2026 (MiTV-MZTU0, river, MediaTek)",
+      "model": "TV A Pro 43\"/55\"/75\" 2026 (MiTV-MZTU0, river, MediaTek)",
       "board": null,
       "soc": null,
       "device": "river",
@@ -28073,7 +28226,7 @@
       "label": "Prime Video, not used",
       "description": "Приложение для просмотра видео или онлайн-каналов.",
       "group": "Медиа",
-      "observedInModelCount": 68,
+      "observedInModelCount": 69,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29177,7 +29330,7 @@
       "label": "com.android.adservices.api",
       "description": "Реклама, промо-материалы или рекомендательные блоки.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 105,
+      "observedInModelCount": 106,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29185,7 +29338,7 @@
       "label": "com.android.backupconfirm",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 26,
+      "observedInModelCount": 27,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29193,15 +29346,15 @@
       "label": "com.android.bips",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 10,
+      "observedInModelCount": 11,
       "status": "reference_only_not_universally_safe"
     },
     {
       "packageName": "com.android.bluetoothmidiservice",
-      "label": "Bluetooth MIDI",
+      "label": "com.android.bluetoothmidiservice",
       "description": "Компонент пульта, Bluetooth или ввода текста.",
       "group": "Пульт и ввод",
-      "observedInModelCount": 4,
+      "observedInModelCount": 5,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29249,7 +29402,7 @@
       "label": "com.android.camera2",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Медиа",
-      "observedInModelCount": 17,
+      "observedInModelCount": 18,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29257,7 +29410,7 @@
       "label": "com.android.cameraextensions",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 10,
+      "observedInModelCount": 11,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29304,16 +29457,16 @@
       "packageName": "com.android.chrome",
       "label": "com.android.chrome",
       "description": "Назначение не установлено по открытым заметкам источника.",
-      "group": "Другое",
-      "observedInModelCount": 4,
+      "group": "Интернет",
+      "observedInModelCount": 5,
       "status": "reference_only_not_universally_safe"
     },
     {
       "packageName": "com.android.companiondevicemanager",
       "label": "com.android.companiondevicemanager",
-      "description": "Назначение не установлено по открытым заметкам источника.",
+      "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 6,
+      "observedInModelCount": 7,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29337,7 +29490,7 @@
       "label": "com.android.cts.ctsshim",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 26,
+      "observedInModelCount": 27,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29345,7 +29498,7 @@
       "label": "com.android.cts.priv.ctsshim",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 25,
+      "observedInModelCount": 26,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29361,7 +29514,7 @@
       "label": "basic \"Colors\" screensaver",
       "description": "Заставка или режим ожидания экрана.",
       "group": "Экран ожидания",
-      "observedInModelCount": 48,
+      "observedInModelCount": 49,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29385,7 +29538,7 @@
       "label": "com.android.dynsystem",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Обновления",
-      "observedInModelCount": 27,
+      "observedInModelCount": 28,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29417,7 +29570,7 @@
       "label": "com.android.federatedcompute.services",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 93,
+      "observedInModelCount": 94,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29429,11 +29582,19 @@
       "status": "reference_only_not_universally_safe"
     },
     {
+      "packageName": "com.android.gl2jni",
+      "label": "com.android.gl2jni",
+      "description": "Назначение не установлено по открытым заметкам источника.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
       "packageName": "com.android.health.connect.backuprestore",
       "label": "com.android.health.connect.backuprestore",
       "description": "Магазин или каталог приложений.",
       "group": "Магазин",
-      "observedInModelCount": 43,
+      "observedInModelCount": 44,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29441,7 +29602,7 @@
       "label": "com.android.healthconnect.controller",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 42,
+      "observedInModelCount": 43,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29449,7 +29610,7 @@
       "label": "com.android.hotspot2.osulogin",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 23,
+      "observedInModelCount": 24,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29473,7 +29634,7 @@
       "label": "com.android.htmlviewer",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Интернет",
-      "observedInModelCount": 33,
+      "observedInModelCount": 34,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29497,7 +29658,7 @@
       "label": "com.android.localtransport",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 3,
+      "observedInModelCount": 4,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29505,7 +29666,7 @@
       "label": "enterprise work-profile provisioning",
       "description": "Мастер первоначальной настройки устройства.",
       "group": "Настройка",
-      "observedInModelCount": 12,
+      "observedInModelCount": 13,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29575,9 +29736,9 @@
     {
       "packageName": "com.android.nfx",
       "label": "com.android.nfx",
-      "description": "Назначение не установлено по открытым заметкам источника.",
+      "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 2,
+      "observedInModelCount": 3,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29593,7 +29754,7 @@
       "label": "com.android.ondevicepersonalization.services",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Реклама и рекомендации",
-      "observedInModelCount": 96,
+      "observedInModelCount": 97,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29713,7 +29874,7 @@
       "label": "com.android.settings.intelligence",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 19,
+      "observedInModelCount": 20,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29721,7 +29882,7 @@
       "label": "com.android.sharedstoragebackup",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 24,
+      "observedInModelCount": 25,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29745,7 +29906,7 @@
       "label": "com.android.soundpicker",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 6,
+      "observedInModelCount": 7,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29799,9 +29960,9 @@
     {
       "packageName": "com.android.uwb.resources",
       "label": "com.android.uwb.resources",
-      "description": "Назначение не установлено по открытым заметкам источника.",
+      "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Другое",
-      "observedInModelCount": 2,
+      "observedInModelCount": 3,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29809,7 +29970,7 @@
       "label": "com.android.virtualmachine.res",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 1,
+      "observedInModelCount": 2,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -29849,7 +30010,7 @@
       "label": "com.android.wallpaperbackup",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 46,
+      "observedInModelCount": 47,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -30410,6 +30571,14 @@
       "description": "Приложение для просмотра видео или онлайн-каналов.",
       "group": "Медиа",
       "observedInModelCount": 6,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "com.bozee.usbdisplay",
+      "label": "QuickShare-Projector, the stock mirroring dock button",
+      "description": "Приём или передача изображения и медиаконтента.",
+      "group": "Трансляция",
+      "observedInModelCount": 1,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -31137,7 +31306,7 @@
       "label": "screensaver with ad recommendation push",
       "description": "Заставка или режим ожидания экрана.",
       "group": "Экран ожидания",
-      "observedInModelCount": 5,
+      "observedInModelCount": 6,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -31150,10 +31319,10 @@
     },
     {
       "packageName": "com.cvte.tv.remotedebug",
-      "label": "ifpdos customer service with a screen-recorder service, runs in the background;",
+      "label": "background customer-service tool with a screen recorder",
       "description": "Компонент пульта, Bluetooth или ввода текста.",
       "group": "Пульт и ввод",
-      "observedInModelCount": 1,
+      "observedInModelCount": 2,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -31161,7 +31330,7 @@
       "label": "\"cleaner\" daemon with scheduled background tasks",
       "description": "Предустановленная утилита очистки или оптимизации.",
       "group": "Обслуживание",
-      "observedInModelCount": 5,
+      "observedInModelCount": 6,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32057,7 +32226,7 @@
       "label": "Ambient Mode screensaver",
       "description": "Заставка или режим ожидания экрана.",
       "group": "Экран ожидания",
-      "observedInModelCount": 117,
+      "observedInModelCount": 118,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32113,7 +32282,7 @@
       "label": "com.google.android.feedback",
       "description": "Обратная связь, опросы или отправка диагностических отчётов.",
       "group": "Диагностика",
-      "observedInModelCount": 425,
+      "observedInModelCount": 426,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32169,7 +32338,7 @@
       "label": "microphone / Assistant",
       "description": "Голосовой помощник или компонент распознавания речи.",
       "group": "Голос",
-      "observedInModelCount": 152,
+      "observedInModelCount": 153,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -32233,7 +32402,7 @@
       "label": "first-setup leftover",
       "description": "Компонент пульта, Bluetooth или ввода текста.",
       "group": "Пульт и ввод",
-      "observedInModelCount": 100,
+      "observedInModelCount": 101,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -34734,10 +34903,10 @@
     },
     {
       "packageName": "com.mediatek.TimeMeasurementAgent",
-      "label": "persistent: keeps running after boot even when disabled",
-      "description": "Компонент пульта, Bluetooth или ввода текста.",
-      "group": "Пульт и ввод",
-      "observedInModelCount": 1,
+      "label": "timing/telemetry agent",
+      "description": "Телеметрия и диагностические метрики устройства или приложения.",
+      "group": "Диагностика",
+      "observedInModelCount": 2,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -35527,9 +35696,9 @@
     {
       "packageName": "com.netflix.mediaclient",
       "label": "com.netflix.mediaclient",
-      "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
+      "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 3,
+      "observedInModelCount": 4,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -36126,7 +36295,7 @@
     },
     {
       "packageName": "com.qjy.browser",
-      "label": "unknown browser",
+      "label": "preloaded third-party browser",
       "description": "Браузер или компонент отображения веб-страниц.",
       "group": "Интернет",
       "observedInModelCount": 4,
@@ -37054,10 +37223,10 @@
     },
     {
       "packageName": "com.softwinner.TvdVideo",
-      "label": "com.softwinner.TvdVideo",
-      "description": "Назначение не установлено по открытым заметкам источника.",
+      "label": "stock USB video player",
+      "description": "Приложение для просмотра видео или онлайн-каналов.",
       "group": "Медиа",
-      "observedInModelCount": 3,
+      "observedInModelCount": 4,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -37065,7 +37234,7 @@
       "label": "com.softwinner.agingdragonbox",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 4,
+      "observedInModelCount": 5,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -37081,7 +37250,7 @@
       "label": "com.softwinner.awlogsettings",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 4,
+      "observedInModelCount": 5,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -37089,7 +37258,7 @@
       "label": "com.softwinner.dragonatt",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 2,
+      "observedInModelCount": 3,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -37097,7 +37266,15 @@
       "label": "com.softwinner.dragonbox",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
-      "observedInModelCount": 3,
+      "observedInModelCount": 4,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "com.softwinner.imageParser",
+      "label": "com.softwinner.imageParser",
+      "description": "Назначение не установлено по открытым заметкам источника.",
+      "group": "Другое",
+      "observedInModelCount": 1,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -37109,10 +37286,34 @@
       "status": "reference_only_not_universally_safe"
     },
     {
+      "packageName": "com.softwinner.music",
+      "label": "com.softwinner.music",
+      "description": "Музыкальное приложение или аудиосервис.",
+      "group": "Медиа",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
       "packageName": "com.softwinner.provision",
       "label": "provisioning app; re-enable before a factory reset",
       "description": "Мастер первоначальной настройки устройства.",
       "group": "Настройка",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "com.softwinner.runin",
+      "label": "com.softwinner.runin",
+      "description": "Назначение не установлено по открытым заметкам источника.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "com.softwinner.runin.res",
+      "label": "com.softwinner.runin.res",
+      "description": "Назначение не установлено по открытым заметкам источника.",
+      "group": "Другое",
       "observedInModelCount": 1,
       "status": "reference_only_not_universally_safe"
     },
@@ -37129,7 +37330,7 @@
       "label": "com.softwinner.settingsassist",
       "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Обновления",
-      "observedInModelCount": 2,
+      "observedInModelCount": 3,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -37165,11 +37366,19 @@
       "status": "reference_only_not_universally_safe"
     },
     {
+      "packageName": "com.softwinner.tvgif",
+      "label": "com.softwinner.tvgif",
+      "description": "Назначение не установлено по открытым заметкам источника.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
       "packageName": "com.softwinner.update",
-      "label": "Allwinner OTA; re-enable to check for firmware updates",
+      "label": "Allwinner OTA",
       "description": "Служба обновления приложения или прошивки.",
       "group": "Обновления",
-      "observedInModelCount": 1,
+      "observedInModelCount": 2,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -39669,6 +39878,14 @@
       "status": "reference_only_not_universally_safe"
     },
     {
+      "packageName": "com.vipstech.vipstechmaturingtools",
+      "label": "com.vipstech.vipstechmaturingtools",
+      "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
       "packageName": "com.vision.aibook",
       "label": "com.vision.aibook",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
@@ -40749,6 +40966,46 @@
       "status": "reference_only_not_universally_safe"
     },
     {
+      "packageName": "com.yccx.kitcontroller",
+      "label": "\"chipidmac\" chip-id/MAC reporter",
+      "description": "Обратная связь, опросы или отправка диагностических отчётов.",
+      "group": "Диагностика",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "com.yccx.otaupdate",
+      "label": "vendor OTA",
+      "description": "Служба обновления приложения или прошивки.",
+      "group": "Обновления",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "com.yccx.screensaver",
+      "label": "vendor screensaver",
+      "description": "Заставка или режим ожидания экрана.",
+      "group": "Экран ожидания",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "com.yccx.vipstore",
+      "label": "vendor app store",
+      "description": "Магазин или каталог приложений.",
+      "group": "Магазин",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "com.yccx.xapkinstaller",
+      "label": "com.yccx.xapkinstaller",
+      "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
       "packageName": "com.yeelink.yeelightflow.hisense.overseas",
       "label": "com.yeelink.yeelightflow.hisense.overseas",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
@@ -41233,7 +41490,7 @@
       "label": "fusion.android.tv.demo",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
       "group": "Магазин",
-      "observedInModelCount": 104,
+      "observedInModelCount": 105,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -41280,6 +41537,22 @@
       "packageName": "in.startv.hotstar.dplus.tv",
       "label": "in.startv.hotstar.dplus.tv",
       "description": "Назначение указано в заметке CleanYourTV; требуется проверка перевода и функций на этой модели.",
+      "group": "Другое",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "io.github.luyzfernando08.sleeptimer",
+      "label": "io.github.luyzfernando08.sleeptimer",
+      "description": "Компонент пульта, Bluetooth или ввода текста.",
+      "group": "Пульт и ввод",
+      "observedInModelCount": 1,
+      "status": "reference_only_not_universally_safe"
+    },
+    {
+      "packageName": "io.github.sds100.keymapper",
+      "label": "io.github.sds100.keymapper",
+      "description": "Назначение не установлено по открытым заметкам источника.",
       "group": "Другое",
       "observedInModelCount": 1,
       "status": "reference_only_not_universally_safe"
@@ -41809,7 +42082,7 @@
       "label": "org.chromium.webview_shell",
       "description": "Браузер или компонент отображения веб-страниц.",
       "group": "Интернет",
-      "observedInModelCount": 8,
+      "observedInModelCount": 9,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -42745,7 +43018,7 @@
       "label": "ru.vk.store.tv",
       "description": "Магазин или каталог приложений.",
       "group": "Магазин",
-      "observedInModelCount": 1,
+      "observedInModelCount": 2,
       "status": "reference_only_not_universally_safe"
     },
     {
@@ -42817,7 +43090,7 @@
       "label": "Anoki automatic content recognition",
       "description": "Аналитика или статистика использования; точный состав зависит от приложения.",
       "group": "Аналитика",
-      "observedInModelCount": 23,
+      "observedInModelCount": 24,
       "status": "reference_only_not_universally_safe"
     },
     {
