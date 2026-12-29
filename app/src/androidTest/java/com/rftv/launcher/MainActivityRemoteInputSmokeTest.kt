@@ -2595,8 +2595,8 @@ class MainActivityRemoteInputSmokeTest {
                             view.contentDescription?.contains(" — ") == true &&
                             (view.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.isRecycled == false &&
                             view.width > 0 && view.height > 0
-                    } as? android.widget.ImageView
-                }
+                    }
+                } as android.widget.ImageView
                 val bitmap = AtomicReference<android.graphics.Bitmap>()
                 instrumentation.runOnMainSync {
                     bitmap.set((original.drawable as android.graphics.drawable.BitmapDrawable).bitmap)
@@ -2646,8 +2646,8 @@ class MainActivityRemoteInputSmokeTest {
                     view is android.widget.ImageView && launcher.homeWallpaperFullSelectionKey == light &&
                         view.contentDescription?.contains(" — ") == true &&
                         view.drawable is android.graphics.drawable.BitmapDrawable
-                } as? android.widget.ImageView
-            }
+                }
+            } as android.widget.ImageView
             val original = AtomicReference<android.graphics.Bitmap>()
             instrumentation.runOnMainSync {
                 original.set((oldImage.drawable as android.graphics.drawable.BitmapDrawable).bitmap)
