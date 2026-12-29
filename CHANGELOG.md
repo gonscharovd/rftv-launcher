@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.77 - clip shortcut rows below the fixed heading (versionCode 89)
+
+- On the physical SaluteTV at 125%, scrolling to the last row of the new shortcut picker revealed an upper row drawing over the fixed heading. Clip the scroll viewport and use the compact heading; preserve the tested icon grid, navigation and selection behavior.
+- Exercise remote-only vertical traversal to a lower/partial row, real icon/label visibility and clipping, then add and return to the exact Settings entry. No package classification or cleanup changes.
+
 ## 0.9.76 - smoother settings navigation and shortcut icons (versionCode 88)
 
 - Show actual application icons and labels in the Add shortcuts picker. Adding from Settings keeps the picker open for further selections; Back restores the Applications entry. Adding directly from Home keeps its original shortcut workflow.
