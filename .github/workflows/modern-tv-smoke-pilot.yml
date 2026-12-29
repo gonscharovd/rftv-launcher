@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   tvmodern:
-    if: github.head_ref == 'test/modern-tv-runtime-pilot' || github.head_ref == 'test/final-tv-compatibility-20261228'
+    if: github.head_ref == 'test/compatibility-modules-20261229'
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 27
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -61,4 +61,4 @@ jobs:
           emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
           script: |
             bash -e -o pipefail -c 'adb shell getprop ro.build.fingerprint; adb shell getprop ro.product.cpu.abi; adb shell getprop ro.build.version.sdk | tr -d "\r" | grep -Fx "${{ steps.image.outputs.api }}"; adb shell pm list features | tr -d "\r" | grep -Fx feature:android.software.leanback; adb shell wm size; adb shell wm density'
-            timeout 9m gradle --no-daemon --stacktrace connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#firstRunWithEmptyCacheAndUnavailableWeatherStillReachesHome,com.rftv.launcher.MainActivityRemoteInputSmokeTest#legacyTvSmokeManualCleanupWithoutAdbAndBack'
+            timeout 14m gradle --no-daemon --stacktrace connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#firstRunWithEmptyCacheAndUnavailableWeatherStillReachesHome,com.rftv.launcher.MainActivityRemoteInputSmokeTest#legacyTvSmokeManualCleanupWithoutAdbAndBack,com.rftv.launcher.MainActivityRemoteInputSmokeTest#freshInstallCanSkipCityWithoutWeatherRequestsAndChooseItLater,com.rftv.launcher.MainActivityRemoteInputSmokeTest#fiveSettingsSectionsExposeDirectEverydayActionsAtAllScales,com.rftv.launcher.MainActivityRemoteInputSmokeTest#slowInputDiscoveryCanBeCancelledAndOnlyPhysicalSourcesAreShown,com.rftv.launcher.MainActivityRemoteInputSmokeTest#screensaverModeSelectionStaysInSettingsAndRestoresFocus,com.rftv.launcher.MainActivityRemoteInputSmokeTest#screensaverWindowBrightnessRestoresTheOriginalValueAcrossSelectionsAndWindows'
