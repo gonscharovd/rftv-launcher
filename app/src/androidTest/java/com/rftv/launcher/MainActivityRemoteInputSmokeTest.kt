@@ -2583,6 +2583,100 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun catalogBackReusesCompleteWallpaperWithoutAnotherDecodeAcrossScales() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(themeMode = 0, launcherScale = scale, minimumFavorites = 1) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                waitForDockFavorite(decor)
+                val original = waitUntil("A complete Home wallpaper must load at $scale%") {
+                    findViewOnMain(decor) { view ->
+                        view is android.widget.ImageView && launcher.homeWallpaperFullSelectionKey != null &&
+                            view.contentDescription?.contains(" — ") == true &&
+                            (view.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.isRecycled == false &&
+                            view.width > 0 && view.height > 0
+                    } as? android.widget.ImageView
+                }
+                val bitmap = AtomicReference<android.graphics.Bitmap>()
+                instrumentation.runOnMainSync {
+                    bitmap.set((original.drawable as android.graphics.drawable.BitmapDrawable).bitmap)
+                }
+                val requests = java.util.concurrent.atomic.AtomicInteger()
+                launcher.beforeHomeWallpaperRequestForTest = { requests.incrementAndGet() }
+                try {
+                    repeat(2) {
+                        val allApps = waitForView(decor, ALL_APPS_TAG)
+                        focus(allApps)
+                        press(KeyEvent.KEYCODE_DPAD_CENTER)
+                        waitUntilTrue("Catalog opens at $scale%") {
+                            focusedView(decor)?.parent is android.widget.GridLayout
+                        }
+                        press(KeyEvent.KEYCODE_BACK)
+                        waitUntilTrue("Back returns to All apps with the same full wallpaper at $scale%") {
+                            findViewOnMain(decor) { view ->
+                                view is android.widget.ImageView &&
+                                    (view.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap === bitmap.get()
+                            } != null && focusedView(decor)?.tag == ALL_APPS_TAG
+                        }
+                        assertEquals("Unchanged catalog return must not request another wallpaper decode", 0, requests.get())
+                        assertFalse("The reused bitmap must still be valid", bitmap.get().isRecycled)
+                    }
+                } finally {
+                    launcher.beforeHomeWallpaperRequestForTest = null
+                }
+            }
+        }
+    }
+
+    @Test
+    fun catalogBackDoesNotReuseWallpaperAcrossAutomaticThemeBoundary() {
+        withMainActivity(themeMode = 2, minimumFavorites = 1) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val prefs = launcher.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            val light = WallpaperImageUrls.selectionKey(false, prefs.getInt("wallpaper_light", 0).coerceIn(0, 9))
+            val dark = WallpaperImageUrls.selectionKey(true, prefs.getInt("wallpaper_dark", 0).coerceIn(0, 9))
+            instrumentation.runOnMainSync {
+                launcher.homeThemeHourProvider = { 12 }
+                launcher.refreshHomeThemeForClock()
+            }
+            val oldImage = waitUntil("Complete light wallpaper loads") {
+                findViewOnMain(decor) { view ->
+                    view is android.widget.ImageView && launcher.homeWallpaperFullSelectionKey == light &&
+                        view.contentDescription?.contains(" — ") == true &&
+                        view.drawable is android.graphics.drawable.BitmapDrawable
+                } as? android.widget.ImageView
+            }
+            val original = AtomicReference<android.graphics.Bitmap>()
+            instrumentation.runOnMainSync {
+                original.set((oldImage.drawable as android.graphics.drawable.BitmapDrawable).bitmap)
+            }
+            val requests = java.util.concurrent.atomic.AtomicInteger()
+            launcher.beforeHomeWallpaperRequestForTest = { requests.incrementAndGet() }
+            try {
+                focus(waitForView(decor, ALL_APPS_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Catalog opens before theme changes") { focusedView(decor)?.parent is android.widget.GridLayout }
+                instrumentation.runOnMainSync { launcher.homeThemeHourProvider = { 21 } }
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Back loads the dark wallpaper and restores focus") {
+                    findViewOnMain(decor) { view ->
+                        view is android.widget.ImageView && launcher.homeWallpaperFullSelectionKey == dark &&
+                            view.contentDescription?.contains(" — ") == true &&
+                            (view.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let {
+                                it !== original.get() && !it.isRecycled
+                            } == true
+                    } != null && focusedView(decor)?.tag == ALL_APPS_TAG
+                }
+                assertEquals("Different theme needs one fresh full decode", 1, requests.get())
+            } finally {
+                launcher.beforeHomeWallpaperRequestForTest = null
+            }
+        }
+    }
+
+    @Test
     fun catalogGridFitsPanelAtEveryScale() {
         val failures = mutableListOf<String>()
         for (scale in listOf(50, 75, 100, 125)) {
