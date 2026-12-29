@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.75 - more robust TV recognition, Dock and recovery (versionCode 87)
+
+- Keep ordinary and physical-input Dock shortcuts movable/removable/re-addable across all four appearance scales; ellipsize long labels and keep the tooltip inside the screen during rapid focus changes.
+- Refine 29 explicitly observed Android device names in the imported reference catalogue without granting clearance from a marketing name alone. Add narrowly reviewed manual evidence for three TCL G08 profiles; exact automatic allowance and system protection gates are unchanged.
+- Isolate unavailable or invalid catalogue assets, preserve independent fallback and prevent invalid metadata from contaminating accepted sources. Reconcile an already-restored RFTV-owned package only after verified identity, journal and state checks; no unnecessary second shell command.
+- Preserve valid physical HDMI/AV inputs when one OEM entry fails; stop obsolete requests and keep focus. Never invent ports or bypass checks.
+- Remove unused legacy ADB diagnostic code, retain required ADB transports and refresh technical and compatibility documentation. Product source passed Source/API28/API30/signed APK verification and 24/24 targeted official Android TV 7, 9 (720p), 14 emulator scenarios before the version bump. New release and physical acceptance remain separate; modern wireless pairing still requires a genuine supported device.
+
 ## 0.9.74 - clearer settings and universal weather setup (versionCode 86)
 
 - Organize settings into five sections: appearance, screensaver and weather, applications and shortcuts, TV Manager, launcher and updates. Keep the existing visual style and remote-control navigation.

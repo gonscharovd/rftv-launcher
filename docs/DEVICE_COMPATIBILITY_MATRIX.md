@@ -1,6 +1,6 @@
 # RFTV Launcher — матрица совместимости устройств
 
-Дата среза: 2026-12-28. Независимо проверенный stable на момент среза: v0.9.73 / versionCode 85. Изменения 0.9.74 проверены на исходниках до публикации; публикация и физическая приёмка являются отдельными этапами. Цель: Android TV / TV boxes, API 24+.
+Дата среза: 2026-12-29. Независимо проверенный стабильный релиз: v0.9.74 / versionCode 86 (частичная физическая приёмка Sber). Последний проверенный продуктовый main: `62189f34e1410936b3aec025076f783a3fd8b382`; кандидат 0.9.75 ещё не опубликован. Цель: Android TV / TV boxes, API 24+.
 
 > Матрица разделяет требования платформы, автоматические проверки и физическую приёмку. Реализация кода и успешная сборка не доказывают совместимость конкретной OEM-прошивки.
 
@@ -21,10 +21,10 @@
 
 | API | Android | Код и ограничения | Автоматическая проверка | Физический статус |
 |---:|---|---|---|---|
-| 24–27 | 7.0–8.1 | minSdk baseline; legacy ADB loopback probe; DreamService доступен платформенно, но системный выбор зависит от OEM | Compile/minSdk checks, JVM tests; API24 Android TV x86: 4 smoke tests (офлайн запуск, ручной список без ADB/Back, первый запуск без города, пять разделов настроек), [CI 52317475786](https://github.com/gonscharovd/rftv-launcher/actions/runs/52317475786); API25–27 runtime не проверен | Не проверено |
-| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API 28: полный remote suite [CI 52306882811](https://github.com/gonscharovd/rftv-launcher/actions/runs/52306882811); 9 целевых тестов официального TV 720p [CI 52317475975](https://github.com/gonscharovd/rftv-launcher/actions/runs/52317475975) | Sber Android 9: частично проверена 0.9.72 (HOME, четыре масштаба, ручной список, возврат из i, HDMI/AV, яркость окна заставки; без мутаций пакетов). 0.9.74 физически не принята |
-| 30–32 | 11–12L | Wireless debugging pairing path; требует NSD/multicast и ручного pairing | API 30 TV Manager / ADB instrumentation [CI 52306882811](https://github.com/gonscharovd/rftv-launcher/actions/runs/52306882811) (повтор после падения тестового процесса успешен), JVM tests; реальное беспроводное сопряжение ещё не подтверждено | Не проверено |
-| 33–34 | 13–14 | Проверять OEM settings panels, package enumeration, installer handoff и permissions; targetSdk остаётся 28 | Официальный Android TV 14/API34 x86 rev. 3, 1920×1080: офлайн запуск, ручной список без ADB/Back, первый запуск без города, пять разделов настроек — 4 smoke tests [CI 52317475781](https://github.com/gonscharovd/rftv-launcher/actions/runs/52317475781). API33 runtime пока не проверен | Не проверено |
+| 24–27 | 7.0–8.1 | minSdk baseline; legacy ADB loopback probe; DreamService доступен платформенно, но системный выбор зависит от OEM | Compile/minSdk, JVM; официальный Android TV 7/API24 x86: 5/5 smoke tests, [CI 52410216723](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216723). API25–27 runtime не проверен | Не проверено |
+| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API28: полный remote suite [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705); официальный Android TV 720p: 14/14 [CI 52410216696](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216696). API29 отдельно не проверен | Sber Android 9: частично проверена 0.9.74, без мутаций пакетов; кандидат 0.9.75 ещё не проверен физически |
+| 30–32 | 11–12L | Wireless debugging pairing path; требует NSD/multicast и ручного pairing | API30 TV Manager / ADB instrumentation 55/55 [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705), JVM tests; реальное беспроводное сопряжение ещё не подтверждено | Не проверено |
+| 33–34 | 13–14 | Проверять OEM settings panels, package enumeration, installer handoff и permissions; targetSdk остаётся 28 | Официальный Android TV 14/API34 x86, 1920×1080: 5/5 smoke tests [CI 52410216771](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216771). API33 runtime пока не проверен | Не проверено |
 | 35 | 15 | Современная runtime-среда при targetSdk 28; важны OEM activities и системные ограничения | compileSdk 35 build/lint/APK checks | Не проверено |
 
 ## 3. OEM / platform families
@@ -33,7 +33,7 @@
 |---|---|---|
 | AOSP / Android TV reference | HOME role, Dream settings, NSD, PackageManager, installer | Не проверено физически |
 | Google TV | HOME/default launcher policy, system panels, screen saver settings | Не проверено физически |
-| Sber Salute TV / StarOS | HOME picker, location providers, DreamService settings, MediaTek services, local adbd endpoint | Частичный read-only прогон 0.9.72 (92 пакета, 11 жёлтых уже отключены, 81 красный, 0 новых отключений, без изменений пакетов); см. DEVICE_TESTING.md. Последующие версии физически не подтверждены |
+| Sber Salute TV / StarOS | HOME picker, location providers, DreamService settings, MediaTek services, local adbd endpoint | Частичный read-only прогон 0.9.74: 93 приложения, 11 жёлтых ранее отключены, 82 красных, 0 зелёных; HOME, пять настроек, AV/HDMI, доступ, список, восстановление без операции, заставка; настройки и состав пакетов сохранены. Активный HDMI, RAM и изменение пакетов не проверены |
 | Xiaomi / TCL / Hisense / Philips Android TV | Vendor settings, remote key mapping, background limits, screensaver policy | Не проверено физически |
 | Generic AOSP-based TV boxes | Firmware fragmentation, remote mappings, missing location/GMS, low memory | Не проверено физически |
 
@@ -43,13 +43,15 @@
 |---|---|---|
 | armeabi-v7a | ABI-independent APK, без native libraries | Release APK metadata/no-native CI; физический запуск не проверен |
 | arm64-v8a | ABI-independent APK, без native libraries | Release APK metadata/no-native CI; физический запуск не проверен |
-| x86_64 | Используется Android emulator в CI | CI 52123595657: API 28 и 30 instrumentation — SUCCESS |
-| x86 | Не является целевым физическим ABI | Официальные Android TV API24 и API34 x86: по 4 runtime smoke tests; API28 x86 720p: 9 целевых тестов. Физических устройств x86 нет |
+| x86_64 | Используется Android emulator в CI | [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705): API28 и API30 — SUCCESS |
+| x86 | Не является целевым физическим ABI | Официальные Android TV API24 и API34 x86: по 5 runtime smoke tests; API28 x86 720p: 14 целевых тестов. Физических устройств x86 нет |
 
 ## 5. Раскладка и управление пультом
 
 - Официальный Android TV API28 x86, 1280×720 (density 213), 50/75/100/125%: интервал обоев, рамки превью, длинное название города и погодные условия, ширина каталога приложений. На исходной раскладке правый край последней плитки выходил за сетку на 125%; после исправления три целевых теста прошли на [CI 52167659924](https://github.com/gonscharovd/rftv-launcher/actions/runs/52167659924).
 - Расширенный 720p-прогон 0.9.74: 9/9 тестов, 50/75/100/125%, включая настройки, ручной список, восстановление и перемещение/возврат HDMI/AV в док: [CI 52317475975](https://github.com/gonscharovd/rftv-launcher/actions/runs/52317475975). Для API24 и API34 — 4/4 на каждом (всего 17 целевых тестов). Тестовая ветка отличается от исходников релиза только конфигурацией пилотных workflow и одной строкой фикстуры (не зависит от количества предустановленных приложений); поведение продукта не менялось.
+- Финальный исходный срез `62189f34` (до смены версии): [пилот #334](https://github.com/gonscharovd/rftv-launcher/pull/334), тестовый commit `4057cb4ecbc474b8cd1cc64c9784013b8bd6f334`, без изменений продуктового кода. 24/24 целевых сценария: 5 на API24, 14 на API28 720p, 5 на API34 1080p. На 720p — 13 сценариев на исходном образе и перемещение/удаление/возврат обычных ярлыков после установки девяти одноразовых тестовых APK. Проверены четыре масштаба, пустой и заполненный док, длинная подпись с эллипсисом, настройки, погодный виджет, каталог, TV Manager и отказ отдельного OEM-входа. Main: все четыре стандартные проверки и каталог успешны; проверен сертификат ещё версии 86. Релиз 0.9.75 требует отдельной сборки и физической проверки.
+- Диагностика беспроводного сопряжения на официальном API34 не подтвердила подключение эмулятора к виртуальной Wi-Fi сети, поэтому реальное pairing не заявляется.
 - Эти проверки не доказывают работу всех экранов на каждой прошивке и не заменяют физическую проверку пульта, изображения, звука, HDMI и сна на конкретном ТВ.
 
 ## 6. Capability matrix
