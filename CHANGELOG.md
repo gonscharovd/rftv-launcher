@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.76 - smoother settings navigation and shortcut icons (versionCode 88)
+
+- Show actual application icons and labels in the Add shortcuts picker. Adding from Settings keeps the picker open for further selections; Back restores the Applications entry. Adding directly from Home keeps its original shortcut workflow.
+- Consume held Back repeats so one gesture cannot close multiple screens. Keep horizontal wallpaper navigation in its own light or dark row without jumping to the other theme.
+- Change screensaver mode without leaving RFTV settings. Separate the optional Android system settings button and preserve the selected section, exact focus and scroll when rebuilding the detail.
+- Add narrowly reviewed manual evidence for two Xiaomi MiTV-MSSP2 Android 9 firmware variants (PI.6305 and PI.5514), four separately observed packages each. No additional automatic permission or protection exception.
+- Five targeted official Android TV API28 720p input/UI tests passed on the candidate across the applicable appearance scales. Physical acceptance remains separate.
+
 ## 0.9.75 - more robust TV recognition, Dock and recovery (versionCode 87)
 
 - Keep ordinary and physical-input Dock shortcuts movable/removable/re-addable across all four appearance scales; ellipsize long labels and keep the tooltip inside the screen during rapid focus changes.

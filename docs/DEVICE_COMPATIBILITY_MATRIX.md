@@ -1,6 +1,6 @@
 # RFTV Launcher — матрица совместимости устройств
 
-Дата среза: 2026-12-29. Независимо проверенный стабильный релиз: v0.9.74 / versionCode 86 (частичная физическая приёмка Sber). Последний проверенный продуктовый main: `62189f34e1410936b3aec025076f783a3fd8b382`; кандидат 0.9.75 ещё не опубликован. Цель: Android TV / TV boxes, API 24+.
+Дата среза: 2026-12-29. Независимо проверенный опубликованный релиз: v0.9.75 / versionCode 87; частичная физическая приёмка Sber проводилась на 0.9.74. Кандидат 0.9.76 собирается из проверенных изменений Xiaomi MSSP2 и навигации настроек; физическая приёмка отдельно. Цель: Android TV / TV boxes, API 24+.
 
 > Матрица разделяет требования платформы, автоматические проверки и физическую приёмку. Реализация кода и успешная сборка не доказывают совместимость конкретной OEM-прошивки.
 
@@ -22,7 +22,7 @@
 | API | Android | Код и ограничения | Автоматическая проверка | Физический статус |
 |---:|---|---|---|---|
 | 24–27 | 7.0–8.1 | minSdk baseline; legacy ADB loopback probe; DreamService доступен платформенно, но системный выбор зависит от OEM | Compile/minSdk, JVM; официальный Android TV 7/API24 x86: 5/5 smoke tests, [CI 52410216723](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216723). API25–27 runtime не проверен | Не проверено |
-| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API28: полный remote suite [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705); официальный Android TV 720p: 14/14 [CI 52410216696](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216696). API29 отдельно не проверен | Sber Android 9: частично проверена 0.9.74, без мутаций пакетов; кандидат 0.9.75 ещё не проверен физически |
+| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API28: полный remote suite [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705); официальный Android TV 720p: 14/14 [CI 52410216696](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216696). API29 отдельно не проверен | Sber Android 9: частично проверена 0.9.74, без мутаций пакетов; 0.9.75 и кандидат 0.9.76 ещё не проверены физически |
 | 30–32 | 11–12L | Wireless debugging pairing path; требует NSD/multicast и ручного pairing | API30 TV Manager / ADB instrumentation 55/55 [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705), JVM tests; реальное беспроводное сопряжение ещё не подтверждено | Не проверено |
 | 33–34 | 13–14 | Проверять OEM settings panels, package enumeration, installer handoff и permissions; targetSdk остаётся 28 | Официальный Android TV 14/API34 x86, 1920×1080: 5/5 smoke tests [CI 52410216771](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216771). API33 runtime пока не проверен | Не проверено |
 | 35 | 15 | Современная runtime-среда при targetSdk 28; важны OEM activities и системные ограничения | compileSdk 35 build/lint/APK checks | Не проверено |
@@ -78,3 +78,7 @@
 - **Unknown** — нет достаточного доказательства.
 
 Нельзя повышать статус до Physical verified без фактической проверки. Частичный read-only прогон не подтверждает безопасное отключение пакетов, полноту совместимости OEM или работу более новой версии. Минимальные целевые группы: Sber/StarOS API 28, Android TV API 30+ с Wireless debugging, Google TV/AOSP reference, ARM64 TV box. Это план тестирования, а не список уже подтверждённых устройств.
+
+### Дополнительная проверка навигации 0.9.76
+
+[Официальный Android TV API28, 1280×720 — 5/5](https://github.com/gonscharovd/rftv-launcher/actions/runs/52453408415), точный кандидат `af428534ee3982916d54c080b9047cca9a89465c`. Проверены значки в добавлении ярлыков, удержание Назад, возврат к разделу приложений, навигация светлых и тёмных обоев в своём ряду, сохранение фокуса при выборе заставки и существующие сценарии пустого дока/доступности погоды. Четыре масштаба в новых сценариях. Тесты не подтверждают физический сигнал, подсветку, беспроводное сопряжение или изменение пакетов.

@@ -777,7 +777,7 @@ class MainActivityRemoteInputSmokeTest {
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 val app = waitUntil("An ordinary app can be added directly") {
                     findViewOnMain(decor) { view ->
-                        view is TextView && (view.tag as? String)?.let { id ->
+                        view.parent is android.widget.GridLayout && (view.tag as? String)?.let { id ->
                             activity.packageManager.getLeanbackLaunchIntentForPackage(id) != null ||
                                 activity.packageManager.getLaunchIntentForPackage(id) != null
                         } == true
@@ -1010,7 +1010,7 @@ class MainActivityRemoteInputSmokeTest {
                 focus(waitForView(decor, ALL_APPS_TAG))
                 pressLong(KeyEvent.KEYCODE_DPAD_CENTER)
                 val add = waitUntil("Removed app appears in Add shortcuts") {
-                    findViewOnMain(decor) { it is TextView && it.tag == first }
+                    findViewOnMain(decor) { it.parent is android.widget.GridLayout && it.tag == first }
                 }
                 focus(add)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -2899,6 +2899,145 @@ class MainActivityRemoteInputSmokeTest {
             } finally {
                 release.countDown()
                 launcher.beforeWallpaperThumbnailReadForTest = null
+            }
+        }
+    }
+
+    @Test
+    fun settingsAddShortcutShowsRealIconsAndReturnsToApplicationsAcrossScales() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, seedFavorites = false, emptyDock = true) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                val prefs = activity.getSharedPreferences("rftv_preferences", 0)
+                val loaded = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync { launcher.loadInstalledApps { loaded.countDown() } }
+                assertTrue(loaded.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Open launcher settings") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val nav = waitForView(decor, "settings-nav-APPLICATIONS")
+                focus(nav)
+                val entryTag = "rftv-settings-add-dock-shortcuts"
+                focus(waitForView(decor, entryTag))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "rftv-add-shortcuts-grid")
+                pressLong(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Held Back returns only to the exact Applications entry") { focusedView(decor)?.tag == entryTag }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val grid = waitForView(decor, "rftv-add-shortcuts-grid") as ViewGroup
+                val tile = waitUntil("Ordinary application tile contains an icon") {
+                    findViewOnMain(grid) { it.parent === grid && it is ViewGroup &&
+                        findView(it) { child -> child is android.widget.ImageView } != null }
+                }
+                val id = tile.tag as String
+                focus(tile)
+                waitUntilTrue("Visible Add shortcut loads a real app icon") {
+                    findViewOnMain(tile) { it is android.widget.ImageView && it.drawable != null } != null
+                }
+                instrumentation.runOnMainSync {
+                    val bounds = android.graphics.Rect()
+                    assertTrue(tile.getGlobalVisibleRect(bounds))
+                    val rootBounds = android.graphics.Rect()
+                    assertTrue(decor.getGlobalVisibleRect(rootBounds))
+                    assertTrue(rootBounds.contains(bounds))
+                }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Add persists without leaving for Home") {
+                    prefs.getString("favorite_packages_order", "") == id &&
+                        findViewOnMain(decor) { it.tag == "rftv-add-shortcuts-grid" ||
+                            it is TextView && it.text == "Нет новых приложений для добавления." } != null &&
+                        findViewOnMain(decor) { it.tag == CONTROL_CENTER_TRIGGER_TAG } == null
+                }
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Back after adding restores the settings entry") { focusedView(decor)?.tag == entryTag }
+                press(KeyEvent.KEYCODE_DPAD_LEFT)
+                waitUntilTrue("Left returns to Applications navigation") { focusedView(decor)?.tag == "settings-nav-APPLICATIONS" }
+                press(KeyEvent.KEYCODE_BACK)
+                assertNotNull(waitForView(decor, id))
+            }
+        }
+    }
+
+    @Test
+    fun horizontalWallpaperNavigationNeverJumpsBetweenThemeRows() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, minimumFavorites = 1) { activity ->
+                val decor = activity.window.decorView
+                waitForDockFavorite(decor)
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Open settings") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                for (theme in listOf("light", "dark")) {
+                    focus(waitForView(decor, "wallpaper-select-$theme-0"))
+                    for (index in 1..9) {
+                        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        waitUntilTrue("Right stays in $theme row at $scale%, tile $index") {
+                            focusedView(decor)?.tag == "wallpaper-select-$theme-$index"
+                        }
+                    }
+                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    waitUntilTrue("Right at last tile stays on same theme") { focusedView(decor)?.tag == "wallpaper-select-$theme-9" }
+                    for (index in 8 downTo 0) {
+                        press(KeyEvent.KEYCODE_DPAD_LEFT)
+                        waitUntilTrue("Left stays in $theme row at $scale%, tile $index") {
+                            focusedView(decor)?.tag == "wallpaper-select-$theme-$index"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun screensaverModeSelectionStaysInSettingsAndRestoresFocus() {
+        for (scale in listOf(50, 75, 100, 125)) {
+            withMainActivity(launcherScale = scale, minimumFavorites = 1,
+                screensaverModeOverride = ScreensaverDisplayPolicy.MODE_SYSTEM) { activity ->
+                val decor = activity.window.decorView
+                val prefs = activity.getSharedPreferences("rftv_preferences", 0)
+                waitForDockFavorite(decor)
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Open settings") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                focus(waitForView(decor, "settings-nav-SCREENSAVER_WEATHER"))
+                for (mode in listOf(ScreensaverDisplayPolicy.MODE_LAUNCHER, ScreensaverDisplayPolicy.MODE_SYSTEM)) {
+                    val tag = "screensaver-mode-$mode"
+                    focus(waitForView(decor, tag))
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    waitUntilTrue("Chosen mode persists at $scale%: $mode") {
+                        prefs.getString("screensaver_mode", null) == mode
+                    }
+                    waitUntilTrue("RFTV retains window focus after choosing $mode at $scale%") {
+                        activity.hasWindowFocus()
+                    }
+                    try {
+                        waitUntilTrue("Chosen mode stays focused at $scale%: $mode") {
+                            focusedView(decor)?.tag == tag
+                        }
+                    } catch (error: AssertionError) {
+                        throw AssertionError("Expected $tag after mode selection, actual focus=${focusedView(decor)?.tag}; " +
+                            "RFTV window=${activity.hasWindowFocus()}, city present=${findViewOnMain(decor) { it.tag == "system-weather-city" } != null}",
+                            error)
+                    }
+                    assertNotNull(waitForView(decor, "screensaver-system-settings"))
+                    assertNotNull(waitForView(decor, "system-weather-city"))
+                    if (mode == ScreensaverDisplayPolicy.MODE_LAUNCHER) {
+                        assertNotNull(waitForView(decor, "screensaver-timeout-5"))
+                    } else assertNull(findViewOnMain(decor) { it.tag == "screensaver-timeout-5" })
+                }
             }
         }
     }
