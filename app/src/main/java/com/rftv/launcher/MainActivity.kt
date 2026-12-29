@@ -1056,7 +1056,21 @@ class MainActivity : Activity() {
         }
         collect(container)
         val currentIndex = targets.indexOf(focused)
-        val policyTarget = if (currentIndex >= 0) {
+        // A horizontal wallpaper carousel is a single row. Geometry-based search
+        // can jump to the other theme when its independently scrolled row is closer.
+        val wallpaperRow = (focused.parent as? LinearLayout)?.takeIf {
+            it.parent is HorizontalScrollView && (focused.tag as? String)?.startsWith("wallpaper-select-") == true
+        }
+        val wallpaperNeighbor = if (wallpaperRow != null &&
+            (direction == SettingsFocusDirection.LEFT || direction == SettingsFocusDirection.RIGHT)) {
+            val next = wallpaperRow.indexOfChild(focused) + if (direction == SettingsFocusDirection.LEFT) -1 else 1
+            if (next !in 0 until wallpaperRow.childCount) {
+                if (direction == SettingsFocusDirection.LEFT) settingsNavViews.getOrNull(settingsSelectedIndex)?.requestFocus()
+                return true
+            }
+            wallpaperRow.getChildAt(next)
+        } else null
+        val policyTarget = wallpaperNeighbor ?: if (currentIndex >= 0) {
             val bounds = targets.map { view ->
                 val location = IntArray(2)
                 view.getLocationOnScreen(location)
@@ -2293,16 +2307,24 @@ class MainActivity : Activity() {
     }
 
     private fun showAddDockShortcuts(preferredTag: String? = null) {
-        showPanel(dockAddTitle, preferredFocusTag = preferredTag) { body ->
-            if (!dockInputEnabled()) {
-                body.addView(glassButton("Источник сигнала") {
-                    prefs.edit().putBoolean(dockInputPreference, true).apply()
-                    showHome()
-                    postDockFocus { dockContent.findViewWithTag<View>(dockInputTag)?.requestFocus() }
-                }.apply { tag = dockInputTag }, LinearLayout.LayoutParams(-1, -2))
+        val fromSettings = settingsNavigationActive && !settingsHubVisible
+        val candidates = installedApps.filter { it.packageName !in hiddenPackages && it.packageName !in favoritePackages }
+            .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        val includeInput = !dockInputEnabled()
+        val entries = (if (includeInput) listOf(dockInputTag) else emptyList()) + candidates.map { it.packageName }
+        fun added(id: String) {
+            if (fromSettings) {
+                // Keep the picker open for another selection. Back returns to the
+                // Applications entry with its original scroll and focus.
+                val index = entries.indexOf(id)
+                val next = entries.getOrNull(index + 1) ?: entries.getOrNull(index - 1)
+                showAddDockShortcuts(next)
+            } else {
+                showHome()
+                postDockFocus { dockContent.findViewWithTag<View>(id)?.requestFocus() }
             }
-            val candidates = installedApps.filter { it.packageName !in hiddenPackages && it.packageName !in favoritePackages }
-                .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        }
+        showPanel(dockAddTitle, preferredFocusTag = preferredTag) { body ->
             if (dockAddInventoryFailed) {
                 body.addView(tvNote("Не удалось обновить список приложений."))
                 body.addView(glassButton("Повторить") {
@@ -2312,18 +2334,103 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(-1, -2))
             } else if (candidates.isEmpty()) body.addView(tvNote(
                 if (!appCatalogLoaded) "Загружаем приложения…"
+                else if (includeInput) "Можно вернуть источник сигнала."
                 else "Нет новых приложений для добавления."))
-            candidates.forEach { app ->
-                body.addView(glassButton(app.label) {
-                    if (installedApps.any { it.packageName == app.packageName } &&
-                        app.packageName !in hiddenPackages && app.packageName !in favoritePackages) {
-                        favoritePackages.add(app.packageName)
-                        persistAppLists()
-                        showHome()
-                        postDockFocus { dockContent.findViewWithTag<View>(app.packageName)?.requestFocus() }
-                    } else showAddDockShortcuts()
-                }.apply { tag = app.packageName }, LinearLayout.LayoutParams(-1, -2))
+            if (entries.isEmpty()) return@showPanel
+
+            val panelWidth = (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
+            val gridWidth = (panelWidth - 2 * dp(RftvDesignSystem.Spacing.XL) - 2 * dp(4)).coerceAtLeast(1)
+            val maxColumns = (gridWidth / (dp(104) + 2 * dp(4))).coerceAtLeast(1)
+            val columns = minOf(6, entries.size, maxColumns)
+            val cellWidth = minOf(dp(104), (gridWidth - columns * 2 * dp(4)).coerceAtLeast(columns) / columns)
+            var iconSize = 64
+            while (iconSize > 1 && dp(iconSize) > (cellWidth - dp(8)).coerceAtLeast(1)) iconSize--
+            val grid = GridLayout(this).apply {
+                tag = "rftv-add-shortcuts-grid"
+                columnCount = columns
+                orientation = GridLayout.HORIZONTAL
+                useDefaultMargins = false
+                alignmentMode = GridLayout.ALIGN_BOUNDS
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             }
+            val tiles = mutableListOf<View>()
+            val iconRequests = mutableListOf<Pair<String, ImageView>>()
+            entries.forEachIndexed { index, id ->
+                val app = candidates.firstOrNull { it.packageName == id }
+                val label = app?.label ?: "Источник сигнала"
+                val iconFrame = if (app != null) {
+                    val icon = ImageView(this).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        isFocusable = false
+                        background = appIconImageMask()
+                        clipToOutline = true
+                    }
+                    iconRequests.add(id to icon)
+                    createAppIconFrame(icon)
+                } else FrameLayout(this).apply {
+                    isFocusable = false
+                    background = appIconFocusSurface(false)
+                    addView(RftvControlIconView(this@MainActivity, "input").apply {
+                        setTint(RftvDesignSystem.primaryText(isDarkTheme()))
+                    }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER))
+                }
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    isClickable = true
+                    tag = id
+                    contentDescription = "Добавить: $label"
+                    setPadding(dp(4), dp(3), dp(4), dp(3))
+                    setBackgroundColor(Color.TRANSPARENT)
+                    setOnFocusChangeListener { view, focused ->
+                        setAppIconFocused(iconFrame, focused)
+                        RftvDesignSystem.applyFocusScale(view, focused, RftvDesignSystem.Size.FOCUS_SCALE)
+                    }
+                    setOnClickListener {
+                        if (id == dockInputTag && !dockInputEnabled()) {
+                            prefs.edit().putBoolean(dockInputPreference, true).apply()
+                            added(id)
+                        } else if (app != null && installedApps.any { it.packageName == id } &&
+                            id !in hiddenPackages && id !in favoritePackages) {
+                            favoritePackages.add(id)
+                            persistAppLists()
+                            added(id)
+                        } else showAddDockShortcuts()
+                    }
+                }
+                tile.id = View.generateViewId()
+                tiles += tile
+                tile.addView(iconFrame, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
+                tile.addView(TextView(this).apply {
+                    text = label
+                    textSize = sp(RftvDesignSystem.Size.CATALOG_APP_LABEL_SP)
+                    setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    isFocusable = false
+                }, LinearLayout.LayoutParams(-1, dp(36)))
+                grid.addView(tile, GridLayout.LayoutParams(
+                    GridLayout.spec(index / columns),
+                    GridLayout.spec(index % columns)
+                ).apply {
+                    width = cellWidth
+                    height = dp(108)
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                })
+            }
+            loadVisibleCatalogIcons(grid, iconRequests, iconSize)
+            tiles.forEachIndexed { index, tile ->
+                val column = index % columns
+                tile.nextFocusLeftId = tiles.getOrNull(if (column > 0) index - 1 else index)?.id ?: tile.id
+                tile.nextFocusRightId = tiles.getOrNull(if (column < columns - 1 && index + 1 < tiles.size) index + 1 else index)?.id ?: tile.id
+                tile.nextFocusUpId = tiles.getOrNull(index - columns)?.id ?: View.NO_ID
+                tile.nextFocusDownId = tiles.getOrNull(index + columns)?.id ?: tile.id
+            }
+            body.addView(grid, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -3600,13 +3707,8 @@ class MainActivity : Activity() {
             ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")?.scrollY ?: settingsDetailScrollY
         settingsReturnFocusTag = "screensaver-mode-$screensaverMode"
         refreshSettingsDetail()
-        val instruction = if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER) {
-            "В системных настройках выбери «RFTV Экран ожидания». Если прошивка не позволяет выбрать его, отключи системную заставку, чтобы не было двух экранов ожидания."
-        } else {
-            "В системных настройках выбери заставку телевизора. Автозапуск заставки RFTV будет остановлен."
-        }
-        Toast.makeText(this, instruction, Toast.LENGTH_LONG).show()
-        openScreensaverSystemSettings()
+        // Selecting a mode changes RFTV only. Opening a separate OEM Activity
+        // is an explicit action below; selecting a mode must not leave this section.
     }
 
     private fun openScreensaverSystemSettings() {
@@ -5661,6 +5763,14 @@ class MainActivity : Activity() {
         ) {
             selectScreensaverMode(ScreensaverDisplayPolicy.MODE_LAUNCHER)
         }.apply { tag = "screensaver-mode-${ScreensaverDisplayPolicy.MODE_LAUNCHER}" },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+
+        body.addView(controlTile(
+            "Системные настройки заставки",
+            if (screensaverMode == ScreensaverDisplayPolicy.MODE_LAUNCHER)
+                "Выбрать RFTV Экран ожидания или отключить системную заставку, если она мешает"
+            else "Выбрать заставку телевизора в настройках Android"
+        ) { openScreensaverSystemSettings() }.apply { tag = "screensaver-system-settings" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         if (screensaverMode != ScreensaverDisplayPolicy.MODE_LAUNCHER) return
