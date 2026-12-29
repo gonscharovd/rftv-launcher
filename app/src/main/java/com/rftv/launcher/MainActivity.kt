@@ -59,9 +59,6 @@ import java.util.Locale
 import kotlin.math.min
 import com.rftv.launcher.InstalledAppInventory.App as TvApp
 
-private val LOCAL_WALLPAPER_IMPORT_LOCK = Any()
-private val LOCAL_WALLPAPER_REVISION = Regex("[0-9a-f]{64}")
-
 /**
  * RFTV Launcher visual prototype.
  * Target device: Android 9 / API 28 / ARMv7 / low-memory Android TV.
@@ -126,15 +123,14 @@ class MainActivity : Activity() {
     private val wallpaperExecutor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue())
     private val homeWallpaperTasks = LatestTaskSlot(wallpaperExecutor)
     private val localWallpaperImportExecutor = Executors.newSingleThreadExecutor()
-    private val localWallpaperStore by lazy { LocalWallpaperStore(File(filesDir, "local-wallpaper")) }
+    private val localWallpaperStore by lazy { LocalWallpaperSelection.store(this) }
     internal var localWallpaperStoreOverrideForTest: LocalWallpaperStore? = null
     internal var localWallpaperPickerOverrideForTest: ((Intent) -> Unit)? = null
     private var localWallpaperImportBusy = false
     private var localWallpaperPickerPending = false
     private var localWallpaperLoadingKey: String? = null
     private var localWallpaperGeneration = 0L
-    private fun localWallpaperRevision(): String? = prefs.getString("local_wallpaper_revision", null)
-        ?.takeIf { it.matches(LOCAL_WALLPAPER_REVISION) }
+    private fun localWallpaperRevision(): String? = LocalWallpaperSelection.revision(prefs)
     private fun localWallpaperSelectionKey(): String? = localWallpaperRevision()?.let { "local:$it" }
     private fun currentLocalWallpaperStore() = localWallpaperStoreOverrideForTest ?: localWallpaperStore
     private val thumbnailTaskLock = Any()
@@ -1490,7 +1486,7 @@ class MainActivity : Activity() {
                 }
                 localWallpaperLoadingKey = null
                 if (bitmap == null) {
-                    prefs.edit().remove("local_wallpaper_revision").apply()
+                    LocalWallpaperSelection.clear(prefs)
                     Toast.makeText(this, "Собственные обои недоступны. Включены обои RFTV.", Toast.LENGTH_SHORT).show()
                     applyWallpaper()
                     refreshLocalWallpaperSettings("local-wallpaper-import")
@@ -1561,12 +1557,12 @@ class MainActivity : Activity() {
         refreshLocalWallpaperSettings("local-wallpaper-import")
         val store = currentLocalWallpaperStore()
         localWallpaperImportExecutor.execute {
-            val revision = synchronized(LOCAL_WALLPAPER_IMPORT_LOCK) {
+            val revision = synchronized(LocalWallpaperSelection.importLock) {
                 if (activityDestroyed || Thread.currentThread().isInterrupted) null
                 else store.importImage(open)?.also {
                     // The matching preference follows the committed, validated image,
                     // even if the Activity is replaced before the UI callback.
-                    prefs.edit().putString("local_wallpaper_revision", it).apply()
+                    LocalWallpaperSelection.select(prefs, it)
                 }
             }
             handler.post {
@@ -1604,7 +1600,7 @@ class MainActivity : Activity() {
         if (localWallpaperSelectionKey() != null) {
             body.addView(glassButton("Вернуть обои RFTV") {
                 if (localWallpaperImportBusy) return@glassButton
-                prefs.edit().remove("local_wallpaper_revision").apply()
+                LocalWallpaperSelection.clear(prefs)
                 applyWallpaper()
                 refreshLocalWallpaperSettings("local-wallpaper-import")
             }.apply {
