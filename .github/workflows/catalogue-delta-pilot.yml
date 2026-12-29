@@ -24,18 +24,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Fetch exact reviewed public upstream data only
+      - name: Prepare exact previous main in a separate worktree
         run: |
-          git clone --no-checkout --filter=blob:none https://github.com/Gathin23/cleanyourtv.git "$RUNNER_TEMP/rftv-upstream"
-          git -C "$RUNNER_TEMP/rftv-upstream" checkout --detach eb7624ec0eaea2a2d255b114655594d25deb7d63
-          test "$(git -C "$RUNNER_TEMP/rftv-upstream" rev-parse HEAD)" = eb7624ec0eaea2a2d255b114655594d25deb7d63
-          python scripts/import_cleanyourtv.py --source-dir "$RUNNER_TEMP/rftv-upstream" --output "$RUNNER_TEMP/reviewed-candidate.json" --license-output "$RUNNER_TEMP/LICENSE" --notice-output "$RUNNER_TEMP/NOTICE" --min-profiles 400
-      - name: Prepare exact pre-night baseline in a separate worktree
-        run: |
-          git fetch --depth=1 origin refs/heads/backup/pre-night-20261227
-          test "$(git rev-parse FETCH_HEAD)" = 88ebf013b23e949df83df47c6aea8b07847c1067
+          git fetch --depth=1 origin a8f166f0d63c6a0d73492fde56a70fc8624bea10
+          test "$(git rev-parse FETCH_HEAD)" = a8f166f0d63c6a0d73492fde56a70fc8624bea10
           git worktree add --detach "$RUNNER_TEMP/rftv-pre-night" FETCH_HEAD
-          cp app/src/androidTest/java/com/rftv/launcher/CatalogueDeltaAuditAndroidTest.kt "$RUNNER_TEMP/rftv-pre-night/app/src/androidTest/java/com/rftv/launcher/"
+          test "$(git hash-object app/src/main/assets/tv_manager/tv_profiles.json)" = 311f1644cc13fb717942297f5ffdb1c987706259
       - name: Require KVM
         run: |
           test -e /dev/kvm
