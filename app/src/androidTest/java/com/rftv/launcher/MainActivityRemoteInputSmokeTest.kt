@@ -3868,7 +3868,8 @@ class MainActivityRemoteInputSmokeTest {
                 assertEquals(1, info.lineCount)
                 assertTrue(info.layout.getLineWidth(0) <= info.width - info.totalPaddingLeft - info.totalPaddingRight + 1)
             }
-            val selectedInfo = focusedView(decor)?.contentDescription
+            val selectedInfo = focusedView(decor)?.tag as? String
+            assertTrue(selectedInfo?.startsWith("manual-info:") == true)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must show package details without leaving the launcher") {
                 findViewOnMain(decor) { it.tag == "package-diagnostics-toggle" }
@@ -3901,7 +3902,8 @@ class MainActivityRemoteInputSmokeTest {
                 waitForView(decor, "manual-refreshing")
                 waitForView(decor, "manual-package-count")
                 waitUntilTrue("The previous list and Info focus must return while the scan is blocked") {
-                    focusedView(decor)?.contentDescription == selectedInfo
+                    focusedView(decor)?.tag == selectedInfo &&
+                        focusedView(decor)?.contentDescription?.toString()?.contains("Обновляем сведения") == true
                 }
                 val retained = waitForView(decor, "manual-packages")
                 instrumentation.runOnMainSync {
