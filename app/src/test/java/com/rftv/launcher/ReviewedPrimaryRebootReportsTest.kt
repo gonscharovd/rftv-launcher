@@ -36,6 +36,7 @@ class ReviewedPrimaryRebootReportsTest {
         for (row in expected) {
             val result = ReviewedPrimaryRebootReports.packages(revision, row.id, source + row.id, kind, row.fp)
             assertEquals(row.id, row.ids, result)
+            assertEquals(row.id, result, ReviewedPrimaryRebootReports.packages(ReviewedCatalogueRefresh.CURRENT, row.id, source + row.id, kind, row.fp))
             assertTrue(ReviewedPrimaryRebootReports.packages("d91ee8b08864e39164218bc880ddebe323ac41c1",
                 row.id, source + row.id, kind, row.fp).isEmpty())
             assertTrue(ReviewedPrimaryRebootReports.packages(revision, row.id, source + "other", kind, row.fp).isEmpty())

@@ -15,6 +15,7 @@ class ReviewedPrimaryKeepReportsTest {
                   type: String = kind, fingerprint: String? = fp) =
             ReviewedPrimaryKeepReports.packages(rev, profile, origin, type, fingerprint, null, null, null)
         assertEquals(setOf("org.droidtv.eum", "org.droidtv.aurora"), check())
+        assertEquals(check(), check(rev = ReviewedCatalogueRefresh.CURRENT))
         assertTrue(check(rev = "d91ee8b08864e39164218bc880ddebe323ac41c1").isEmpty())
         assertTrue(check(profile = "philips-55oled707").isEmpty())
         assertTrue(check(origin = "https://example.com/").isEmpty())
@@ -35,6 +36,7 @@ class ReviewedPrimaryKeepReportsTest {
         for ((id, report) in reports) {
             fun checked(fp: String?) = ReviewedPrimaryKeepReports.packages(revision, id, source + id, kind, fp, null, null, null)
             assertEquals(id, report.second, checked(report.first))
+            assertEquals(id, report.second, ReviewedPrimaryKeepReports.packages(ReviewedCatalogueRefresh.CURRENT, id, source + id, kind, report.first, null, null, null))
             assertTrue(checked(report.first + "-other").isEmpty())
             assertTrue(checked(null).isEmpty())
             assertFalse("com.google.android.videos" in checked(report.first))
@@ -54,6 +56,7 @@ class ReviewedPrimaryKeepReportsTest {
         for ((id, report) in reports) {
             fun checked(fp: String?) = ReviewedPrimaryKeepReports.packages(revision, id, source + id, kind, fp, null, null, null)
             assertEquals(id, report.second, checked(report.first))
+            assertEquals(id, report.second, ReviewedPrimaryKeepReports.packages(ReviewedCatalogueRefresh.CURRENT, id, source + id, kind, report.first, null, null, null))
             assertTrue(checked(report.first + "-other").isEmpty())
             assertTrue(checked(null).isEmpty())
             assertFalse("com.google.android.videos" in checked(report.first))
@@ -67,6 +70,7 @@ class ReviewedPrimaryKeepReportsTest {
             ReviewedPrimaryKeepReports.packages(revision, id, source + id, kind, fp, product, device, board)
         assertEquals(setOf("com.google.android.tv.remote.service", "com.sdmc.GlobalKey",
             "com.sdmc.tms", "com.sdmc.tms.daemon"), check())
+        assertEquals(check(), ReviewedPrimaryKeepReports.packages(ReviewedCatalogueRefresh.CURRENT, id, source + id, kind, null, "Telia-LT-STB", "DV8919-KLT", "ohm"))
         assertTrue(check(product = "other").isEmpty())
         assertTrue(check(device = "other").isEmpty())
         assertTrue(check(board = "other").isEmpty())
