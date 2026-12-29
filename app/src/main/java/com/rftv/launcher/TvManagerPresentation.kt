@@ -66,10 +66,27 @@ internal object TvManagerPresentation {
         else -> "Можно отключить приложений: $count"
     }
 
-    fun rowStatus(status: PackageTrafficLightPolicy.Status, protected: Boolean, variant: Boolean,
-                  access: Boolean, editable: Boolean, storeBlocked: Boolean, disabled: Boolean): String = when {
+    // Both reasons remain RED. This only explains the existing lock:
+    // lack of evidence must never be presented as a proven system dependency.
+    fun redLockLabel(protected: Boolean, conflict: Boolean, previewAvailable: Boolean): String = when {
         protected -> "Защита системы"
-        status == PackageTrafficLightPolicy.Status.RED -> "Изменение заблокировано · i"
+        !previewAvailable -> "Проверка недоступна"
+        conflict -> "Есть сведения о риске"
+        else -> "Не проверен"
+    }
+
+    fun redLockExplanation(protected: Boolean, conflict: Boolean, previewAvailable: Boolean): String = when {
+        protected -> "Пакет защищён для надёжной работы телевизора. Изменение запрещено."
+        !previewAvailable -> "Не удалось проверить пакет. Изменение запрещено до успешной проверки."
+        conflict -> "В базе есть предупреждение о риске. Изменение запрещено."
+        else -> "Недостаточно данных о безопасности отключения. Изменение запрещено."
+    }
+
+    fun rowStatus(status: PackageTrafficLightPolicy.Status, protected: Boolean, variant: Boolean,
+                  access: Boolean, editable: Boolean, storeBlocked: Boolean, disabled: Boolean,
+                  conflict: Boolean = false, previewAvailable: Boolean = true): String = when {
+        protected -> "Защита системы"
+        status == PackageTrafficLightPolicy.Status.RED -> redLockLabel(false, conflict, previewAvailable)
         storeBlocked -> "Журнал недоступен · i"
         !access -> "Нужен доступ"
         !editable -> "Изменение заблокировано · i"

@@ -5349,7 +5349,7 @@ class MainActivity : Activity() {
                                 if (plan.ready.isEmpty()) append("Сейчас нет приложений, которые можно восстановить.")
                                 else append("Можно восстановить: ${plan.ready.size}.")
                                 append(if (ownedOnly) "\nТолько изменения, сделанные RFTV. Другие приложения не изменятся."
-                                    else "\nВключая приложения, отключённые до установки RFTV.")
+                                    else "\nВключая приложения, отключённые до установки RFTV. Могут вернуться ненужные фоновые функции и реклама.")
                                 val unavailable = plan.blocked.values.sum() + plan.unreadable
                                 if (unavailable > 0) append("\nНе удалось подтвердить безопасность или состояние: $unavailable. Они останутся без изменений.")
                                 append("\n\nНикакие данные приложений не удаляются.")
@@ -5870,10 +5870,16 @@ class MainActivity : Activity() {
             val simpleStatus = when (status) {
                 PackageTrafficLightPolicy.Status.GREEN -> "Проверено для этой прошивки."
                 PackageTrafficLightPolicy.Status.YELLOW -> "Предположительно безопасно. Изменение возможно только после предупреждения."
-                PackageTrafficLightPolicy.Status.RED -> "Пакет связан с работой системы или его безопасность не подтверждена. Изменение недоступно."
+                PackageTrafficLightPolicy.Status.RED -> TvManagerPresentation.redLockExplanation(
+                    protectedInventoryEntry(app) || packagePreview?.isProtected == true,
+                    packagePreview?.evidence?.conflict == true, packagePreview != null)
             }
+            val displayStatus = if (!technicalUi && status == PackageTrafficLightPolicy.Status.RED)
+                TvManagerPresentation.redLockLabel(protectedInventoryEntry(app) || packagePreview?.isProtected == true,
+                    packagePreview?.evidence?.conflict == true, packagePreview != null)
+            else operationStatus.first
             body.addView(infoCard("СВЕТОФОР · $statusLabel",
-                operationStatus.first, if (technicalUi) operationStatus.second else simpleStatus).apply { tag = "package-availability" })
+                displayStatus, if (technicalUi) operationStatus.second else simpleStatus).apply { tag = "package-availability" })
             if (technicalUi) {
             val evidence = packagePreview?.evidence
             val source = when {
@@ -6608,7 +6614,7 @@ class MainActivity : Activity() {
                     val suspended = preview?.isSuspended == true
                     val trafficContext = TvManagerPresentation.rowStatus(trafficLight, protected,
                         preview?.evidence?.variantEvidence == true, channelReady, editable(item),
-                        storeBlocked, disabled)
+                        storeBlocked, disabled, preview?.evidence?.conflict == true, preview != null)
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
@@ -6736,6 +6742,8 @@ class MainActivity : Activity() {
                     }
                     val info = manualPackageControls(row, toggle, label) { openDetails() }
                     info.tag = "manual-info:${app.packageName}"
+                    info.contentDescription = "Информация о пакете $label · " +
+                        if (!inventoryLoaded) "Обновляем сведения" else detailView.text.toString()
                     row.tag = "package-row:${trafficLight.name}:${app.packageName}"
                     list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     pendingIcons.add(app.packageName to packageIcon)
@@ -6793,7 +6801,7 @@ class MainActivity : Activity() {
                 scheduleVisibleIcons()
             }
 
-            if (!technicalUi) body.addView(tvNote("Зелёные — безопасно. Жёлтые — с предупреждением. Красные — не изменять.").apply {
+            if (!technicalUi) body.addView(tvNote("Зелёные — проверены. Жёлтые — с предупреждением. Красные — защищены или не проверены: изменение запрещено.").apply {
                 tag = "manual-color-guide"
             })
             val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

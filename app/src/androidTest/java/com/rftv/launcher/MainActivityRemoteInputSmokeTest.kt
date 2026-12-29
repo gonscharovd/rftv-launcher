@@ -75,10 +75,18 @@ class MainActivityRemoteInputSmokeTest {
                     assertFalse(control.isEnabled || control.isClickable || control.isFocusable)
                 }
                 val info = waitForView(decor, "manual-info:" + launcher.packageName)
+                instrumentation.runOnMainSync {
+                    assertTrue(info.contentDescription.toString().contains("Защита системы"))
+                    assertTrue(info.contentDescription.toString().contains("Красный"))
+                }
                 focus(info)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 waitForView(decor, "package-purpose")
-                waitForView(decor, "package-availability")
+                val availability = waitForView(decor, "package-availability")
+                instrumentation.runOnMainSync {
+                    assertNotNull(findView(availability) { it is TextView && it.text == "Защита системы" })
+                    assertNotNull(findView(availability) { it is TextView && it.text.contains("Изменение запрещено") })
+                }
                 assertNull(findViewOnMain(decor) { it.tag == "package-evidence" || it.tag == "package-diagnostics-toggle" })
                 assertNull(findViewOnMain(decor) { it is android.widget.Switch })
                 press(KeyEvent.KEYCODE_BACK)
