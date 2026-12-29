@@ -3011,7 +3011,7 @@ class MainActivity : Activity() {
                 RftvDesignSystem.Radius.CONTROL_CENTER_PANEL,
                 if (darkTheme) RftvDesignSystem.ColorTokens.CONTROL_CENTER_STROKE
                 else RftvDesignSystem.ColorTokens.LIGHT_CONTROL_CENTER_STROKE,
-                minimumFillAlpha = if (darkTheme) 0 else RftvDesignSystem.ColorTokens.LIGHT_READABLE_PANEL_ALPHA
+                minimumFillAlpha = RftvDesignSystem.readablePanelAlpha(darkTheme)
             )
             setPadding(0, 0, 0, 0)
             elevation = dp(RftvDesignSystem.Elevation.CONTROL_CENTER_DP).toFloat()
@@ -4137,6 +4137,9 @@ class MainActivity : Activity() {
         })
         val detailScroll = ScrollView(this).apply {
             tag = "rftv-settings-detail-scroll"
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
             clipToPadding = false
             clipChildren = false
         }
@@ -7068,7 +7071,11 @@ class MainActivity : Activity() {
             // Clip the scroll viewport so translated/focused children never draw over the fixed heading.
             clipToPadding = clipPanelViewport
             clipChildren = clipPanelViewport
-            isVerticalScrollBarEnabled = !fullScreen
+            // Keep a scroll-position cue even on full-screen lists. Overlay avoids a
+            // layout-width change; Android draws a thumb only when content overflows.
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
             isFocusable = false
             isFocusableInTouchMode = false
         }

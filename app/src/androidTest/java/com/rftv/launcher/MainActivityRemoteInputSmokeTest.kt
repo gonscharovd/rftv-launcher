@@ -1860,6 +1860,12 @@ class MainActivityRemoteInputSmokeTest {
                 val toggle = findView(packageRow) { it is android.widget.Switch } as android.widget.Switch
                 val info = findView(packageRow) { (it.tag as? String)?.startsWith("manual-info:") == true } as android.widget.TextView
                 val rowBounds = bounds(packageRow)
+                var parentView: android.view.ViewParent? = packageRow.parent
+                while (parentView != null && parentView !is android.widget.ScrollView) parentView = parentView.parent
+                assertTrue("Full-screen manual list exposes its scroll indicator", parentView is android.widget.ScrollView)
+                val viewport = parentView as android.widget.ScrollView
+                assertTrue(viewport.isVerticalScrollBarEnabled)
+                assertFalse(viewport.isScrollbarFadingEnabled)
                 val switchBounds = bounds(toggle)
                 val infoBounds = bounds(info)
                 assertTrue("$scale% switch is within package row", switchBounds.left >= rowBounds.left && switchBounds.right <= rowBounds.right)
