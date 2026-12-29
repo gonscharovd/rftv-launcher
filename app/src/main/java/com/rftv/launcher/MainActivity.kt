@@ -2328,7 +2328,7 @@ class MainActivity : Activity() {
                 postDockFocus { dockContent.findViewWithTag<View>(id)?.requestFocus() }
             }
         }
-        showPanel(dockAddTitle, preferredFocusTag = preferredTag) { body ->
+        showPanel(dockAddTitle, compactHeader = true, preferredFocusTag = preferredTag) { body ->
             if (dockAddInventoryFailed) {
                 body.addView(tvNote("Не удалось обновить список приложений."))
                 body.addView(glassButton("Повторить") {
@@ -7743,6 +7743,9 @@ class MainActivity : Activity() {
         clearSettingsViewReferences()
         val isCatalog = title == "Каталог приложений"
         val isTvManagerPanel = title in setOf("Ручная очистка", "Автоматическая очистка", "Данные по ТВ", "Настройки менеджера", "Доступ к очистке", "Восстановление приложений", "Журнал операций") || title.startsWith("Пакет ·")
+        // The icon picker has a fixed heading above a vertically scrolling grid.
+        // Its offscreen rows must never paint over the heading or rounded panel.
+        val clipPanelViewport = isTvManagerPanel || title == dockAddTitle
         val perf = if (isCatalog) beginOverlayPerf("app_catalog") else null
         val backdropSnapshot = perf?.let { captureBackdropSnapshot(it) }
         releaseOverlayBackdrop()
@@ -7767,8 +7770,8 @@ class MainActivity : Activity() {
         }
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            clipChildren = isTvManagerPanel
-            clipToPadding = isTvManagerPanel
+            clipChildren = clipPanelViewport
+            clipToPadding = clipPanelViewport
             background = RftvDesignSystem.panelSurface(this@MainActivity, isDarkTheme())
             val verticalInset = when {
                 fullScreen -> dp(20)
@@ -7785,7 +7788,8 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             val heading = TextView(this).apply {
-                if (compactHeader) tag = "tv-panel-heading"
+                if (title == dockAddTitle) tag = "rftv-add-shortcuts-heading"
+                else if (compactHeader) tag = "tv-panel-heading"
                 text = title
                 textSize = sp(if (compactHeader) 22f else RftvDesignSystem.Size.PAGE_TITLE_SP)
                 typeface = Typeface.DEFAULT_BOLD
@@ -7799,8 +7803,8 @@ class MainActivity : Activity() {
             isFillViewport = fullScreen
             if (isCatalog) isSmoothScrollingEnabled = false
             // Clip the scroll viewport so translated/focused children never draw over the fixed heading.
-            clipToPadding = isTvManagerPanel
-            clipChildren = isTvManagerPanel
+            clipToPadding = clipPanelViewport
+            clipChildren = clipPanelViewport
             isVerticalScrollBarEnabled = !fullScreen
             isFocusable = false
             isFocusableInTouchMode = false

@@ -2929,22 +2929,47 @@ class MainActivityRemoteInputSmokeTest {
                 pressLong(KeyEvent.KEYCODE_BACK)
                 waitUntilTrue("Held Back returns only to the exact Applications entry") { focusedView(decor)?.tag == entryTag }
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
-                val grid = waitForView(decor, "rftv-add-shortcuts-grid") as ViewGroup
-                val tile = waitUntil("Ordinary application tile contains an icon") {
-                    findViewOnMain(grid) { it.parent === grid && it is ViewGroup &&
-                        findView(it) { child -> child is android.widget.ImageView } != null }
+                val grid = waitForView(decor, "rftv-add-shortcuts-grid") as android.widget.GridLayout
+                val heading = waitForView(decor, "rftv-add-shortcuts-heading")
+                val viewport = grid.parent.parent as android.widget.ScrollView
+                val lastRow = (grid.childCount - 1) / grid.columnCount
+                val tile = grid.getChildAt(lastRow * grid.columnCount)
+                waitUntilTrue("First grid tile initially focused") { focusedView(decor) === grid.getChildAt(0) }
+                for (row in 1..lastRow) {
+                    press(KeyEvent.KEYCODE_DPAD_DOWN)
+                    waitUntilTrue("DPAD reaches row $row at $scale%") { focusedView(decor) === grid.getChildAt(row * grid.columnCount) }
                 }
                 val id = tile.tag as String
-                focus(tile)
                 waitUntilTrue("Visible Add shortcut loads a real app icon") {
                     findViewOnMain(tile) { it is android.widget.ImageView && it.drawable != null } != null
                 }
                 instrumentation.runOnMainSync {
                     val bounds = android.graphics.Rect()
-                    assertTrue(tile.getGlobalVisibleRect(bounds))
                     val rootBounds = android.graphics.Rect()
+                    val headingBounds = android.graphics.Rect()
+                    val viewportBounds = android.graphics.Rect()
+                    assertTrue(tile.getGlobalVisibleRect(bounds))
                     assertTrue(decor.getGlobalVisibleRect(rootBounds))
+                    assertTrue(heading.getGlobalVisibleRect(headingBounds))
+                    assertTrue(viewport.getGlobalVisibleRect(viewportBounds))
                     assertTrue(rootBounds.contains(bounds))
+                    assertTrue("Grid must be clipped to its viewport", viewport.clipChildren && viewport.clipToPadding)
+                    assertTrue("Selected tile must not overlap fixed heading", bounds.top >= headingBounds.bottom)
+                    val icon = findView(tile) { it is android.widget.ImageView }!!
+                    val label = findView(tile) { it is TextView }!!
+                    for (child in listOf(icon, label)) {
+                        val visible = android.graphics.Rect()
+                        assertTrue("Selected icon and label remain visible", child.getGlobalVisibleRect(visible))
+                        assertTrue("Selected child is not vertically clipped", visible.height() >= child.height - 1)
+                        assertTrue(viewportBounds.contains(visible))
+                    }
+                    val first = android.graphics.Rect()
+                    if (grid.getChildAt(0).getGlobalVisibleRect(first)) {
+                        assertTrue("Scrolled upper row must never paint over the heading", first.top >= viewportBounds.top)
+                    }
+                    if (scale == 125 && InstrumentationRegistry.getArguments().getString("requireAddPickerScroll") == "true") {
+                        assertTrue("Populated native fixture must actually exercise vertical scrolling", viewport.scrollY > 0)
+                    }
                 }
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 waitUntilTrue("Add persists without leaving for Home") {
