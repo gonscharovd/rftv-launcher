@@ -2926,8 +2926,8 @@ class MainActivityRemoteInputSmokeTest {
                 focus(waitForView(decor, entryTag))
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 waitForView(decor, "rftv-add-shortcuts-grid")
-                press(KeyEvent.KEYCODE_BACK)
-                waitUntilTrue("Back returns to the exact Applications entry") { focusedView(decor)?.tag == entryTag }
+                pressLong(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Held Back returns only to the exact Applications entry") { focusedView(decor)?.tag == entryTag }
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 val grid = waitForView(decor, "rftv-add-shortcuts-grid") as ViewGroup
                 val tile = waitUntil("Ordinary application tile contains an icon") {

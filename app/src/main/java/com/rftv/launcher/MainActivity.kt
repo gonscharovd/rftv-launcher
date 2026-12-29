@@ -790,6 +790,10 @@ class MainActivity : Activity() {
         // A Dock action modal lives inside this Activity window. Its focus and
         // key sequence must not escape to the underlying Home controls.
         dockActionsModal?.let { return handleDockActionsModalKey(it, event) }
+        // A held Back key must pop one screen, not repeat across the newly
+        // restored parent. Consume its release as well as subsequent repeats.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK &&
+            (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0)) return true
         if (isDockConfirmKey && handleDockConfirm(event)) return true
         if (!isDockConfirmKey && event.action == KeyEvent.ACTION_DOWN) cancelDockPress()
         if (event.action == KeyEvent.ACTION_DOWN) {
