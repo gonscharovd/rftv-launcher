@@ -380,6 +380,61 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun leavingAboutDuringUpdateLookupKeepsOtherSectionAndRebindsStatus() {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val unblock = java.util.concurrent.CountDownLatch(1)
+        withMainActivity(minimumFavorites = 1, launcherScale = 100) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            try {
+                launcher.beforeOtaReleaseLookupForTest = {
+                    started.countDown()
+                    check(unblock.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                    throw java.io.IOException("Offline update fixture")
+                }
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Open launcher settings") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                repeat(SettingsNavigationSpec.sections.indexOf(SettingsNavigationSpec.Section.ABOUT)) {
+                    press(KeyEvent.KEYCODE_DPAD_DOWN)
+                }
+                val status = waitForView(decor, "ota-status") as TextView
+                assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                val before = AtomicReference<String>()
+                instrumentation.runOnMainSync { before.set(status.text.toString()) }
+                focus(waitForView(decor, "settings-nav-APPEARANCE"))
+                waitUntilTrue("Appearance replaces the About screen") {
+                    findViewOnMain(decor) { it.tag == "ota-status" } == null &&
+                        findViewOnMain(decor) { it.tag == "launcher-scale-100" } != null
+                }
+                unblock.countDown()
+                // Explicitly reopen About through DPAD. Failed lookup may already
+                // have finished, or rebind while still pending; neither may
+                // mutate the detached prior screen or enable stale installation.
+                repeat(SettingsNavigationSpec.sections.indexOf(SettingsNavigationSpec.Section.ABOUT)) {
+                    press(KeyEvent.KEYCODE_DPAD_DOWN)
+                }
+                val current = waitForView(decor, "ota-status") as TextView
+                assertNotSame(status, current)
+                waitUntilTrue("Rebound status reports the actual offline failure") {
+                    current.text.startsWith("Не удалось проверить обновления") &&
+                        findViewOnMain(decor) { it.tag == "ota-install" && !it.isEnabled } != null
+                }
+                instrumentation.runOnMainSync {
+                    assertEquals("Detached status must not receive the new result", before.get(), status.text.toString())
+                }
+            } finally {
+                unblock.countDown()
+                launcher.beforeOtaReleaseLookupForTest = null
+            }
+        }
+    }
+
+    @Test
     fun citySelectionIsVisibleBeforeSlowOfflineRefreshCompletes() {
         val context = instrumentation.targetContext
         val cache = context.getSharedPreferences("rftv_weather_cache", 0)

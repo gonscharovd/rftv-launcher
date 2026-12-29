@@ -5,8 +5,6 @@ import android.app.Activity
 import android.Manifest
 import android.app.ActivityManager
 import android.app.AlertDialog
-import android.app.PendingIntent
-import android.content.pm.PackageInstaller
 import android.os.Build
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -221,12 +219,10 @@ class MainActivity : Activity() {
     private val weatherLocationExecutor = Executors.newSingleThreadExecutor()
     // OTA may wait for a slow mirror or download. Keep its serial sequence separate
     // from city/forecast requests; both executors create a worker only when used.
-    private val otaExecutor = Executors.newSingleThreadExecutor()
-    @Volatile internal var beforeOtaReleaseLookupForTest: (() -> Unit)? = null
-    private var otaCheckFuture: Future<*>? = null
-    private var otaReleaseFuture: Future<*>? = null
-    private var otaDownloadFuture: Future<*>? = null
-    private val otaArtifactRepository = OtaArtifactRepository()
+    private lateinit var otaUpdateCoordinator: OtaUpdateCoordinator
+    internal var beforeOtaReleaseLookupForTest: (() -> Unit)?
+        get() = otaUpdateCoordinator.beforeOtaReleaseLookupForTest
+        set(value) { otaUpdateCoordinator.beforeOtaReleaseLookupForTest = value }
     private val tvManagerExecutor = Executors.newSingleThreadExecutor()
     private val tvManagerAdbExecutor = Executors.newSingleThreadExecutor()
     // OEM TV-input Binder calls may be very slow even after the viewer presses
@@ -363,9 +359,6 @@ class MainActivity : Activity() {
     private var appDetailsPendingRefresh = false
     private var appDetailsReturnFocusPackage: String? = null
     @Volatile private var appListGeneration = 0
-    private var otaStatusView: TextView? = null
-    private var otaUpdateButtonView: TextView? = null
-    private var otaProgressView: android.widget.ProgressBar? = null
     private val idleScreensaverTask = object : Runnable {
         override fun run() {
             if (page == "home" && screensaverTimeoutMinutes > 0 &&
@@ -374,11 +367,6 @@ class MainActivity : Activity() {
             ) showScreensaver()
         }
     }
-    private var otaStatus = "Обновления ещё не проверялись"
-    private var otaProgress = 0
-    private var otaInProgress = false
-    private var otaInstallerPreparationInProgress = false
-    private var otaCheckInProgress = false
     private val favoritePackages = mutableListOf<String>()
     private val dockInputTag = "rftv-dock-input"
     private val dockAddTag = "rftv-dock-add"
@@ -466,6 +454,12 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
+        otaUpdateCoordinator = OtaUpdateCoordinator(this, prefs, handler,
+            isAlive = { !activityDestroyed },
+            isAboutVisible = { page == "panel" && settingsNavigationActive && settingsHubVisible &&
+                SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT },
+            isSettingsVisible = { page == "panel" && settingsNavigationActive && settingsHubVisible },
+            refreshSettings = ::refreshSettingsDetail)
         val installInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
         launcherReportBuild = PackageDecisionReport.buildIdentity(installInfo)
         val showSetup = FirstRunSetupPolicy.shouldShow(prefs.getString(FirstRunSetupPolicy.KEY, null),
@@ -598,27 +592,7 @@ class MainActivity : Activity() {
             handler.removeCallbacks(homeWeatherTask)
             handler.postDelayed(homeWeatherTask, 15 * 60_000L)
         }
-        if (prefs.getBoolean("ota_install_pending_permission", false)) {
-            val identity = runCatching {
-                OtaArtifactIdentity(
-                    prefs.getString("ota_pending_tag", "").orEmpty(),
-                    prefs.getString("ota_pending_sha256", "").orEmpty(),
-                    prefs.getLong("ota_pending_size", 0L)
-                )
-            }.getOrNull()
-            clearPendingOtaPermission()
-            if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
-                if (identity != null && pendingOtaApk().isFile) {
-                    otaStatus = "Разрешение получено · повторно проверяем APK"
-                    installOta(pendingOtaApk(), identity)
-                } else {
-                    otaStatus = "Проверенный APK не найден. Запусти загрузку обновления повторно."
-                }
-            } else {
-                otaStatus = "Разрешение на установку не предоставлено. Обновление отменено."
-            }
-            otaStatusView?.text = otaStatus
-        }
+        otaUpdateCoordinator.resumePendingInstall()
     }
 
     override fun onPause() {
@@ -715,19 +689,9 @@ class MainActivity : Activity() {
         dockBackdropGeneration++
         dockGlassBackdropBitmap?.takeIf { !it.isRecycled }?.recycle()
         dockGlassBackdropBitmap = null
-        otaCheckFuture?.cancel(true)
-        otaReleaseFuture?.cancel(true)
-        otaDownloadFuture?.cancel(true)
-        otaCheckFuture = null
-        otaReleaseFuture = null
-        otaDownloadFuture = null
-        otaArtifactRepository.cancelActiveConnection()
-        otaStatusView = null
-        otaUpdateButtonView = null
-        otaProgressView = null
+        if (::otaUpdateCoordinator.isInitialized) otaUpdateCoordinator.close()
         networkExecutor.shutdownNow()
         weatherLocationExecutor.shutdownNow()
-        otaExecutor.shutdownNow()
         inputSourceTasks.close()
         inputSourceExecutor.shutdownNow()
         tvManagerExecutor.shutdownNow()
@@ -1852,8 +1816,7 @@ class MainActivity : Activity() {
         homeWallpaperFullSelectionKey = null
         dockTooltip = null
         screensaverModeStatusView = null
-        otaStatusView = null
-        otaUpdateButtonView = null
+        if (::otaUpdateCoordinator.isInitialized) otaUpdateCoordinator.clearBindings()
         settingsNavigationActive = false
         settingsHubVisible = false
         settingsSelectedIndex = 0
@@ -4218,7 +4181,7 @@ class MainActivity : Activity() {
         val installedCode = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
         body.addView(sectionLabel("ОБНОВЛЕНИЯ"))
         val status = TextView(this).apply {
-            text = otaStatus
+            text = otaUpdateCoordinator.status
             tag = "ota-status"
             textSize = sp(RftvDesignSystem.Size.OTA_STATUS_SP)
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
@@ -4228,22 +4191,20 @@ class MainActivity : Activity() {
         body.addView(status)
         val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            this.progress = otaProgress
+            this.progress = otaUpdateCoordinator.progress
         }
         body.addView(progress, LinearLayout.LayoutParams(-1, dp(12)).apply { bottomMargin = dp(12) })
         val updateButton = glassButton("Скачать и установить обновление") {
-            downloadLatestAndInstall(status, progress)
+            otaUpdateCoordinator.downloadLatestAndInstall(status, progress)
         }.apply {
             tag = "ota-install"
             isEnabled = false
             alpha = 0.55f
         }
-        otaStatusView = status
-        otaUpdateButtonView = updateButton
-        otaProgressView = progress
+        otaUpdateCoordinator.bind(status, updateButton, progress)
         body.addView(updateButton, LinearLayout.LayoutParams(-1, dp(54)))
         body.addView(glassButton("Проверить обновления") {
-            checkForUpdates(status, updateButton)
+            otaUpdateCoordinator.checkForUpdates(status, updateButton)
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         body.addView(sectionLabel("О ПРОЕКТЕ"))
         body.addView(infoCard("RFTV LAUNCHER",
@@ -4258,259 +4219,9 @@ class MainActivity : Activity() {
                 status.text = "ТВ не смог открыть браузер. Проверить обновления можно прямо здесь."
             }
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
-        checkForUpdates(status, updateButton)
+        otaUpdateCoordinator.checkForUpdates(status, updateButton)
     }
 
-    private fun postOtaCallback(action: () -> Unit) {
-        handler.post {
-            if (activityDestroyed || isFinishing || isDestroyed) return@post
-            action()
-        }
-    }
-
-    private fun fetchOtaRelease(): OtaArtifactRepository.OtaRelease {
-        beforeOtaReleaseLookupForTest?.invoke()
-        return otaArtifactRepository.fetchRelease()
-    }
-
-    private fun checkForUpdates(statusView: TextView, updateButton: TextView) {
-        if (otaCheckInProgress || otaInProgress || otaInstallerPreparationInProgress) {
-            statusView.text = otaStatus
-            updateButton.isEnabled = false
-            updateButton.alpha = 0.55f
-            return
-        }
-        otaStatusView = statusView
-        otaUpdateButtonView = updateButton
-        otaCheckInProgress = true
-        otaStatus = "Проверяем последний стабильный релиз GitHub…"
-        statusView.text = otaStatus
-        updateButton.isEnabled = false
-        updateButton.alpha = 0.55f
-        val installedVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
-        otaCheckFuture = otaExecutor.submit {
-            try {
-                val release = fetchOtaRelease()
-                val identity = release.identity
-                val tag = identity.tag
-                val verifiedUrl = release.apkUrl
-                val verifiedDigest = identity.sha256
-                val releaseUrl = release.releaseUrl
-                val notes = release.notes
-                val comparison = ReleaseVersionPolicy.compare(tag, installedVersion)
-                prefs.edit()
-                    .putString("ota_url", verifiedUrl)
-                    .putString("ota_sha256", verifiedDigest)
-                    .putString("ota_asset_name", "app-release.apk")
-                    .putString("ota_release_url", releaseUrl)
-                    .putString("ota_tag", tag)
-                    .putString("ota_changelog", notes)
-                    .apply()
-                postOtaCallback {
-                    otaCheckInProgress = false
-                    otaStatus = when {
-                        comparison > 0 -> "Доступно обновление $tag"
-                        comparison == 0 -> "Установлена последняя версия $installedVersion"
-                        else -> "Установленная версия $installedVersion новее опубликованной $tag"
-                    }
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
-                        (otaStatusView ?: statusView).text = otaStatus
-                        val activeButton = otaUpdateButtonView ?: updateButton
-                        activeButton.text = if (comparison > 0) "Скачать и установить $tag" else "Обновлений нет"
-                        activeButton.isEnabled = comparison > 0
-                        activeButton.alpha = if (comparison > 0) 1f else 0.55f
-                    }
-                }
-            } catch (error: Exception) {
-                postOtaCallback {
-                    otaCheckInProgress = false
-                    otaStatus = "Не удалось проверить обновления. ${OtaReleaseLookup.message(error)}"
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
-                        (otaStatusView ?: statusView).text = otaStatus
-                        val activeButton = otaUpdateButtonView ?: updateButton
-                        activeButton.isEnabled = false
-                        activeButton.alpha = 0.55f
-                    }
-                }
-            }
-        }
-    }
-    private fun downloadLatestAndInstall(
-        statusView: TextView,
-        progressView: android.widget.ProgressBar
-    ) {
-        if (otaInProgress || otaInstallerPreparationInProgress) {
-            statusView.text = "Обновление уже выполняется."
-            return
-        }
-        otaStatusView = statusView
-        otaProgressView = progressView
-        otaInProgress = true
-        otaProgress = 0
-        otaStatus = "Ищем последний стабильный релиз GitHub…"
-        statusView.text = otaStatus
-        progressView.progress = 0
-
-        otaReleaseFuture = otaExecutor.submit {
-            try {
-                val release = fetchOtaRelease()
-                val identity = release.identity
-                val tag = identity.tag
-                val verifiedApkUrl = release.apkUrl
-                val verifiedDigest = identity.sha256
-                val releaseUrl = release.releaseUrl
-                val notes = release.notes
-                val installed = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
-                val comparison = ReleaseVersionPolicy.compare(tag, installed)
-                if (comparison <= 0) {
-                    postOtaCallback {
-                        otaInProgress = false
-                        otaStatus = if (comparison == 0) "Установлена последняя версия $installed"
-                            else "Установленная версия $installed новее опубликованной $tag"
-                        otaStatusView?.text = otaStatus
-                        otaUpdateButtonView?.apply { isEnabled = false; alpha = 0.55f }
-                    }
-                    return@submit
-                }
-                prefs.edit()
-                    .putString("ota_url", verifiedApkUrl)
-                    .putString("ota_sha256", verifiedDigest)
-                    .putString("ota_asset_name", "app-release.apk")
-                    .putString("ota_release_url", releaseUrl)
-                    .putString("ota_tag", tag)
-                    .putString("ota_changelog", notes)
-                    .apply()
-                postOtaCallback {
-                    otaStatus = "Найден стабильный релиз $tag · загружаем APK…"
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
-                        (otaStatusView ?: statusView).text = otaStatus
-                    }
-                    downloadOta(verifiedApkUrl, identity) { value, message ->
-                        otaProgress = value
-                        otaStatus = message
-                        if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
-                            (otaStatusView ?: statusView).text = message
-                            (otaProgressView ?: progressView).progress = value
-                        }
-                    }
-                }
-            } catch (error: Exception) {
-                postOtaCallback {
-                    otaInProgress = false
-                    otaStatus = "Не удалось начать обновление. ${OtaReleaseLookup.message(error)}"
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible && SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
-                        (otaStatusView ?: statusView).text = otaStatus
-                    }
-                }
-            }
-        }
-    }
-    private fun downloadOta(address: String, identity: OtaArtifactIdentity, update: (Int, String) -> Unit) {
-        if (otaDownloadFuture?.isDone == false) {
-            update(otaProgress, otaStatus)
-            return
-        }
-        otaStatus = "Загрузка обновления…"
-        otaProgress = 0
-        otaDownloadFuture = otaExecutor.submit {
-            val apk = pendingOtaApk()
-            val directory = apk.parentFile ?: filesDir
-            try {
-                otaArtifactRepository.downloadVerifiedApk(address, identity, apk, directory, packageManager, packageName) { percent, message ->
-                    postOtaCallback { update(percent, message) }
-                }
-                postOtaCallback {
-                    otaProgress = 100
-                    otaStatus = "Проверки пройдены · запускаем системный установщик"
-                    update(100, otaStatus)
-                    installOta(apk, identity)
-                }
-            } catch (error: Exception) {
-                postOtaCallback {
-                    otaStatus = "OTA отменено. ${OtaReleaseLookup.message(error)}"
-                    update(otaProgress, otaStatus)
-                }
-            } finally {
-                postOtaCallback { otaInProgress = false }
-            }
-        }
-    }
-    private fun pendingOtaApk(): File =
-        File(filesDir, "rftv-update.apk")
-
-    private fun clearPendingOtaPermission() {
-        prefs.edit().remove("ota_install_pending_permission")
-            .remove("ota_pending_tag").remove("ota_pending_sha256").remove("ota_pending_size").apply()
-    }
-
-    private fun installOta(apk: File, identity: OtaArtifactIdentity) {
-        if (otaInstallerPreparationInProgress) return
-        // Permission checks and the system permission screen must remain on the UI thread.
-        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            prefs.edit().putBoolean("ota_install_pending_permission", true)
-                .putString("ota_pending_tag", identity.tag)
-                .putString("ota_pending_sha256", identity.sha256)
-                .putLong("ota_pending_size", identity.size).apply()
-            otaStatus = "Разреши установку неизвестных приложений для RFTV. После возврата установка продолжится автоматически."
-            otaStatusView?.text = otaStatus
-            try {
-                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            } catch (_: Exception) {
-                clearPendingOtaPermission()
-                otaStatus = "На этой прошивке не удалось открыть разрешение на установку."
-                otaStatusView?.text = otaStatus
-            }
-            return
-        }
-        clearPendingOtaPermission()
-        otaInstallerPreparationInProgress = true
-        otaStatus = "Подготавливаем установку обновления…"
-        otaStatusView?.text = otaStatus
-        otaExecutor.submit {
-            var uncommittedSessionId: Int? = null
-            try {
-                // Recheck the exact downloaded artifact immediately before staging,
-                // including the path resumed after granting installation permission.
-                otaArtifactRepository.verifyDownloadedApk(apk, identity, packageManager, packageName)
-                val installer = packageManager.packageInstaller
-                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                params.setAppPackageName(packageName)
-                params.setSize(identity.size)
-                val sessionId = installer.createSession(params)
-                uncommittedSessionId = sessionId
-                installer.openSession(sessionId).use { session ->
-                    apk.inputStream().use { input ->
-                        session.openWrite("rftv-update", 0, apk.length()).use { output ->
-                            input.copyTo(output)
-                            session.fsync(output)
-                        }
-                    }
-                    val callback = Intent(applicationContext, OtaInstallReceiver::class.java)
-                    val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-                        (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                    val pending = PendingIntent.getBroadcast(applicationContext, sessionId, callback, pendingFlags)
-                    session.commit(pending.intentSender)
-                }
-                uncommittedSessionId = null
-                postOtaCallback {
-                    otaInstallerPreparationInProgress = false
-                    otaStatus = "Пакет передан установщику Android"
-                    otaStatusView?.text = otaStatus
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
-                }
-            } catch (error: Exception) {
-                uncommittedSessionId?.let { id ->
-                    runCatching { packageManager.packageInstaller.abandonSession(id) }
-                }
-                postOtaCallback {
-                    otaInstallerPreparationInProgress = false
-                    otaStatus = "Не удалось запустить установку: ${error.message ?: "ошибка"}"
-                    otaStatusView?.text = otaStatus
-                    if (page == "panel" && settingsNavigationActive && settingsHubVisible) refreshSettingsDetail()
-                }
-            }
-        }
-    }
     private fun showLauncherSettings() {
         settingsDetailFocusListener?.let { listener ->
             if (::root.isInitialized && root.viewTreeObserver.isAlive) {
@@ -4523,9 +4234,7 @@ class MainActivity : Activity() {
         settingsHeaderTextView = null
         settingsBrandTextView = null
         settingsCaptionTextView = null
-        otaStatusView = null
-        otaUpdateButtonView = null
-        otaProgressView = null
+        if (::otaUpdateCoordinator.isInitialized) otaUpdateCoordinator.clearBindings()
         panelBackStack.clear()
         // Hide Control Center before capture so the Settings backdrop contains the Home wallpaper,
         // not a screenshot of the panel that is being replaced.
@@ -4916,9 +4625,7 @@ class MainActivity : Activity() {
         settingsEntryFocusView = null
         settingsNavViews.clear()
         screensaverModeStatusView = null
-        otaStatusView = null
-        otaUpdateButtonView = null
-        otaProgressView = null
+        if (::otaUpdateCoordinator.isInitialized) otaUpdateCoordinator.clearBindings()
     }
     /** Defer off-screen catalog icons until their tile enters the actual visible viewport. */
     internal fun loadVisibleCatalogIcons(container: ViewGroup, requests: List<Pair<String, ImageView>>, sizeDp: Int) {
