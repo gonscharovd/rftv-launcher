@@ -305,6 +305,45 @@ class RftvDesignSystemTest {
     }
 
     @Test
+    fun darkTextPanelsKeepContrastOverWhiteWallpaperAndSpecularHighlight() {
+        fun channel(color: Int, shift: Int) = color ushr shift and 0xFF
+        fun over(foreground: Int, background: Int): Int {
+            val a = channel(foreground, 24)
+            fun composite(shift: Int) =
+                (channel(foreground, shift) * a + channel(background, shift) * (255 - a) + 127) / 255
+            return (0xFF shl 24) or (composite(16) shl 16) or (composite(8) shl 8) or composite(0)
+        }
+        fun luminance(color: Int): Double {
+            fun linear(value: Int): Double {
+                val srgb = value / 255.0
+                return if (srgb <= 0.04045) srgb / 12.92 else Math.pow((srgb + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(channel(color, 16)) + 0.7152 * linear(channel(color, 8)) +
+                0.0722 * linear(channel(color, 0))
+        }
+        val c = RftvDesignSystem.ColorTokens
+        val cases = listOf(
+            c.PANEL_SURFACE to c.PANEL_BACKDROP_TINT,
+            c.SETTINGS_SHELL_START to c.OVERLAY_BACKDROP_TINT,
+            c.SETTINGS_SHELL_END to c.OVERLAY_BACKDROP_TINT,
+            c.CONTROL_CENTER_GRADIENT_START to c.OVERLAY_BACKDROP_TINT,
+            c.CONTROL_CENTER_GRADIENT_MID to c.OVERLAY_BACKDROP_TINT,
+            c.CONTROL_CENTER_GRADIENT_END to c.OVERLAY_BACKDROP_TINT
+        )
+        for ((token, tint) in cases) {
+            val fill = RftvDesignSystem.glassFillColor(token, RftvDesignSystem.readablePanelAlpha(true))
+            assertTrue(channel(fill, 24) in 160..220)
+            val backdrop = over(tint, -1) // white is the brightest possible RGB input
+            val surface = over(RftvDesignSystem.reduceAlpha(c.GLASS_HIGHLIGHT_TOP), over(fill, backdrop))
+            for (text in listOf(RftvDesignSystem.primaryText(true), RftvDesignSystem.secondaryText(true))) {
+                val contrast = (luminance(text) + 0.05) / (luminance(surface) + 0.05)
+                assertTrue("Dark panel text over white wallpaper: $contrast", contrast >= 4.5)
+            }
+        }
+        assertEquals(c.LIGHT_READABLE_PANEL_ALPHA, RftvDesignSystem.readablePanelAlpha(false))
+    }
+
+    @Test
     fun lightPaletteProvidesInkTypographyAndPorcelainGlassSurfaces() {
         assertEquals(0xFF182330.toInt(), RftvDesignSystem.primaryText(false))
         assertEquals(0xFF344354.toInt(), RftvDesignSystem.secondaryText(false))

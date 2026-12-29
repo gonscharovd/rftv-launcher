@@ -75,10 +75,18 @@ class MainActivityRemoteInputSmokeTest {
                     assertFalse(control.isEnabled || control.isClickable || control.isFocusable)
                 }
                 val info = waitForView(decor, "manual-info:" + launcher.packageName)
+                instrumentation.runOnMainSync {
+                    assertTrue(info.contentDescription.toString().contains("Защита системы"))
+                    assertTrue(info.contentDescription.toString().contains("Красный"))
+                }
                 focus(info)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 waitForView(decor, "package-purpose")
-                waitForView(decor, "package-availability")
+                val availability = waitForView(decor, "package-availability")
+                instrumentation.runOnMainSync {
+                    assertNotNull(findView(availability) { it is TextView && it.text == "Защита системы" })
+                    assertNotNull(findView(availability) { it is TextView && it.text.contains("Изменение запрещено") })
+                }
                 assertNull(findViewOnMain(decor) { it.tag == "package-evidence" || it.tag == "package-diagnostics-toggle" })
                 assertNull(findViewOnMain(decor) { it is android.widget.Switch })
                 press(KeyEvent.KEYCODE_BACK)
@@ -1852,6 +1860,12 @@ class MainActivityRemoteInputSmokeTest {
                 val toggle = findView(packageRow) { it is android.widget.Switch } as android.widget.Switch
                 val info = findView(packageRow) { (it.tag as? String)?.startsWith("manual-info:") == true } as android.widget.TextView
                 val rowBounds = bounds(packageRow)
+                var parentView: android.view.ViewParent? = packageRow.parent
+                while (parentView != null && parentView !is android.widget.ScrollView) parentView = parentView.parent
+                assertTrue("Full-screen manual list exposes its scroll indicator", parentView is android.widget.ScrollView)
+                val viewport = parentView as android.widget.ScrollView
+                assertTrue(viewport.isVerticalScrollBarEnabled)
+                assertFalse(viewport.isScrollbarFadingEnabled)
                 val switchBounds = bounds(toggle)
                 val infoBounds = bounds(info)
                 assertTrue("$scale% switch is within package row", switchBounds.left >= rowBounds.left && switchBounds.right <= rowBounds.right)
@@ -3854,7 +3868,8 @@ class MainActivityRemoteInputSmokeTest {
                 assertEquals(1, info.lineCount)
                 assertTrue(info.layout.getLineWidth(0) <= info.width - info.totalPaddingLeft - info.totalPaddingRight + 1)
             }
-            val selectedInfo = focusedView(decor)?.contentDescription
+            val selectedInfo = focusedView(decor)?.tag as? String
+            assertTrue(selectedInfo?.startsWith("manual-info:") == true)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             waitUntil("Manual cleanup must show package details without leaving the launcher") {
                 findViewOnMain(decor) { it.tag == "package-diagnostics-toggle" }
@@ -3887,7 +3902,8 @@ class MainActivityRemoteInputSmokeTest {
                 waitForView(decor, "manual-refreshing")
                 waitForView(decor, "manual-package-count")
                 waitUntilTrue("The previous list and Info focus must return while the scan is blocked") {
-                    focusedView(decor)?.contentDescription == selectedInfo
+                    focusedView(decor)?.tag == selectedInfo &&
+                        focusedView(decor)?.contentDescription?.toString()?.contains("Обновляем сведения") == true
                 }
                 val retained = waitForView(decor, "manual-packages")
                 instrumentation.runOnMainSync {

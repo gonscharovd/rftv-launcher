@@ -25,6 +25,9 @@ internal object RftvDesignSystem {
         // Text-heavy light panels need a predictable minimum opacity over dark photographs.
         // The remaining 22% transparency retains the blurred wallpaper through the panel.
         const val LIGHT_READABLE_PANEL_ALPHA = 0xC8
+        // Text-heavy dark panels also need a floor over bright photography.
+        // glassFillColor caps it to the original material alpha; translucency remains.
+        const val DARK_READABLE_PANEL_ALPHA = 0xB0
         const val LIGHT_GLASS_STROKE = 0x8094A5B6.toInt()
         const val LIGHT_DOCK_SURFACE = 0xA8E5E9EE.toInt()
         const val LIGHT_DOCK_STROKE = 0x8094A5B6.toInt()
@@ -520,6 +523,9 @@ internal object RftvDesignSystem {
     )
 
     // The photograph can be arbitrarily dark or bright behind the glyph.
+    internal fun readablePanelAlpha(dark: Boolean): Int =
+        if (dark) ColorTokens.DARK_READABLE_PANEL_ALPHA else ColorTokens.LIGHT_READABLE_PANEL_ALPHA
+
     internal fun dockReadableAlpha(dark: Boolean): Int =
         if (dark) ColorTokens.DOCK_SURFACE ushr 24 and 0xFF else ColorTokens.LIGHT_READABLE_PANEL_ALPHA
 
@@ -532,7 +538,7 @@ internal object RftvDesignSystem {
         if (dark) intArrayOf(ColorTokens.SETTINGS_SHELL_START, ColorTokens.SETTINGS_SHELL_END) else intArrayOf(ColorTokens.LIGHT_SETTINGS_SHELL_START, ColorTokens.LIGHT_SETTINGS_SHELL_END),
         Radius.SETTINGS_SHELL,
         if (dark) ColorTokens.CONTROL_CENTER_STROKE else ColorTokens.LIGHT_GLASS_STROKE,
-        minimumFillAlpha = if (dark) 0 else ColorTokens.LIGHT_READABLE_PANEL_ALPHA
+        minimumFillAlpha = readablePanelAlpha(dark)
     )
 
     fun settingsSidebarSurface(context: Context, dark: Boolean = true): LayerDrawable = glassSurface(
@@ -567,7 +573,7 @@ internal object RftvDesignSystem {
 
     fun panelSurface(context: Context, dark: Boolean = true): LayerDrawable =
         glassSurface(context, if (dark) intArrayOf(ColorTokens.PANEL_SURFACE, ColorTokens.PANEL_SURFACE) else intArrayOf(ColorTokens.LIGHT_PANEL_SURFACE, ColorTokens.LIGHT_PANEL_SURFACE), Radius.DOCK, if (dark) Color.argb(GlassAlpha.PANEL_STROKE, 255, 255, 255) else ColorTokens.LIGHT_GLASS_STROKE,
-            minimumFillAlpha = if (dark) 0 else ColorTokens.LIGHT_READABLE_PANEL_ALPHA)
+            minimumFillAlpha = readablePanelAlpha(dark))
 
     fun cardSurface(context: Context, dark: Boolean = true): LayerDrawable =
         glassSurface(context, if (dark) intArrayOf(ColorTokens.CARD_SURFACE_START, ColorTokens.CARD_SURFACE_END) else intArrayOf(ColorTokens.LIGHT_CARD_SURFACE_START, ColorTokens.LIGHT_CARD_SURFACE_END), Radius.CARD, if (dark) ColorTokens.CARD_SURFACE_STROKE else ColorTokens.LIGHT_CARD_SURFACE_STROKE)

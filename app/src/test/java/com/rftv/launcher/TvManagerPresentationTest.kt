@@ -100,13 +100,31 @@ class TvManagerPresentationTest {
             TvManagerPresentation.rowStatus(color, protected, variant, access, editable, store, disabled)
         assertEquals("Нужен доступ", status(access = false, editable = false))
         assertEquals("Изменение заблокировано · i", status(editable = false))
-        assertEquals("Изменение заблокировано · i", status(color = red))
+        assertEquals("Не проверен", status(color = red))
         assertEquals("Защита системы", status(protected = true))
         assertEquals("Журнал недоступен · i", status(store = true))
         assertEquals("Эта прошивка · с предупреждением", status(variant = true))
         assertEquals("Похожие ТВ · с предупреждением", status())
         assertEquals("Проверен для этой прошивки", status(color = green))
         assertEquals("Можно включить", status(disabled = true))
+    }
+
+    @Test fun lockedReasonsDistinguishProtectionConflictAndMissingEvidenceWithoutAllowingChange() {
+        assertEquals("Защита системы", TvManagerPresentation.redLockLabel(true, false, false))
+        assertEquals("Проверка недоступна", TvManagerPresentation.redLockLabel(false, false, false))
+        assertEquals("Есть сведения о риске", TvManagerPresentation.redLockLabel(false, true, true))
+        assertEquals("Не проверен", TvManagerPresentation.redLockLabel(false, false, true))
+        for ((protected, conflict, available) in listOf(
+                Triple(true, false, true), Triple(false, true, true),
+                Triple(false, false, false), Triple(false, false, true))) {
+            val text = TvManagerPresentation.redLockExplanation(protected, conflict, available)
+            assertTrue(text.contains("Изменение запрещено"))
+            if (!protected) assertFalse(text.contains("защищён для"))
+        }
+        assertEquals("Есть сведения о риске", TvManagerPresentation.rowStatus(
+            PackageTrafficLightPolicy.Status.RED, false, false, true, true, false, false, true))
+        assertEquals("Проверка недоступна", TvManagerPresentation.rowStatus(
+            PackageTrafficLightPolicy.Status.RED, false, false, true, true, false, false, false, false))
     }
 
     @Test fun protectedExplanationUsesObservedRoleNotTheNameAlone() {
