@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.78 - avoid re-decoding unchanged Home wallpaper (versionCode 90)
+
+- When returning from the app catalog with Back, reuse the existing completed wallpaper bitmap only if the selected, requested, displayed and complete keys agree and the previous dimensions still match. No retained Home view tree, additional cache or preview masquerading as a completed photo.
+- When the automatic theme changes while the catalog is open, load the newly selected photo normally. Two targeted official Android TV 720p tests passed, including repeated Back at all four scales: unchanged photo stays the identical bitmap with zero new requests; changed theme causes one fresh request. Physical speed improvement is not yet measured.
+
 ## 0.9.77 - clip shortcut rows below the fixed heading (versionCode 89)
 
 - On the physical SaluteTV at 125%, scrolling to the last row of the new shortcut picker revealed an upper row drawing over the fixed heading. Clip the scroll viewport and use the compact heading; preserve the tested icon grid, navigation and selection behavior.

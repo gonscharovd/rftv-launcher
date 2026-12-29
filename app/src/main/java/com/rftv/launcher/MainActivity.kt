@@ -349,6 +349,10 @@ class MainActivity : Activity() {
     private var dockTileCount = 3
     private val dockHeightDp = RftvDesignSystem.Size.HOME_TOP_WIDGET_HEIGHT
     private var wallpaperBitmapSelectionKey: String? = null
+    // A cached preview uses the same selection key but must not suppress a full decode.
+    internal var homeWallpaperFullSelectionKey: String? = null
+        private set
+    @Volatile internal var beforeHomeWallpaperRequestForTest: (() -> Unit)? = null
     private var dockReorderPackage: String? = null
     private var dockReorderOriginalOrder: List<String> = emptyList()
     private var dockReorderOriginalInputPosition = Int.MAX_VALUE
@@ -771,10 +775,11 @@ class MainActivity : Activity() {
             showLauncherSettings()
             return
         }
-        if (page == "panel" && activePanelTitle == "Каталог приложений") {
+        val returningFromCatalog = page == "panel" && activePanelTitle == "Каталог приложений"
+        if (returningFromCatalog) {
             returnFocusToCatalogButton = true
         }
-        showHome()
+        showHome(reuseCatalogWallpaper = returningFromCatalog)
     }
 
     override fun onBackPressed() {
@@ -1410,6 +1415,7 @@ class MainActivity : Activity() {
             controlCenterWallpaperRefreshPending = true
             wallpaperView.setImageDrawable(null)
             wallpaperBitmapSelectionKey = null
+            homeWallpaperFullSelectionKey = null
             invalidateDockGlassBackdrop()
         }
         applyWallpaper()
@@ -1500,6 +1506,7 @@ class MainActivity : Activity() {
             homeWallpaperTasks.cancel()
             invalidateDockGlassBackdrop()
             wallpaperBitmapSelectionKey = null
+            homeWallpaperFullSelectionKey = null
             lastAppliedWallpaperKey = selectionKey
             setActiveGlassBackdropKey(selectionKey)
             // Invalidate any result for the old selection, even if the new key is cooling down.
@@ -1534,6 +1541,7 @@ class MainActivity : Activity() {
         target.tag = tag
         val requestKey = "$tag@${System.identityHashCode(target)}"
         if (!wallpaperLoadingKeys.add(requestKey)) return
+        if (isHomeTarget && !thumbnail) beforeHomeWallpaperRequestForTest?.invoke()
         val activeConnection = AtomicReference<HttpURLConnection?>()
         val taskSlot = if (target === wallpaperView) homeWallpaperTasks else synchronized(thumbnailTaskLock) {
             thumbnailTasks[target] ?: LatestTaskSlot(wallpaperExecutor).also { thumbnailTasks[target] = it }
@@ -1646,6 +1654,7 @@ class MainActivity : Activity() {
                     target.contentDescription = "${photo.title} — ${photo.author}"
                     if (target === wallpaperView) {
                         wallpaperBitmapSelectionKey = WallpaperImageUrls.selectionKey(dark, safeIndex)
+                        homeWallpaperFullSelectionKey = wallpaperBitmapSelectionKey.takeIf { completed }
                         if (page == "home") refreshDockGlassBackdrop(bitmap)
                         refreshGlassBackdrop()
                         if (completed && controlCenterWallpaperRefreshPending) {
@@ -1812,7 +1821,20 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showHome() {
+    private fun showHome(reuseCatalogWallpaper: Boolean = false) {
+        // The catalog already holds the last Home image. Keep only the existing
+        // complete bitmap, never the old view tree or a stale/fallback preview.
+        val dark = isDarkTheme()
+        val palette = if (dark) darkWallpapers else lightWallpapers
+        val selectedIndex = (if (dark) wallpaperDark else wallpaperLight).coerceIn(0, palette.lastIndex)
+        val selection = WallpaperImageUrls.selectionKey(dark, selectedIndex)
+        val reusableWallpaper = if (reuseCatalogWallpaper && ::wallpaperView.isInitialized &&
+            ::root.isInitialized && wallpaperView.width > 0 && wallpaperView.height > 0 &&
+            wallpaperView.width == root.width && wallpaperView.height == root.height &&
+            homeWallpaperFullSelectionKey == selection && wallpaperBitmapSelectionKey == selection &&
+            lastAppliedWallpaperKey == selection && requestedWallpaperKey == selection
+        ) (wallpaperView.drawable as? BitmapDrawable)?.bitmap?.takeUnless { it.isRecycled } else null
+        val reusableDescription = if (reusableWallpaper != null) wallpaperView.contentDescription else null
         cancelInputSourceRequest()
         invalidateManualDisplay()
         if (activePanelTitle == FirstRunSetupPolicy.TITLE) {
@@ -1828,6 +1850,7 @@ class MainActivity : Activity() {
         invalidateDockGlassBackdrop()
         homeDockBackdropView = null
         wallpaperBitmapSelectionKey = null
+        homeWallpaperFullSelectionKey = null
         dockTooltip = null
         screensaverModeStatusView = null
         otaStatusView = null
@@ -1855,6 +1878,12 @@ class MainActivity : Activity() {
         }
         lastAppliedWallpaperKey = null
         requestedWallpaperKey = null
+        if (reusableWallpaper != null) {
+            wallpaperView.setImageBitmap(reusableWallpaper)
+            wallpaperView.contentDescription = reusableDescription
+            wallpaperBitmapSelectionKey = selection
+            homeWallpaperFullSelectionKey = selection
+        }
         root.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
         // A restrained edge gradient keeps white tvOS-style typography readable without
         // tinting the photograph into a flat blue background.
@@ -3301,6 +3330,7 @@ class MainActivity : Activity() {
                 controlCenterFocusRestoreTag = "control-center-theme"
                 wallpaperView.setImageDrawable(null)
                 wallpaperBitmapSelectionKey = null
+                homeWallpaperFullSelectionKey = null
                 invalidateDockGlassBackdrop()
             }
             applyWallpaper()
