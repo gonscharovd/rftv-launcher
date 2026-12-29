@@ -23,8 +23,6 @@ import android.os.SystemClock
 import android.util.Log
 import android.widget.GridLayout
 import android.graphics.Typeface
-import android.media.tv.TvContract
-import android.media.tv.TvInputManager
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
@@ -3240,58 +3238,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun readTvInputCandidates(): List<TvInputSourceCandidate> {
-        val manager = getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
-        return try {
-            TvInputSourcePolicy.readIndependently(manager?.tvInputList.orEmpty(), { error ->
-                Log.w("RFTVInputs", "Unable to read one TV input", error)
-            }) { input ->
-                val typeLabel = TvInputSourcePolicy.physicalKind(
-                    input.type, input.isPassthroughInput, input.parentId
-                ) ?: return@readIndependently null
-                val uri = TvContract.buildChannelUriForPassthroughInput(input.id)
-                val mimeType = "vnd.android.cursor.item/channel"
-                val viewIntent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType)
-                val resolved = packageManager.resolveActivity(
-                    viewIntent, PackageManager.MATCH_DEFAULT_ONLY
-                ) ?: return@readIndependently null
-                val handlerPackage = resolved.activityInfo
-                    ?.takeIf {
-                        it.packageName.isNotBlank() &&
-                            it.packageName != "android" &&
-                            !it.name.endsWith("ResolverActivity")
-                    }?.packageName ?: return@readIndependently null
-                val title = TvInputSourcePolicy.portTitle(
-                    typeLabel, input.loadLabel(this@MainActivity)?.toString()
-                )
-                val state = try {
-                    manager?.getInputState(input.id)
-                } catch (error: InterruptedException) {
-                    throw error
-                } catch (_: Exception) {
-                    null
-                }
-                val connected = TvInputSourcePolicy.hasActiveConnection(state)
-                TvInputSourceCandidate(
-                    inputId = input.id,
-                    title = title,
-                    subtitle = TvInputSourcePolicy.connectionLabel(state),
-                    uri = uri.toString(),
-                    mimeType = mimeType,
-                    handlerPackage = handlerPackage,
-                    connected = connected,
-                    inputType = input.type,
-                    passthrough = input.isPassthroughInput,
-                    parentId = input.parentId
-                )
-            }
-        } catch (error: InterruptedException) {
-            throw error
-        } catch (error: Exception) {
-            Log.w("RFTVInputs", "Unable to enumerate TV inputs", error)
-            emptyList()
-        }
-    }
+    private fun readTvInputCandidates(): List<TvInputSourceCandidate> =
+        TvInputInventory.read(this)
 
     private fun cancelInputSourceRequest() {
         inputSourceGeneration++
