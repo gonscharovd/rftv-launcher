@@ -4318,7 +4318,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun screensaverWindowBrightnessRestoresTheOriginalValueAcrossSelectionsAndWindows() {
-        withMainActivity { activity ->
+        withMainActivity(minimumFavorites = 1) { activity ->
             instrumentation.runOnMainSync {
                 val first = android.app.Dialog(activity)
                 val second = android.app.Dialog(activity)
