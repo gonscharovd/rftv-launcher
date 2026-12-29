@@ -897,19 +897,36 @@ class MainActivityRemoteInputSmokeTest {
                         launcher.updateDockTooltip("Предыдущий ярлык", true, anchor)
                         launcher.updateDockTooltip(longLabel, true, anchor)
                     }
-                    waitUntilTrue("Long tooltip is measured and ellipsized at $scale%") {
-                        val ok = java.util.concurrent.atomic.AtomicBoolean(false)
-                        instrumentation.runOnMainSync {
-                            val layout = tooltip.layout
-                            val bounds = android.graphics.Rect()
-                            val rootBounds = android.graphics.Rect()
-                            ok.set(tooltip.text.toString() == longLabel &&
-                                tooltip.visibility == View.VISIBLE && tooltip.isShown &&
-                                layout != null && layout.lineCount == 1 && layout.getEllipsisCount(0) > 0 &&
-                                tooltip.getGlobalVisibleRect(bounds) && decor.getGlobalVisibleRect(rootBounds) &&
-                                bounds.width() == tooltip.width && rootBounds.contains(bounds))
+                    val diagnostic = AtomicReference("")
+                    try {
+                        waitUntilTrue("Long tooltip is measured and ellipsized at $scale%") {
+                            val ok = java.util.concurrent.atomic.AtomicBoolean(false)
+                            instrumentation.runOnMainSync {
+                                val layout = tooltip.layout
+                                val bounds = android.graphics.Rect()
+                                val rootBounds = android.graphics.Rect()
+                                val tipVisible = tooltip.getGlobalVisibleRect(bounds)
+                                val rootVisible = decor.getGlobalVisibleRect(rootBounds)
+                                diagnostic.set("scale=$scale anchor=${anchor.tag} focus=${anchor.isFocused} " +
+                                    "attached=${anchor.isAttachedToWindow} matchingText=${tooltip.text.toString() == longLabel} " +
+                                    "visibility=${tooltip.visibility} shown=${tooltip.isShown} width=${tooltip.width} height=${tooltip.height} " +
+                                    "lines=${layout?.lineCount} ellipsis=${layout?.takeIf { it.lineCount > 0 }?.getEllipsisCount(0)} " +
+                                    "tipVisible=$tipVisible bounds=$bounds rootVisible=$rootVisible root=$rootBounds " +
+                                    "translation=${tooltip.translationX} alpha=${tooltip.alpha}")
+                                ok.set(tooltip.text.toString() == longLabel &&
+                                    tooltip.visibility == View.VISIBLE && tooltip.isShown &&
+                                    layout != null && layout.lineCount == 1 && layout.getEllipsisCount(0) > 0 &&
+                                    tipVisible && rootVisible &&
+                                    // Global visible bounds round fractional-pixel translations outward.
+                                    // A one-pixel difference is not clipping; the whole rect must still fit.
+                                    kotlin.math.abs(bounds.width() - tooltip.width) <= 1 &&
+                                    kotlin.math.abs(bounds.height() - tooltip.height) <= 1 &&
+                                    rootBounds.contains(bounds))
+                            }
+                            ok.get()
                         }
-                        ok.get()
+                    } catch (error: AssertionError) {
+                        throw AssertionError("Long tooltip diagnostic: ${diagnostic.get()}", error)
                     }
                 }
                 // Real focus navigation must replace the synthetic label, not reopen the old post.
@@ -2889,7 +2906,7 @@ class MainActivityRemoteInputSmokeTest {
     @Test
     fun screensaverWeatherSectionIsReachableAtCompactAndLargeLauncherScales() {
         for (scale in listOf(50, 125)) {
-            withMainActivity(themeMode = 1, launcherScale = scale) { activity ->
+            withMainActivity(themeMode = 1, launcherScale = scale, minimumFavorites = 1) { activity ->
                 val decor = activity.window.decorView
                 waitForDockFavorite(decor)
                 focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
@@ -3680,7 +3697,7 @@ class MainActivityRemoteInputSmokeTest {
 
     @Test
     fun slowInputDiscoveryCanBeCancelledAndOnlyPhysicalSourcesAreShown() {
-        withMainActivity { activity ->
+        withMainActivity(minimumFavorites = 1) { activity ->
             val launcher = activity as MainActivity
             val decor = activity.window.decorView
             val device = UiDevice.getInstance(instrumentation)
