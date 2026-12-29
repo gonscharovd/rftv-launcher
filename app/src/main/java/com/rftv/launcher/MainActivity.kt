@@ -21,7 +21,6 @@ import android.graphics.Rect
 import android.graphics.Paint
 import android.os.SystemClock
 import android.util.Log
-import android.util.LruCache
 import android.widget.GridLayout
 import android.graphics.Typeface
 import android.media.tv.TvContract
@@ -175,22 +174,20 @@ class MainActivity : Activity() {
     private var appArtworkRevision = 0L
     private val dirtyAppArtwork = mutableMapOf<String, Long>()
     private var pendingForcedDockRebuild = false
-    // Scale and physical display density affect raster size. Never reuse a
-    // small bitmap when a larger representation of the same app is required.
-    private data class AppIconKey(val packageId: String, val pixels: Int) {
-        val imageTag: String get() = "rftv-app-icon:$packageId@${pixels}px"
+    private val appIconArtworkStore by lazy(LazyThreadSafetyMode.NONE) {
+        val activity = WeakReference(this)
+        AppIconArtworkStore(appIconExecutor, handler, applicationContext.packageManager,
+            ownerAlive = { activity.get()?.activityDestroyed == false },
+            findFallback = { tag ->
+                val owner = activity.get()
+                if (owner != null && owner::root.isInitialized) owner.root.findViewWithTag<ImageView>(tag)
+                else null
+            })
     }
-    private val appIconCache = object : LruCache<AppIconKey, Bitmap>(4 * 1024) {
-        override fun sizeOf(key: AppIconKey, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
-    }
-    private class AppIconRequest {
-        // Access only under appIconRequestLock. Weak references never keep old
-        // overlay/catalog views alive while the worker is decoding.
-        val targets = mutableListOf<WeakReference<ImageView>>()
-    }
-    private val appIconRequests = ConcurrentHashMap<AppIconKey, AppIconRequest>()
-    private val appIconRequestLock = Any()
-    @Volatile internal var beforeAppIconDecodeForTest: ((String, Int) -> Unit)? = null
+    internal var beforeAppIconDecodeForTest: ((String, Int) -> Unit)?
+        get() = appIconArtworkStore.beforeDecodeForTest
+        set(value) { appIconArtworkStore.beforeDecodeForTest = value }
+
     private var glassBackdropBitmap: Bitmap? = null
     private var overlayBlurBitmap: Bitmap? = null
     private var overlayBlurGeneration = 0
@@ -513,10 +510,7 @@ class MainActivity : Activity() {
     }
 
     internal fun invalidateAppArtwork(packageId: String, requiresRefresh: Boolean = true) {
-        synchronized(appIconRequestLock) {
-            appIconCache.snapshot().keys.filter { it.packageId == packageId }.forEach { appIconCache.remove(it) }
-            appIconRequests.keys.filter { it.packageId == packageId }.forEach { appIconRequests.remove(it) }
-        }
+        appIconArtworkStore.invalidate(packageId)
         if (requiresRefresh) dirtyAppArtwork[packageId] = ++appArtworkRevision
     }
 
@@ -611,13 +605,13 @@ class MainActivity : Activity() {
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
             // Drop cached references only: attached icons may still use these bitmaps.
-            synchronized(appIconRequestLock) { appIconCache.evictAll() }
+            appIconArtworkStore.evictCache()
         }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
-        synchronized(appIconRequestLock) { appIconCache.evictAll() }
+        appIconArtworkStore.evictCache()
     }
 
     override fun onDestroy() {
@@ -666,10 +660,7 @@ class MainActivity : Activity() {
         }
         appCatalogLoadTasks.close()
         pendingAppCatalogCompletion = null
-        synchronized(appIconRequestLock) {
-            appIconRequests.clear()
-            appIconCache.evictAll()
-        }
+        appIconArtworkStore.close()
         appIconExecutor.shutdownNow()
         overlayBlurTasks.cancel()
         dockBlurTasks.cancel()
@@ -4940,101 +4931,7 @@ class MainActivity : Activity() {
     }
 
     internal fun loadCatalogIcon(packageId: String, target: ImageView, sizeDp: Int = 96) {
-        val iconSize = dp(sizeDp).coerceAtLeast(1)
-        val iconKey = AppIconKey(packageId, iconSize)
-        val imageTag = iconKey.imageTag
-        target.tag = imageTag
-        val requestToken = synchronized(appIconRequestLock) {
-            val cached = appIconCache.get(iconKey)
-            if (cached != null && !cached.isRecycled) {
-                target.setImageBitmap(cached)
-                return
-            }
-            // One raster per package/size, but every still-attached requester
-            // must receive it, including multiple tiles in different windows.
-            val pending = appIconRequests[iconKey]
-            if (pending != null) {
-                pending.targets.removeAll { it.get() == null }
-                if (pending.targets.none { it.get() === target }) pending.targets.add(WeakReference(target))
-                return
-            }
-            AppIconRequest().also {
-                it.targets.add(WeakReference(target))
-                appIconRequests[iconKey] = it
-            }
-        }
-        val appContext = applicationContext
-        val appPackageManager = appContext.packageManager
-        val activityReference = WeakReference(this)
-        try {
-            appIconExecutor.execute {
-                // Invalidation can happen while this task waits in the worker
-                // queue. Skip expensive decoding of stale raster sizes/packages.
-                val owner = activityReference.get()
-                if (owner == null || owner.activityDestroyed ||
-                    owner.appIconRequests[iconKey] !== requestToken) return@execute
-                val bitmap = try {
-                    owner.beforeAppIconDecodeForTest?.invoke(packageId, iconSize)
-                    val drawable = appPackageManager.getApplicationIcon(packageId)
-                    Bitmap.createBitmap(iconSize, iconSize, Bitmap.Config.ARGB_8888).also { output ->
-                        val canvas = Canvas(output)
-                        drawable.setBounds(0, 0, iconSize, iconSize)
-                        drawable.draw(canvas)
-                    }
-                } catch (_: Exception) {
-                    null
-                }
-
-                val activity = activityReference.get()
-                if (bitmap == null) {
-                    activity?.appIconRequests?.remove(iconKey, requestToken)
-                    return@execute
-                }
-                val accepted = activity != null && synchronized(activity.appIconRequestLock) {
-                    if (activity.activityDestroyed ||
-                        activity.appIconRequests[iconKey] !== requestToken
-                    ) {
-                        false
-                    } else {
-                        activity.appIconCache.put(iconKey, bitmap)
-                        true
-                    }
-                }
-                if (!accepted) {
-                    if (!bitmap.isRecycled) bitmap.recycle()
-                    activity?.appIconRequests?.remove(iconKey, requestToken)
-                    return@execute
-                }
-
-                val posted = activity!!.handler.post {
-                    val currentActivity = activityReference.get() ?: return@post
-                    val targets = synchronized(currentActivity.appIconRequestLock) {
-                        if (currentActivity.activityDestroyed || bitmap.isRecycled ||
-                            currentActivity.appIconRequests[iconKey] !== requestToken
-                        ) {
-                            currentActivity.appIconRequests.remove(iconKey, requestToken)
-                            return@post
-                        }
-                        currentActivity.appIconRequests.remove(iconKey, requestToken)
-                        requestToken.targets.mapNotNull { it.get() }
-                    }
-                    var delivered = false
-                    targets.forEach { image ->
-                        if (image.isAttachedToWindow && image.tag == imageTag) {
-                            image.setImageBitmap(bitmap)
-                            delivered = true
-                        }
-                    }
-                    if (!delivered && currentActivity::root.isInitialized) {
-                        currentActivity.root.findViewWithTag<ImageView>(imageTag)
-                            ?.takeIf { it.isAttachedToWindow }?.setImageBitmap(bitmap)
-                    }
-                }
-                if (!posted) activity.appIconRequests.remove(iconKey, requestToken)
-            }
-        } catch (_: java.util.concurrent.RejectedExecutionException) {
-            appIconRequests.remove(iconKey, requestToken)
-        }
+        appIconArtworkStore.load(packageId, target, dp(sizeDp).coerceAtLeast(1))
     }
 
     private fun addWallpaperSettings(body: LinearLayout) {
@@ -5072,7 +4969,7 @@ class MainActivity : Activity() {
                     if (launcherScalePercent != percent) {
                         // Already attached icons own their bitmap references. Only
                         // cancel old queued deliveries; cache keys retain pixel size.
-                        synchronized(appIconRequestLock) { appIconRequests.clear() }
+                        appIconArtworkStore.cancelPending()
                     }
                     launcherScalePercent = percent
                     RftvDesignSystem.setLauncherScalePercent(percent)
