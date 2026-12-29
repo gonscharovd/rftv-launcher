@@ -86,14 +86,14 @@ GitHub Actions builds pushes to main and pull requests targeting main.
 
 ## Important prototype limitations
 
-- RFTV uses the shared Open-Meteo → MET Norway → wttr.in weather fallback with a saved city/coordinate/time-zone selection (default Chelyabinsk), Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple Russia/World headline feeds. Location detection is one-shot and user-initiated; manual city selection remains available when permission is denied or OEM geolocation is unavailable. HOME launcher discovery uses PackageManager and delegates default selection to Android/StarOS. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and unified six-headline News layout.
+- RFTV uses the shared Open-Meteo → MET Norway → wttr.in weather fallback with a saved city/coordinate/time-zone selection (fresh installs have no preset city; upgraded installations retain the existing selection), Bank of Russia USD/EUR rates (JSON with official XML fallback), and multiple Russia/World headline feeds. Location detection is one-shot and user-initiated; manual city selection remains available when permission is denied or OEM geolocation is unavailable. HOME launcher discovery uses PackageManager and delegates default selection to Android/StarOS. Both manual ScreensaverActivity and DreamService use the same clock/calendar, weather/rates and unified six-headline News layout.
 - All 20 wallpaper photos are bundled in the APK and restored to private storage. First-run display and carousel selection do not require Unsplash to be reachable from the TV.
 - Liquid Glass surfaces use layered translucent fills, highlights, strokes and a blurred backdrop. Android 9 uses an asynchronously generated, downsampled snapshot blur; newer Android versions may use native blur APIs with a compatible fallback. The effect is evaluated on the target TV rather than disabled by assumption.
 - Brightness, Wi-Fi and Bluetooth entries open Android settings. Direct toggles depend on StarOS permissions and firmware APIs and are not claimed to work universally.
 - RAM cleanup requires verified local ADB and an explicit press. Android selects the eligible cached processes; a measured gain is not guaranteed. Without access the tile reports that cleanup is unavailable.
 - Theme selection, global launcher scale, favourites, per-app ordering and hidden-app state are persisted. Dock width is adaptive; separate Dock dimension controls were removed. Per-app icon sizing and a full appearance editor are not implemented.
 - The screensaver must be selected by the user in Android/StarOS Settings > Display > Screen saver if the firmware exposes DreamService. Some TV firmware builds remove this system feature; this must be verified on the physical Sber TV.
-- Physical Sber Android 9 checks are documented, including signed OTA, Home and input navigation, package-list state and read-only recovery preview. Real results on other firmware, actual RAM gain, fresh-install wizard and restoration execution remain separate acceptance checks.
+- Physical Sber Android 9 checks are documented, including signed OTA, Home and input navigation, package-list state and read-only recovery preview. Real results on other firmware, fresh-install wizard and restoration execution remain separate physical acceptance checks. A physical v0.9.78 RAM test reported 52% → 48% with approximately 43.5 MiB more available memory; the result depends on workload.
 
 ## Documentation map
 
@@ -105,6 +105,7 @@ GitHub Actions builds pushes to main and pull requests targeting main.
 - [TV Manager](TV_MANAGER.md) and [ADB bridge](TV_MANAGER_BRIDGE.md) — package safety and transport constraints.
 - [Device testing](DEVICE_TESTING.md) — physical Sber acceptance checklist.
 - [Release history](docs/RELEASE_HISTORY.md) and [decisions](docs/DECISIONS.md).
+- [Privacy, permissions and feedback](docs/PRIVACY.md) — plain-language explanation of local data, external requests and voluntary bug reports.
 - [Working rules](docs/WORKING_RULES.md) — project execution rules.
 
 ## Cleaner safety
@@ -113,13 +114,13 @@ The general cleaner does not silently remove packages or clear another app's pri
 
 TV Manager has a built-in local ADB package-management flow. The unreachable Shizuku integration was removed; no Shizuku app or service is required. Android 11+ pairs through Wireless debugging with a six-digit code; Android 7–10 tries only local ADB endpoints on this TV and falls back to read-only analysis if unavailable. The owner confirms each manual package change. Every change stores and verifies the original PackageManager enabled state before execution; the result is read back and rollback is attempted on failure. RFTV-only undo restores eligible authenticated RFTV-owned snapshots; broader explicit enable is a separate action subject to its own checks. Protected HOME/System UI/Settings/installer/network/media/remote/OEM/SoC packages remain locked. No package uninstall, data clearing or arbitrary shell console is provided.
 
-Automatic cleanup requires a complete exact profile (manufacturer, model, board/hardware, device/product, Android API, build fingerprint and ABI) plus explicitly verified optional packages, high confidence and checked dependencies. Imported CleanYourTV profiles are reference-only and do not match the primary Sber SDX-50U4123B / Android 9 / MT9632 target. Automatic cleanup is therefore unavailable on that device until its own firmware and package inventory are validated.
+Automatic cleanup requires a complete exact profile (manufacturer, model, board/hardware, device/product, Android API, build fingerprint and ABI) plus explicitly verified optional packages, high confidence and checked dependencies. The embedded CleanYourTV catalogue is evidence, not permission to disable arbitrary apps. Only independently qualified exact profiles and local safety checks can authorize automatic cleanup. The main Sber SDX-50U4123B / Android 9 / MT9632 test target has no confirmed automatic set.
 
 The local ADB bridge and cleanup flow are covered by automated JVM/CI checks. Physical Sber read-only checks and recovery preview are recorded; execution of restoration in the latest release has not been physically verified. New-device evaluation must start with read-only inventory. First device validation should be read-only: ADB connection/UID, package inventory and package details. See [TV_MANAGER.md](TV_MANAGER.md), [TV_MANAGER_BRIDGE.md](TV_MANAGER_BRIDGE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Wallpaper credits
 
-All 20 photographs are linked to their original Unsplash photo pages and used under the Unsplash License. The app downloads optimized 1920×1080 JPEG derivatives from Unsplash's image CDN. See [WALLPAPER_CREDITS.md](WALLPAPER_CREDITS.md) for photographer attribution and original photo links.
+All 20 photographs are linked to their original Unsplash photo pages and used under the Unsplash License. The build downloads optimized 1920×1080 JPEG derivatives from Unsplash's image CDN and packages them in the APK. No runtime Unsplash request is needed. See [WALLPAPER_CREDITS.md](WALLPAPER_CREDITS.md) for photographer attribution and original photo links.
 
 
 ## Visual shell implementation — historical v0.9.6 baseline

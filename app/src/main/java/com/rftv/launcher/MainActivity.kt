@@ -4035,6 +4035,32 @@ class MainActivity : Activity() {
                 status.text = "ТВ не смог открыть браузер. Проверить обновления можно прямо здесь."
             }
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        body.addView(glassButton("Приватность и обратная связь") {
+            val reportUrl = "https://github.com/gonscharovd/rftv-launcher/issues"
+            RftvDialogThemePolicy.builder(this, isDarkTheme())
+                .setTitle("Приватность")
+                .setMessage(
+                    "Настройки, список приложений и журнал очистки хранятся на телевизоре. " +
+                        "RFTV не прикладывает их к обращениям.\n\n" +
+                        "Для погоды выбранный город или координаты передаются погодным сервисам. " +
+                        "Геолокация запрашивается только по твоему действию. Новости, курсы валют и обновления используют интернет.\n\n" +
+                        "Сообщить об ошибке можно добровольно на GitHub. Не добавляй личные данные, ключи ADB или полные журналы."
+                )
+                .setNegativeButton("Закрыть", null)
+                .setPositiveButton("Сообщить") { _, _ ->
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(reportUrl)))
+                    } catch (_: RuntimeException) {
+                        RftvDialogThemePolicy.builder(this, isDarkTheme())
+                            .setTitle("Сообщить об ошибке")
+                            .setMessage("Открой на телефоне или компьютере:\n$reportUrl")
+                            .setPositiveButton("Закрыть", null)
+                            .show()
+                    }
+                }
+                .show()
+        }.apply { tag = "rftv-privacy-support" },
+            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         otaUpdateCoordinator.checkForUpdates(status, updateButton)
     }
 

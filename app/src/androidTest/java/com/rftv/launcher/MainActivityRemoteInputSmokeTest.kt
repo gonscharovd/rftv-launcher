@@ -2350,6 +2350,19 @@ class MainActivityRemoteInputSmokeTest {
                             waitForView(decor, "ota-status")
                             assertNotNull(findViewOnMain(decor) { it is TextView && it.text.startsWith("Версия ") })
                             assertNull(findViewOnMain(decor) { it is TextView && it.text.contains("Android TV · package") })
+                            val privacy = waitForView(decor, "rftv-privacy-support")
+                            focus(privacy)
+                            press(KeyEvent.KEYCODE_DPAD_CENTER)
+                            val device = UiDevice.getInstance(instrumentation)
+                            assertTrue("Privacy opens locally at $scale%", device.wait(
+                                Until.hasObject(By.text("Приватность")), 5000))
+                            assertTrue(device.hasObject(By.textContains("Геолокация запрашивается только")))
+                            assertTrue(device.hasObject(By.text("Сообщить")))
+                            press(KeyEvent.KEYCODE_BACK)
+                            waitUntilTrue("Closing privacy returns to the same settings control") {
+                                focusedView(decor)?.tag == "rftv-privacy-support"
+                            }
+                            focus(waitForView(decor, "system-home-picker"))
                             press(KeyEvent.KEYCODE_DPAD_LEFT)
                         }
                         else -> Unit

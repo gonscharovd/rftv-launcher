@@ -1,6 +1,6 @@
 # RFTV Launcher — матрица совместимости устройств
 
-Дата среза: 2026-12-29. Независимо проверенный опубликованный релиз: v0.9.77 / versionCode 89, протестирован на реальном SaluteTV Android 9. Кандидат 0.9.78 оптимизирует возврат из каталога, физическое измерение впереди. Цель: Android TV / TV boxes, API 24+.
+Дата среза: 2026-12-30. Независимо проверенный опубликованный релиз: v0.9.78 / versionCode 90, установлен и частично протестирован на реальном SaluteTV Android 9. Изменения main после этого релиза ещё не опубликованы. Цель: Android TV / TV boxes, API 24+.
 
 > Матрица разделяет требования платформы, автоматические проверки и физическую приёмку. Реализация кода и успешная сборка не доказывают совместимость конкретной OEM-прошивки.
 
@@ -22,7 +22,7 @@
 | API | Android | Код и ограничения | Автоматическая проверка | Физический статус |
 |---:|---|---|---|---|
 | 24–27 | 7.0–8.1 | minSdk baseline; legacy ADB loopback probe; DreamService доступен платформенно, но системный выбор зависит от OEM | Compile/minSdk, JVM; официальный Android TV 7/API24 x86: 5/5 smoke tests, [CI 52410216723](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216723). API25–27 runtime не проверен | Не проверено |
-| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API28: полный remote suite [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705); официальный Android TV 720p: 14/14 [CI 52410216696](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216696). API29 отдельно не проверен | Sber Android 9: частично проверена 0.9.74, без мутаций пакетов; 0.9.76 и 0.9.77 установлены и проверены на Sber; активный сигнал и мутации пакетов отдельно не проверены |
+| 28–29 | 9–10 | Основная тестовая полоса; legacy ADB зависит от OEM | Android 9/API28: полный remote suite [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705); официальный Android TV 720p: 14/14 [CI 52410216696](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216696). API29 отдельно не проверен | Sber Android 9: частично проверена 0.9.74, без мутаций пакетов; 0.9.76 и 0.9.77 установлены и проверены на Sber; 0.9.78 также установлена, активный сигнал и мутации пакетов отдельно не проверены |
 | 30–32 | 11–12L | Wireless debugging pairing path; требует NSD/multicast и ручного pairing | API30 TV Manager / ADB instrumentation 55/55 [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705), JVM tests; реальное беспроводное сопряжение ещё не подтверждено | Не проверено |
 | 33–34 | 13–14 | Проверять OEM settings panels, package enumeration, installer handoff и permissions; targetSdk остаётся 28 | Официальный Android TV 14/API34 x86, 1920×1080: 5/5 smoke tests [CI 52410216771](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410216771). API33 runtime пока не проверен | Не проверено |
 | 35 | 15 | Современная runtime-среда при targetSdk 28; важны OEM activities и системные ограничения | compileSdk 35 build/lint/APK checks | Не проверено |
@@ -33,7 +33,7 @@
 |---|---|---|
 | AOSP / Android TV reference | HOME role, Dream settings, NSD, PackageManager, installer | Не проверено физически |
 | Google TV | HOME/default launcher policy, system panels, screen saver settings | Не проверено физически |
-| Sber Salute TV / StarOS | HOME picker, location providers, DreamService settings, MediaTek services, local adbd endpoint | Частичный read-only прогон 0.9.74: 93 приложения, 11 жёлтых ранее отключены, 82 красных, 0 зелёных; HOME, пять настроек, AV/HDMI, доступ, список, восстановление без операции, заставка; настройки и состав пакетов сохранены. Активный HDMI, RAM и изменение пакетов не проверены |
+| Sber Salute TV / StarOS | HOME picker, location providers, DreamService settings, MediaTek services, local adbd endpoint | Частичный read-only прогон 0.9.74: 93 приложения, 11 жёлтых ранее отключены, 82 красных, 0 зелёных; HOME, пять настроек, AV/HDMI, доступ, список, восстановление без операции, заставка; настройки и состав пакетов сохранены. На 0.9.78 выполнен физический тест RAM 52% → 48% (около 43,5 МиБ), состояния пакетов не изменились; активный HDMI и изменение пакетов не проверены |
 | Xiaomi / TCL / Hisense / Philips Android TV | Vendor settings, remote key mapping, background limits, screensaver policy | Не проверено физически |
 | Generic AOSP-based TV boxes | Firmware fragmentation, remote mappings, missing location/GMS, low memory | Не проверено физически |
 
@@ -41,7 +41,7 @@
 
 | ABI | Ожидание | Проверка |
 |---|---|---|
-| armeabi-v7a | ABI-independent APK, без native libraries | Release APK metadata/no-native CI; физический запуск не проверен |
+| armeabi-v7a | ABI-independent APK, без native libraries | Release APK metadata/no-native CI; физический запуск ARMv7 на Sber подтверждён |
 | arm64-v8a | ABI-independent APK, без native libraries | Release APK metadata/no-native CI; физический запуск не проверен |
 | x86_64 | Используется Android emulator в CI | [CI 52410152705](https://github.com/gonscharovd/rftv-launcher/actions/runs/52410152705): API28 и API30 — SUCCESS |
 | x86 | Не является целевым физическим ABI | Официальные Android TV API24 и API34 x86: по 5 runtime smoke tests; API28 x86 720p: 14 целевых тестов. Физических устройств x86 нет |
@@ -93,3 +93,7 @@
 [0.9.77](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.77), подписанный APK установлен поверх 0.9.76. Реальный Sber, 1920×1080: на 125% при прокрутке сетки до последнего ряда значки обрезаются ниже заголовка, выбранная плитка и подпись полностью видны; Назад возвращает точный пункт настройки. Восстановлены масштаб 100% и заставка. 92 пакета, 11 отключённых после установки; состав отличается от предыдущей сессии, мутаций пакетов в тесте не было.
 
 Три открытия каталога на физическом 0.9.77, ожидание 1300 мс, число кадров/из них задержанных: 20/20, 15/3 и 15/3; возврат на Home: 35/22, 32/25 и 32/3. Это не сравнение скорости холодного старта и не гарантированный показатель ускорения. На кандидате 0.9.78 [официальный Android TV API28/720p: 2/2](https://github.com/gonscharovd/rftv-launcher/actions/runs/52475626751), точный продуктовый код `72cc9ddf9cbf6694dff097eb25b29c50c84bca06`: два возврата на каждом из 50/75/100/125% сохраняют тот же полный Bitmap и не отправляют новый запрос; смена автоматической темы требует свежего изображения. Физические кадры/память 0.9.78 ещё не измерены.
+
+### Повторная матрица после декомпозиции
+
+На тестовом кандидате [#359](https://github.com/gonscharovd/rftv-launcher/pull/359) после выделения семи модулей: официальный Android TV 7/API24 — 7/7 после повторной установки APK (первый прогон завершился до исполнения тестов); Android TV 14/API34 — 7/7; Android 9/API28 720p — 23/23, включая два повтора заполненного каталога. Всего 37/37. Пилотная ветка не объединялась. Исходная причина прежнего нерегулярного падения заполненного каталога не воспроизведена и не объявляется устранённой. После этого [CI main](https://github.com/gonscharovd/rftv-launcher/actions/runs/52598209021) прошла 4/4 на исходниках с фильтрацией служебных ярлыков, алфавитной навигацией и подсказками. Эти исходники ещё не опубликованы как отдельная версия. Реальная аппаратная приёмка по-прежнему отдельна.
