@@ -143,6 +143,22 @@ class TvManagerPresentationTest {
         assertNull(reason(TraceCode.DONOR_ELIGIBLE, TraceCode.ADB_VERIFIED))
     }
 
+    @Test fun switchAnnouncementNeverPromisesBlockedChangesAndUsesOrdinaryLabels() {
+        val details = "Включено · Жёлтый · Похожие ТВ · с предупреждением"
+        for (action in TvManagerPresentation.SwitchAction.entries) {
+            val blocked = TvManagerPresentation.switchDescription("Опросы", details, false, action)
+            assertTrue(blocked.startsWith("Опросы. Включено · Жёлтый"))
+            assertTrue(blocked.contains("Изменение недоступно"))
+            assertFalse(blocked.contains("Действие:"))
+            val active = TvManagerPresentation.switchDescription("Опросы", details, true, action)
+            assertTrue(active.contains("Действие: ${action.wording}"))
+        }
+        val recovery = TvManagerPresentation.switchDescription("Опросы", "Отключено",
+            false, TvManagerPresentation.SwitchAction.RESTORE, rollbackRequired = true)
+        assertTrue(recovery.contains("Требуется восстановление"))
+        assertFalse(recovery.contains("Действие:"))
+    }
+
     @Test fun independentSameFirmwareReportRemainsWarningOnly() {
         assertFalse(TvManagerPresentation.evidenceCaution(true).contains("результат неизвестен"))
         assertTrue(TvManagerPresentation.evidenceCaution(true).contains("Автоматическое отключение не подтверждено"))

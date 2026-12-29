@@ -130,6 +130,24 @@ internal object TvManagerPresentation {
         return reason?.let { "$it Отключение запрещено." }
     }
 
+    enum class SwitchAction(val wording: String) {
+        DISABLE("Отключить"),
+        DISABLE_WITH_WARNING("Отключить с предупреждением"),
+        ENABLE("Включить"),
+        RESTORE("Восстановить исходное состояние")
+    }
+
+    /** Read actual rendered/native state; an unavailable switch never announces an allowed action. */
+    fun switchDescription(name: String, visibleDetails: String, enabled: Boolean,
+                          action: SwitchAction, rollbackRequired: Boolean = false): String {
+        val next = when {
+            rollbackRequired -> "Требуется восстановление. Изменение недоступно."
+            !enabled -> "Изменение недоступно. Откройте информацию о пакете."
+            else -> "Действие: ${action.wording}."
+        }
+        return "$name. $visibleDetails. $next"
+    }
+
     fun evidenceCaution(variant: Boolean): String =
         if (variant) "Есть отчёт владельца для этой прошивки. Автоматическое отключение не подтверждено. Связанные функции могут перестать работать."
         else "На этой прошивке результат неизвестен. Связанные функции могут перестать работать."
