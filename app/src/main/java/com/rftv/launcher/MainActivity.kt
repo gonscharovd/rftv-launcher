@@ -2192,6 +2192,12 @@ class MainActivity : Activity() {
                 else if (includeInput) "Можно вернуть источник сигнала."
                 else "Нет новых приложений для добавления."))
             if (entries.isEmpty()) return@showPanel
+            body.addView(tvNote(if (fromSettings)
+                "OK — добавить на главный экран. Можно выбрать ещё. Назад — настройки."
+            else "OK — добавить на главный экран. Назад — вернуться.").apply {
+                tag = "rftv-add-shortcuts-hint"
+                isFocusable = false
+            }, LinearLayout.LayoutParams(-1, -2))
 
             val panelWidth = (resources.displayMetrics.widthPixels * RftvDesignSystem.Size.PANEL_WIDTH_FRACTION).toInt()
             val gridWidth = (panelWidth - 2 * dp(RftvDesignSystem.Spacing.XL) - 2 * dp(4)).coerceAtLeast(1)
@@ -2821,7 +2827,7 @@ class MainActivity : Activity() {
         val returnTarget = currentFocus
         val isFavorite = app.packageName in favoritePackages
         val actions = listOf(
-            glassButton(if (isFavorite) "Убрать из избранного" else "Добавить в избранное") {
+            glassButton(if (isFavorite) "Убрать с главного экрана" else "Добавить на главный экран") {
                 dismissDockActionsOverlay(restoreFocus = false)
                 if (isFavorite) removeDockFavorite(app.packageName)
                 else favoritePackages.add(app.packageName)
@@ -4227,7 +4233,10 @@ class MainActivity : Activity() {
                         "Скрытые приложения",
                         "Вернуть скрытые приложения"
                     ) { showHiddenAppsPage() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-                    detail.addView(tvNote("Удерживай OK на ярлыке главного экрана, чтобы переместить или убрать его."))
+                    detail.addView(tvNote("Удерживай OK на ярлыке, чтобы переместить или убрать его. Удерживай OK на «Все приложения», чтобы добавить ярлыки.").apply {
+                        tag = "rftv-shortcut-help"
+                        isFocusable = false
+                    })
                 }
                 SettingsNavigationSpec.Section.TV_MANAGER -> {
                     detail.addView(nestedSettingsTile(
@@ -4546,6 +4555,10 @@ class MainActivity : Activity() {
                 return@showPanel
             }
 
+            body.addView(tvNote("OK — открыть. Удерживай OK — действия с ярлыком. Назад — главный экран.").apply {
+                tag = "rftv-catalog-hint"
+                isFocusable = false
+            }, LinearLayout.LayoutParams(-1, -2))
             val screenWidth = resources.displayMetrics.widthPixels
             val panelWidth = (screenWidth * RftvDesignSystem.Size.CATALOG_PANEL_WIDTH_FRACTION).toInt()
             val columns = AppCatalogPolicy.columnsFor(visibleApps.size, RftvDesignSystem.Grid.APP_CATALOG_COLUMNS)
@@ -4692,6 +4705,10 @@ class MainActivity : Activity() {
                 body.addView(infoCard("ПРИЛОЖЕНИЯ", "Список пуст", "Нет доступных установленных приложений."))
                 return@showPanel
             }
+            body.addView(tvNote("OK — открыть. Удерживай OK — действия с ярлыком. Назад — вернуться.").apply {
+                tag = "rftv-app-table-hint"
+                isFocusable = false
+            }, LinearLayout.LayoutParams(-1, -2))
             val loading = infoCard("ПРИЛОЖЕНИЯ", "Подготавливаем список…",
                 "Получаем дату установки и размер APK в фоновом режиме.").apply { tag = "app-table-loading" }
             body.addView(loading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
