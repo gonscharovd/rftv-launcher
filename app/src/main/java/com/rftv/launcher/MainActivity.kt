@@ -154,6 +154,7 @@ class MainActivity : Activity() {
         val appContext = applicationContext
         InstalledAppInventory(appContext.packageManager, appContext.packageName)
     }
+    @Volatile internal var appInventoryReadOverrideForTest: (() -> List<TvApp>)? = null
     private val appCatalogLoadTasks by lazy(LazyThreadSafetyMode.NONE) {
         LatestRequestTask<List<TvApp>>(appIconExecutor, Executor { command ->
             handler.post(command)
@@ -1093,7 +1094,7 @@ class MainActivity : Activity() {
         val inventory = installedAppInventory
         val activityReference = WeakReference(this)
         appCatalogLoadTasks.submit(
-            load = inventory::loadLaunchableApps,
+            load = appInventoryReadOverrideForTest ?: inventory::loadLaunchableApps,
             onResult = { loadedApps ->
                 activityReference.get()?.applyInstalledAppsResult(loadedApps, requestedArtworkRevision)
             },
@@ -1119,8 +1120,9 @@ class MainActivity : Activity() {
         val previousDockOrder = favoritePackages.filter {
             it !in hiddenPackages && it in previousAvailable
         }
-        val previousCatalogBindings = previousApps.filter { it.packageName !in hiddenPackages }
+        val previousFullBindings = previousApps.filter { it.packageName !in hiddenPackages }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }.map { it.packageName to it.label }
+        val previousCatalogBindings = ordinaryCatalogApps(previousApps).map { it.packageName to it.label }
         val previousCatalogOrder = previousCatalogBindings.map { it.first }
         val focusedView = currentFocus
         val focusedPackage = if (page == "panel" && activePanelTitle == "Все приложения") {
@@ -1151,7 +1153,8 @@ class MainActivity : Activity() {
         dockAddInventoryFailed = false
         val reconciliation = AppCatalogRefreshState.reconcileLists(
             installedApps.map { it.packageName }, previousFavoriteOrder, hiddenPackages,
-            dockInputPosition, prefs.getBoolean("favorites_initialized", false)
+            dockInputPosition, prefs.getBoolean("favorites_initialized", false),
+            installedApps.filter { it.ordinaryCatalogVisible }.map { it.packageName }
         )
         favoritePackages.clear()
         favoritePackages.addAll(reconciliation.favorites)
@@ -1198,12 +1201,11 @@ class MainActivity : Activity() {
                 if (changedIcons.isNotEmpty()) loadVisibleCatalogIcons(artwork.grid, changedIcons, artwork.sizeDp)
             }
         } else if (dockAddWasVisible) {
-            if (!alreadyLoaded || forcedRebuild || previousCatalogBindings != installedApps
+            if (!alreadyLoaded || forcedRebuild || previousFullBindings != installedApps
                     .filter { it.packageName !in hiddenPackages }.sortedBy { it.label.lowercase(Locale.getDefault()) }
                     .map { it.packageName to it.label }) showAddDockShortcuts(focusedPackage)
         } else if (catalogWasVisible) {
-            val nextCatalogBindings = installedApps.filter { it.packageName !in hiddenPackages }
-                .sortedBy { it.label.lowercase(Locale.getDefault()) }.map { it.packageName to it.label }
+            val nextCatalogBindings = ordinaryCatalogApps(installedApps).map { it.packageName to it.label }
             val artwork = currentCatalogArtwork
             val needsCatalogRebind = AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
                 previousCatalogBindings, nextCatalogBindings, emptySet())
@@ -1225,7 +1227,7 @@ class MainActivity : Activity() {
             // identical; those broadcasts and explicit Details returns still
             // re-read metadata. An unchanged scan must keep the live table.
             if (AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
-                    previousCatalogBindings, nextTableBindings, invalidatedArtwork)) {
+                    previousFullBindings, nextTableBindings, invalidatedArtwork)) {
                 showInstalledAppsTable(focusedPackage)
             }
         } else if (hiddenAppsWereVisible) {
@@ -4509,16 +4511,20 @@ class MainActivity : Activity() {
         if (container.isAttachedToWindow) attached()
     }
 
+    private fun ordinaryCatalogApps(apps: List<TvApp>): List<TvApp> = apps
+        .filter { it.ordinaryCatalogVisible && it.packageName !in hiddenPackages }
+        .sortedBy { it.label.lowercase(Locale.getDefault()) }
+
     private fun showAppCatalog() {
-        val visibleApps = installedApps
-            .filter { it.packageName !in hiddenPackages }
-            .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        val visibleApps = ordinaryCatalogApps(installedApps)
 
         showPanel("Каталог приложений") { body ->
             currentCatalogArtwork = null
             if (visibleApps.isEmpty()) {
                 body.addView(TextView(this).apply {
-                    text = "Нет приложений"
+                    text = if (installedApps.any { !it.ordinaryCatalogVisible && it.packageName !in hiddenPackages })
+                        "Нет обычных приложений. Полный список в настройках: Приложения и ярлыки → Все приложения."
+                    else "Нет приложений"
                     textSize = sp(16f)
                     setTextColor(RftvDesignSystem.secondaryText(isDarkTheme()))
                     gravity = Gravity.CENTER

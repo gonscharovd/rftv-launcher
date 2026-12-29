@@ -2533,6 +2533,70 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun ordinaryCatalogFilterPreservesSavedDockAndFullAppTableOnRefresh() {
+        withMainActivity(minimumFavorites = 3, hiddenAppCount = 1,
+            defaultInputShortcut = true, inputPositionSeed = 2) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val preferences = activity.getSharedPreferences("rftv_preferences", 0)
+            val favorites = preferences.getString("favorite_packages_order", "").orEmpty()
+            val service = favorites.split('|').first { it.isNotBlank() }
+            val hidden = preferences.getStringSet("hidden_packages", emptySet())?.toSet().orEmpty()
+            val inputPosition = preferences.getInt("dock_input_shortcut_position", Int.MAX_VALUE)
+            assertTrue(inputPosition > 0 && inputPosition < Int.MAX_VALUE)
+            assertTrue(hidden.isNotEmpty())
+            val actualInventory = InstalledAppInventory(activity.packageManager, activity.packageName)
+                .loadLaunchableApps()
+            assertTrue(actualInventory.any { it.packageName == service })
+            assertTrue(actualInventory.any { it.packageName != service &&
+                it.packageName !in hidden && it.ordinaryCatalogVisible })
+            val filtered = actualInventory.map {
+                if (it.packageName == service) it.copy(ordinaryCatalogVisible = false) else it
+            }
+            fun refresh() {
+                val complete = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync { launcher.loadInstalledApps { complete.countDown() } }
+                assertTrue(complete.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                instrumentation.waitForIdleSync()
+            }
+            try {
+                launcher.appInventoryReadOverrideForTest = { filtered }
+                refresh()
+                val (allApps, _) = waitForDockFavorite(decor)
+                assertNotNull(findViewOnMain(decor) { it.tag == service })
+                assertEquals(favorites, preferences.getString("favorite_packages_order", null))
+                assertEquals(hidden, preferences.getStringSet("hidden_packages", emptySet()))
+                assertEquals(inputPosition, preferences.getInt("dock_input_shortcut_position", -1))
+                focus(allApps)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntil("Ordinary catalog focuses a normal application") {
+                    focusedView(decor)?.takeIf { it.parent is android.widget.GridLayout }
+                }
+                assertNull(findViewOnMain(decor) { it.tag == service && it.parent is android.widget.GridLayout })
+                refresh()
+                assertNull(findViewOnMain(decor) { it.tag == service && it.parent is android.widget.GridLayout })
+                instrumentation.runOnMainSync { launcher.showInstalledAppsTable(service) }
+                waitUntil("Full table still contains the excluded service-like app") {
+                    findViewOnMain(decor) { it.tag == service && it.isLongClickable }
+                }
+                assertEquals(favorites, preferences.getString("favorite_packages_order", null))
+                assertEquals(hidden, preferences.getStringSet("hidden_packages", emptySet()))
+                assertEquals(inputPosition, preferences.getInt("dock_input_shortcut_position", -1))
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                launcher.appInventoryReadOverrideForTest = { filtered.filterNot { it.packageName == service } }
+                refresh()
+                assertFalse(preferences.getString("favorite_packages_order", "").orEmpty().split('|').contains(service))
+                assertEquals(inputPosition - 1, preferences.getInt("dock_input_shortcut_position", -1))
+                assertEquals(hidden, preferences.getStringSet("hidden_packages", emptySet()))
+            } finally {
+                launcher.appInventoryReadOverrideForTest = null
+            }
+        }
+    }
+
+    @Test
     fun unchangedInventoryKeepsLiveAppTableAndSkipsMetadataReads() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
@@ -4959,7 +5023,8 @@ class MainActivityRemoteInputSmokeTest {
                                  seedFavorites: Boolean = true, lightWallpaperMembers: Set<Int>? = null,
                                  minimumFavorites: Int = 7, hiddenAppCount: Int = 0, emptyDock: Boolean = false,
                                  missingDockFavorite: Boolean = false, defaultInputShortcut: Boolean = false,
-                                 screensaverModeOverride: String? = null, block: (Activity) -> Unit) {
+                                 screensaverModeOverride: String? = null, inputPositionSeed: Int? = null,
+                                 block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
             "rftv_preferences",
@@ -4973,6 +5038,7 @@ class MainActivityRemoteInputSmokeTest {
             if (defaultInputShortcut) check(preferences.edit().remove("dock_input_shortcut_position")
                 .remove("dock_input_shortcut_enabled").commit())
             if (screensaverModeOverride != null) check(preferences.edit().putString("screensaver_mode", screensaverModeOverride).commit())
+            if (inputPositionSeed != null) check(preferences.edit().putInt("dock_input_shortcut_position", inputPositionSeed).commit())
             if (emptyDock || missingDockFavorite) check(preferences.edit().putString("favorite_packages_order",
                 if (missingDockFavorite) "rftv.test.uninstalled.fixture" else "")
                 .putBoolean("favorites_initialized", true).remove("dock_input_shortcut_enabled").commit())

@@ -24,7 +24,8 @@ internal class AppCatalogRefreshState {
             previousFavorites: List<String>,
             previousHidden: Set<String>,
             previousInputPosition: Int,
-            initialized: Boolean
+            initialized: Boolean,
+            defaultFavoritesCandidates: List<String> = orderedAvailable
         ): ReconciledLists {
             val available = orderedAvailable.toSet()
             val retained = AppCatalogPolicy.retainedFavorites(previousFavorites, previousHidden, available)
@@ -32,7 +33,7 @@ internal class AppCatalogRefreshState {
                 else previousFavorites.take(previousInputPosition).count { it in retained }
             val hidden = previousHidden.intersect(available)
             val favorites = if (AppCatalogPolicy.shouldSeedDefaultFavorites(retained.isEmpty(), initialized))
-                orderedAvailable.filter { it !in hidden }.take(7) else retained
+                defaultFavoritesCandidates.filter { it in available && it !in hidden }.take(7) else retained
             return ReconciledLists(favorites, hidden, inputPosition)
         }
     }
