@@ -5074,6 +5074,15 @@ class MainActivity : Activity() {
         if (settingsReturnFocusTag.isNullOrBlank()) {
             settingsReturnFocusTag = currentScroll?.findFocus()?.tag as? String
         }
+        val selected = settingsSelectedIndex
+        val returnTag = settingsReturnFocusTag
+        val savedScroll = settingsDetailScrollY
+        val panelRoot = root
+        // Removing the focused detail tile otherwise lets Android automatically
+        // focus the first sidebar entry. That entry changes the selected section
+        // before the replacement tile is even attached. Park focus on the active
+        // section during the synchronous rebuild, then restore the exact control.
+        settingsNavViews.getOrNull(selected)?.requestFocus()
         render()
         settingsShellView?.background = RftvDesignSystem.settingsShellSurface(this, isDarkTheme())
         settingsSidebarView?.background = RftvDesignSystem.settingsSidebarSurface(this, isDarkTheme())
@@ -5083,8 +5092,11 @@ class MainActivity : Activity() {
         val updatedScroll = settingsContentColumnView
             ?.findViewWithTag<ScrollView>("rftv-settings-detail-scroll")
         updatedScroll?.post {
-            updatedScroll.scrollTo(0, settingsDetailScrollY)
-            val returnTarget = settingsReturnFocusTag?.let { updatedScroll.findViewWithTag<View>(it) }
+            if (activityDestroyed || root !== panelRoot || !settingsHubVisible ||
+                settingsSelectedIndex != selected || settingsReturnFocusTag != returnTag ||
+                !updatedScroll.isAttachedToWindow) return@post
+            updatedScroll.scrollTo(0, savedScroll)
+            val returnTarget = returnTag?.let { updatedScroll.findViewWithTag<View>(it) }
             if (returnTarget?.requestFocus() == true) settingsReturnFocusTag = null
         }
     }

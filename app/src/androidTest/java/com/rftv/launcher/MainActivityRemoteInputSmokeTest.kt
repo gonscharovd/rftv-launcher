@@ -3017,9 +3017,20 @@ class MainActivityRemoteInputSmokeTest {
                     val tag = "screensaver-mode-$mode"
                     focus(waitForView(decor, tag))
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
-                    waitUntilTrue("Chosen mode stays focused at $scale%") {
-                        prefs.getString("screensaver_mode", null) == mode &&
-                            activity.hasWindowFocus() && focusedView(decor)?.tag == tag
+                    waitUntilTrue("Chosen mode persists at $scale%: $mode") {
+                        prefs.getString("screensaver_mode", null) == mode
+                    }
+                    waitUntilTrue("RFTV retains window focus after choosing $mode at $scale%") {
+                        activity.hasWindowFocus()
+                    }
+                    try {
+                        waitUntilTrue("Chosen mode stays focused at $scale%: $mode") {
+                            focusedView(decor)?.tag == tag
+                        }
+                    } catch (error: AssertionError) {
+                        throw AssertionError("Expected $tag after mode selection, actual focus=${focusedView(decor)?.tag}; " +
+                            "RFTV window=${activity.hasWindowFocus()}, city present=${findViewOnMain(decor) { it.tag == "system-weather-city" } != null}",
+                            error)
                     }
                     assertNotNull(waitForView(decor, "screensaver-system-settings"))
                     assertNotNull(waitForView(decor, "system-weather-city"))
