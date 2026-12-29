@@ -52,6 +52,36 @@ internal object ReviewedVendorObservations {
                 keepPackages = if (build == "9021") kept9021 else emptySet(),
                 provisional = true
             )
+        } + mssp2Reports()
+
+    // Two separate Android 9 units reported an explicit post-reboot disabled
+    // package table, with Xiaomi / MiTV-MSSP2 / volver and display builds
+    // PI.6305 and PI.5514. The primary PI.4621 list is NOT the proof for them.
+    // No full fingerprint was published: exact model, device, SDK, build and
+    // incremental only; never grant ordinary donor or automatic authority.
+    // HDMI/tuner playback was not verified. Exclude content/launcher/cleaner,
+    // screensaver, updater, media player and owner-selected applications.
+    private const val MSSP2_SOURCE =
+        "https://github.com/Gathin23/cleanyourtv/blob/eb7624ec0eaea2a2d255b114655594d25deb7d63/examples/xiaomi-mitv-mssp2/README.md"
+    private val mssp2Ordinary = setOf(
+        "com.miui.tv.analytics", "com.xiaomi.statistic",
+        "com.google.android.feedback", "com.google.android.tv.bugreportsender"
+    )
+
+    private fun mssp2Reports(): List<CleanYourTvReferenceDatabase.ProfileReference> =
+        listOf("6305", "5514").map { build ->
+            val id = "reviewed-xiaomi-mssp2-android9-$build"
+            CleanYourTvReferenceDatabase.ProfileReference(
+                id = id, title = "Xiaomi MiTV-MSSP2 (volver) PI.$build",
+                manufacturer = "Xiaomi", model = "MiTV-MSSP2", board = null,
+                firmware = "PI.$build", android = "Android TV 9",
+                source = MSSP2_SOURCE, device = "volver", provisional = true,
+                packages = mssp2Ordinary.sorted().map {
+                    CleanYourTvReferenceDatabase.PackageReference(it, it, "", "", "")
+                },
+                variantManualReports = listOf(CleanYourTvReferenceDatabase.VariantManualReport(
+                    "$id--owner-readback", "Xiaomi", "MiTV-MSSP2", "volver", 28,
+                    "PI.$build", null, mssp2Ordinary, emptySet()))
+            )
         }
 }
-

@@ -1114,13 +1114,16 @@ class ManualEvidenceAndroidTest {
     @Test fun independentlyRecordedVariantEvidenceIsScopedAndManualOnly() {
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
         val reports = profiles.flatMap { p -> p.variantManualReports.map { p to it } }
-        assertEquals(setOf("hikeen-smart-rtd285o--jvc-lt-58n785", "tcl-g09-google-tv--50p7k", "xiaomi-mitv-ayfr0--android11"),
+        assertEquals(setOf("hikeen-smart-rtd285o--jvc-lt-58n785", "tcl-g09-google-tv--50p7k", "xiaomi-mitv-ayfr0--android11",
+            "reviewed-xiaomi-mssp2-android9-6305--owner-readback", "reviewed-xiaomi-mssp2-android9-5514--owner-readback"),
             reports.map { it.second.id }.toSet())
-        assertEquals(42, reports.sumOf { it.second.positive.size })
+        assertEquals(50, reports.sumOf { it.second.positive.size })
         for ((parent, variant) in reports) {
             val (build, incremental) = when (variant.id) {
                 "hikeen-smart-rtd285o--jvc-lt-58n785" -> "PTT1.190222.001" to "eng.qdl.20210130.121213"
                 "tcl-g09-google-tv--50p7k" -> "STT2.230203.001" to "AS23"
+                "reviewed-xiaomi-mssp2-android9-6305--owner-readback" -> "PI" to "6305"
+                "reviewed-xiaomi-mssp2-android9-5514--owner-readback" -> "PI" to "5514"
                 else -> "RTT0.211222.001" to "1546"
             }
             val unit = ManualPackageEvidence.Device(variant.manufacturer, variant.model, "", listOf(variant.combinedFirmware),
@@ -1149,6 +1152,45 @@ class ManualEvidenceAndroidTest {
         bad.forEach {
             val evidence = ManualPackageEvidence.assess(it, profiles, unit)
             assertTrue(evidence.variantRejected && evidence.conflict && !evidence.eligible && evidence.exactConflict)
+        }
+    }
+
+    @Test fun reviewedMssp2SecondaryReadbacksStayExactVariantOnly() {
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext)
+        val index = TvManagerReferenceIndex.profilesByPackage(profiles)
+        val ordinary = setOf("com.miui.tv.analytics", "com.xiaomi.statistic",
+            "com.google.android.feedback", "com.google.android.tv.bugreportsender")
+        for (build in listOf("6305", "5514")) {
+            val p = profiles.single { it.id == "reviewed-xiaomi-mssp2-android9-$build" }
+            val variant = p.variantManualReports.single()
+            assertEquals(ordinary, variant.positive)
+            assertTrue(p.primaryPackages.isEmpty() && p.rebootCheckedPackages.isEmpty() && p.ownerListedPackages.isEmpty())
+            assertFalse(p.exactOwnerProfile)
+            assertNull(variant.fingerprint) // source does not report it
+            val unit = ManualPackageEvidence.Device("Xiaomi", "MiTV-MSSP2", "",
+                listOf("PI.$build release-keys"), ordinary, "volver", 28, "PI", build)
+            assertTrue(ExactCatalogueProfilePolicy.trustedPackages(listOf(p), unit).isEmpty())
+            for (id in ordinary) {
+                val isolated = ManualPackageEvidence.assess(id, listOf(p), unit)
+                assertTrue("$build $id: $isolated", isolated.eligible && isolated.variantEvidence && isolated.strictManual)
+                assertTrue(isolated.capabilityFirmwares.isEmpty())
+                val candidates = index[id].orEmpty()
+                assertTrue(candidates.any { it.id == p.id })
+                val before = ManualPackageEvidence.assess(id, candidates.filterNot { it.id.startsWith("reviewed-xiaomi-mssp2-") }, unit)
+                val after = ManualPackageEvidence.assess(id, candidates, unit)
+                assertEquals("$build $id: pre-existing conflict", before.conflict, after.conflict)
+                if (after.variantEvidence) assertTrue(after.strictManual && after.capabilityFirmwares.isEmpty())
+                for (other in listOf(unit.copy(model = "MiTV-MSSP3"), unit.copy(deviceCode = "machuca"),
+                    unit.copy(sdk = 30), unit.copy(incremental = "4621"), unit.copy(buildId = ""),
+                    unit.copy(installedPackages = emptySet()))) {
+                    assertFalse(ManualPackageEvidence.assess(id, listOf(p), other).eligible)
+                }
+            }
+            for (id in setOf("com.google.android.tvlauncher", "com.xiaomi.mitv.tvmanager",
+                "com.mitv.tvhome.atv", "com.xiaomi.mitv.updateservice", "com.xiaomi.mitv.mediaexplorer",
+                "com.google.android.backdrop")) {
+                assertFalse(id, ManualPackageEvidence.assess(id, listOf(p), unit.copy(installedPackages = ordinary + id)).eligible)
+            }
         }
     }
 

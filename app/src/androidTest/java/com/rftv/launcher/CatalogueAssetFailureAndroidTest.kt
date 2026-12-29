@@ -18,7 +18,7 @@ class CatalogueAssetFailureAndroidTest {
             else legacy
         }, { revisions += it })
         assertTrue(revisions.isEmpty())
-        assertEquals(4, fallback.size) // two bundled v1 references and two reviewed manual Xiaomi observations
+        assertEquals(6, fallback.size) // two bundled v1 references and four separately reviewed manual Xiaomi observations
         assertTrue(fallback.none { it.exactOwnerProfile })
         val unknown = ManualPackageEvidence.Device("Unknown", "Fixture", "", emptyList(),
             setOf("org.example.unknown"), "fixture", 30)
