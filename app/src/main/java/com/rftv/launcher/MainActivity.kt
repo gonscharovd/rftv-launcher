@@ -59,6 +59,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.min
+import com.rftv.launcher.InstalledAppInventory.App as TvApp
 
 /**
  * RFTV Launcher visual prototype.
@@ -68,17 +69,6 @@ import kotlin.math.min
  * Blur is generated asynchronously when an overlay opens, never on every frame.
  */
 class MainActivity : Activity() {
-
-    private data class TvApp(
-        val label: String,
-        val packageName: String,
-        val launchIntent: Intent
-    )
-
-    private data class AppListMetadata(
-        val firstInstallTime: Long,
-        val apkSizeBytes: Long
-    )
 
     private data class OverlayPerfMetrics(
         val overlay: String,
@@ -162,6 +152,10 @@ class MainActivity : Activity() {
     private val appIconExecutor = ThreadPoolExecutor(
         2, 2, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()
     )
+    private val installedAppInventory by lazy(LazyThreadSafetyMode.NONE) {
+        val appContext = applicationContext
+        InstalledAppInventory(appContext.packageManager, appContext.packageName)
+    }
     private val appCatalogLoadTasks by lazy(LazyThreadSafetyMode.NONE) {
         LatestRequestTask<List<TvApp>>(appIconExecutor, Executor { command ->
             handler.post(command)
@@ -1104,41 +1098,11 @@ class MainActivity : Activity() {
         pendingForcedDockRebuild = pendingForcedDockRebuild || forceDockRebuild
         val requestedArtworkRevision = appArtworkRevision
 
-        // PackageManager and app resource reads use only the application context on a worker.
-        val appContext = applicationContext
-        val appPackageManager = appContext.packageManager
-        val ownPackageName = appContext.packageName
-        val loader = AppCatalogLoader(object : AppCatalogLoader.Source<
-            ApplicationInfo, android.graphics.drawable.Drawable, Intent
-        > {
-            override fun installedApplications(): List<ApplicationInfo> =
-                // Catalog needs only the basic ApplicationInfo fields for label
-                // and launch-intent lookup. Do not fetch every app's metadata bundle.
-                appPackageManager.getInstalledApplications(0)
-                    .filter { it.packageName != ownPackageName }
-
-            override fun packageName(application: ApplicationInfo): String = application.packageName
-
-            override fun launchIntent(application: ApplicationInfo): Intent? =
-                appPackageManager.getLeanbackLaunchIntentForPackage(application.packageName)
-                    ?: appPackageManager.getLaunchIntentForPackage(application.packageName)
-
-            override fun label(application: ApplicationInfo): String =
-                appPackageManager.getApplicationLabel(application).toString()
-
-            override fun icon(application: ApplicationInfo): android.graphics.drawable.Drawable =
-                appPackageManager.getApplicationIcon(application)
-        })
-
+        // Keep PackageManager and app resource reads independent of this Activity.
+        val inventory = installedAppInventory
         val activityReference = WeakReference(this)
         appCatalogLoadTasks.submit(
-            load = {
-                // Labels and launch intents are enough to render navigation.
-                // Decode artwork only for actual visible Dock/catalog tiles.
-                loader.load(includeIcons = false).map { entry ->
-                    TvApp(entry.label, entry.packageName, entry.launchIntent)
-                }
-            },
+            load = inventory::loadLaunchableApps,
             onResult = { loadedApps ->
                 activityReference.get()?.applyInstalledAppsResult(loadedApps, requestedArtworkRevision)
             },
@@ -4762,29 +4726,12 @@ class MainActivity : Activity() {
             })
             fun obsolete() = activityDestroyed || detached.get() || generation != appListGeneration
             appIconExecutor.execute {
-                val manager = applicationContext.packageManager
-                val metadata = linkedMapOf<String, AppListMetadata>()
-                try {
-                    for (app in apps) {
-                        if (obsolete()) return@execute
-                        beforeAppTableMetadataReadForTest?.invoke(app.packageName)
-                        if (obsolete()) return@execute
-                        val info = try {
-                            manager.getPackageInfo(app.packageName, 0)
-                        } catch (_: Exception) {
-                            null
-                        }
-                        val paths = info?.applicationInfo?.let { application ->
-                            listOfNotNull(application.sourceDir) + (application.splitSourceDirs?.toList() ?: emptyList())
-                        }.orEmpty().distinct()
-                        val size = paths.sumOf { path ->
-                            try { File(path).length().coerceAtLeast(0L) } catch (_: Exception) { 0L }
-                        }
-                        metadata[app.packageName] = AppListMetadata(info?.firstInstallTime ?: 0L, size)
-                    }
-                } finally {
-                    afterAppTableMetadataScanForTest?.invoke()
-                }
+                val metadata = installedAppInventory.readTableMetadata(
+                    apps.map { it.packageName },
+                    obsolete = ::obsolete,
+                    beforeRead = { beforeAppTableMetadataReadForTest?.invoke(it) },
+                    afterScan = { afterAppTableMetadataScanForTest?.invoke() }
+                ) ?: return@execute
                 handler.post {
                     if (obsolete() || page != "panel" || activePanelTitle != "Все приложения") return@post
                     body.removeView(loading)
