@@ -925,8 +925,20 @@ class MainActivity : Activity() {
                 else -> View.NO_ID
             }
             val target = if (nextId == View.NO_ID) focused else container.findViewById<View>(nextId) ?: focused
-            if (target.parent === focused.parent && target.requestFocus()) {
+            val isCatalogJump = target.tag == "rftv-catalog-jump"
+            if (isCatalogJump) target.nextFocusDownId = focused.id
+            if ((target.parent === focused.parent || isCatalogJump) && target.requestFocus()) {
                 target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
+            }
+            return
+        }
+        if (page == "panel" && activePanelTitle == "Каталог приложений" &&
+            focused != null && focused.tag == "rftv-catalog-jump") {
+            if (direction == View.FOCUS_DOWN) {
+                val target = container.findViewById<View>(focused.nextFocusDownId)
+                if (target != null && target.parent is GridLayout && target.requestFocus()) {
+                    target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
+                }
             }
             return
         }
@@ -4618,11 +4630,41 @@ class MainActivity : Activity() {
                 }
             })
             loadVisibleCatalogIcons(grid, iconRequests, iconSize)
+            val jumpStarts = AppCatalogPolicy.jumpStarts(visibleApps.size)
+            val jumpButton = if (jumpStarts.isNotEmpty()) tvButton("Перейти по алфавиту") {
+                val returnTarget = body.findViewWithTag<View>("rftv-catalog-jump")
+                if (returnTarget?.isAttachedToWindow != true) return@tvButton
+                val actions = jumpStarts.mapIndexed { range, start ->
+                    val end = jumpStarts.getOrNull(range + 1)?.minus(1) ?: visibleApps.lastIndex
+                    val first = visibleApps[start].label
+                    val last = visibleApps[end].label
+                    tvButton("${start + 1}–${end + 1} · $first — $last") {
+                        dismissDockActionsOverlay(restoreFocus = false)
+                        val target = tiles[start]
+                        if (target.isAttachedToWindow && target.requestFocus()) {
+                            target.requestRectangleOnScreen(Rect(0, 0, target.width, target.height), true)
+                        }
+                    }.apply {
+                        tag = "rftv-catalog-jump-range-$start"
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                }
+                showAppActionsOverlay("Перейти по алфавиту", actions, "rftv-catalog-jump",
+                    "rftv-catalog-jump-modal", returnPanelTitle = "Каталог приложений", returnTarget = returnTarget)
+            }.apply {
+                id = View.generateViewId()
+                tag = "rftv-catalog-jump"
+                nextFocusDownId = tiles.first().id
+            } else null
+            jumpButton?.let {
+                body.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+            }
             tiles.forEachIndexed { index, tile ->
                 val column = index % columns
                 tile.nextFocusLeftId = tiles.getOrNull(if (column > 0) index - 1 else index)?.id ?: tile.id
                 tile.nextFocusRightId = tiles.getOrNull(if (column < columns - 1 && index + 1 < tiles.size) index + 1 else index)?.id ?: tile.id
-                tile.nextFocusUpId = tiles.getOrNull(index - columns)?.id ?: tile.id
+                tile.nextFocusUpId = tiles.getOrNull(index - columns)?.id ?: jumpButton?.id ?: tile.id
                 tile.nextFocusDownId = tiles.getOrNull(index + columns)?.id ?: tile.id
             }
             body.addView(grid, LinearLayout.LayoutParams(-1, -2))

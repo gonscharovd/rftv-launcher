@@ -47,6 +47,20 @@ class AppCatalogPolicyTest {
     }
 
     @Test
+    fun largeCatalogJumpRangesCoverAllAppsWithoutChangingOrder() {
+        for (size in listOf(0, 1, 39)) assertTrue(AppCatalogPolicy.jumpStarts(size).isEmpty())
+        for (size in listOf(40, 50, 80, 100, 250)) {
+            val starts = AppCatalogPolicy.jumpStarts(size)
+            assertEquals(0, starts.first())
+            assertTrue(starts.size in 2..8)
+            val covered = starts.flatMapIndexed { index, start ->
+                (start until (starts.getOrNull(index + 1) ?: size)).toList()
+            }
+            assertEquals((0 until size).toList(), covered)
+        }
+    }
+
+    @Test
     fun adaptiveGridTargetsFourRowsAndCapsAtFourColumns() {
         assertEquals(1, AppCatalogPolicy.columnsFor(1))
         assertEquals(2, AppCatalogPolicy.columnsFor(2))

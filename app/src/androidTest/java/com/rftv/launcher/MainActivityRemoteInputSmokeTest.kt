@@ -2597,6 +2597,78 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun largeCatalogAlphabetJumpUsesRemoteAndKeepsExistingOrder() {
+        withMainActivity(minimumFavorites = 3, hiddenAppCount = 1,
+            defaultInputShortcut = true, inputPositionSeed = 2) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val prefs = activity.getSharedPreferences("rftv_preferences", 0)
+            val favorites = prefs.getString("favorite_packages_order", "").orEmpty()
+            val hidden = prefs.getStringSet("hidden_packages", emptySet())?.toSet().orEmpty()
+            val inputPosition = prefs.getInt("dock_input_shortcut_position", Int.MAX_VALUE)
+            val actual = InstalledAppInventory(activity.packageManager, activity.packageName).loadLaunchableApps()
+            val synthetic = (0 until 80).map { index ->
+                InstalledAppInventory.App("Тест ${index.toString().padStart(2, '0')}",
+                    "com.rftv.fixture.jump$index", android.content.Intent())
+            }
+            try {
+                launcher.appInventoryReadOverrideForTest = { actual + synthetic }
+                val complete = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync { launcher.loadInstalledApps { complete.countDown() } }
+                assertTrue(complete.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                val (allApps, _) = waitForDockFavorite(decor)
+                focus(allApps)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val first = waitUntil("Large catalogue focuses an app") {
+                    focusedView(decor)?.takeIf { it.parent is android.widget.GridLayout }
+                }
+                val grid = first.parent as android.widget.GridLayout
+                val ids = AtomicReference<List<String>>()
+                instrumentation.runOnMainSync {
+                    ids.set((0 until grid.childCount).map { grid.getChildAt(it).tag as String })
+                }
+                val starts = AppCatalogPolicy.jumpStarts(ids.get().size)
+                assertTrue(starts.size >= 5)
+                // Begin at the top row, then exercise actual remote navigation.
+                focus(grid.getChildAt(0))
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                val button = waitUntil("Up reaches alphabet jump") {
+                    focusedView(decor)?.takeIf { it.tag == "rftv-catalog-jump" }
+                }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "rftv-catalog-jump-modal")
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Back returns to the jump button") { focusedView(decor) === button }
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitUntilTrue("Down returns to the original grid tile") { focusedView(decor) === grid.getChildAt(0) }
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitForView(decor, "rftv-catalog-jump-modal")
+                repeat(starts.lastIndex) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+                waitUntilTrue("Last jump range is focused") {
+                    focusedView(decor)?.tag == "rftv-catalog-jump-range-${starts.last()}"
+                }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Jump focuses the first app in the selected range") {
+                    focusedView(decor)?.tag == ids.get()[starts.last()]
+                }
+                instrumentation.runOnMainSync {
+                    assertEquals(ids.get(), (0 until grid.childCount).map { grid.getChildAt(it).tag as String })
+                    assertTrue(decor.findFocus()?.isShown == true)
+                }
+                assertEquals(favorites, prefs.getString("favorite_packages_order", null))
+                assertEquals(hidden, prefs.getStringSet("hidden_packages", emptySet()))
+                assertEquals(inputPosition, prefs.getInt("dock_input_shortcut_position", -1))
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            } finally {
+                launcher.appInventoryReadOverrideForTest = null
+            }
+        }
+    }
+
+    @Test
     fun unchangedInventoryKeepsLiveAppTableAndSkipsMetadataReads() {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
