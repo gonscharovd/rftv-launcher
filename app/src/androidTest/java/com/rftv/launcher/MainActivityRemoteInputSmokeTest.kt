@@ -690,7 +690,7 @@ class MainActivityRemoteInputSmokeTest {
             fun action() = (focusedView(decor) as? android.widget.TextView)?.text?.toString()
             waitUntilTrue("Long press opens a focused single-window actions overlay at $scale%") {
                 activity.hasWindowFocus() && focusedView(decor)?.let { isDescendantOf(it, overlay) } == true &&
-                    action() in setOf("Убрать из избранного", "Добавить в избранное")
+                    action() in setOf("Убрать с главного экрана", "Добавить на главный экран")
             }
             for (label in listOf("Скрыть приложение", "Настройки приложения", "Отмена")) {
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -2880,7 +2880,11 @@ class MainActivityRemoteInputSmokeTest {
                     (focusedView(decor)?.parent as? android.widget.GridLayout)
                         ?.takeIf { it.width > 0 && it.childCount > 0 && it.getChildAt(0).width > 0 }
                 } as android.widget.GridLayout
+                val hint = waitForView(decor, "rftv-catalog-hint") as TextView
                 instrumentation.runOnMainSync {
+                    assertFalse("The help text must not intercept remote focus", hint.isFocusable)
+                    assertTrue(hint.text.contains("Удерживай OK") && hint.text.contains("Назад"))
+                    assertTrue("The hint fits the catalog width", hint.width <= grid.width)
                     val rightEdge = grid.width - grid.paddingRight
                     for (index in 0 until grid.childCount) {
                         val tile = grid.getChildAt(index) as android.widget.LinearLayout
@@ -3211,6 +3215,11 @@ class MainActivityRemoteInputSmokeTest {
                 focus(waitForView(decor, entryTag))
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 waitForView(decor, "rftv-add-shortcuts-grid")
+                val pickerHint = waitForView(decor, "rftv-add-shortcuts-hint") as TextView
+                instrumentation.runOnMainSync {
+                    assertFalse(pickerHint.isFocusable)
+                    assertTrue(pickerHint.text.contains("OK — добавить") && pickerHint.text.contains("Назад — настройки"))
+                }
                 pressLong(KeyEvent.KEYCODE_BACK)
                 waitUntilTrue("Held Back returns only to the exact Applications entry") { focusedView(decor)?.tag == entryTag }
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
