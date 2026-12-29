@@ -2502,7 +2502,13 @@ class MainActivityRemoteInputSmokeTest {
                             assertTrue("Privacy opens locally at $scale%", device.wait(
                                 Until.hasObject(By.text("Приватность")), 5000))
                             assertTrue(device.hasObject(By.textContains("Геолокация запрашивается только")))
-                            assertTrue(device.hasObject(By.text("Сообщить")))
+                            // Native AlertDialog themes can render action text in uppercase.
+                            // Check the actual positive button and its label, not a case-specific string.
+                            val report = device.wait(Until.findObject(By.res("android", "button1")), 5000)
+                            assertNotNull("Privacy report action exists at $scale%", report)
+                            assertTrue("Privacy report action is enabled at $scale%", report!!.isEnabled)
+                            assertTrue("Unexpected privacy report action: ${report.text}",
+                                report.text.equals("Сообщить", ignoreCase = true))
                             press(KeyEvent.KEYCODE_BACK)
                             waitUntilTrue("Closing privacy returns to the same settings control") {
                                 focusedView(decor)?.tag == "rftv-privacy-support"
