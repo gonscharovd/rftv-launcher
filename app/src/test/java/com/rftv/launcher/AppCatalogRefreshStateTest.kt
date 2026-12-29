@@ -28,6 +28,26 @@ class AppCatalogRefreshStateTest {
         assertEquals(Int.MAX_VALUE, initialized.inputPosition)
     }
 
+    @Test fun ordinaryCatalogExclusionDoesNotPruneSavedFavoritesHiddenAppsOrInputPosition() {
+        val full = listOf("service", "ordinary", "hidden")
+        val ordinary = listOf("ordinary")
+        val retained = AppCatalogRefreshState.reconcileLists(full, listOf("service", "ordinary"),
+            setOf("hidden"), 1, true, ordinary)
+        assertEquals(listOf("service", "ordinary"), retained.favorites)
+        assertEquals(setOf("hidden"), retained.hidden)
+        assertEquals(1, retained.inputPosition)
+        val afterRecreation = AppCatalogRefreshState.reconcileLists(full, retained.favorites,
+            retained.hidden, retained.inputPosition, true, ordinary)
+        assertEquals(retained, afterRecreation)
+        val uninstall = AppCatalogRefreshState.reconcileLists(full - "service", retained.favorites,
+            retained.hidden, retained.inputPosition, true, ordinary)
+        assertEquals(listOf("ordinary"), uninstall.favorites)
+        assertEquals(0, uninstall.inputPosition)
+        val fresh = AppCatalogRefreshState.reconcileLists(full, emptyList(), emptySet(),
+            Int.MAX_VALUE, false, ordinary)
+        assertEquals(ordinary, fresh.favorites)
+    }
+
     @Test fun anOlderDeliveryCannotConsumeANewerInvalidationForTheSamePackage() {
         val state = AppCatalogRefreshState()
         state.noteArtworkChange("one")

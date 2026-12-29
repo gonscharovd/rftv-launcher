@@ -14,13 +14,15 @@ internal class InstalledAppInventory(
     private val manager: PackageManager,
     private val ownPackageName: String
 ) {
-    data class App(val label: String, val packageName: String, val launchIntent: Intent)
+    data class App(val label: String, val packageName: String, val launchIntent: Intent,
+        val ordinaryCatalogVisible: Boolean = true)
     data class Metadata(val firstInstallTime: Long, val apkSizeBytes: Long)
 
     fun loadLaunchableApps(): List<App> {
+        val applications = manager.getInstalledApplications(0).filter { it.packageName != ownPackageName }
+        val flags = applications.associate { it.packageName to it.flags }
         val loader = AppCatalogLoader(object : AppCatalogLoader.Source<ApplicationInfo, Drawable, Intent> {
-            override fun installedApplications(): List<ApplicationInfo> =
-                manager.getInstalledApplications(0).filter { it.packageName != ownPackageName }
+            override fun installedApplications(): List<ApplicationInfo> = applications
 
             override fun packageName(application: ApplicationInfo): String = application.packageName
 
@@ -35,7 +37,30 @@ internal class InstalledAppInventory(
                 manager.getApplicationIcon(application)
         })
         // Visible artwork is requested separately; do not decode app icons here.
-        return loader.load(includeIcons = false).map { App(it.label, it.packageName, it.launchIntent) }
+        return loader.load(includeIcons = false).map { entry ->
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("App catalog request was cancelled")
+            val system = ((flags[entry.packageName] ?: 0) and
+                (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+            val infoOnly = entry.launchIntent.action == Intent.ACTION_MAIN &&
+                entry.launchIntent.hasCategory(Intent.CATEGORY_INFO) &&
+                !entry.launchIntent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+                !entry.launchIntent.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+            val normal = if (AppCatalogPresentationPolicy.shouldProbe(system, infoOnly)) {
+                try {
+                    listOf(Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER).any { category ->
+                        manager.queryIntentActivities(Intent(Intent.ACTION_MAIN)
+                            .addCategory(category).setPackage(entry.packageName), 0).isNotEmpty()
+                    }
+                } catch (error: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
+            App(entry.label, entry.packageName, entry.launchIntent,
+                AppCatalogPresentationPolicy.ordinaryVisible(system, infoOnly, normal))
+        }
     }
 
     /**
