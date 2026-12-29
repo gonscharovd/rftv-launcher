@@ -4246,6 +4246,122 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun customWallpaperImportAndReturnPreserveCarouselAndHomeReuse() {
+        withMainActivity(themeMode = 0, lightWallpaperMembers = setOf(0, 2)) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val preferences = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            val directory = java.io.File(activity.cacheDir, "local-wallpaper-test-" + java.util.UUID.randomUUID())
+            val light = preferences.getStringSet("wallpaper_light_carousel_items", null)?.toSet()
+            val dark = preferences.getStringSet("wallpaper_dark_carousel_items", null)?.toSet()
+            val interval = preferences.getInt("wallpaper_interval", 5)
+            val bytes = java.io.ByteArrayOutputStream().use { output ->
+                val bitmap = android.graphics.Bitmap.createBitmap(320, 180, android.graphics.Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(android.graphics.Color.MAGENTA)
+                    assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, output))
+                    output.toByteArray()
+                } finally { bitmap.recycle() }
+            }
+            try {
+                instrumentation.runOnMainSync {
+                    launcher.localWallpaperStoreOverrideForTest = LocalWallpaperStore(directory)
+                }
+                waitForDockFavorite(decor)
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_ENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Launcher settings tile") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val choose = waitForView(decor, "local-wallpaper-import")
+                val launches = mutableListOf<String?>()
+                instrumentation.runOnMainSync {
+                    launcher.localWallpaperPickerOverrideForTest = { intent ->
+                        launches.add(intent.action)
+                        throw android.content.ActivityNotFoundException()
+                    }
+                }
+                focus(choose)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertEquals(listOf(Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT), launches)
+                assertNull(preferences.getString("local_wallpaper_revision", null))
+                instrumentation.runOnMainSync {
+                    launcher.localWallpaperPickerOverrideForTest = { intent ->
+                        assertEquals("image/*", intent.type)
+                        assertTrue(intent.hasCategory(Intent.CATEGORY_OPENABLE))
+                        assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+                    }
+                }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                instrumentation.runOnMainSync {
+                    launcher.handleLocalWallpaperResult(Activity.RESULT_CANCELED, null)
+                    launcher.localWallpaperPickerOverrideForTest = null
+                    launcher.importLocalWallpaper { bytes.inputStream() }
+                }
+                waitForView(decor, "local-wallpaper-reset")
+                waitUntilTrue("Import status is visible without leaving Appearance") {
+                    (waitForView(decor, "local-wallpaper-status") as TextView).text.contains("Карусель приостановлена")
+                }
+                val revision = preferences.getString("local_wallpaper_revision", null)
+                assertNotNull(revision)
+                instrumentation.runOnMainSync { launcher.importLocalWallpaper { byteArrayOf(1, 2, 3).inputStream() } }
+                waitUntilTrue("Invalid image leaves previous selection active") {
+                    findViewOnMain(decor) { it.tag == "local-wallpaper-import" && it.isEnabled } != null
+                }
+                assertEquals(revision, preferences.getString("local_wallpaper_revision", null))
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, ALL_APPS_TAG)
+                val original = waitUntil("Locally imported image appears on Home") {
+                    findViewOnMain(decor) { view ->
+                        view is android.widget.ImageView && view.contentDescription == "Собственные обои" &&
+                            launcher.homeWallpaperFullSelectionKey == "local:$revision"
+                    }
+                } as android.widget.ImageView
+                val bitmap = AtomicReference<android.graphics.Bitmap>()
+                instrumentation.runOnMainSync { bitmap.set((original.drawable as android.graphics.drawable.BitmapDrawable).bitmap) }
+                focus(waitForView(decor, ALL_APPS_TAG))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Catalog opens") { focusedView(decor)?.parent is android.widget.GridLayout }
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Catalog return reuses complete local wallpaper") {
+                    findViewOnMain(decor) {
+                        it is android.widget.ImageView &&
+                            (it.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap === bitmap.get()
+                    } != null
+                }
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_ENTER)
+                val secondOverlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Launcher settings tile after local import") {
+                    findViewOnMain(secondOverlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                focus(waitForView(decor, "local-wallpaper-reset"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Return to bundled restores normal mode") {
+                    preferences.getString("local_wallpaper_revision", null) == null
+                }
+                assertEquals(light, preferences.getStringSet("wallpaper_light_carousel_items", null))
+                assertEquals(dark, preferences.getStringSet("wallpaper_dark_carousel_items", null))
+                assertEquals(interval, preferences.getInt("wallpaper_interval", 5))
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntil("Bundled wallpaper restored") {
+                    findViewOnMain(decor) { it is android.widget.ImageView &&
+                        it.contentDescription?.contains(" — ") == true && launcher.homeWallpaperFullSelectionKey != null }
+                }
+            } finally {
+                instrumentation.runOnMainSync {
+                    launcher.localWallpaperStoreOverrideForTest = null
+                    launcher.localWallpaperPickerOverrideForTest = null
+                }
+                directory.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
     fun wallpaperCarouselMembershipIsIndependentOfActivePhotoAndOtherTheme() {
         withMainActivity(themeMode = 0) { activity ->
             val decor = activity.window.decorView
@@ -5296,6 +5412,8 @@ class MainActivityRemoteInputSmokeTest {
         var activity: Activity? = null
         try {
             if (seedFavorites) seedLaunchableFavorites(context, minimumFavorites)
+            // Keep general launcher fixtures independent of user-selected local wallpaper.
+            check(preferences.edit().remove("local_wallpaper_revision").commit())
             if (defaultInputShortcut) check(preferences.edit().remove("dock_input_shortcut_position")
                 .remove("dock_input_shortcut_enabled").commit())
             if (screensaverModeOverride != null) check(preferences.edit().putString("screensaver_mode", screensaverModeOverride).commit())
