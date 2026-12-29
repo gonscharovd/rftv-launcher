@@ -7,7 +7,6 @@ package com.rftv.launcher
  * and full fingerprint; no device-wide permission, no new KEEP classification.
  */
 internal object ReviewedPrimaryConditionalReports {
-    private const val REVISION = "eb7624ec0eaea2a2d255b114655594d25deb7d63"
     private const val SOURCE = "https://github.com/Gathin23/cleanyourtv/tree/main/examples/"
     data class Evidence(val conditional: Set<String> = emptySet(), val nonPersistent: Set<String> = emptySet())
     private data class Report(val fingerprint: String, val evidence: Evidence)
@@ -38,7 +37,7 @@ internal object ReviewedPrimaryConditionalReports {
     )
 
     fun evidence(revision: String, id: String, source: String, type: String, fingerprint: String?): Evidence {
-        if (revision != REVISION || source != SOURCE + id || type != "upstream_owner_debloat_record") return Evidence()
+        if (!ReviewedCatalogueRefresh.carriesForward(revision) || source != SOURCE + id || type != "upstream_owner_debloat_record") return Evidence()
         val report = reports[id] ?: return Evidence()
         return if (fingerprint == report.fingerprint) report.evidence else Evidence()
     }

@@ -29,6 +29,7 @@ class ReviewedPrimaryConditionalReportsTest {
                         fp: String? = report.first) =
                 ReviewedPrimaryConditionalReports.evidence(rev, id, origin, type, fp)
             assertEquals(id, report.second, checked())
+            assertEquals(id, report.second, checked(rev = ReviewedCatalogueRefresh.CURRENT))
             assertEquals(empty, checked(rev = "d91ee8b08864e39164218bc880ddebe323ac41c1"))
             assertEquals(empty, checked(origin = source + "other"))
             assertEquals(empty, checked(type = "proposed"))

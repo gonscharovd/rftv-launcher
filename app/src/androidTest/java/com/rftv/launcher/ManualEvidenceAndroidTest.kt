@@ -812,10 +812,35 @@ class ManualEvidenceAndroidTest {
             ManualPackageEvidence.Scan(teliaUnit).assess(remote, listOf(telia)))
     }
 
+    @Test fun december29CatalogueKeepsNewReportsReferenceOnlyAndRetainsReviewedScope() {
+        var revision = ""
+        val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext) { revision = it }
+        if (revision != ReviewedCatalogueRefresh.CURRENT) return // old pinned comparison fixture
+        val projector = profiles.single { it.id == "imc660-projector" }
+        assertTrue(projector.keepPackages.containsAll(setOf("com.yccx.bootscreen", "com.yccx.automatic", "com.yccx.set_yccx")))
+        assertTrue(projector.conditionalBatchPackages.containsAll(setOf("com.softwinner.update", "com.yccx.otaupdate", "com.bozee.usbdisplay")))
+        assertFalse("com.softwinner.update" in projector.ownerListedPackages)
+        val nobel = profiles.single { it.id == "nobel-plus-cvte-m7332" }
+        assertTrue(nobel.keepPackages.contains("com.mediatek.tvinput"))
+        assertTrue("com.google.android.feedback" in nobel.primaryPackages)
+        val qilive = profiles.single { it.id == "qilive-fhd-android-tv-11" }
+        assertEquals(setOf("tv.anoki.acr.controller"), qilive.primaryPackages)
+        assertTrue(qilive.keepPackages.contains("com.google.android.tvlauncher"))
+        for (p in listOf(projector, nobel, qilive)) assertFalse(p.id, p.exactOwnerProfile)
+        val karbonn = profiles.single { it.id == "karbonn-swtv-20ae" }
+        assertEquals("Android TV 10", karbonn.android)
+        assertTrue(ExactCatalogueProfilePolicy.androidMatches(karbonn.android, 29))
+        assertFalse(ExactCatalogueProfilePolicy.androidMatches(karbonn.android, 30))
+        val toshiba = profiles.single { it.id == "toshiba-55m550" }
+        assertTrue("com.google.android.tungsten.setupwraith" in toshiba.identityScopedKeepPackages)
+        assertFalse("com.google.android.tungsten.setupwraith" in toshiba.rebootCheckedPackages)
+        assertTrue("com.google.android.feedback" in toshiba.rebootCheckedPackages)
+    }
+
     @Test fun reviewedOlderPrimaryReportsProvideOnlyTheirExactOrdinaryRebootRows() {
         var revision = ""
         val profiles = CleanYourTvReferenceDatabase.load(instrumentation.targetContext) { revision = it }
-        assertEquals("eb7624ec0eaea2a2d255b114655594d25deb7d63", revision)
+        assertTrue(ReviewedCatalogueRefresh.carriesForward(revision))
         val expected = mapOf(
             "tcl-es560" to setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.tv.bugreportsender", "com.tcl.esticker", "com.tcl.cyberui", "com.google.android.music"),
             "tcl-55c815" to setOf("com.tcl.bi", "com.google.android.feedback", "com.google.android.partnersetup", "com.tcl.messagebox", "com.google.android.videos", "com.google.android.play.games", "com.google.android.onetimeinitializer", "com.google.android.syncadapters.calendar", "com.hbo_android_tv", "com.hbo.hbonow"),
