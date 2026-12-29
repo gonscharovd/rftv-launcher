@@ -162,12 +162,7 @@ class MainActivity : Activity() {
             Unit
         })
     }
-    private var pendingAppCatalogCompletion: (() -> Unit)? = null
-    // Rebuild visible Dock art only for an accepted refresh of a changed app.
-    // An older result must not consume a newer PackageManager broadcast.
-    private var appArtworkRevision = 0L
-    private val dirtyAppArtwork = mutableMapOf<String, Long>()
-    private var pendingForcedDockRebuild = false
+    private val appCatalogRefreshState = AppCatalogRefreshState()
     private val appIconArtworkStore by lazy(LazyThreadSafetyMode.NONE) {
         val activity = WeakReference(this)
         AppIconArtworkStore(appIconExecutor, handler, applicationContext.packageManager,
@@ -505,7 +500,7 @@ class MainActivity : Activity() {
 
     internal fun invalidateAppArtwork(packageId: String, requiresRefresh: Boolean = true) {
         appIconArtworkStore.invalidate(packageId)
-        if (requiresRefresh) dirtyAppArtwork[packageId] = ++appArtworkRevision
+        if (requiresRefresh) appCatalogRefreshState.noteArtworkChange(packageId)
     }
 
     private fun registerPackageChangeReceiver() {
@@ -653,7 +648,7 @@ class MainActivity : Activity() {
             pendingWallpaperBitmaps.drain().forEach { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() }
         }
         appCatalogLoadTasks.close()
-        pendingAppCatalogCompletion = null
+        appCatalogRefreshState.discardCompletion()
         appIconArtworkStore.close()
         appIconExecutor.shutdownNow()
         overlayBlurTasks.cancel()
@@ -1094,9 +1089,7 @@ class MainActivity : Activity() {
 
     internal fun loadInstalledApps(forceDockRebuild: Boolean = false, onLoaded: (() -> Unit)? = null) {
         if (activityDestroyed) return
-        if (onLoaded != null) pendingAppCatalogCompletion = onLoaded
-        pendingForcedDockRebuild = pendingForcedDockRebuild || forceDockRebuild
-        val requestedArtworkRevision = appArtworkRevision
+        val requestedArtworkRevision = appCatalogRefreshState.beginRequest(forceDockRebuild, onLoaded)
 
         // Keep PackageManager and app resource reads independent of this Activity.
         val inventory = installedAppInventory
@@ -1115,9 +1108,9 @@ class MainActivity : Activity() {
     private fun applyInstalledAppsResult(loadedApps: List<TvApp>, requestedArtworkRevision: Long) {
         if (activityDestroyed) return
         val alreadyLoaded = appCatalogLoaded
-        val forcedRebuild = pendingForcedDockRebuild
-        pendingForcedDockRebuild = false
-        val invalidatedArtwork = dirtyAppArtwork.filterValues { it <= requestedArtworkRevision }.keys.toSet()
+        val acceptedRefresh = appCatalogRefreshState.beginAcceptedResult(requestedArtworkRevision)
+        val forcedRebuild = acceptedRefresh.forceDockRebuild
+        val invalidatedArtwork = acceptedRefresh.invalidatedArtwork
 
         // Capture the current focus at delivery time, not request time: the user may
         // navigate while PackageManager is reading the inventory.
@@ -1158,32 +1151,22 @@ class MainActivity : Activity() {
         installedApps.addAll(loadedApps)
         appCatalogLoaded = true
         dockAddInventoryFailed = false
-        val available = installedApps.map { it.packageName }.toSet()
-        favoritePackages.clear()
-        favoritePackages.addAll(
-            AppCatalogPolicy.retainedFavorites(previousFavoriteOrder, hiddenPackages, available)
+        val reconciliation = AppCatalogRefreshState.reconcileLists(
+            installedApps.map { it.packageName }, previousFavoriteOrder, hiddenPackages,
+            dockInputPosition, prefs.getBoolean("favorites_initialized", false)
         )
-        if (dockInputPosition != Int.MAX_VALUE) {
-            dockInputPosition = previousFavoriteOrder.take(dockInputPosition).count { it in favoritePackages }
-        }
-        hiddenPackages.retainAll(available)
-        if (AppCatalogPolicy.shouldSeedDefaultFavorites(
-                favoritesEmpty = favoritePackages.isEmpty(),
-                initialized = prefs.getBoolean("favorites_initialized", false)
-            )) {
-            installedApps.filter { it.packageName !in hiddenPackages }.take(7)
-                .forEach { favoritePackages.add(it.packageName) }
-        }
+        favoritePackages.clear()
+        favoritePackages.addAll(reconciliation.favorites)
+        hiddenPackages.clear()
+        hiddenPackages.addAll(reconciliation.hidden)
+        dockInputPosition = reconciliation.inputPosition
         persistAppLists()
         val availableById = installedApps.associateBy { it.packageName }
         val previousDockBindings = previousDockOrder.mapNotNull { previousById[it]?.let { app -> app.packageName to app.label } }
         val nextDockBindings = favoritePackages.mapNotNull { availableById[it]?.let { app -> app.packageName to app.label } }
         val needsDockRebuild = AppCatalogPolicy.shouldRebindDock(alreadyLoaded, forcedRebuild,
             previousDockBindings, nextDockBindings, emptySet())
-        // Clear only invalidations that were already known when this scan began.
-        dirtyAppArtwork.entries.iterator().let { iterator ->
-            while (iterator.hasNext()) if (iterator.next().value <= requestedArtworkRevision) iterator.remove()
-        }
+        appCatalogRefreshState.markArtworkApplied(requestedArtworkRevision)
 
         if (wasHome && ::dockContent.isInitialized && needsDockRebuild) {
             buildDockContent()
@@ -1261,14 +1244,11 @@ class MainActivity : Activity() {
             }
         }
 
-        val completion = pendingAppCatalogCompletion
-        pendingAppCatalogCompletion = null
-        completion?.invoke()
+        appCatalogRefreshState.takeCompletion()?.invoke()
     }
 
     private fun onInstalledAppsLoadFailure(error: Exception) {
-        pendingAppCatalogCompletion = null
-        pendingForcedDockRebuild = false
+        appCatalogRefreshState.discardPendingRequest()
         if (!activityDestroyed) {
             android.util.Log.w("RFTVApps", "Installed app inventory refresh failed; retaining previous catalog", error)
             dockAddInventoryFailed = true
