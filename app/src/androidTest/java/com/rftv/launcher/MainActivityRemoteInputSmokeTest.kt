@@ -4362,6 +4362,68 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun customWallpaperColdStartAndMissingFileFallbackAtExtremeScales() {
+        val context = instrumentation.targetContext
+        val directory = java.io.File(context.cacheDir, "local-wallpaper-cold-" + java.util.UUID.randomUUID())
+        val store = LocalWallpaperStore(directory)
+        val bytes = java.io.ByteArrayOutputStream().use { output ->
+            val bitmap = android.graphics.Bitmap.createBitmap(320, 180, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                bitmap.eraseColor(android.graphics.Color.MAGENTA)
+                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, output))
+                output.toByteArray()
+            } finally { bitmap.recycle() }
+        }
+        val revision = requireNotNull(store.importImage { bytes.inputStream() })
+        LocalWallpaperSelection.storeOverrideForTest = store
+        try {
+            for (scale in listOf(50, 125)) {
+                withMainActivity(themeMode = 0, launcherScale = scale, lightWallpaperMembers = setOf(0, 3),
+                    localWallpaperRevisionSeed = revision) { activity ->
+                    val launcher = activity as MainActivity
+                    val decor = activity.window.decorView
+                    val view = waitUntil("Cold start restores local image at $scale%") {
+                        findViewOnMain(decor) { it is android.widget.ImageView &&
+                            it.contentDescription == "Собственные обои" &&
+                            launcher.homeWallpaperFullSelectionKey == "local:$revision" &&
+                            it.width > 0 && it.height > 0 }
+                    } as android.widget.ImageView
+                    instrumentation.runOnMainSync {
+                        val bitmap = (view.drawable as android.graphics.drawable.BitmapDrawable).bitmap
+                        val color = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+                        assertTrue(android.graphics.Color.red(color) > 200 && android.graphics.Color.blue(color) > 200)
+                    }
+                    val prefs = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+                    assertEquals(revision, LocalWallpaperSelection.revision(prefs))
+                    assertEquals(setOf("0", "3"), prefs.getStringSet("wallpaper_light_carousel_items", null))
+                }
+            }
+
+            val saved = java.io.File(directory, "custom-wallpaper.jpg")
+            assertTrue(saved.delete())
+            for (corrupt in listOf(false, true)) {
+                if (corrupt) saved.writeBytes(byteArrayOf(1, 2, 3))
+                withMainActivity(themeMode = 0, launcherScale = if (corrupt) 125 else 50,
+                    localWallpaperRevisionSeed = revision, lightWallpaperMembers = setOf(0, 3)) { activity ->
+                    val launcher = activity as MainActivity
+                    val decor = activity.window.decorView
+                    waitUntil("Missing/corrupt local photo falls back to bundled offline image") {
+                        findViewOnMain(decor) { it is android.widget.ImageView &&
+                            it.contentDescription?.contains(" — ") == true &&
+                            launcher.homeWallpaperFullSelectionKey?.startsWith("local:") == false }
+                    }
+                    val prefs = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+                    assertNull(LocalWallpaperSelection.revision(prefs))
+                    assertEquals(setOf("0", "3"), prefs.getStringSet("wallpaper_light_carousel_items", null))
+                }
+            }
+        } finally {
+            LocalWallpaperSelection.storeOverrideForTest = null
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun wallpaperCarouselMembershipIsIndependentOfActivePhotoAndOtherTheme() {
         withMainActivity(themeMode = 0) { activity ->
             val decor = activity.window.decorView
@@ -5401,6 +5463,7 @@ class MainActivityRemoteInputSmokeTest {
                                  minimumFavorites: Int = 7, hiddenAppCount: Int = 0, emptyDock: Boolean = false,
                                  missingDockFavorite: Boolean = false, defaultInputShortcut: Boolean = false,
                                  screensaverModeOverride: String? = null, inputPositionSeed: Int? = null,
+                                 localWallpaperRevisionSeed: String? = null,
                                  block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
@@ -5413,7 +5476,10 @@ class MainActivityRemoteInputSmokeTest {
         try {
             if (seedFavorites) seedLaunchableFavorites(context, minimumFavorites)
             // Keep general launcher fixtures independent of user-selected local wallpaper.
-            check(preferences.edit().remove("local_wallpaper_revision").commit())
+            check(preferences.edit().apply {
+                remove(LocalWallpaperSelection.KEY)
+                if (localWallpaperRevisionSeed != null) putString(LocalWallpaperSelection.KEY, localWallpaperRevisionSeed)
+            }.commit())
             if (defaultInputShortcut) check(preferences.edit().remove("dock_input_shortcut_position")
                 .remove("dock_input_shortcut_enabled").commit())
             if (screensaverModeOverride != null) check(preferences.edit().putString("screensaver_mode", screensaverModeOverride).commit())

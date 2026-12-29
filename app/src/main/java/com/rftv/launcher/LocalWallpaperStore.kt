@@ -20,9 +20,9 @@ internal class LocalWallpaperStore(private val directory: File,
 
     private val image get() = File(directory, "custom-wallpaper.jpg")
 
-    fun decode(): Bitmap? {
+    fun decode(target: WallpaperDecodePolicy.Target = WallpaperDecodePolicy.Target.FULL): Bitmap? {
         if (!image.isFile || image.length() !in 1..MAX_OUTPUT_BYTES) return null
-        return BoundedWallpaperDecoder.file(image, 1, WallpaperDecodePolicy.Target.FULL)
+        return BoundedWallpaperDecoder.file(image, 1, target)
     }
 
     /** Returns the new content revision only after an atomic replacement. */

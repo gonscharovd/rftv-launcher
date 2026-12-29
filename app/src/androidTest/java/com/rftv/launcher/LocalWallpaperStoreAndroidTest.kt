@@ -78,6 +78,49 @@ class LocalWallpaperStoreAndroidTest {
         } finally { dir.deleteRecursively() }
     }
 
+    @Test
+    fun manualAndSystemScreensaverLoaderUsesLocalPhotoAndFallsBackOffline() {
+        val dir = newDirectory()
+        val prefName = "rftv-local-wallpaper-test-" + java.util.UUID.randomUUID()
+        val prefs = context.getSharedPreferences(prefName, android.content.Context.MODE_PRIVATE)
+        val store = LocalWallpaperStore(dir)
+        try {
+            val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+            val bytes = try {
+                bitmap.eraseColor(Color.MAGENTA)
+                ByteArrayOutputStream().use { out ->
+                    check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out))
+                    out.toByteArray()
+                }
+            } finally { bitmap.recycle() }
+            val revision = requireNotNull(store.importImage { bytes.inputStream() })
+            LocalWallpaperSelection.select(prefs, revision)
+            prefs.edit().putInt("theme_mode", 0).putInt("wallpaper_light", 0).commit()
+            val emptyCache = File(dir, "no-cache")
+            val local = requireNotNull(ScreensaverWallpaperLoader.loadCurrent(context, prefs, store, emptyCache))
+            try {
+                assertEquals(480, local.width)
+                assertEquals(270, local.height)
+                val center = local.getPixel(240, 135)
+                assertTrue(Color.red(center) > 200 && Color.blue(center) > 200 && Color.green(center) < 40)
+            } finally { local.recycle() }
+            assertTrue(File(dir, "custom-wallpaper.jpg").delete())
+            val fallback = requireNotNull(ScreensaverWallpaperLoader.loadCurrent(context, prefs, store, emptyCache))
+            try {
+                val expected = requireNotNull(ScreensaverWallpaperLoader.load(context, false, 0, emptyCache))
+                try {
+                    assertEquals(expected.getPixel(240, 135), fallback.getPixel(240, 135))
+                } finally { expected.recycle() }
+            } finally { fallback.recycle() }
+            assertEquals(revision, LocalWallpaperSelection.revision(prefs))
+            assertEquals(0, prefs.getInt("wallpaper_light", -1))
+        } finally {
+            prefs.edit().clear().commit()
+            context.deleteSharedPreferences(prefName)
+            dir.deleteRecursively()
+        }
+    }
+
     private fun newDirectory(): File = File(context.cacheDir,
         "rftv-local-wallpaper-" + java.util.UUID.randomUUID().toString()).also {
         check(it.mkdir())
