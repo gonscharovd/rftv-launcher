@@ -15,7 +15,9 @@ import java.util.concurrent.atomic.AtomicReference
  * executor and lifecycle, and decides when to present Android's installer.
  * This class owns the in-flight HTTP connection and the temporary APK only.
  */
-internal class OtaArtifactRepository {
+internal class OtaArtifactRepository(
+    private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
+) {
     private val otaConnection = AtomicReference<HttpURLConnection?>()
 
     fun cancelActiveConnection() {
@@ -56,7 +58,7 @@ internal class OtaArtifactRepository {
         var followed = 0
         while (true) {
             if (Thread.currentThread().isInterrupted) throw InterruptedException("OTA cancelled")
-            val active = (url.openConnection() as HttpURLConnection).apply {
+            val active = connectionFactory(url).apply {
                 requestMethod = method
                 connectTimeout = connectMs
                 readTimeout = readMs
@@ -83,7 +85,7 @@ internal class OtaArtifactRepository {
         if (Thread.currentThread().isInterrupted) throw InterruptedException("OTA cancelled")
         val connection = if (address.startsWith("${OtaReleaseLookup.RELEASES}/download/")) {
             openOtaAsset(address, method, connectMs = 10000, readMs = 15000)
-        } else (URL(address).openConnection() as HttpURLConnection).apply {
+        } else connectionFactory(URL(address)).apply {
             requestMethod = method
             connectTimeout = 10000
             readTimeout = 15000

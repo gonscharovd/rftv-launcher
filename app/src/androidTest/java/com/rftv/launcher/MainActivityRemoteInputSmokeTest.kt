@@ -443,6 +443,151 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun interruptedOtaDownloadClearsPartialApkAndAllowsFreshRetryAfterRebinding() {
+        val context = instrumentation.targetContext
+        val fixtureName = "ota-retry-" + java.util.UUID.randomUUID().toString()
+        val directory = java.io.File(context.cacheDir, fixtureName)
+        check(directory.mkdir())
+        val apk = java.io.File(directory, "rftv-update.apk")
+        val partial = java.io.File(directory, "rftv-update.apk.part")
+        val prefs = context.getSharedPreferences(fixtureName, 0)
+        check(prefs.edit().putString("fixture_city", "Челябинск").putString("fixture_dock", "kept").commit())
+        val releaseReads = java.util.concurrent.atomic.AtomicInteger()
+        val assetReads = java.util.concurrent.atomic.AtomicInteger()
+        val firstIncomplete = java.util.concurrent.CountDownLatch(1)
+        val unblock = java.util.concurrent.CountDownLatch(1)
+        val tag = "v999.0.0"
+        val address = OtaReleaseLookup.assetUrl(tag, "app-release.apk")
+        val payload = org.json.JSONObject()
+            .put("draft", false).put("prerelease", false).put("tag_name", tag)
+            .put("assets", org.json.JSONArray().put(org.json.JSONObject()
+                .put("name", "app-release.apk").put("browser_download_url", address)
+                .put("digest", "sha256:" + "0".repeat(64)).put("size", 131072L)))
+            .toString().toByteArray(Charsets.UTF_8)
+        val repository = OtaArtifactRepository { url ->
+            val api = url.toString() == OtaReleaseLookup.API
+            check(api || url.toString() == address) { "Unexpected OTA request" }
+            val attempt = if (api) releaseReads.incrementAndGet() else assetReads.incrementAndGet()
+            object : java.net.HttpURLConnection(url) {
+                override fun connect() {}
+                override fun disconnect() {}
+                override fun usingProxy() = false
+                override fun getResponseCode() = 200
+                override fun getInputStream(): java.io.InputStream {
+                    if (api) return payload.inputStream()
+                    return object : java.io.InputStream() {
+                        private var sent = false
+                        override fun read(): Int {
+                            val one = ByteArray(1)
+                            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 255
+                        }
+                        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+                            if (!sent) {
+                                sent = true
+                                val count = minOf(length, 32768)
+                                bytes.fill(1, offset, offset + count)
+                                return count
+                            }
+                            if (attempt == 1) {
+                                firstIncomplete.countDown()
+                                check(unblock.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                            }
+                            throw java.io.IOException("Interrupted download fixture")
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            withMainActivity(seedFavorites = false) { activity ->
+                var openedCoordinator: OtaUpdateCoordinator? = null
+                lateinit var coordinator: OtaUpdateCoordinator
+                lateinit var status: TextView
+                lateinit var action: TextView
+                lateinit var progress: android.widget.ProgressBar
+                lateinit var currentStatus: TextView
+                lateinit var currentAction: TextView
+                lateinit var currentProgress: android.widget.ProgressBar
+                val detachedText = AtomicReference<String>()
+                try {
+                    instrumentation.runOnMainSync {
+                        status = TextView(activity)
+                        action = TextView(activity)
+                        progress = android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
+                        coordinator = OtaUpdateCoordinator(activity, prefs,
+                            android.os.Handler(android.os.Looper.getMainLooper()),
+                            isAlive = { true }, isAboutVisible = { true }, isSettingsVisible = { false },
+                            refreshSettings = {}, otaArtifactRepository = repository, otaApk = apk)
+                        openedCoordinator = coordinator
+                        coordinator.bind(status, action, progress)
+                        coordinator.checkForUpdates(status, action)
+                    }
+                    waitUntilTrue("Verified release lookup enables download") {
+                        val enabled = java.util.concurrent.atomic.AtomicBoolean()
+                        instrumentation.runOnMainSync { enabled.set(action.isEnabled) }
+                        enabled.get()
+                    }
+                    instrumentation.runOnMainSync {
+                        coordinator.downloadLatestAndInstall(status, progress)
+                        assertFalse("No overlapping download while fetching release", action.isEnabled)
+                    }
+                    assertTrue("Fixture must interrupt after writing bytes",
+                        firstIncomplete.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                    assertTrue(partial.isFile && partial.length() > 0L)
+                    assertFalse(apk.exists())
+                    instrumentation.runOnMainSync {
+                        detachedText.set(status.text.toString())
+                        coordinator.clearBindings()
+                        currentStatus = TextView(activity)
+                        currentAction = TextView(activity)
+                        currentProgress = android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
+                        coordinator.bind(currentStatus, currentAction, currentProgress)
+                        coordinator.checkForUpdates(currentStatus, currentAction)
+                        assertFalse(currentAction.isEnabled)
+                    }
+                    unblock.countDown()
+                    waitUntilTrue("Interrupted transfer clears partial and offers retry on rebound screen") {
+                        val recovered = java.util.concurrent.atomic.AtomicBoolean()
+                        instrumentation.runOnMainSync {
+                            recovered.set(currentStatus.text.startsWith("Загрузка не завершена") &&
+                                currentAction.isEnabled && currentAction.text == "Повторить загрузку" &&
+                                currentProgress.progress == 0)
+                        }
+                        recovered.get() && !apk.exists() && !partial.exists()
+                    }
+                    assertEquals(2, releaseReads.get())
+                    instrumentation.runOnMainSync {
+                        assertEquals(detachedText.get(), status.text.toString())
+                        coordinator.downloadLatestAndInstall(currentStatus, currentProgress)
+                        assertFalse(currentAction.isEnabled)
+                    }
+                    waitUntilTrue("Retry performs fresh lookup and also cleans the interrupted file") {
+                        val recovered = java.util.concurrent.atomic.AtomicBoolean()
+                        instrumentation.runOnMainSync {
+                            recovered.set(currentAction.isEnabled &&
+                                currentStatus.text.startsWith("Загрузка не завершена"))
+                        }
+                        releaseReads.get() == 3 && assetReads.get() == 2 && recovered.get() &&
+                            !apk.exists() && !partial.exists()
+                    }
+                    assertEquals("Челябинск", prefs.getString("fixture_city", null))
+                    assertEquals("kept", prefs.getString("fixture_dock", null))
+                    assertFalse(prefs.getBoolean("ota_install_pending_permission", false))
+                } finally {
+                    unblock.countDown()
+                    openedCoordinator?.let { active -> instrumentation.runOnMainSync { active.close() } }
+                }
+            }
+        } finally {
+            unblock.countDown()
+            prefs.edit().clear().commit()
+            partial.delete()
+            apk.delete()
+            directory.delete()
+        }
+    }
+
+    @Test
     fun citySelectionIsVisibleBeforeSlowOfflineRefreshCompletes() {
         val context = instrumentation.targetContext
         val cache = context.getSharedPreferences("rftv_weather_cache", 0)
