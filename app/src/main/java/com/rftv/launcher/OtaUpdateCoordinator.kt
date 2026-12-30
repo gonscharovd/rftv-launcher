@@ -50,6 +50,46 @@ internal class OtaUpdateCoordinator(
     private var otaInstallerPreparationInProgress = false
     private var otaCheckInProgress = false
 
+    private val installReceipts = OtaInstallReceiptStore(applicationContext)
+    private val receiptListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "state" || key == "nonce") postOtaCallback { refreshInstallReceipt() }
+    }
+
+    init { installReceipts.preferences.registerOnSharedPreferenceChangeListener(receiptListener) }
+
+    private fun receiptPresentation(): OtaInstallPresentation? {
+        val receipt = installReceipts.read() ?: return null
+        val installed = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
+        val presence = try {
+            if (packageManager.packageInstaller.getSessionInfo(receipt.sessionId) == null)
+                OtaSessionPresence.ABSENT else OtaSessionPresence.PRESENT
+        } catch (_: Exception) { OtaSessionPresence.UNKNOWN }
+        return receipt.presentation(installed, presence)
+    }
+
+    private fun refreshInstallReceipt() {
+        if (otaCheckInProgress || otaInProgress || otaInstallerPreparationInProgress) return
+        val summary = receiptPresentation() ?: return
+        otaStatus = summary.message
+        otaStatusView?.text = otaStatus
+        otaUpdateButtonView?.apply {
+            isEnabled = summary.canRetry
+            alpha = if (isEnabled) 1f else 0.55f
+            text = if (summary.canRetry) "Повторить обновление" else "Скачать и установить обновление"
+        }
+    }
+
+    private fun installerBlocksRetry(): Boolean {
+        if (receiptPresentation()?.blocksRetry != true) return false
+        refreshInstallReceipt()
+        return true
+    }
+
+    private fun priorReceiptMessage(message: String): String {
+        val receipt = receiptPresentation() ?: return message
+        return if (receipt.canRetry || receipt.blocksRetry) receipt.message + "\n" + message else message
+    }
+
     val status: String get() = otaStatus
     val progress: Int get() = otaProgress
 
@@ -57,6 +97,7 @@ internal class OtaUpdateCoordinator(
         otaStatusView = status
         otaUpdateButtonView = updateButton
         otaProgressView = progress
+        refreshInstallReceipt()
     }
 
     fun clearBindings() {
@@ -66,6 +107,7 @@ internal class OtaUpdateCoordinator(
     }
 
     fun resumePendingInstall() {
+        refreshInstallReceipt()
         if (prefs.getBoolean("ota_install_pending_permission", false)) {
             val identity = runCatching {
                 OtaArtifactIdentity(
@@ -90,6 +132,7 @@ internal class OtaUpdateCoordinator(
     }
 
     fun close() {
+        installReceipts.preferences.unregisterOnSharedPreferenceChangeListener(receiptListener)
         otaCheckFuture?.cancel(true)
         otaReleaseFuture?.cancel(true)
         otaDownloadFuture?.cancel(true)
@@ -124,8 +167,9 @@ internal class OtaUpdateCoordinator(
         }
         otaStatusView = statusView
         otaUpdateButtonView = updateButton
+        if (installerBlocksRetry()) return
         otaCheckInProgress = true
-        otaStatus = "Проверяем последний стабильный релиз GitHub…"
+        otaStatus = priorReceiptMessage("Проверяем последний стабильный релиз GitHub…")
         statusView.text = otaStatus
         updateButton.isEnabled = false
         updateButton.alpha = 0.55f
@@ -150,11 +194,11 @@ internal class OtaUpdateCoordinator(
                     .apply()
                 postOtaCallback {
                     otaCheckInProgress = false
-                    otaStatus = when {
+                    otaStatus = priorReceiptMessage(when {
                         comparison > 0 -> "Доступно обновление $tag"
                         comparison == 0 -> "Установлена последняя версия $installedVersion"
                         else -> "Установленная версия $installedVersion новее опубликованной $tag"
-                    }
+                    })
                     if (isAboutVisible()) {
                         (otaStatusView ?: statusView).text = otaStatus
                         val activeButton = otaUpdateButtonView ?: updateButton
@@ -166,7 +210,7 @@ internal class OtaUpdateCoordinator(
             } catch (error: Exception) {
                 postOtaCallback {
                     otaCheckInProgress = false
-                    otaStatus = "Не удалось проверить обновления. ${OtaReleaseLookup.message(error)}"
+                    otaStatus = priorReceiptMessage("Не удалось проверить обновления. ${OtaReleaseLookup.message(error)}")
                     if (isAboutVisible()) {
                         (otaStatusView ?: statusView).text = otaStatus
                         val activeButton = otaUpdateButtonView ?: updateButton
@@ -184,6 +228,7 @@ internal class OtaUpdateCoordinator(
         if (otaCheckInProgress || otaInProgress || otaInstallerPreparationInProgress) return
         otaStatusView = statusView
         otaProgressView = progressView
+        if (installerBlocksRetry()) return
         otaUpdateButtonView?.apply { isEnabled = false; alpha = 0.55f }
         otaInProgress = true
         otaProgress = 0
@@ -297,7 +342,7 @@ internal class OtaUpdateCoordinator(
     }
 
     private fun installOta(apk: File, identity: OtaArtifactIdentity) {
-        if (otaInstallerPreparationInProgress) return
+        if (otaInstallerPreparationInProgress || installerBlocksRetry()) return
         // Permission checks and the system permission screen must remain on the UI thread.
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
             prefs.edit().putBoolean("ota_install_pending_permission", true)
@@ -321,6 +366,7 @@ internal class OtaUpdateCoordinator(
         otaStatusView?.text = otaStatus
         otaExecutor.submit {
             var uncommittedSessionId: Int? = null
+            var receipt: OtaInstallReceipt? = null
             try {
                 // Recheck the exact downloaded artifact immediately before staging,
                 // including the path resumed after granting installation permission.
@@ -338,7 +384,9 @@ internal class OtaUpdateCoordinator(
                             session.fsync(output)
                         }
                     }
-                    val callback = Intent(applicationContext, OtaInstallReceiver::class.java)
+                    val createdReceipt = installReceipts.begin(sessionId, identity.tag)
+                    receipt = createdReceipt
+                    val callback = Intent(applicationContext, OtaInstallReceiver::class.java).setAction(createdReceipt.callbackAction)
                     val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                     val pending = PendingIntent.getBroadcast(applicationContext, sessionId, callback, pendingFlags)
@@ -347,14 +395,14 @@ internal class OtaUpdateCoordinator(
                 uncommittedSessionId = null
                 postOtaCallback {
                     otaInstallerPreparationInProgress = false
-                    otaStatus = "Пакет передан установщику Android"
-                    otaStatusView?.text = otaStatus
+                    refreshInstallReceipt()
                     if (isSettingsVisible()) refreshSettings()
                 }
             } catch (error: Exception) {
                 uncommittedSessionId?.let { id ->
                     runCatching { packageManager.packageInstaller.abandonSession(id) }
                 }
+                receipt?.let { installReceipts.transition(it.sessionId, it.callbackAction, OtaInstallState.FAILED) }
                 postOtaCallback {
                     otaInstallerPreparationInProgress = false
                     otaStatus = "Не удалось запустить установку: ${error.message ?: "ошибка"}"
