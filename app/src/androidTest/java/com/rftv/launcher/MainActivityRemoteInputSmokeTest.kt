@@ -33,6 +33,82 @@ class MainActivityRemoteInputSmokeTest {
         get() = InstrumentationRegistry.getInstrumentation()
 
     @Test
+    fun cleanupConfirmationsRequireFreshRemoteConsent() {
+        for (scale in listOf(50, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
+            val launcher = activity as MainActivity
+            val confirms = java.util.concurrent.atomic.AtomicInteger()
+            val cancels = java.util.concurrent.atomic.AtomicInteger()
+            val warning = AtomicReference<android.app.AlertDialog?>()
+            val trigger = AtomicReference<android.widget.Button>()
+            val host = AtomicReference<android.app.Dialog>()
+            fun open(automatic: Boolean): android.app.AlertDialog =
+                if (automatic) launcher.confirmAutomaticCleanup("• Fixture only") { confirms.incrementAndGet() }
+                else launcher.confirmYellowPackageDisable("Fixture only", { cancels.incrementAndGet() }, { confirms.incrementAndGet() })
+            fun focused(which: Int): Boolean {
+                val result = java.util.concurrent.atomic.AtomicBoolean()
+                instrumentation.runOnMainSync {
+                    val dialog = warning.get()
+                    result.set(dialog?.window?.decorView?.hasWindowFocus() == true &&
+                        dialog.getButton(which)?.hasFocus() == true)
+                }
+                return result.get()
+            }
+            for (automatic in listOf(false, true)) {
+                val before = confirms.get()
+                instrumentation.runOnMainSync {
+                    val parent = android.app.Dialog(launcher)
+                    val button = android.widget.Button(launcher).apply {
+                        text = "Fixture"
+                        isFocusable = true
+                        setOnKeyListener { _, key, event ->
+                            if (key != KeyEvent.KEYCODE_DPAD_CENTER) false
+                            else {
+                                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                                    warning.set(open(automatic))
+                                }
+                                true
+                            }
+                        }
+                    }
+                    parent.setContentView(button)
+                    parent.show()
+                    button.requestFocus()
+                    host.set(parent)
+                    trigger.set(button)
+                }
+                try {
+                    waitUntilTrue("Fixture focused before held OK") { trigger.get().hasWindowFocus() && trigger.get().hasFocus() }
+                    pressHeld(KeyEvent.KEYCODE_DPAD_CENTER) {
+                        waitUntilTrue("Cancel initially focused") { focused(android.app.AlertDialog.BUTTON_NEGATIVE) }
+                    }
+                    waitUntilTrue("Held repeat and release do not activate the warning") {
+                        warning.get()?.isShowing == true && focused(android.app.AlertDialog.BUTTON_NEGATIVE)
+                    }
+                    assertEquals(before, confirms.get())
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    waitUntilTrue("Fresh default OK cancels") { warning.get()?.isShowing == false }
+                    assertEquals(before, confirms.get())
+                    if (!automatic) assertEquals(1, cancels.get())
+
+                    instrumentation.runOnMainSync { warning.set(open(automatic)) }
+                    waitUntilTrue("Cancel focused on reopening") { focused(android.app.AlertDialog.BUTTON_NEGATIVE) }
+                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    waitUntilTrue("Explicit selection focuses the action") { focused(android.app.AlertDialog.BUTTON_POSITIVE) }
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    waitUntilTrue("Deliberate confirmation closes the warning") { warning.get()?.isShowing == false }
+                    assertEquals(before + 1, confirms.get())
+                } finally {
+                    instrumentation.runOnMainSync {
+                        warning.get()?.dismiss()
+                        host.get()?.dismiss()
+                    }
+                    waitUntilTrue("Activity focus restored") { launcher.hasWindowFocus() }
+                }
+            }
+        }
+    }
+
+    @Test
     fun recoveryDialogRequiresDeliberateRemoteConfirmationForNonemptyPlan() {
         for (scale in listOf(50, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
             val owner = TvManagerPackageController.EnableTarget(2, 1L, "fixture", "fixture-operation")

@@ -61,12 +61,10 @@ internal object TvRecoveryDialog {
         shown.setOnDismissListener {
             onDismiss()
         }
-        shown.show()
-        // A remote OK immediately after the read-only preview must never
-        // accept the broader recovery just because the dialog acquired focus.
-        if (plan != null && plan.ready.isNotEmpty()) {
-            shown.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
-        }
+        // Only a nonempty recovery plan can mutate state. For that dialog,
+        // use the same safe remote confirmation as both cleanup paths.
+        if (plan != null && plan.ready.isNotEmpty()) shown.showWithSafeTvConsent()
+        else shown.show()
         return shown
     }
 }
