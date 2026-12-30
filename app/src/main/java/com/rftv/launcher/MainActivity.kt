@@ -5868,7 +5868,15 @@ class MainActivity : Activity() {
             .setNegativeButton("Отмена") { _, _ -> onCancel() }
             .setPositiveButton("Отключить") { _, _ -> onConfirm() }
             .setOnCancelListener { onCancel() }
-            .show()
+            .create().showWithSafeTvConsent()
+
+    internal fun confirmAutomaticCleanup(summary: String, onConfirm: () -> Unit): AlertDialog =
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Запустить автоматическую очистку?")
+            .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Запустить") { _, _ -> onConfirm() }
+            .create().showWithSafeTvConsent()
 
     private fun tvNote(label: String) = TextView(this).apply {
         text = label
@@ -6465,36 +6473,32 @@ class MainActivity : Activity() {
                 if (candidates.isNotEmpty() && channelReady) {
                     resultContainer.addView(tvButton("Отключить безопасные пакеты") {
                         val summary = candidates.joinToString("\n") { if (technicalUi) "• ${it.label} — ${it.packageName}" else "• ${it.label}" }
-                        RftvDialogThemePolicy.builder(this, isDarkTheme())
-                            .setTitle("Запустить автоматическую очистку?")
-                            .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
-                            .setNegativeButton("Отмена", null)
-                            .setPositiveButton("Запустить") { _, _ ->
-                                if (!operationGate.tryBegin(generation == tvManagerInventoryGeneration &&
-                                        !activityDestroyed && !isFinishing && !isDestroyed &&
-                                        page == "panel" && activePanelTitle == "Автоматическая очистка" &&
-                                        resultContainer.isAttachedToWindow,
-                                        "Проверяем и отключаем подтверждённые пакеты…")) return@setPositiveButton
-                                invalidateManualDisplay()
-                                resultContainer.removeAllViews()
-                                resultContainer.addView(tvNote(requireNotNull(operationGate.message)))
-                                tvManagerExecutor.execute {
-                                    val result = try {
-                                        tvManagerController.disableAutomaticBatch(true, candidates.map { it.packageName })
-                                    } catch (error: Exception) {
-                                        Log.e("RFTVManager", "Automatic package operation result unavailable", error)
-                                        TvManagerPackageController.BatchResult(false, 0,
-                                            "Результат не подтверждён. Проверь состояние пакетов и журнал операций.")
-                                    }
-                                    runOnUiThread {
-                                        if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
-                                            page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
-                                        val details = if (result.rollbackMessages.isEmpty()) "" else "\n" + result.rollbackMessages.joinToString("\n")
-                                        Toast.makeText(this, result.message + details, Toast.LENGTH_LONG).show()
-                                        showTvAutomaticCleanup()
-                                    }
+                        confirmAutomaticCleanup(summary) {
+                            if (!operationGate.tryBegin(generation == tvManagerInventoryGeneration &&
+                                    !activityDestroyed && !isFinishing && !isDestroyed &&
+                                    page == "panel" && activePanelTitle == "Автоматическая очистка" &&
+                                    resultContainer.isAttachedToWindow,
+                                    "Проверяем и отключаем подтверждённые пакеты…")) return@confirmAutomaticCleanup
+                            invalidateManualDisplay()
+                            resultContainer.removeAllViews()
+                            resultContainer.addView(tvNote(requireNotNull(operationGate.message)))
+                            tvManagerExecutor.execute {
+                                val result = try {
+                                    tvManagerController.disableAutomaticBatch(true, candidates.map { it.packageName })
+                                } catch (error: Exception) {
+                                    Log.e("RFTVManager", "Automatic package operation result unavailable", error)
+                                    TvManagerPackageController.BatchResult(false, 0,
+                                        "Результат не подтверждён. Проверь состояние пакетов и журнал операций.")
                                 }
-                            }.show()
+                                runOnUiThread {
+                                    if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
+                                        page != "panel" || activePanelTitle != "Автоматическая очистка") return@runOnUiThread
+                                    val details = if (result.rollbackMessages.isEmpty()) "" else "\n" + result.rollbackMessages.joinToString("\n")
+                                    Toast.makeText(this, result.message + details, Toast.LENGTH_LONG).show()
+                                    showTvAutomaticCleanup()
+                                }
+                            }
+                        }
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(10) })
                 } else if (!scanFailed) {
                     if (profileSupported && !channelReady) {
