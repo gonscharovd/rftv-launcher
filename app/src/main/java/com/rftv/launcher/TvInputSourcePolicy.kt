@@ -3,7 +3,7 @@ package com.rftv.launcher
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
 
-/** Only physical HDMI/analogue video inputs, with an available handler for the exact URI. */
+/** Physical HDMI/AV and verified built-in TV tuner inputs with an available handler. */
 internal data class TvInputSourceCandidate(
     val inputId: String,
     val title: String,
@@ -14,7 +14,8 @@ internal data class TvInputSourceCandidate(
     val connected: Boolean,
     val inputType: Int,
     val passthrough: Boolean,
-    val parentId: String?
+    val parentId: String?,
+    val builtInTuner: Boolean = false
 )
 
 internal object TvInputSourcePolicy {
@@ -32,9 +33,11 @@ internal object TvInputSourcePolicy {
         }
     }
 
-    fun physicalKind(inputType: Int, passthrough: Boolean, parentId: String?): String? {
+    fun physicalKind(inputType: Int, passthrough: Boolean, parentId: String?, builtInTuner: Boolean = false): String? {
         // A logical HDMI-CEC device is not an additional physical socket.
-        if (!passthrough || !parentId.isNullOrBlank()) return null
+        if (!parentId.isNullOrBlank()) return null
+        if (inputType == TvInputInfo.TYPE_TUNER) return if (!passthrough && builtInTuner) "ТВ" else null
+        if (!passthrough) return null
         return when (inputType) {
             TvInputInfo.TYPE_HDMI -> "HDMI"
             TvInputInfo.TYPE_COMPOSITE, TvInputInfo.TYPE_COMPONENT,
@@ -43,9 +46,18 @@ internal object TvInputSourcePolicy {
         }
     }
 
+    /** Android hardware input IDs end in /HW<number>; ordinary app tuners can also report TYPE_TUNER. */
+    fun hasBuiltInTunerEvidence(systemProvider: Boolean, inputId: String, hardwarePermission: Boolean): Boolean =
+        systemProvider && (hardwarePermission || Regex("/HW[0-9]+$").containsMatchIn(inputId))
+
     /** Do not display a service/app name as if it were the socket name. */
     fun portTitle(kind: String, reportedLabel: String?): String {
         val label = reportedLabel?.trim().orEmpty()
+        if (kind == "ТВ") return when (label.uppercase(java.util.Locale.ROOT)) {
+            "ATV", "ANALOG", "ANALOG TV" -> "ТВ (аналоговое)"
+            "DTV", "DIGITAL", "DIGITAL TV" -> "ТВ (цифровое)"
+            else -> "ТВ"
+        }
         val knownLabel = Regex("^" + Regex.escape(kind) + """\s*[-:#]?\s*(\d{1,2})?(?:\s*\((?:e?ARC|CEC)\))?$""", RegexOption.IGNORE_CASE)
             .matchEntire(label)
         val number = knownLabel?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
@@ -74,11 +86,13 @@ internal object TvInputSourcePolicy {
     fun selectable(candidates: List<TvInputSourceCandidate>): List<TvInputSourceCandidate> =
         candidates
             .filter {
-                physicalKind(it.inputType, it.passthrough, it.parentId) != null &&
+                physicalKind(it.inputType, it.passthrough, it.parentId, it.builtInTuner) != null &&
                     it.inputId.isNotBlank() &&
                     it.title.isNotBlank() &&
                     it.uri.isNotBlank() &&
-                    it.mimeType == "vnd.android.cursor.item/channel" &&
+                    it.mimeType == (if (it.builtInTuner && it.inputType == TvInputInfo.TYPE_TUNER) {
+                        "vnd.android.cursor.dir/channel"
+                    } else "vnd.android.cursor.item/channel") &&
                     it.handlerPackage.isNotBlank()
             }
             .distinctBy { it.inputId }

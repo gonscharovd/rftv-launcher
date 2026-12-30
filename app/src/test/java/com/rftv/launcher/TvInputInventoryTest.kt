@@ -11,7 +11,8 @@ class TvInputInventoryTest {
         val type: Int = TvInputInfo.TYPE_HDMI,
         val pass: Boolean = true,
         val parent: String? = null,
-        val label: String = "HDMI 1"
+        val label: String = "HDMI 1",
+        val hardware: Boolean = false
     )
     private open class Fake(private val items: List<Input>) : TvInputInventory.Source<Input> {
         val resolved = mutableListOf<String>()
@@ -22,6 +23,8 @@ class TvInputInventoryTest {
         override fun parentId(input: Input) = input.parent
         override fun label(input: Input): String? =
             if (input.id == "broken") throw IllegalStateException("OEM label") else input.label
+        override fun builtInTuner(input: Input) = input.hardware
+        override fun tunerChannelsUri(inputId: String) = "content://tv/channel?input=$inputId"
         override fun channelUri(inputId: String) = "content://tv/passthrough/$inputId"
         override fun resolveHandler(uri: String, mime: String): TvInputInventory.Handler? {
             assertEquals("vnd.android.cursor.item/channel", mime)
@@ -49,6 +52,34 @@ class TvInputInventoryTest {
         assertEquals(1, errors.size)
         assertTrue(source.resolved.none { it.endsWith("/cec") || it.endsWith("/app") })
         assertTrue(result.all { it.connected })
+    }
+
+    @Test fun builtInTunerUsesChannelsUriAndOnlySystemHandler() {
+        val source = object : Fake(listOf(
+            Input("dtv", TvInputInfo.TYPE_TUNER, pass = false, hardware = true, label = "DTV"),
+            Input("streaming", TvInputInfo.TYPE_TUNER, pass = false),
+            Input("no-handler", TvInputInfo.TYPE_TUNER, pass = false, hardware = true),
+            Input("non-system", TvInputInfo.TYPE_TUNER, pass = false, hardware = true),
+            Input("hdmi")
+        )) {
+            override fun resolveHandler(uri: String, mime: String): TvInputInventory.Handler? =
+                if (mime == "vnd.android.cursor.dir/channel") {
+                    resolved += uri
+                    when {
+                        uri.endsWith("no-handler") -> null
+                        uri.endsWith("non-system") -> TvInputInventory.Handler("streaming", "Player")
+                        else -> TvInputInventory.Handler("vendor.tv", "TvActivity", systemApp = true)
+                    }
+                } else super.resolveHandler(uri, mime)
+        }
+        val sources = TvInputSourcePolicy.selectable(TvInputInventory.read(source))
+        assertEquals(setOf("dtv", "hdmi"), sources.map { it.inputId }.toSet())
+        val tuner = sources.first { it.inputId == "dtv" }
+        assertEquals("ТВ (цифровое)", tuner.title)
+        assertEquals("content://tv/channel?input=dtv", tuner.uri)
+        assertEquals("vnd.android.cursor.dir/channel", tuner.mimeType)
+        assertEquals("vendor.tv", tuner.handlerPackage)
+        assertTrue(source.resolved.none { it.endsWith("streaming") })
     }
 
     @Test fun missingOrResolverHandlerIsNotAdvertisedAsAnInput() {

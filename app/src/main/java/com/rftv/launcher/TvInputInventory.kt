@@ -2,6 +2,7 @@ package com.rftv.launcher
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
@@ -12,7 +13,9 @@ import android.util.Log
 /** Read-only Android input inventory; no view, focus, launcher or package mutations. */
 internal object TvInputInventory {
     private const val CHANNEL_MIME = "vnd.android.cursor.item/channel"
-    data class Handler(val packageName: String, val activityName: String)
+    private const val TUNER_CHANNELS_MIME = "vnd.android.cursor.dir/channel"
+    private const val HARDWARE_PERMISSION = "android.permission.TV_INPUT_HARDWARE"
+    data class Handler(val packageName: String, val activityName: String, val systemApp: Boolean = false)
     interface Source<T> {
         fun inputs(): List<T>
         fun id(input: T): String
@@ -20,6 +23,8 @@ internal object TvInputInventory {
         fun passthrough(input: T): Boolean
         fun parentId(input: T): String?
         fun label(input: T): String?
+        fun builtInTuner(input: T): Boolean = false
+        fun tunerChannelsUri(inputId: String): String? = null
         fun channelUri(inputId: String): String
         fun resolveHandler(uri: String, mime: String): Handler?
         fun state(inputId: String): Int?
@@ -34,18 +39,44 @@ internal object TvInputInventory {
             override fun passthrough(input: TvInputInfo) = input.isPassthroughInput
             override fun parentId(input: TvInputInfo) = input.parentId
             override fun label(input: TvInputInfo) = input.loadLabel(context)?.toString()
+            override fun builtInTuner(input: TvInputInfo): Boolean {
+                if (input.isHidden(context)) return false
+                val app = input.serviceInfo.applicationInfo
+                return TvInputSourcePolicy.hasBuiltInTunerEvidence(
+                    isSystemApp(app), input.id,
+                    context.packageManager.checkPermission(HARDWARE_PERMISSION, app.packageName) ==
+                        PackageManager.PERMISSION_GRANTED
+                )
+            }
+            override fun tunerChannelsUri(inputId: String) =
+                TvContract.buildChannelsUriForInput(inputId).toString()
             override fun channelUri(inputId: String) =
                 TvContract.buildChannelUriForPassthroughInput(inputId).toString()
             override fun resolveHandler(uri: String, mime: String): Handler? {
                 val viewIntent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), mime)
-                val info = context.packageManager.resolveActivity(viewIntent, PackageManager.MATCH_DEFAULT_ONLY)
-                    ?.activityInfo ?: return null
-                return Handler(info.packageName, info.name)
+                val pm = context.packageManager
+                val info = pm.resolveActivity(viewIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+                if (mime != TUNER_CHANNELS_MIME) return info?.let {
+                    Handler(it.packageName, it.name, isSystemApp(it.applicationInfo))
+                }
+                // Only system TV handlers may open a physical tuner. If the default is an
+                // app/chooser, accept a unique system package supporting the exact channels URI.
+                if (info != null && isSystemApp(info.applicationInfo) && info.packageName != "android" &&
+                    !info.name.endsWith("ResolverActivity")) return Handler(info.packageName, info.name, true)
+                return pm.queryIntentActivities(viewIntent, PackageManager.MATCH_DEFAULT_ONLY or PackageManager.MATCH_SYSTEM_ONLY)
+                    .mapNotNull { it.activityInfo }
+                    .filter { isSystemApp(it.applicationInfo) && it.packageName != "android" &&
+                        !it.name.endsWith("ResolverActivity") }
+                    .distinctBy { it.packageName }
+                    .singleOrNull()?.let { Handler(it.packageName, it.name, true) }
             }
             override fun state(inputId: String) = manager?.getInputState(inputId)
         }, onInputError = { Log.w("RFTVInputs", "Unable to read one TV input", it) },
             onInventoryError = { Log.w("RFTVInputs", "Unable to enumerate TV inputs", it) })
     }
+
+    private fun isSystemApp(info: ApplicationInfo): Boolean =
+        info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
 
     fun <T> read(
         source: Source<T>,
@@ -56,13 +87,15 @@ internal object TvInputInventory {
             val type = source.type(input)
             val passthrough = source.passthrough(input)
             val parentId = source.parentId(input)
-            val kind = TvInputSourcePolicy.physicalKind(type, passthrough, parentId)
+            val tuner = type == TvInputInfo.TYPE_TUNER && !passthrough && source.builtInTuner(input)
+            val kind = TvInputSourcePolicy.physicalKind(type, passthrough, parentId, tuner)
                 ?: return@readIndependently null
             val id = source.id(input)
-            val uri = source.channelUri(id)
-            val handler = source.resolveHandler(uri, CHANNEL_MIME)?.takeIf {
+            val uri = if (tuner) source.tunerChannelsUri(id) ?: return@readIndependently null else source.channelUri(id)
+            val mime = if (tuner) TUNER_CHANNELS_MIME else CHANNEL_MIME
+            val handler = source.resolveHandler(uri, mime)?.takeIf {
                 it.packageName.isNotBlank() && it.packageName != "android" &&
-                    !it.activityName.endsWith("ResolverActivity")
+                    !it.activityName.endsWith("ResolverActivity") && (!tuner || it.systemApp)
             } ?: return@readIndependently null
             val title = TvInputSourcePolicy.portTitle(kind, source.label(input))
             val state = try {
@@ -73,9 +106,9 @@ internal object TvInputInventory {
                 null
             }
             TvInputSourceCandidate(
-                id, title, TvInputSourcePolicy.connectionLabel(state), uri, CHANNEL_MIME,
+                id, title, TvInputSourcePolicy.connectionLabel(state), uri, mime,
                 handler.packageName, TvInputSourcePolicy.hasActiveConnection(state),
-                type, passthrough, parentId
+                type, passthrough, parentId, tuner
             )
         }
     } catch (error: InterruptedException) {
