@@ -33,6 +33,93 @@ class MainActivityRemoteInputSmokeTest {
         get() = InstrumentationRegistry.getInstrumentation()
 
     @Test
+    fun recoveryDialogRequiresDeliberateRemoteConfirmationForNonemptyPlan() {
+        for (scale in listOf(50, 125)) withMainActivity(launcherScale = scale, seedFavorites = false) { activity ->
+            val owner = TvManagerPackageController.EnableTarget(2, 1L, "fixture", "fixture-operation")
+            val external = TvManagerPackageController.EnableTarget(2, 1L, "fixture", null)
+            val scoped = TvManagerPackageController.EnablePlan(
+                mapOf("test.fixture.owner" to owner), emptyMap(), 0, true)
+            val broad = TvManagerPackageController.EnablePlan(
+                mapOf("test.fixture.owner" to owner, "test.fixture.external" to external),
+                mapOf("fixture unavailable" to 1), 0, false)
+            val confirmations = java.util.concurrent.atomic.AtomicInteger()
+            val details = java.util.concurrent.atomic.AtomicInteger()
+            val confirmed = AtomicReference<TvManagerPackageController.EnablePlan?>()
+            val dark = scale == 125
+            fun show(ownedOnly: Boolean, plan: TvManagerPackageController.EnablePlan): android.app.AlertDialog {
+                val result = AtomicReference<android.app.AlertDialog>()
+                instrumentation.runOnMainSync {
+                    result.set(TvRecoveryDialog.show(activity, dark, false, ownedOnly, plan,
+                        onConfirm = { chosen -> confirmed.set(chosen); confirmations.incrementAndGet() },
+                        onDetails = { details.incrementAndGet() }, onDismiss = {}))
+                }
+                return result.get()
+            }
+            fun focused(dialog: android.app.AlertDialog, which: Int): Boolean {
+                val result = java.util.concurrent.atomic.AtomicBoolean()
+                instrumentation.runOnMainSync {
+                    result.set(dialog.window?.decorView?.hasWindowFocus() == true &&
+                        dialog.getButton(which)?.hasFocus() == true)
+                }
+                return result.get()
+            }
+            fun dismiss(dialog: android.app.AlertDialog) {
+                instrumentation.runOnMainSync { if (dialog.isShowing) dialog.dismiss() }
+            }
+            for (plan in listOf(scoped, broad)) {
+                val before = confirmations.get()
+                val cancel = show(plan.ownedOnly, plan)
+                try {
+                    waitUntilTrue("Cancel initially focused at scale $scale") {
+                        focused(cancel, android.app.AlertDialog.BUTTON_NEGATIVE)
+                    }
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    waitUntilTrue("Default OK dismisses without changing packages") { !cancel.isShowing }
+                    assertEquals(before, confirmations.get())
+                    assertEquals(0, details.get())
+                } finally { dismiss(cancel) }
+
+                val accept = show(plan.ownedOnly, plan)
+                try {
+                    waitUntilTrue("Cancel is initially focused again") {
+                        focused(accept, android.app.AlertDialog.BUTTON_NEGATIVE)
+                    }
+                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    waitUntilTrue("Deliberate Right focuses the recovery action") {
+                        focused(accept, android.app.AlertDialog.BUTTON_POSITIVE)
+                    }
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    waitUntilTrue("One deliberate confirmation closes the preview") { !accept.isShowing }
+                    assertEquals(before + 1, confirmations.get())
+                    assertEquals(plan, confirmed.get())
+                    assertEquals(0, details.get())
+                } finally { dismiss(accept) }
+            }
+            // The helper must never offer an action on missing/empty/mismatched
+            // scope; these synthetic previews never reach the real controller.
+            for (invalid in listOf(broad, scoped.copy(ready = emptyMap()),
+                scoped.copy(ready = mapOf("test.fixture.external" to external)))) {
+                val closed = show(true, invalid)
+                try {
+                    instrumentation.runOnMainSync {
+                        assertEquals(View.GONE, closed.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).visibility)
+                        val close = closed.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                        assertEquals("Закрыть", close.text.toString())
+                        close.requestFocus()
+                    }
+                    waitUntilTrue("Close is reachable by remote") {
+                        focused(closed, android.app.AlertDialog.BUTTON_POSITIVE)
+                    }
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    waitUntilTrue("Invalid or empty preview closes") { !closed.isShowing }
+                    assertEquals(2, confirmations.get())
+                    assertEquals(0, details.get())
+                } finally { dismiss(closed) }
+            }
+        }
+    }
+
+    @Test
     fun ordinaryTvManagerHidesDiagnosticsButKeepsSafetyAndRecovery() {
         for (scale in listOf(50, 75, 100, 125)) {
             withMainActivity(launcherScale = scale) { activity ->
