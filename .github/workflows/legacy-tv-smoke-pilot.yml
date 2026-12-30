@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   tv24:
-    if: github.head_ref == 'test/legacy-tv-runtime-pilot' || github.head_ref == 'test/final-tv-compatibility-20261228'
+    if: github.head_ref == 'test/final-source-compatibility-20261230'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,7 +28,7 @@ jobs:
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
-      - name: Boot official Android TV API 24 x86 and run two smoke tests
+      - name: Boot official Android TV API 24 x86 and run first-use and settings smoke tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 24
@@ -41,4 +41,4 @@ jobs:
           emulator-options: -no-snapshot -no-boot-anim -no-window -gpu swiftshader_indirect
           script: |
             bash -e -o pipefail -c 'adb shell getprop ro.build.fingerprint; adb shell getprop ro.product.cpu.abi | tr -d "\r" | grep -Fx x86; adb shell getprop ro.build.version.sdk | tr -d "\r" | grep -Fx 24; adb shell pm list features | tr -d "\r" | grep -Fx feature:android.software.leanback'
-            timeout 9m gradle --no-daemon --stacktrace connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#firstRunWithEmptyCacheAndUnavailableWeatherStillReachesHome,com.rftv.launcher.MainActivityRemoteInputSmokeTest#legacyTvSmokeManualCleanupWithoutAdbAndBack'
+            timeout 14m gradle --no-daemon --stacktrace connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.rftv.launcher.MainActivityRemoteInputSmokeTest#firstRunWithEmptyCacheAndUnavailableWeatherStillReachesHome,com.rftv.launcher.MainActivityRemoteInputSmokeTest#legacyTvSmokeManualCleanupWithoutAdbAndBack,com.rftv.launcher.MainActivityRemoteInputSmokeTest#freshInstallCanSkipCityWithoutWeatherRequestsAndChooseItLater,com.rftv.launcher.MainActivityRemoteInputSmokeTest#fiveSettingsSectionsExposeDirectEverydayActionsAtAllScales,com.rftv.launcher.MainActivityRemoteInputSmokeTest#slowInputDiscoveryCanBeCancelledAndOnlyPhysicalSourcesAreShown,com.rftv.launcher.MainActivityRemoteInputSmokeTest#screensaverModeSelectionStaysInSettingsAndRestoresFocus,com.rftv.launcher.MainActivityRemoteInputSmokeTest#screensaverWindowBrightnessRestoresTheOriginalValueAcrossSelectionsAndWindows,com.rftv.launcher.MainActivityRemoteInputSmokeTest#cleanupConfirmationsRequireFreshRemoteConsent,com.rftv.launcher.MainActivityRemoteInputSmokeTest#recoveryDialogRequiresDeliberateRemoteConfirmationForNonemptyPlan'
