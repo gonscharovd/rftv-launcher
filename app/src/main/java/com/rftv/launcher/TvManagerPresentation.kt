@@ -150,6 +150,41 @@ internal object TvManagerPresentation {
         return "$name. $visibleDetails. $next"
     }
 
+    /** Ordinary recovery summary. A broader scope always states exactly what is outside RFTV. */
+    fun recoveryPreviewText(ownedOnly: Boolean, ownedReady: Int, outsideReady: Int, unavailable: Int): String =
+        buildString {
+            val total = ownedReady + outsideReady
+            if (total == 0) append("Сейчас нет приложений, которые можно восстановить.")
+            else append("Можно восстановить: $total.")
+            if (ownedOnly) {
+                append("\nТолько изменения, сделанные RFTV. Другие приложения не изменятся.")
+            } else {
+                append("\nИзменения RFTV: $ownedReady.")
+                append("\nОтключённые вне RFTV: $outsideReady.")
+                append("\nМогут вернуться ненужные фоновые функции и реклама.")
+            }
+            if (unavailable > 0) append("\nНе удалось подтвердить безопасность или состояние: $unavailable. Они останутся без изменений.")
+            append("\n\nНикакие данные приложений не удаляются.")
+        }
+
+    /** Do not imply that a thrown or incomplete batch had no side effects. */
+    fun recoveryResultText(ownedOnly: Boolean, requested: Int, outcomes: List<Boolean>?, failed: Boolean): String {
+        if (failed || (outcomes != null && outcomes.size != requested)) {
+            return "Не удалось подтвердить результат. Часть приложений могла измениться. Открой восстановление ещё раз, чтобы проверить текущее состояние."
+        }
+        if (outcomes == null) return "Список изменился. Ничего не изменено. Проверь его ещё раз."
+        val success = outcomes.count { it }
+        val remaining = requested - success
+        return buildString {
+            append(if (ownedOnly) "Восстановлено: " else "Включено: ")
+            append("$success из $requested.")
+            if (remaining > 0) {
+                append("\nРезультат не подтверждён: $remaining.")
+                append("\nПроверь текущее состояние повторно.")
+            }
+        }
+    }
+
     fun evidenceCaution(variant: Boolean): String =
         if (variant) "Есть отчёт владельца для этой прошивки. Автоматическое отключение не подтверждено. Связанные функции могут перестать работать."
         else "На этой прошивке результат неизвестен. Связанные функции могут перестать работать."

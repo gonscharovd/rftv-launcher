@@ -5548,6 +5548,8 @@ class MainActivity : Activity() {
                 beforeRecoveryPreviewForTest?.invoke()
                 if (obsolete()) return@execute
                 val plan = runCatching { tvManagerController.previewEnableAll(ownedOnly) }.getOrNull()
+                    ?.takeIf { it.ownedOnly == ownedOnly &&
+                        (!ownedOnly || it.ready.values.all { target -> target.operationId != null }) }
                 runOnUiThread {
                     if (!gate.previewReady(currentScreen())) return@runOnUiThread
                     display(if (technicalUi) "Проверка завершена. Закрой окно или подтверди действие." else "Проверка завершена")
@@ -5571,15 +5573,10 @@ class MainActivity : Activity() {
                             "Для пакетов, отключённых через RFTV, вернётся подтверждённое исходное состояние. " +
                             "Красный переключатель в ручной очистке останется заблокирован."
                         } else {
-                            buildString {
-                                if (plan.ready.isEmpty()) append("Сейчас нет приложений, которые можно восстановить.")
-                                else append("Можно восстановить: ${plan.ready.size}.")
-                                append(if (ownedOnly) "\nТолько изменения, сделанные RFTV. Другие приложения не изменятся."
-                                    else "\nВключая приложения, отключённые до установки RFTV. Могут вернуться ненужные фоновые функции и реклама.")
-                                val unavailable = plan.blocked.values.sum() + plan.unreadable
-                                if (unavailable > 0) append("\nНе удалось подтвердить безопасность или состояние: $unavailable. Они останутся без изменений.")
-                                append("\n\nНикакие данные приложений не удаляются.")
-                            }
+                            TvManagerPresentation.recoveryPreviewText(ownedOnly,
+                                plan.ready.values.count { it.operationId != null },
+                                plan.ready.values.count { it.operationId == null },
+                                plan.blocked.values.sum() + plan.unreadable)
                         })
                         if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
                         else dialog.setNegativeButton("Отмена", null).setPositiveButton(if (ownedOnly) "Восстановить" else "Включить") { _, _ ->
@@ -5593,7 +5590,10 @@ class MainActivity : Activity() {
                                         if (!currentScreen()) return@runOnUiThread
                                         display(null)
                                         val results = result.getOrNull()
-                                        val message = when {
+                                        val message = if (!technicalUi) {
+                                            TvManagerPresentation.recoveryResultText(ownedOnly, plan.ready.size,
+                                                results?.map { it.success }, result.isFailure)
+                                        } else when {
                                             result.isFailure -> "Результат не подтверждён. Проверь состояние пакетов и журнал операций."
                                             results == null -> "Список изменился. Проверь его ещё раз."
                                             else -> (if (ownedOnly) "Восстановлено" else "Включено") +
@@ -5616,6 +5616,11 @@ class MainActivity : Activity() {
                         if (gate.dismissPreview() && currentScreen()) display(null)
                     }
                     shown.show()
+                    // A remote OK immediately after the read-only preview must never
+                    // accept the broader recovery just because the dialog acquired focus.
+                    if (plan != null && plan.ready.isNotEmpty()) {
+                        shown.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+                    }
                 }
             } catch (error: Exception) {
                 Log.e("RFTVManager", "Recovery preview unavailable", error)
@@ -5691,7 +5696,7 @@ class MainActivity : Activity() {
             fun broadRecovery() = recoveryActionButton(
                 if (technicalUi) "Включить все отключённые пакеты" else "Включить также отключённые раньше",
                 if (technicalUi) "Включая отключённые ранее, если проверка разрешит." else
-                    "Включая приложения, отключённые до RFTV. Только после проверки.") {
+                    "Включая приложения, отключённые до RFTV или другим способом. Только после проверки.") {
                 restoreAllTvManagerPackagesFromSettings(false, gate, recoveryStatus, detached)
             }.apply { tag = "tv-enable-all" }
             if (mode == ManagerSettingsMode.RECOVERY || (mode == ManagerSettingsMode.ALL && technicalUi)) {

@@ -163,6 +163,37 @@ class TvManagerPresentationTest {
         assertFalse(recovery.contains("Действие:"))
     }
 
+    @Test fun recoverySummarySeparatesOutsideChangesAndDoesNotInventSuccess() {
+        val recommended = TvManagerPresentation.recoveryPreviewText(true, 2, 0, 3)
+        assertTrue(recommended.contains("Можно восстановить: 2."))
+        assertTrue(recommended.contains("Другие приложения не изменятся"))
+        assertTrue(recommended.contains("состояние: 3"))
+        assertFalse(recommended.contains("реклама"))
+        val broad = TvManagerPresentation.recoveryPreviewText(false, 2, 4, 3)
+        assertTrue(broad.contains("Можно восстановить: 6."))
+        assertTrue(broad.contains("Изменения RFTV: 2."))
+        assertTrue(broad.contains("Отключённые вне RFTV: 4."))
+        assertTrue(broad.contains("реклама"))
+        val empty = TvManagerPresentation.recoveryPreviewText(false, 0, 0, 1)
+        assertTrue(empty.contains("нет приложений"))
+        assertTrue(empty.contains("состояние: 1"))
+        assertEquals("Восстановлено: 2 из 2.",
+            TvManagerPresentation.recoveryResultText(true, 2, listOf(true, true), false))
+        val partial = TvManagerPresentation.recoveryResultText(false, 3, listOf(true, false, false), false)
+        assertTrue(partial.contains("Включено: 1 из 3."))
+        assertTrue(partial.contains("Результат не подтверждён: 2."))
+        assertFalse(partial.contains("Ничего не изменено"))
+        val stale = TvManagerPresentation.recoveryResultText(true, 2, null, false)
+        assertTrue(stale.contains("Список изменился"))
+        assertTrue(stale.contains("Ничего не изменено"))
+        for (unknown in listOf(
+                TvManagerPresentation.recoveryResultText(true, 2, null, true),
+                TvManagerPresentation.recoveryResultText(false, 2, listOf(true), false))) {
+            assertTrue(unknown.contains("Часть приложений могла измениться"))
+            assertFalse(unknown.contains("Ничего не изменено"))
+        }
+    }
+
     @Test fun independentSameFirmwareReportRemainsWarningOnly() {
         assertFalse(TvManagerPresentation.evidenceCaution(true).contains("результат неизвестен"))
         assertTrue(TvManagerPresentation.evidenceCaution(true).contains("Автоматическое отключение не подтверждено"))
