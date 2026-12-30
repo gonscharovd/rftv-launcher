@@ -94,6 +94,11 @@ class MainActivityRemoteInputSmokeTest {
                     waitUntilTrue("Cancel focused on reopening") { focused(android.app.AlertDialog.BUTTON_NEGATIVE) }
                     press(KeyEvent.KEYCODE_DPAD_RIGHT)
                     waitUntilTrue("Explicit selection focuses the action") { focused(android.app.AlertDialog.BUTTON_POSITIVE) }
+                    press(KeyEvent.KEYCODE_DPAD_LEFT)
+                    waitUntilTrue("Left returns to Cancel without changes") { focused(android.app.AlertDialog.BUTTON_NEGATIVE) }
+                    assertEquals(before, confirms.get())
+                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    waitUntilTrue("Right returns to the action") { focused(android.app.AlertDialog.BUTTON_POSITIVE) }
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
                     waitUntilTrue("Deliberate confirmation closes the warning") { warning.get()?.isShowing == false }
                     assertEquals(before + 1, confirms.get())
@@ -162,6 +167,15 @@ class MainActivityRemoteInputSmokeTest {
                     }
                     press(KeyEvent.KEYCODE_DPAD_RIGHT)
                     waitUntilTrue("Deliberate Right focuses the recovery action") {
+                        focused(accept, android.app.AlertDialog.BUTTON_POSITIVE)
+                    }
+                    press(KeyEvent.KEYCODE_DPAD_LEFT)
+                    waitUntilTrue("Left returns to Cancel without changes") {
+                        focused(accept, android.app.AlertDialog.BUTTON_NEGATIVE)
+                    }
+                    assertEquals(before, confirmations.get())
+                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    waitUntilTrue("Right returns to the recovery action") {
                         focused(accept, android.app.AlertDialog.BUTTON_POSITIVE)
                     }
                     press(KeyEvent.KEYCODE_DPAD_CENTER)

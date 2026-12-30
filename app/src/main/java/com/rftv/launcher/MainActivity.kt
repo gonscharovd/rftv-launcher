@@ -3835,12 +3835,12 @@ class MainActivity : Activity() {
             when {
                 isRftvHome -> "RFTV уже выбран. Можно вернуть прежний лаунчер."
                 !currentLabel.isNullOrBlank() -> "Сейчас выбран: $currentLabel"
-                else -> "Подтвердить выбор в настройках ТВ"
+                else -> SettingsNavigationSpec.homeChoiceWithoutDefault
             }) {
             openHomeLauncherSettings(preferRoleRequest = true)
         }.apply { tag = "system-home-picker" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        body.addView(tvNote("Если ТВ не открывает выбор, измени главный экран в его системных настройках."))
+        body.addView(tvNote("После обновления телевизор может снова попросить выбрать главный экран. Выбери RFTV и «Всегда», если появится такой выбор."))
     }
 
     private fun showWeatherCitySearchDialog() {
@@ -4146,20 +4146,20 @@ class MainActivity : Activity() {
             packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
                 ?.activityInfo?.packageName?.takeIf { it in installed }
         }.getOrNull()
+        val currentHomeLabel = currentHome?.let { id ->
+            runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(id, 0)).toString() }
+                .getOrNull()?.takeUnless { it.isBlank() || it == id }
+        }
         val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Выбор главного экрана")
-            .setMessage(
-                "Прошивка не предоставила системный экран выбора лаунчера.\n\n" +
-                    (currentHome?.let { "Текущий HOME: $it.\n\nВ карточке приложения попробуй «Открывать по умолчанию» → «Сбросить настройки по умолчанию», если такой пункт есть. Затем нажми HOME. " } ?: "") +
-                    "Другой вариант — настройки ТВ → Приложения → Приложения по умолчанию. RFTV не меняет назначение автоматически."
-            )
+            .setMessage(SettingsNavigationSpec.homeChoiceFallbackMessage(currentHome != null, currentHomeLabel))
             .setNegativeButton("Закрыть", null)
             .setPositiveButton("Настройки ТВ") { _, _ ->
                 if (!open(Intent(Settings.ACTION_SETTINGS))) {
                     Toast.makeText(this, "Настройки ТВ недоступны из приложения.", Toast.LENGTH_LONG).show()
                 }
             }
-        if (currentHome != null) dialog.setNeutralButton("Карточка HOME") { _, _ ->
+        if (currentHome != null) dialog.setNeutralButton("Карточка лаунчера") { _, _ ->
             if (!open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$currentHome")))) {
                 Toast.makeText(this, "Карточка недоступна. Открой настройки ТВ вручную.", Toast.LENGTH_LONG).show()
             }

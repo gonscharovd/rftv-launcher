@@ -25,5 +25,22 @@ internal object SettingsNavigationSpec {
     // Unknown/unresolved activities are still tried through Android's normal API.
     fun isEmptySettingsStub(className: String?): Boolean = className?.substringAfterLast('.') == "EmptyStubActivity"
 
+    const val homeChoiceWithoutDefault =
+        "Нажми «Домой» на пульте и выбери RFTV, если ТВ предлагает выбор."
+
+    fun homeChoiceFallbackMessage(hasCurrentHome: Boolean, currentLabel: String?): String =
+        if (hasCurrentHome) {
+            val label = currentLabel?.takeIf { it.isNotBlank() } ?: "выбранный лаунчер"
+            "Телевизор не открыл системный экран выбора. Сейчас выбран: $label.\n\n" +
+                "В карточке лаунчера найди «Открывать по умолчанию» → «Сбросить настройки по умолчанию», если этот пункт есть. " +
+                "Затем нажми «Домой» на пульте и выбери нужный лаунчер и «Всегда».\n\n" +
+                "Или открой настройки ТВ → Приложения → Приложения по умолчанию."
+        } else {
+            "Телевизор не открыл системный экран выбора.\n\n" +
+                "Нажми «Домой» на пульте. Если появится выбор, выбери RFTV и «Всегда». " +
+                "Это может понадобиться после обновления.\n\n" +
+                "Если выбора нет, открой настройки ТВ → Приложения → Приложения по умолчанию."
+        }
+
     fun iconFor(sectionIndex: Int): String = SECTION_ICONS.getOrElse(sectionIndex) { "info" }
 }
