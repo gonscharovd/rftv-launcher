@@ -7,11 +7,12 @@ import android.content.pm.PackageInstaller
 import android.widget.Toast
 
 class OtaInstallReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(context: Context, intent: Intent) = handle(context, intent, OtaInstallReceiptStore(context))
+
+    internal fun handle(context: Context, intent: Intent, receipts: OtaInstallReceiptStore) {
         if (!intent.hasExtra(PackageInstaller.EXTRA_STATUS)) return
         val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         val action = intent.action
-        val receipts = OtaInstallReceiptStore(context)
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 if (!receipts.transition(id, action, OtaInstallState.CONFIRMATION)) return
@@ -41,7 +42,8 @@ class OtaInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_FAILURE_CONFLICT,
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE,
             PackageInstaller.STATUS_FAILURE_INVALID,
-            PackageInstaller.STATUS_FAILURE_STORAGE -> {
+            PackageInstaller.STATUS_FAILURE_STORAGE,
+            PackageInstaller.STATUS_FAILURE_TIMEOUT -> {
                 if (receipts.transition(id, action, OtaInstallState.FAILED)) {
                     Toast.makeText(context, "Не удалось установить обновление", Toast.LENGTH_LONG).show()
                 }

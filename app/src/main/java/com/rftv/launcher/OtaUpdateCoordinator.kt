@@ -390,9 +390,7 @@ internal class OtaUpdateCoordinator(
                     val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                     val pending = PendingIntent.getBroadcast(applicationContext, sessionId, callback, pendingFlags)
-                    session.commit(pending.intentSender)
-                }
-                uncommittedSessionId = null
+                    // Once commit is attempted, a transport exception does not prove that\n                    // Android rejected it. Never abandon a potentially committed session.\n                    uncommittedSessionId = null\n                    session.commit(pending.intentSender)\n                }
                 postOtaCallback {
                     otaInstallerPreparationInProgress = false
                     refreshInstallReceipt()
@@ -402,11 +400,14 @@ internal class OtaUpdateCoordinator(
                 uncommittedSessionId?.let { id ->
                     runCatching { packageManager.packageInstaller.abandonSession(id) }
                 }
-                receipt?.let { installReceipts.transition(it.sessionId, it.callbackAction, OtaInstallState.FAILED) }
+                val attempted = receipt != null && uncommittedSessionId == null
+                if (!attempted) receipt?.let { installReceipts.transition(it.sessionId, it.callbackAction, OtaInstallState.FAILED) }
                 postOtaCallback {
                     otaInstallerPreparationInProgress = false
-                    otaStatus = "Не удалось запустить установку: ${error.message ?: "ошибка"}"
-                    otaStatusView?.text = otaStatus
+                    if (attempted) refreshInstallReceipt() else {
+                        otaStatus = "Не удалось запустить установку: ${error.message ?: "ошибка"}"
+                        otaStatusView?.text = otaStatus
+                    }
                     if (isSettingsVisible()) refreshSettings()
                 }
             }

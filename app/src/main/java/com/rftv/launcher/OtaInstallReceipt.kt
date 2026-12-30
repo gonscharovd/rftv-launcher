@@ -43,9 +43,9 @@ internal data class OtaInstallReceipt(
 internal data class OtaInstallPresentation(val message: String, val blocksRetry: Boolean, val canRetry: Boolean)
 
 /** One recent install receipt, private to this app, never a grant to install another APK. */
-internal class OtaInstallReceiptStore(context: Context) {
+internal class OtaInstallReceiptStore(context: Context, preferencesName: String = "rftv_ota_install_receipt") {
     private val appContext = context.applicationContext
-    val preferences = appContext.getSharedPreferences("rftv_ota_install_receipt", Context.MODE_PRIVATE)
+    val preferences = appContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     fun read(): OtaInstallReceipt? = synchronized(lock) {
         runCatching {
