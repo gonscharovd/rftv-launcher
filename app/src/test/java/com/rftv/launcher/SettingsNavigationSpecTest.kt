@@ -2,6 +2,7 @@ package com.rftv.launcher
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsNavigationSpecTest {
@@ -11,6 +12,17 @@ class SettingsNavigationSpecTest {
         assertEquals(true, SettingsNavigationSpec.isEmptySettingsStub(".EmptyStubActivity"))
         assertEquals(false, SettingsNavigationSpec.isEmptySettingsStub("com.android.settings.HomeSettings"))
         assertEquals(false, SettingsNavigationSpec.isEmptySettingsStub(null))
+    }
+
+    @Test
+    fun fallbackExplainsHowToRestoreHomeWhenFirmwareResetsTheChoice() {
+        val noDefault = SettingsNavigationSpec.homeChoiceFallbackMessage(false, null)
+        assertFalse(noDefault.contains("Сбросить настройки по умолчанию"))
+        assertTrue(noDefault.contains("«Домой»") && noDefault.contains("RFTV") && noDefault.contains("«Всегда»"))
+        val chosen = SettingsNavigationSpec.homeChoiceFallbackMessage(true, "RFTV")
+        assertTrue(chosen.contains("Сейчас выбран: RFTV") && chosen.contains("Сбросить настройки по умолчанию"))
+        val unknownLabel = SettingsNavigationSpec.homeChoiceFallbackMessage(true, null)
+        assertTrue(unknownLabel.contains("выбранный лаунчер"))
     }
 
     @Test
