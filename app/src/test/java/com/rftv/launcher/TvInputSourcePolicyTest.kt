@@ -96,6 +96,26 @@ class TvInputSourcePolicyTest {
     }
 
     @Test
+    fun builtInTunerIsAllowedWithoutAllowingStreamingApps() {
+        val tuner = candidate("vendor.tv/.Input/HW0", "ТВ", TvInputInfo.TYPE_TUNER,
+            passthrough = false, uri = "content://android.media.tv/channel?input=vendor.tv",
+            mime = "vnd.android.cursor.dir/channel").copy(builtInTuner = true)
+        val streaming = tuner.copy(inputId = "streaming/.Input", builtInTuner = false)
+        val child = tuner.copy(inputId = "child", parentId = "parent")
+        val fakePassthrough = tuner.copy(inputId = "fake", passthrough = true)
+        val wrongMime = tuner.copy(inputId = "wrong", mimeType = "vnd.android.cursor.item/channel")
+        assertEquals(setOf(tuner.inputId, "hdmi"), TvInputSourcePolicy.selectable(
+            listOf(tuner, streaming, child, fakePassthrough, wrongMime, candidate("hdmi", "HDMI 1")))
+            .map { it.inputId }.toSet())
+        assertEquals(true, TvInputSourcePolicy.hasBuiltInTunerEvidence(true, "vendor/.Input/HW0", false))
+        assertEquals(true, TvInputSourcePolicy.hasBuiltInTunerEvidence(true, "vendor/.Input", true))
+        assertEquals(false, TvInputSourcePolicy.hasBuiltInTunerEvidence(false, "app/.Input/HW0", true))
+        assertEquals(false, TvInputSourcePolicy.hasBuiltInTunerEvidence(true, "streaming/.Input", false))
+        assertEquals("ТВ", TvInputSourcePolicy.portTitle("ТВ", "Vendor TV Service"))
+        assertEquals("ТВ (цифровое)", TvInputSourcePolicy.portTitle("ТВ", "DTV"))
+    }
+
+    @Test
     fun sourceStatusDoesNotInventADisconnectionWhenFirmwareDoesNotReportIt() {
         assertEquals("подключён", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED))
         assertEquals("в ожидании", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED_STANDBY))
