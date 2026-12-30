@@ -4093,6 +4093,12 @@ class MainActivityRemoteInputSmokeTest {
                     val staleSwitch = findView(retained) { it is android.widget.Switch }
                     assertNotNull(staleSwitch)
                     assertTrue(staleSwitch?.contentDescription.toString().startsWith("Обновляем сведения."))
+                    val staleNode = requireNotNull(staleSwitch).createAccessibilityNodeInfo()
+                    try {
+                        assertFalse(staleNode.isEnabled)
+                        assertTrue(staleNode.contentDescription.toString().startsWith("Обновляем сведения."))
+                        assertFalse(staleNode.contentDescription.toString().contains("Действие:"))
+                    } finally { staleNode.recycle() }
                     assertNotNull(findView(retained) {
                         it is android.widget.TextView && it.text == "Обновляем сведения"
                     })

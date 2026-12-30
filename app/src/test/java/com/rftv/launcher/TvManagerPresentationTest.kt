@@ -153,6 +153,10 @@ class TvManagerPresentationTest {
             val active = TvManagerPresentation.switchDescription("Опросы", details, true, action)
             assertTrue(active.contains("Действие: ${action.wording}"))
         }
+        val refreshing = TvManagerPresentation.switchDescription("Опросы", "Обновляем сведения",
+            true, TvManagerPresentation.SwitchAction.DISABLE, refreshing = true)
+        assertEquals("Обновляем сведения. Опросы. Изменение недоступно.", refreshing)
+        assertFalse(refreshing.contains("Действие:"))
         val recovery = TvManagerPresentation.switchDescription("Опросы", "Отключено",
             false, TvManagerPresentation.SwitchAction.RESTORE, rollbackRequired = true)
         assertTrue(recovery.contains("Требуется восстановление"))

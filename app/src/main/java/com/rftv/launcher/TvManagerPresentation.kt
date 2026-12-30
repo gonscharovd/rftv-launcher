@@ -139,7 +139,9 @@ internal object TvManagerPresentation {
 
     /** Read actual rendered/native state; an unavailable switch never announces an allowed action. */
     fun switchDescription(name: String, visibleDetails: String, enabled: Boolean,
-                          action: SwitchAction, rollbackRequired: Boolean = false): String {
+                          action: SwitchAction, rollbackRequired: Boolean = false,
+                          refreshing: Boolean = false): String {
+        if (refreshing) return "Обновляем сведения. $name. Изменение недоступно."
         val next = when {
             rollbackRequired -> "Требуется восстановление. Изменение недоступно."
             !enabled -> "Изменение недоступно. Откройте информацию о пакете."

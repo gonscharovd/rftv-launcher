@@ -6916,13 +6916,13 @@ class MainActivity : Activity() {
                     val details = detailView.text.toString()
                     toggle.contentDescription = TvManagerPresentation.switchDescription(
                         label.ifBlank { app.packageName }, details, toggleEnabled, announcedAction,
-                        rollbackRequired = owned?.enableRollback == true)
+                        rollbackRequired = owned?.enableRollback == true, refreshing = !inventoryLoaded)
                     toggle.accessibilityDelegate = object : View.AccessibilityDelegate() {
                         override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
                             super.onInitializeAccessibilityNodeInfo(host, info)
                             info.contentDescription = TvManagerPresentation.switchDescription(
                                 label.ifBlank { app.packageName }, details, host.isEnabled, announcedAction,
-                                rollbackRequired = owned?.enableRollback == true)
+                                rollbackRequired = owned?.enableRollback == true, refreshing = !inventoryLoaded)
                         }
                     }
                     fun resetToggle(button: android.widget.Switch) {
