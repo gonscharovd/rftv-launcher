@@ -2194,6 +2194,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 contentDescription = label
+                TvAccessibility.button(this)
                 tag = packageName ?: shortcutTag ?: CatalogReturnPolicy.ALL_APPS_DOCK_TAG
                 setPadding(
                     dp(RftvDesignSystem.Size.DOCK_TILE_PADDING_HORIZONTAL),
@@ -2428,6 +2429,7 @@ class MainActivity : Activity() {
                     isClickable = true
                     tag = id
                     contentDescription = "Добавить: $label"
+                    TvAccessibility.button(this)
                     setPadding(dp(4), dp(3), dp(4), dp(3))
                     setBackgroundColor(Color.TRANSPARENT)
                     setOnFocusChangeListener { view, focused ->
@@ -3255,6 +3257,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 contentDescription = if (subtitle.isBlank()) title.replace("\n", " ") else "$title. $subtitle"
+                TvAccessibility.button(this)
                 tag = "control-center-$icon"
                 setOnFocusChangeListener { view, focused ->
                     view.background = RftvDesignSystem.glassSurface(
@@ -4497,6 +4500,8 @@ class MainActivity : Activity() {
             val item = LinearLayout(this).apply {
                 id = View.generateViewId()
                 tag = "settings-nav-${section.name}"
+                contentDescription = section.title
+                TvAccessibility.button(this) { selectedIndex == index }
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isFocusable = true
@@ -5114,6 +5119,8 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "launcher-scale-$percent"
+                contentDescription = "Размер интерфейса $percent процентов"
+                TvAccessibility.choice(this) { launcherScalePercent == percent }
                 background = optionSurface(false, selected, RftvDesignSystem.Radius.BUTTON)
                 setOnFocusChangeListener { view, focused ->
                     view.background = optionSurface(focused, launcherScalePercent == percent, RftvDesignSystem.Radius.BUTTON)
@@ -5153,6 +5160,8 @@ class MainActivity : Activity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
                 tag = "theme-mode-$mode"
+                contentDescription = "Тема: $title"
+                TvAccessibility.choice(this) { themeMode == mode }
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 setPadding(dp(12), 0, dp(12), 0)
                 isFocusable = true
@@ -5191,6 +5200,8 @@ class MainActivity : Activity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
                 tag = "wallpaper-interval-$minutes"
+                contentDescription = "Интервал смены обоев: $intervalLabel"
+                TvAccessibility.choice(this) { carouselIntervalMinutes == minutes }
                 setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))
                 isFocusable = true
                 isFocusableInTouchMode = true
@@ -5394,6 +5405,7 @@ class MainActivity : Activity() {
                 isFocusableInTouchMode = true
                 isClickable = true
                 tag = "wallpaper-select-${if (dark) "dark" else "light"}-$index"
+                TvAccessibility.membership(this) { index in enabled() }
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 background = optionSurface(false, selectedWallpaper, RftvDesignSystem.Radius.CARD)
                 setOnFocusChangeListener { view, focused ->
@@ -6839,6 +6851,7 @@ class MainActivity : Activity() {
                         isFocusable = false
                     }
                     row.addView(View(this).apply {
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.OVAL
                             setColor(trafficColor)
@@ -6848,7 +6861,7 @@ class MainActivity : Activity() {
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         background = appIconImageMask()
                         clipToOutline = true
-                        contentDescription = label
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         isFocusable = false
                     }
                     row.addView(createAppIconFrame(packageIcon), LinearLayout.LayoutParams(dp(42), dp(42)).apply {
@@ -6894,19 +6907,22 @@ class MainActivity : Activity() {
                         toggle.isFocusable = false
                     }
                     val toggleEnabled = toggle.isEnabled
-                    toggle.apply {
-                        contentDescription = when {
-                            !inventoryLoaded -> "Обновляем сведения. Изменение недоступно: ${app.packageName}"
-                            owned?.enableRollback == true -> "Требуется откат включения ${app.packageName}"
-                            enablingPreExisting && toggleEnabled -> "Включить ${app.packageName}"
-                            toggleAction == ManualPackageTogglePolicy.Action.RESTORE ->
-                                "Восстановить исходное состояние ${app.packageName}"
-                            owned != null -> "Для ${app.packageName} сохранён snapshot; используй отдельное действие восстановления ниже"
-                            disabled -> "Пакет уже отключён до RFTV: ${app.packageName}"
-                            protected -> "Защищённый пакет: ${app.packageName}"
-                            suspended -> "Пакет приостановлен системой: ${app.packageName}"
-                            !toggleEnabled -> "Изменение заблокировано: ${app.packageName}"
-                            else -> "Отключить ${app.packageName}"
+                    val announcedAction = when {
+                        enablingPreExisting -> TvManagerPresentation.SwitchAction.ENABLE
+                        toggleAction == ManualPackageTogglePolicy.Action.RESTORE -> TvManagerPresentation.SwitchAction.RESTORE
+                        trafficLight == PackageTrafficLightPolicy.Status.YELLOW -> TvManagerPresentation.SwitchAction.DISABLE_WITH_WARNING
+                        else -> TvManagerPresentation.SwitchAction.DISABLE
+                    }
+                    val details = detailView.text.toString()
+                    toggle.contentDescription = TvManagerPresentation.switchDescription(
+                        label.ifBlank { app.packageName }, details, toggleEnabled, announcedAction,
+                        rollbackRequired = owned?.enableRollback == true, refreshing = !inventoryLoaded)
+                    toggle.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                        override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                            super.onInitializeAccessibilityNodeInfo(host, info)
+                            info.contentDescription = TvManagerPresentation.switchDescription(
+                                label.ifBlank { app.packageName }, details, host.isEnabled, announcedAction,
+                                rollbackRequired = owned?.enableRollback == true, refreshing = !inventoryLoaded)
                         }
                     }
                     fun resetToggle(button: android.widget.Switch) {
@@ -7767,6 +7783,8 @@ class MainActivity : Activity() {
             isFocusable = true
             isFocusableInTouchMode = true
             minimumHeight = dp(64)
+            contentDescription = if (subtitle.isBlank()) title else "$title. $subtitle"
+            TvAccessibility.button(this)
             setPadding(dp(16), dp(9), dp(16), dp(9))
             setOnClickListener { action() }
             setOnFocusChangeListener { view, focused ->
@@ -7804,6 +7822,7 @@ class MainActivity : Activity() {
         var confirmLongPressConsumed = false
         return RftvControlIconView(this, "settings", dp(28)).apply {
             contentDescription = "Пункт управления"
+            TvAccessibility.button(this)
             setTint(colors.restingText)
             background = RftvDesignSystem.homeActionSurface(
                 this@MainActivity, focused = false, dark = isDarkTheme()
@@ -7868,6 +7887,7 @@ class MainActivity : Activity() {
     private fun glassButton(label: String, action: () -> Unit): TextView {
         return TextView(this).apply {
             text = label
+            TvAccessibility.button(this)
             textSize = sp(RftvDesignSystem.Size.BUTTON_TEXT_SP)
             gravity = Gravity.CENTER
             setTextColor(RftvDesignSystem.primaryText(isDarkTheme()))

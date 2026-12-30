@@ -73,11 +73,27 @@ class MainActivityRemoteInputSmokeTest {
                 instrumentation.runOnMainSync {
                     val control = findView(row) { it is android.widget.Switch } as android.widget.Switch
                     assertFalse(control.isEnabled || control.isClickable || control.isFocusable)
+                    val node = control.createAccessibilityNodeInfo()
+                    try {
+                        assertTrue(node.isCheckable)
+                        assertTrue(node.isChecked)
+                        assertFalse(node.isEnabled)
+                        val spoken = node.contentDescription.toString()
+                        assertTrue(spoken.contains("Красный"))
+                        assertTrue(spoken.contains("Защита системы"))
+                        assertTrue(spoken.contains("Изменение недоступно"))
+                        assertFalse(spoken.contains("Действие:"))
+                    } finally { node.recycle() }
                 }
                 val info = waitForView(decor, "manual-info:" + launcher.packageName)
                 instrumentation.runOnMainSync {
                     assertTrue(info.contentDescription.toString().contains("Защита системы"))
                     assertTrue(info.contentDescription.toString().contains("Красный"))
+                    val node = info.createAccessibilityNodeInfo()
+                    try {
+                        assertEquals(android.widget.Button::class.java.name, node.className.toString())
+                        assertTrue(node.isEnabled && node.isClickable && node.isFocusable)
+                    } finally { node.recycle() }
                 }
                 focus(info)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -4077,6 +4093,12 @@ class MainActivityRemoteInputSmokeTest {
                     val staleSwitch = findView(retained) { it is android.widget.Switch }
                     assertNotNull(staleSwitch)
                     assertTrue(staleSwitch?.contentDescription.toString().startsWith("Обновляем сведения."))
+                    val staleNode = requireNotNull(staleSwitch).createAccessibilityNodeInfo()
+                    try {
+                        assertFalse(staleNode.isEnabled)
+                        assertTrue(staleNode.contentDescription.toString().startsWith("Обновляем сведения."))
+                        assertFalse(staleNode.contentDescription.toString().contains("Действие:"))
+                    } finally { staleNode.recycle() }
                     assertNotNull(findView(retained) {
                         it is android.widget.TextView && it.text == "Обновляем сведения"
                     })
@@ -4420,6 +4442,56 @@ class MainActivityRemoteInputSmokeTest {
         } finally {
             LocalWallpaperSelection.storeOverrideForTest = null
             directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun customControlsExposeButtonChoiceAndMembershipSemanticsToAccessibility() {
+        for (scale in listOf(50, 125)) {
+            withMainActivity(themeMode = 0, launcherScale = scale, lightWallpaperMembers = setOf(0, 3)) { activity ->
+                val decor = activity.window.decorView
+                val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                fun assertNode(view: View, role: String, checked: Boolean? = null, selected: Boolean? = null) {
+                    instrumentation.runOnMainSync {
+                        val node = view.createAccessibilityNodeInfo()
+                        try {
+                            assertEquals(role, node.className.toString())
+                            assertTrue(node.isEnabled && node.isClickable)
+                            if (checked != null) {
+                                assertTrue(node.isCheckable)
+                                assertEquals(checked, node.isChecked)
+                            }
+                            if (selected != null) assertEquals(selected, node.isSelected)
+                            assertFalse(node.contentDescription.isNullOrBlank() && node.text.isNullOrBlank())
+                        } finally { node.recycle() }
+                    }
+                }
+                assertNode(trigger, android.widget.Button::class.java.name)
+                assertNode(waitForView(decor, ALL_APPS_TAG), android.widget.Button::class.java.name)
+                focus(trigger)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                val settings = waitUntil("Launcher settings tile") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                }
+                assertNode(settings, android.widget.Button::class.java.name)
+                focus(settings)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertNode(waitForView(decor, "settings-nav-APPEARANCE"), android.widget.Button::class.java.name, selected = true)
+                assertNode(waitForView(decor, "theme-mode-0"), android.widget.RadioButton::class.java.name, checked = true)
+                assertNode(waitForView(decor, "theme-mode-1"), android.widget.RadioButton::class.java.name, checked = false)
+                assertNode(waitForView(decor, "launcher-scale-$scale"), android.widget.RadioButton::class.java.name, checked = true)
+                val member = waitForView(decor, "wallpaper-select-light-0")
+                assertNode(member, android.widget.CheckBox::class.java.name, checked = true)
+                focus(member)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Membership change remains on the same focus target") {
+                    focusedView(decor) === member && member.contentDescription.toString().contains("не в карусели")
+                }
+                assertNode(member, android.widget.CheckBox::class.java.name, checked = false)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertNode(member, android.widget.CheckBox::class.java.name, checked = true)
+            }
         }
     }
 
