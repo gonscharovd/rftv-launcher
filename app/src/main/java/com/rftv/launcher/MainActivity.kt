@@ -5553,33 +5553,8 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (!gate.previewReady(currentScreen())) return@runOnUiThread
                     display(if (technicalUi) "Проверка завершена. Закрой окно или подтверди действие." else "Проверка завершена")
-                    val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
-                        .setTitle(if (technicalUi) {
-                            if (ownedOnly) "Отменить очистку RFTV" else "Включить все отключённые пакеты"
-                        } else {
-                            if (ownedOnly) "Отменить изменения RFTV?" else "Включить отключённые приложения?"
-                        })
-                    if (plan == null) {
-                        dialog.setMessage("Не удалось проверить список приложений. Ничего не изменено.").setPositiveButton("Закрыть", null)
-                    } else {
-                        dialog.setMessage(if (technicalUi) {
-                            "Можно включить: ${plan.ready.size}\n" +
-                            "Вернуть состояние до RFTV: ${plan.ready.values.count { it.operationId != null }}\n" +
-                            (if (ownedOnly) "Другие отключённые пакеты не изменятся.\n"
-                            else "Включить ранее отключённые: ${plan.ready.values.count { it.operationId == null }}\n") +
-                            "Заблокировано: ${plan.blocked.values.sum()}\n" +
-                            plan.blocked.entries.joinToString("") { (reason, count) -> "$reason: $count\n" } +
-                            "Состояние не прочитано: ${plan.unreadable}\n\n" +
-                            "Для пакетов, отключённых через RFTV, вернётся подтверждённое исходное состояние. " +
-                            "Красный переключатель в ручной очистке останется заблокирован."
-                        } else {
-                            TvManagerPresentation.recoveryPreviewText(ownedOnly,
-                                plan.ready.values.count { it.operationId != null },
-                                plan.ready.values.count { it.operationId == null },
-                                plan.blocked.values.sum() + plan.unreadable)
-                        })
-                        if (plan.ready.isEmpty()) dialog.setPositiveButton("Закрыть", null)
-                        else dialog.setNegativeButton("Отмена", null).setPositiveButton(if (ownedOnly) "Восстановить" else "Включить") { _, _ ->
+                    TvRecoveryDialog.show(this, isDarkTheme(), technicalUi, ownedOnly, plan,
+                        onConfirm = { plan ->
                             if (gate.tryApply(currentScreen())) {
                                 display("Восстанавливаем пакеты…")
                                 invalidateManualDisplay()
@@ -5604,23 +5579,13 @@ class MainActivity : Activity() {
                                     }
                                 }
                             }
-                        }
-                    }
-                    if (technicalUi || plan == null || plan.blocked.isNotEmpty() || plan.unreadable > 0) {
-                        dialog.setNeutralButton(if (technicalUi) "Журнал" else "Подробности") { _, _ ->
+                        },
+                        onDetails = {
                             navigateToNestedPanel({ showTvManagerSettings(mode = currentMode) }) { showTvOperationLog() }
-                        }
-                    }
-                    val shown = dialog.create()
-                    shown.setOnDismissListener {
-                        if (gate.dismissPreview() && currentScreen()) display(null)
-                    }
-                    shown.show()
-                    // A remote OK immediately after the read-only preview must never
-                    // accept the broader recovery just because the dialog acquired focus.
-                    if (plan != null && plan.ready.isNotEmpty()) {
-                        shown.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
-                    }
+                        },
+                        onDismiss = {
+                            if (gate.dismissPreview() && currentScreen()) display(null)
+                        })
                 }
             } catch (error: Exception) {
                 Log.e("RFTVManager", "Recovery preview unavailable", error)
