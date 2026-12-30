@@ -390,7 +390,11 @@ internal class OtaUpdateCoordinator(
                     val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                     val pending = PendingIntent.getBroadcast(applicationContext, sessionId, callback, pendingFlags)
-                    // Once commit is attempted, a transport exception does not prove that\n                    // Android rejected it. Never abandon a potentially committed session.\n                    uncommittedSessionId = null\n                    session.commit(pending.intentSender)\n                }
+                    // Once commit is attempted, a transport exception does not prove that
+                    // Android rejected it. Never abandon a potentially committed session.
+                    uncommittedSessionId = null
+                    session.commit(pending.intentSender)
+                }
                 postOtaCallback {
                     otaInstallerPreparationInProgress = false
                     refreshInstallReceipt()
