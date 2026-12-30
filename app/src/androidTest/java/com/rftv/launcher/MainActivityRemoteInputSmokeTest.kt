@@ -3013,6 +3013,193 @@ class MainActivityRemoteInputSmokeTest {
         }
     }
 
+    /**
+     * Multi-minute mixed session on the disposable TV emulator. Real carousel
+     * scheduling, external Settings, screensaver and display sleep are exercised;
+     * weather provider failures are injected rather than changing host networking.
+     */
+    @Test
+    fun sustainedMixedRemoteSessionKeepsHomeResponsiveAndMemoryBounded() {
+        val context = instrumentation.targetContext
+        val cache = context.getSharedPreferences("rftv_weather_cache", 0)
+        val savedCache = cache.all.toMap()
+        val remote = UiDevice.getInstance(instrumentation)
+        val location = RftvWeatherRepository.Location("Челябинск", 55.1599, 61.4026, "Asia/Yekaterinburg")
+        val failures = java.util.concurrent.atomic.AtomicInteger()
+        val readings = mutableListOf<Int>()
+        try {
+            check(RftvWeatherRepository.setLocation(context, location))
+            val fixture = org.json.JSONObject()
+                .put("place", location.name).put("temperature", -5).put("code", 0)
+                .put("fetchedAt", 0L).put("locationKey", location.key)
+                .put("days", org.json.JSONArray())
+            check(cache.edit().putString("snapshot", fixture.toString()).commit())
+            RftvWeatherRepository.providerFailureForTest = {
+                failures.incrementAndGet()
+                throw java.io.IOException("Sustained offline fixture")
+            }
+            withMainActivity(themeMode = 0, launcherScale = 100, lightWallpaperMembers = setOf(0, 3),
+                minimumFavorites = 1, screensaverModeOverride = ScreensaverDisplayPolicy.MODE_LAUNCHER,
+                wallpaperIntervalMinutes = 1) { activity ->
+                val launcher = activity as MainActivity
+                val decor = activity.window.decorView
+                val prefs = activity.getSharedPreferences("rftv_preferences", 0)
+                val started = SystemClock.elapsedRealtime()
+                waitForDockFavorite(decor)
+                val savedFavorites = prefs.getString("favorite_packages_order", "")
+                fun home() {
+                    waitUntilTrue("Home regains window focus and its Dock is usable") {
+                        activity.hasWindowFocus() &&
+                            findViewOnMain(decor) { it.tag == ALL_APPS_TAG && it.isShown } != null
+                    }
+                    assertFalse(activity.isFinishing || activity.isDestroyed)
+                }
+                fun catalogCycle() {
+                    home()
+                    focus(waitForView(decor, ALL_APPS_TAG))
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    waitUntilTrue("Catalog opens during sustained session") {
+                        focusedView(decor)?.parent is android.widget.GridLayout
+                    }
+                    press(KeyEvent.KEYCODE_BACK)
+                    waitUntilTrue("Catalog Back restores All apps") { focusedView(decor)?.tag == ALL_APPS_TAG }
+                    home()
+                }
+                fun center(): View {
+                    focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    return waitForView(decor, CONTROL_CENTER_TAG)
+                }
+                fun closeCenter() {
+                    if (findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } != null) {
+                        press(KeyEvent.KEYCODE_BACK)
+                        waitUntilTrue("Control Center closes") {
+                            findViewOnMain(decor) { it.tag == CONTROL_CENTER_TAG } == null
+                        }
+                    }
+                    home()
+                }
+                fun settingsCycle() {
+                    val intent = Intent(android.provider.Settings.ACTION_SETTINGS)
+                    val target = requireNotNull(intent.resolveActivity(activity.packageManager)).packageName
+                    instrumentation.runOnMainSync { activity.startActivity(intent) }
+                    waitUntilTrue("External Settings really becomes foreground") {
+                        !activity.hasWindowFocus() && remote.currentPackageName == target
+                    }
+                    press(KeyEvent.KEYCODE_BACK)
+                    waitUntilTrue("Return from external Settings") {
+                        activity.hasWindowFocus() && remote.currentPackageName == activity.packageName
+                    }
+                    home()
+                }
+                fun saverCycle() {
+                    val monitor = instrumentation.addMonitor(ScreensaverActivity::class.java.name, null, false)
+                    var saver: ScreensaverActivity? = null
+                    try {
+                        val overlay = center()
+                        focus(waitUntil("Screensaver tile") {
+                            findViewOnMain(overlay) { it.contentDescription == "Заставка" }
+                        })
+                        press(KeyEvent.KEYCODE_DPAD_CENTER)
+                        saver = instrumentation.waitForMonitorWithTimeout(monitor, WAIT_TIMEOUT_MS) as? ScreensaverActivity
+                        val launched = requireNotNull(saver)
+                        waitUntilTrue("Screensaver window receives focus") { launched.hasWindowFocus() }
+                        press(KeyEvent.KEYCODE_DPAD_LEFT)
+                        waitUntilTrue("Screensaver is dismissed") { launched.isFinishing || launched.isDestroyed }
+                        waitUntilTrue("Launcher window receives focus") { activity.hasWindowFocus() }
+                        assertEquals(1, monitor.hits)
+                    } finally {
+                        instrumentation.runOnMainSync { saver?.finish() }
+                        instrumentation.removeMonitor(monitor)
+                    }
+                    closeCenter()
+                }
+                fun fullWallpaper(index: Int): Boolean {
+                    val key = WallpaperImageUrls.selectionKey(false, index)
+                    return findViewOnMain(decor) { view ->
+                        view is android.widget.ImageView && launcher.homeWallpaperFullSelectionKey == key &&
+                            view.contentDescription?.contains(" — ") == true &&
+                            (view.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.isRecycled == false
+                    } != null
+                }
+                fun rotation() {
+                    home()
+                    val before = prefs.getInt("wallpaper_light", 0)
+                    val deadline = SystemClock.elapsedRealtime() + 85_000L
+                    while (SystemClock.elapsedRealtime() < deadline) {
+                        val index = prefs.getInt("wallpaper_light", 0)
+                        if (index != before && index in setOf(0, 3) && fullWallpaper(index)) return
+                        instrumentation.waitForIdleSync()
+                        SystemClock.sleep(250)
+                    }
+                    throw AssertionError("Scheduled carousel did not deliver a different full wallpaper: before=$before current=" +
+                        prefs.getInt("wallpaper_light", 0))
+                }
+                fun pss(label: String): Int {
+                    home()
+                    // Compare settled Home views, not transient allocations from open panels.
+                    Runtime.getRuntime().gc()
+                    SystemClock.sleep(700)
+                    instrumentation.waitForIdleSync()
+                    val info = android.os.Debug.MemoryInfo()
+                    android.os.Debug.getMemoryInfo(info)
+                    val value = info.totalPss
+                    assertTrue("PSS sample must be available", value > 0)
+                    android.util.Log.i("RFTV_SESSION", "$label PSS_KiB=$value")
+                    return value
+                }
+                // Warm both selected images and ordinary navigation before establishing a baseline.
+                catalogCycle()
+                saverCycle()
+                settingsCycle()
+                rotation()
+                rotation()
+                val baseline = List(3) { pss("warm-$it") }.sorted()[1]
+                repeat(6) { round ->
+                    catalogCycle()
+                    center()
+                    closeCenter()
+                    if (round % 2 == 0) saverCycle() else settingsCycle()
+                    if (round == 2) {
+                        try {
+                            remote.sleep()
+                            waitUntilTrue("Emulator display sleeps") { !remote.isScreenOn }
+                            SystemClock.sleep(1000)
+                        } finally {
+                            remote.wakeUp()
+                        }
+                        waitUntilTrue("Emulator display wakes") { remote.isScreenOn }
+                        home()
+                        catalogCycle()
+                    }
+                    val result = RftvWeatherRepository.loadResult(context, force = true)
+                    assertFalse("Offline refresh cannot be presented as fresh", result.refreshed)
+                    assertEquals(location.key, result.snapshot.locationKey)
+                    assertEquals(savedFavorites, prefs.getString("favorite_packages_order", ""))
+                    readings += pss("round-$round")
+                }
+                rotation()
+                val end = List(3) { pss("end-$it") }.sorted()[1]
+                val allowedGrowth = maxOf(48 * 1024, minOf(64 * 1024, baseline / 4))
+                val elapsed = SystemClock.elapsedRealtime() - started
+                val summary = "elapsed_ms=$elapsed baseline_KiB=$baseline rounds_KiB=$readings end_KiB=$end allowed_growth_KiB=$allowedGrowth offline_attempts=${failures.get()}"
+                android.util.Log.i("RFTV_SESSION", summary)
+                println("RFTV_SESSION $summary")
+                assertTrue("Sustained session must actually run several minutes: $summary", elapsed >= 180_000L)
+                assertTrue("Sustained Home PSS growth exceeds budget: $summary", end - baseline <= allowedGrowth)
+                assertTrue("Offline paths were exercised", failures.get() >= 6)
+                assertEquals(savedFavorites, prefs.getString("favorite_packages_order", ""))
+                assertEquals(setOf("0", "3"), prefs.getStringSet("wallpaper_light_carousel_items", null))
+                catalogCycle()
+            }
+        } finally {
+            RftvWeatherRepository.providerFailureForTest = null
+            val restore = cache.edit().clear()
+            savedCache.forEach { (key, value) -> restore.putString(key, value as String) }
+            check(restore.commit())
+        }
+    }
+
     @Test
     fun catalogBackDoesNotReuseWallpaperAcrossAutomaticThemeBoundary() {
         withMainActivity(themeMode = 2, minimumFavorites = 1) { activity ->
@@ -5536,6 +5723,7 @@ class MainActivityRemoteInputSmokeTest {
                                  missingDockFavorite: Boolean = false, defaultInputShortcut: Boolean = false,
                                  screensaverModeOverride: String? = null, inputPositionSeed: Int? = null,
                                  localWallpaperRevisionSeed: String? = null,
+                                 wallpaperIntervalMinutes: Int? = null,
                                  block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
@@ -5569,6 +5757,7 @@ class MainActivityRemoteInputSmokeTest {
                 if (firstRunPending) FirstRunSetupPolicy.PENDING else FirstRunSetupPolicy.DONE).commit())
             if (themeMode != null) check(preferences.edit().putInt("theme_mode", themeMode).commit())
             if (launcherScale != null) check(preferences.edit().putInt("launcher_scale_percent", launcherScale).commit())
+            if (wallpaperIntervalMinutes != null) check(preferences.edit().putInt("wallpaper_interval", wallpaperIntervalMinutes).commit())
             if (lightWallpaperMembers != null) check(preferences.edit()
                 .putStringSet("wallpaper_light_carousel_items", lightWallpaperMembers.map(Int::toString).toSet())
                 .putBoolean("wallpaper_light_carousel", lightWallpaperMembers.size > 1).commit())
