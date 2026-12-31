@@ -3704,14 +3704,12 @@ class MainActivity : Activity() {
     }
 
     private fun openBluetoothPairing() {
-        try {
-            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_SETTINGS))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Настройки Bluetooth недоступны", Toast.LENGTH_SHORT).show()
-            }
+        when (BluetoothSettingsRouter.open(this)) {
+            BluetoothSettingsRoutePolicy.Result.PAIRING -> Unit
+            BluetoothSettingsRoutePolicy.Result.GENERAL_SETTINGS ->
+                Toast.makeText(this, "Открой «Пульты и аксессуары» или Bluetooth в настройках ТВ.", Toast.LENGTH_LONG).show()
+            BluetoothSettingsRoutePolicy.Result.UNAVAILABLE ->
+                Toast.makeText(this, "Не удалось открыть Bluetooth. Используй системные настройки ТВ.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -3897,6 +3895,10 @@ class MainActivity : Activity() {
             showHomeCompatibilityDialog()
         }.apply { tag = "system-home-compatibility" },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+        body.addView(controlTile("Прямой перехват кнопки Home", HomeKeyCompatibility.summary(this)) {
+            showHomeKeyCompatibilityDialog()
+        }.apply { tag = "system-home-key-compatibility" },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
         if (homeAssignmentController.previous() != null) {
             body.addView(controlTile("Вернуть прежний главный экран", "Только выбор главного экрана; приложения не изменяются.") {
                 showVerifiedHomeAssignmentDialog(true)
@@ -3985,6 +3987,13 @@ class MainActivity : Activity() {
             .create().showWithSafeTvConsent()
 
     private fun showHomeCompatibilityDialog() {
+        if (HomeKeyCompatibility.armed(this)) {
+            RftvDialogThemePolicy.builder(this, isDarkTheme())
+                .setTitle("Прямой перехват Home выбран")
+                .setMessage("Чтобы попробовать перенаправление штатного окна, сначала выключи прямой перехват в соседнем пункте.")
+                .setPositiveButton("Понятно", null).show()
+            return
+        }
         val selected = HomeCompatibility.selected(this)
         if (selected != null) {
             RftvDialogThemePolicy.builder(this, isDarkTheme())
@@ -4029,6 +4038,37 @@ class MainActivity : Activity() {
             }.setNegativeButton("Отмена", null)
             .setNeutralButton("Проверить выбор через ТВ-менеджер") { _, _ -> showVerifiedHomeAssignmentDialog(false) }
             .show()
+    }
+
+    internal fun confirmHomeKeyCompatibilityEnable(onConfirm: () -> Unit): android.app.AlertDialog =
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Перехватывать кнопку Home?")
+            .setMessage("Этот экспериментальный режим открывает RFTV по кнопке Home, даже если штатный главный экран остаётся выбранным. Android передаёт службе события кнопок: RFTV обрабатывает только Home, остальные пропускает, не читает экран и не сохраняет нажатия. В настройках ТВ включи «RFTV — кнопка Home». Другой режим совместимости будет выключен. На некоторых ТВ перехват может мешать удержанию громкости или другому переназначению кнопок. Можно выключить его здесь или в специальных возможностях.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Продолжить") { _, _ -> onConfirm() }
+            .create().showWithSafeTvConsent()
+
+    private fun showHomeKeyCompatibilityDialog() {
+        if (HomeKeyCompatibility.armed(this)) {
+            RftvDialogThemePolicy.builder(this, isDarkTheme())
+                .setTitle("Прямой перехват Home")
+                .setMessage(HomeKeyCompatibility.summary(this) + "\n\nШтатный лаунчер не изменён. Если Home, громкость или другие кнопки работают неверно, выключи режим.")
+                .setNegativeButton("Закрыть", null)
+                .setPositiveButton("Выключить") { _, _ ->
+                    HomeKeyCompatibility.clear(this)
+                    refreshSettingsDetail()
+                }
+                .setNeutralButton("Разрешение ТВ") { _, _ -> openHomeCompatibilityPermission() }
+                .show()
+            return
+        }
+        confirmHomeKeyCompatibilityEnable {
+            if (HomeKeyCompatibility.arm(this)) {
+                HomeCompatibility.clear(this)
+                refreshSettingsDetail()
+                openHomeCompatibilityPermission()
+            } else Toast.makeText(this, "Не удалось сохранить выбор.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openHomeCompatibilityPermission() {

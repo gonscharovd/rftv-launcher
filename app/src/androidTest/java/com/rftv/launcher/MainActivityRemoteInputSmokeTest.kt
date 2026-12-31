@@ -46,7 +46,8 @@ class MainActivityRemoteInputSmokeTest {
                 1 -> launcher.confirmAutomaticCleanup("• Fixture only") { confirms.incrementAndGet() }
                 2 -> launcher.confirmHomePreferenceChange(false, "Fixture launcher") { confirms.incrementAndGet() }
                 3 -> launcher.confirmHomePreferenceChange(true, "Fixture launcher") { confirms.incrementAndGet() }
-                else -> launcher.confirmHomeCompatibilityEnable { confirms.incrementAndGet() }
+                4 -> launcher.confirmHomeCompatibilityEnable { confirms.incrementAndGet() }
+                else -> launcher.confirmHomeKeyCompatibilityEnable { confirms.incrementAndGet() }
             }
             fun focused(which: Int): Boolean {
                 val result = java.util.concurrent.atomic.AtomicBoolean()
@@ -57,7 +58,7 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 return result.get()
             }
-            for (mode in 0..4) {
+            for (mode in 0..5) {
                 val before = confirms.get()
                 instrumentation.runOnMainSync {
                     val parent = android.app.Dialog(launcher)
