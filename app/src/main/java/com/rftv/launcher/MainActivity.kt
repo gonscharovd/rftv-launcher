@@ -6292,7 +6292,8 @@ class MainActivity : Activity() {
                 PackageTrafficLightPolicy.Status.YELLOW -> "Предположительно безопасно. Изменение возможно только после предупреждения."
                 PackageTrafficLightPolicy.Status.RED -> TvManagerPresentation.redLockExplanation(
                     protectedInventoryEntry(app) || packagePreview?.isProtected == true,
-                    packagePreview?.evidence?.conflict == true, packagePreview != null)
+                    packagePreview?.evidence?.conflict == true, packagePreview != null,
+                    operationStatus.second)
                 }
             }
             val displayStatus = if (blockedRecommendation) "Изменение заблокировано"

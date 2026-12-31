@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.81 - experimental Home compatibility and clearer lock reasons (versionCode 93)
+
+- Add an optional compatibility mode for firmware that opens a separate stock Home activity even when Android resolves RFTV as the default. Requires explicit choice and Android accessibility consent; observes only the chosen exact window, never reads screen contents or intercepts keys, never disables packages, and stops on repeated redirects. Shared TV viewers and setup/settings/fallback homes are excluded. Physical Xiaomi and TCL remote behavior remains unverified.
+- When the actual Android Home selection differs, offer an explicit reversible local ADB assignment only with existing verified access, user 0, and a complete unique HOME candidate in both packages. Record the previous owner durably, check exact readback, and leave the normal system chooser for unsupported or ambiguous cases. Cancel-first fresh remote confirmation protects assignment, restore and compatibility activation.
+- Show the specific observed protection, dependency, conflict or unavailable-check reason in ordinary red package details while retaining the existing lock, classification, access and recovery rules. No expanded package eligibility is claimed.
+
 ## 0.9.80 - initial compatibility and usability corrections (versionCode 92)
 
 - On a fresh dock, prioritize already installed, launchable popular video services (Russian online cinema leaders and international TV platforms), ordinary apps only as a fallback when no ranked service is installed. No installation, telemetry, reordering existing favorites, or re-seeding a deliberately empty dock. A single service is pinned once. Sources: [ICMR](https://www.icmr.ru/news/icmr-gfk-news-rost-podpisok-online-kinoteatry-2025/), [Nielsen](https://www.nielsen.com/news-center/2026/tv-viewing-cools-off-in-nielsens-august-gauge-reports-as-sports-take-a-breather-and-school-resumes/); curated mixed priority, not an asserted global rank.

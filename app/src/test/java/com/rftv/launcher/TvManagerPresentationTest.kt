@@ -201,4 +201,27 @@ class TvManagerPresentationTest {
         assertTrue(TvManagerPresentation.yellowWarning(true).contains("не гарантия безопасности"))
         assertTrue(TvManagerPresentation.yellowWarning(false).contains("не на этой прошивке"))
     }
+
+    @Test fun ordinaryRedDetailsKeepSpecificLocalProtectionAndDependencyReasons() {
+        val uid = TvManagerPresentation.protectedExplanation(listOf(TraceCode.SHARED_USER_ID))!!
+        val protected = TvManagerPresentation.redLockExplanation(true, false, true, uid)
+        assertTrue(protected.contains("Изменение запрещено"))
+        assertTrue(protected.contains("общий идентификатор"))
+        val local = TvManagerPresentation.redLockExplanation(false, false, true,
+            "Не удалось подтвердить связи с другими приложениями.")
+        assertTrue(local.contains("Недостаточно данных о безопасности отключения"))
+        assertTrue(local.contains("связи с другими приложениями"))
+        assertFalse(local.contains("защищён для"))
+        val conflict = TvManagerPresentation.redLockExplanation(false, true, true,
+            "В отчёте владельца указано оставить этот пакет включённым.")
+        assertTrue(conflict.contains("В базе есть предупреждение"))
+        assertTrue(conflict.contains("оставить этот пакет включённым"))
+        val missing = TvManagerPresentation.redLockExplanation(false, false, false,
+            "Не подтверждена целостность журнала.")
+        assertTrue(missing.contains("целостность журнала"))
+        assertTrue(missing.contains("Изменение запрещено"))
+        assertEquals(TvManagerPresentation.redLockExplanation(false, false, true),
+            TvManagerPresentation.redLockExplanation(false, false, true, " "))
+    }
+
 }
