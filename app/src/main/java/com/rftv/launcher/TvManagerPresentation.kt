@@ -75,11 +75,19 @@ internal object TvManagerPresentation {
         else -> "Не проверен"
     }
 
-    fun redLockExplanation(protected: Boolean, conflict: Boolean, previewAvailable: Boolean): String = when {
-        protected -> "Пакет защищён для надёжной работы телевизора. Изменение запрещено."
-        !previewAvailable -> "Не удалось проверить пакет. Изменение запрещено до успешной проверки."
-        conflict -> "В базе есть предупреждение о риске. Изменение запрещено."
-        else -> "Недостаточно данных о безопасности отключения. Изменение запрещено."
+    /** Show the actual current scan reason in the ordinary product, not just
+     * the debug interface. The general lock message remains authoritative.
+     * This is wording only; neither a reason nor a report authorizes a change. */
+    fun redLockExplanation(protected: Boolean, conflict: Boolean, previewAvailable: Boolean,
+                           specificReason: String? = null): String {
+        val headline = when {
+            protected -> "Пакет защищён для надёжной работы телевизора. Изменение запрещено."
+            !previewAvailable -> "Не удалось проверить пакет. Изменение запрещено до успешной проверки."
+            conflict -> "В базе есть предупреждение о риске. Изменение запрещено."
+            else -> "Недостаточно данных о безопасности отключения. Изменение запрещено."
+        }
+        val detail = specificReason?.trim()?.takeIf { it.isNotBlank() && it != headline }
+        return if (detail == null) headline else "$headline\n\nПричина: $detail"
     }
 
     fun rowStatus(status: PackageTrafficLightPolicy.Status, protected: Boolean, variant: Boolean,
@@ -125,7 +133,7 @@ internal object TvManagerPresentation {
                 "Идентификатор пакета входит в защищённый список системы."
             TraceCode.PROTECTED_PREFIX in codes || TraceCode.NETWORK_NAME in codes ||
                 TraceCode.BLUETOOTH_NAME in codes || TraceCode.REMOTE_INPUT_NAME in codes || TraceCode.IME_NAME in codes ->
-                "Идентификатор похож на системную категорию. Безопасность отключения не подтверждена."
+                "Идентификатор похож на системную категорию. Недостаточно данных о безопасности отключения."
             else -> null
         }
         return reason?.let { "$it Отключение запрещено." }

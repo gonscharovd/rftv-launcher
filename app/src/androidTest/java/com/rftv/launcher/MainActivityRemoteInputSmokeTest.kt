@@ -279,6 +279,9 @@ class MainActivityRemoteInputSmokeTest {
                 instrumentation.runOnMainSync {
                     assertNotNull(findView(availability) { it is TextView && it.text == "Защита системы" })
                     assertNotNull(findView(availability) { it is TextView && it.text.contains("Изменение запрещено") })
+                    assertNotNull("Ordinary details show the actual package-specific protection reason", findView(availability) {
+                        it is TextView && it.text.contains("сам RFTV Launcher")
+                    })
                 }
                 assertNull(findViewOnMain(decor) { it.tag == "package-evidence" || it.tag == "package-diagnostics-toggle" })
                 assertNull(findViewOnMain(decor) { it is android.widget.Switch })
