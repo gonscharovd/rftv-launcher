@@ -8,6 +8,8 @@
 - Explain that Android's HOME selection is not evidence that the remote Home button actually works. Encourage checking familiar apps, channels and HDMI before any cleanup. Show an actionable error if a saved app can no longer be started.
 - Group multiple tuner services into one TV source row; retain distinct analogue/digital or undocumented routes inside the TV choice. Preserve every physical HDMI/AV socket.
 - Apply RFTV screensaver visual dimming at 10% and 50% on every manufacturer/Android version, alongside the window-only brightness request. Never change global screen brightness; follow-TV and 100% do not dim.
+- Start with all ten light and all ten dark bundled wallpapers in the carousel only on fresh preferences; persist defaults immediately and retain existing user selection on update.
+- Keep ordinary local/USB-debug-enabled ADB as the first transport, present system settings and retry on failure; Wi-Fi pairing becomes a separate optional action, never an unsolicited code dialog. Do not treat USB-only physical access as a local transport.
 - Physical Xiaomi 3796 playback, HOME and blocked package causes remain unverified. These changes do not guarantee that all OEM functions are exposed.
 
 ## 0.9.79 - built-in tuner source (versionCode 91)

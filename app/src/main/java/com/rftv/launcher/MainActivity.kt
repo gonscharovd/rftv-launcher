@@ -446,6 +446,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("rftv_preferences", MODE_PRIVATE)
+        val freshPreferences = prefs.all.isEmpty()
         otaUpdateCoordinator = OtaUpdateCoordinator(this, prefs, handler,
             isAlive = { !activityDestroyed },
             isAboutVisible = { page == "panel" && settingsNavigationActive && settingsHubVisible &&
@@ -466,13 +467,25 @@ class MainActivity : Activity() {
         lightCarousel = prefs.getBoolean("wallpaper_light_carousel", false)
         darkCarousel = prefs.getBoolean("wallpaper_dark_carousel", false)
         lightCarouselEnabledWallpapers = WallpaperCarouselPolicy.initialEnabledIndices(
-            prefs.getStringSet("wallpaper_light_carousel_items", null), lightCarousel, wallpaperLight, lightWallpapers.size
+            prefs.getStringSet("wallpaper_light_carousel_items", null), lightCarousel, wallpaperLight,
+            lightWallpapers.size, freshInstall = freshPreferences
         ).toMutableSet()
         darkCarouselEnabledWallpapers = WallpaperCarouselPolicy.initialEnabledIndices(
-            prefs.getStringSet("wallpaper_dark_carousel_items", null), darkCarousel, wallpaperDark, darkWallpapers.size
+            prefs.getStringSet("wallpaper_dark_carousel_items", null), darkCarousel, wallpaperDark,
+            darkWallpapers.size, freshInstall = freshPreferences
         ).toMutableSet()
         lightCarousel = lightCarouselEnabledWallpapers.size > 1
         darkCarousel = darkCarouselEnabledWallpapers.size > 1
+        if (freshPreferences) {
+            // Persist first-run defaults immediately. A restart is not a new
+            // installation, and an existing static or custom choice stays intact.
+            prefs.edit()
+                .putStringSet("wallpaper_light_carousel_items", lightCarouselEnabledWallpapers.map(Int::toString).toSet())
+                .putStringSet("wallpaper_dark_carousel_items", darkCarouselEnabledWallpapers.map(Int::toString).toSet())
+                .putBoolean("wallpaper_light_carousel", lightCarousel)
+                .putBoolean("wallpaper_dark_carousel", darkCarousel)
+                .apply()
+        }
         carouselIntervalMinutes = prefs.getInt("wallpaper_interval", 5).let { saved ->
             WallpaperCarouselPolicy.INTERVAL_OPTIONS_MINUTES.minByOrNull { kotlin.math.abs(it - saved) } ?: 5
         }
@@ -6264,20 +6277,21 @@ class MainActivity : Activity() {
             // Settings, not via the standard development-settings Intent.
         }
         try {
-            adbFeedback = "Открой в настройках ТВ раздел «Для разработчиков» и включи отладку по сети, если она есть. После возврата проверим доступ."
+            adbFeedback = "Открой «Для разработчиков» и включи «Отладка по USB» или «Отладка по сети», если такой пункт есть. После возврата проверим доступ."
             updateAdbButton()
             adbSettingsLauncher(Settings.ACTION_SETTINGS)
-            Toast.makeText(this, "В настройках ТВ найди «Для разработчиков» и отладку по сети.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "В настройках ТВ найди «Для разработчиков» и отладку.", Toast.LENGTH_LONG).show()
         } catch (_: RuntimeException) {
             returningFromAdbSettings = false
             settingsUnavailable = true
-            adbFeedback = "ТВ не открыл настройки разработчика. Если в меню ТВ нет отладки по сети, доступен только просмотр."
+            adbFeedback = "ТВ не открыл настройки разработчика. Если включить доступную отладку не удаётся, доступен только просмотр."
             updateAdbButton()
         }
     }
 
     @Volatile private var adbAttempt = 0
     internal var legacyAdbConnect: () -> Boolean = { localAdbShellBridge.connectLegacy() }
+    internal var adbPairingSuggested: () -> Boolean = { localAdbShellBridge.shouldOfferPairing() }
 
     private fun adbLabel() = when {
         tvManagerAdbInFlight -> "Получаем доступ…"
@@ -6291,11 +6305,14 @@ class MainActivity : Activity() {
         verifiedAdbAccessReady() -> "Доступ получен"
         adbFeedback.isNotEmpty() -> adbFeedback +
             if (isManagerSettingsPanel() && !settingsUnavailable) " OK — настройки ТВ." else ""
-        else -> "Только просмотр. Для изменений нужен доступ."
+        else -> "Только просмотр. Для изменений включи отладку по USB/сети в настройках ТВ и получи доступ."
     }
 
     private fun showAdbRetryAction(): Boolean = !tvManagerAdbInFlight &&
         !verifiedAdbAccessReady() && adbFeedback.isNotEmpty() && !settingsUnavailable
+
+    private fun showAdbPairingAction(): Boolean = !tvManagerAdbInFlight &&
+        !verifiedAdbAccessReady() && adbFeedback.isNotEmpty() && adbPairingSuggested()
 
     private fun adbButton(managerSettings: Boolean = false) = LinearLayout(this).apply {
         // Manager errors can grow to several lines after the focused button is pressed.
@@ -6324,6 +6341,12 @@ class MainActivity : Activity() {
                 tag = "tv-adb-retry"
                 visibility = if (showAdbRetryAction()) View.VISIBLE else View.GONE
             }, LinearLayout.LayoutParams(-1, -2))
+            addView(tvButton("Сопряжение по Wi-Fi") {
+                if (showAdbPairingAction()) showTvManagerAdbPairingDialog()
+            }.apply {
+                tag = "tv-adb-pair"
+                visibility = if (showAdbPairingAction()) View.VISIBLE else View.GONE
+            }, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -6335,6 +6358,11 @@ class MainActivity : Activity() {
             val visible = showAdbRetryAction()
             if (!visible && retry.hasFocus()) primary?.requestFocus()
             retry.visibility = if (visible) View.VISIBLE else View.GONE
+        }
+        root.findViewWithTag<View>("tv-adb-pair")?.let { pairing ->
+            val visible = showAdbPairingAction()
+            if (!visible && pairing.hasFocus()) primary?.requestFocus()
+            pairing.visibility = if (visible) View.VISIBLE else View.GONE
         }
     }
 
@@ -6366,11 +6394,11 @@ class MainActivity : Activity() {
         tvManagerReconnect.markExplicitAttempt()
         when {
             Build.VERSION.SDK_INT < 30 -> startAdbAttempt(connect = legacyAdbConnect)
-            else -> startAdbAttempt(repairOnFailure = true) { localAdbShellBridge.connectAvailable() }
+            else -> startAdbAttempt { localAdbShellBridge.connectAvailable() }
         }
     }
 
-    private fun startAdbAttempt(repairOnFailure: Boolean = false, onComplete: ((Boolean) -> Unit)? = null, connect: () -> Boolean) {
+    private fun startAdbAttempt(onComplete: ((Boolean) -> Unit)? = null, connect: () -> Boolean) {
         if (tvManagerAdbInFlight || activityDestroyed || isFinishing || isDestroyed) return
         invalidateManualDisplay()
         val attempt = ++adbAttempt
@@ -6417,11 +6445,10 @@ class MainActivity : Activity() {
                     prefs.edit().putBoolean("tv_manager_adb_previously_authorized", true).apply()
                 }
                 updateAdbButton()
-                val promptForCode = !ready && repairOnFailure && localAdbShellBridge.shouldOfferPairing() && page == "panel" && root === requestingRoot.get() && hasWindowFocus()
+                // An Android 11+ TV can expose legacy debugging, so connection
+                // failure must not imply pairing is needed. Offer it explicitly
+                // in the manager settings, never open the code dialog by itself.
                 if (ready || reconnect) refreshTvManagerScreen()
-                if (promptForCode) {
-                    showTvManagerAdbPairingDialog()
-                }
                 onComplete?.invoke(ready)
             }
         }

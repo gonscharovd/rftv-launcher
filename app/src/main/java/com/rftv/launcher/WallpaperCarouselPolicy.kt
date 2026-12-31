@@ -24,13 +24,14 @@ internal object WallpaperCarouselPolicy {
         return updated.filter { it in 0 until itemCount }.toSet()
     }
 
-    /** Preserve explicit memberships from previous versions. A previously static
-     * wallpaper with no stored set migrates to a one-photo carousel, not all ten. */
-    fun initialEnabledIndices(raw: Set<String>?, previouslyRunning: Boolean, selected: Int, itemCount: Int): Set<Int> {
+    /** Fresh installations start with all backgrounds. Preserve explicit
+     * memberships and legacy static selections on existing installations. */
+    fun initialEnabledIndices(raw: Set<String>?, previouslyRunning: Boolean, selected: Int,
+                              itemCount: Int, freshInstall: Boolean = false): Set<Int> {
         val explicit = raw?.mapNotNull { it.toIntOrNull()?.takeIf { index -> index in 0 until itemCount } }?.toSet()
         if (!explicit.isNullOrEmpty()) return explicit
         if (itemCount <= 0) return emptySet()
-        return if (previouslyRunning) (0 until itemCount).toSet()
+        return if (previouslyRunning || (freshInstall && raw == null)) (0 until itemCount).toSet()
             else setOf(selected.coerceIn(0, itemCount - 1))
     }
 

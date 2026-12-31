@@ -28,6 +28,16 @@ class WallpaperCarouselPolicyTest {
     }
 
     @Test
+    fun freshInstallIncludesAllBackgroundsButNeverOverridesExplicitMembership() {
+        assertEquals((0 until 10).toSet(),
+            WallpaperCarouselPolicy.initialEnabledIndices(null, false, 0, 10, freshInstall = true))
+        assertEquals(setOf(7),
+            WallpaperCarouselPolicy.initialEnabledIndices(setOf("7"), false, 0, 10, freshInstall = true))
+        assertEquals(emptySet<Int>(),
+            WallpaperCarouselPolicy.initialEnabledIndices(null, false, 0, 0, freshInstall = true))
+    }
+
+    @Test
     fun emptyOrInvalidStoredSetPreservesTheActualStaticSelection() {
         assertEquals(setOf(4), WallpaperCarouselPolicy.initialEnabledIndices(emptySet(), false, 4, 10))
         assertEquals(setOf(4), WallpaperCarouselPolicy.initialEnabledIndices(setOf("bad", "20"), false, 4, 10))
