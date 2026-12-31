@@ -31,4 +31,13 @@ class HomeCompatibilityAndroidTest {
         // CI has not enabled the service; installing RFTV must not grant permission.
         assertFalse(HomeCompatibility.systemPermissionEnabled(ctx))
     }
+
+    @Test fun shellHomeParserRequiresExactlyOneSafeComponent() {
+        assertEquals("com.google.android.tvlauncher/com.google.android.tvlauncher.MainActivity",
+            LocalAdbShellBridge.parseHomeComponent("priority=0 preferredOrder=0 match=0x100000\ncom.google.android.tvlauncher/.MainActivity\n"))
+        assertNull(LocalAdbShellBridge.parseHomeComponent("Success"))
+        assertNull(LocalAdbShellBridge.parseHomeComponent("com.one.launcher/.Main\ncom.two.launcher/.Main"))
+        assertNull(LocalAdbShellBridge.parseHomeComponent("com.one.launcher/.Main;pm disable bad"))
+        assertNull(LocalAdbShellBridge.parseHomeComponent("No activity found"))
+    }
 }

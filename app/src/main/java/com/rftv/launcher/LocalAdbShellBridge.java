@@ -520,6 +520,78 @@ public final class LocalAdbShellBridge {
         return false;
     }
 
+    // HOME recovery is scoped to an existing verified connection, user 0 and
+    // real enabled/exported HOME components. No package disable or arbitrary shell API.
+    private static final String HOME_COMPONENT_PATTERN =
+            "[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+/[A-Za-z0-9_.$]+";
+
+    static String parseHomeComponent(String output) {
+        if (output == null) return null;
+        android.content.ComponentName result = null;
+        for (String line : output.split("\\r?\\n")) {
+            String candidate = line.trim();
+            if (!candidate.matches(HOME_COMPONENT_PATTERN)) continue;
+            android.content.ComponentName component = android.content.ComponentName.unflattenFromString(candidate);
+            if (component == null || result != null) return null;
+            result = component;
+        }
+        return result == null ? null : result.flattenToString();
+    }
+
+    private boolean homeChannelCurrent(Object transport) {
+        return transport != null && isConnected() && client == transport &&
+                (connectedUid == 0 || connectedUid == 2000);
+    }
+
+    private String readHomeOwnerOn(Object transport) throws Exception {
+        if (!homeChannelCurrent(transport)) return null;
+        LegacyAdbTransport.Result user = shellOn(transport, "am get-current-user");
+        if (user.getExitCode() != 0 || !"0".equals(user.getOutput().trim()) ||
+                !homeChannelCurrent(transport)) return null;
+        LegacyAdbTransport.Result home = shellOn(transport, "cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME");
+        return home.getExitCode() == 0 && homeChannelCurrent(transport) ? parseHomeComponent(home.getOutput()) : null;
+    }
+
+    String readHomeOwner() {
+        try { return readHomeOwnerOn(client); }
+        catch (Exception error) { return null; }
+    }
+
+    boolean isHomeCandidate(String value) {
+        if (value == null || !value.matches(HOME_COMPONENT_PATTERN)) return false;
+        android.content.ComponentName component = android.content.ComponentName.unflattenFromString(value);
+        if (component == null || "android".equals(component.getPackageName()) ||
+                "com.android.settings".equals(component.getPackageName())) return false;
+        String suffix = component.getClassName().substring(component.getClassName().lastIndexOf('.') + 1)
+                .toLowerCase(java.util.Locale.ROOT);
+        if (suffix.contains("fallback") || suffix.contains("resolver") || suffix.contains("setup") ||
+                suffix.contains("factory") || suffix.contains("settings") || suffix.contains("provision")) return false;
+        try {
+            android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .addCategory(android.content.Intent.CATEGORY_HOME);
+            for (android.content.pm.ResolveInfo row : context.getPackageManager().queryIntentActivities(intent,
+                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)) {
+                android.content.pm.ActivityInfo info = row.activityInfo;
+                if (info != null && info.enabled && info.exported && info.applicationInfo.enabled &&
+                        component.equals(new android.content.ComponentName(info.packageName, info.name))) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    boolean setVerifiedHome(String expected, String target) {
+        Object transport = client;
+        if (expected == null || target == null || expected.equals(target) ||
+                !isHomeCandidate(expected) || !isHomeCandidate(target)) return false;
+        try {
+            // Compare immediately before changing the preference. The caller has
+            // already durably recorded the previous owner and obtained consent.
+            if (!expected.equals(readHomeOwnerOn(transport)) || !homeChannelCurrent(transport)) return false;
+            LegacyAdbTransport.Result result = shellOn(transport, "cmd package set-home-activity --user 0 " + target);
+            return result.getExitCode() == 0 && homeChannelCurrent(transport);
+        } catch (Exception e) { return false; }
+    }
+
     /** Fixed Android ActivityManager command: only OS-selected safe cached/background processes. */
     public boolean clearCachedProcesses() {
         Object current = client;

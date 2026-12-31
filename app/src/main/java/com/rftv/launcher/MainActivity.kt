@@ -3897,6 +3897,79 @@ class MainActivity : Activity() {
             showHomeCompatibilityDialog()
         }.apply { tag = "system-home-compatibility" },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+        if (homeAssignmentController.previous() != null) {
+            body.addView(controlTile("Вернуть прежний главный экран", "Только выбор главного экрана; приложения не изменяются.") {
+                showVerifiedHomeAssignmentDialog(true)
+            }.apply { tag = "system-home-assignment-restore" },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+    }
+
+    private val homeAssignmentController by lazy { HomeAssignmentController(this, localAdbShellBridge) }
+    private var homeAssignmentInFlight = false
+
+    private fun showVerifiedHomeAssignmentDialog(restore: Boolean) {
+        if (homeAssignmentInFlight) return
+        if (!verifiedAdbAccessReady()) {
+            RftvDialogThemePolicy.builder(this, isDarkTheme())
+                .setTitle("Нужен доступ ТВ-менеджера")
+                .setMessage("Сначала открой ТВ-менеджер → Доступ к очистке и получи разрешение. Затем вернись сюда. Мы изменим только выбор главного экрана, не отключая приложения.")
+                .setPositiveButton("Понятно", null).show()
+            return
+        }
+        val origin = root.findViewWithTag<View>("system-home-compatibility")
+        homeAssignmentInFlight = true
+        tvManagerExecutor.execute {
+            val current = homeAssignmentController.current()
+            val previous = homeAssignmentController.previous()
+            val restoreable = homeAssignmentController.sameFirmware()
+            handler.post {
+                homeAssignmentInFlight = false
+                if (activityDestroyed || isFinishing || isDestroyed || origin?.isAttachedToWindow != true) return@post
+                val blocked = when {
+                    current == null -> "ТВ не сообщил, какой главный экран выбран. Ничего не изменено."
+                    restore && (previous == null || !restoreable) -> "Прежний экран не подтверждён для этой прошивки. Выбери его в системных настройках."
+                    !restore && previous != null -> "Сначала проверь или верни прежний главный экран."
+                    !restore && current == homeAssignmentController.own -> "Android уже подтверждает RFTV. Если кнопка Home ведёт не туда, попробуй резервный режим совместимости."
+                    else -> null
+                }
+                if (blocked != null) {
+                    RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Главный экран")
+                        .setMessage(blocked).setPositiveButton("Понятно", null).show()
+                    return@post
+                }
+                val expected = if (restore) previous!! else current!!
+                val label = homeAssignmentController.label(expected)
+                RftvDialogThemePolicy.builder(this, isDarkTheme())
+                    .setTitle(if (restore) "Вернуть прежний экран?" else "Назначить RFTV?")
+                    .setMessage(if (restore) "Вернуть $label. Приложения останутся как есть."
+                        else "Сейчас главный экран: $label. Сохраним этот выбор для отката и попросим Android назначить RFTV. Приложения не отключаются.")
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton(if (restore) "Вернуть" else "Назначить") { _, _ ->
+                        if (homeAssignmentInFlight || !verifiedAdbAccessReady()) return@setPositiveButton
+                        homeAssignmentInFlight = true
+                        tvManagerExecutor.execute {
+                            val result = if (restore) homeAssignmentController.restore(expected)
+                                else homeAssignmentController.assign(expected)
+                            handler.post {
+                                homeAssignmentInFlight = false
+                                if (activityDestroyed || isFinishing || isDestroyed) return@post
+                                val message = when (result) {
+                                    HomeAssignmentPolicy.Outcome.APPLIED -> "Android подтверждает RFTV. Проверь кнопку Home с пульта."
+                                    HomeAssignmentPolicy.Outcome.RESTORED -> "Прежний главный экран подтверждён."
+                                    HomeAssignmentPolicy.Outcome.ALREADY_SELECTED -> "RFTV уже выбран. Проверь кнопку Home."
+                                    HomeAssignmentPolicy.Outcome.UNCHANGED -> "Прошивка оставила прежний выбор. Приложения не изменены."
+                                    HomeAssignmentPolicy.Outcome.EXTERNAL_CHANGE -> "Выбор изменился независимо. RFTV не будет его перезаписывать."
+                                    HomeAssignmentPolicy.Outcome.UNVERIFIED -> "Результат не подтверждён. Проверь доступ и системный выбор; запись для восстановления сохранена, если была создана."
+                                    else -> "Операция недоступна на этой прошивке. Используй системный выбор."
+                                }
+                                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                                if (origin?.isAttachedToWindow == true) refreshSettingsDetail()
+                            }
+                        }
+                    }.show()
+            }
+        }
     }
 
     private fun showHomeCompatibilityDialog() {
@@ -3919,6 +3992,7 @@ class MainActivity : Activity() {
                 .setMessage("Этот резервный режим нужен, если Android уже выбрал RFTV, но кнопка Home всё равно открывает штатный экран.")
                 .setNegativeButton("Назад", null)
                 .setPositiveButton("Выбрать RFTV") { _, _ -> openHomeLauncherSettings(preferRoleRequest = true) }
+                .setNeutralButton("Назначить через ТВ-менеджер") { _, _ -> showVerifiedHomeAssignmentDialog(false) }
                 .show()
             return
         }
@@ -3926,6 +4000,7 @@ class MainActivity : Activity() {
         if (candidates.isEmpty()) {
             RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Резервный режим недоступен")
                 .setMessage("Не найден отдельный штатный главный экран, который можно безопасно перенаправить. Приложения ТВ не изменены.")
+                .setNeutralButton("Проверить выбор через ТВ-менеджер") { _, _ -> showVerifiedHomeAssignmentDialog(false) }
                 .setPositiveButton("Понятно", null).show()
             return
         }
@@ -3943,7 +4018,9 @@ class MainActivity : Activity() {
                             openHomeCompatibilityPermission()
                         } else Toast.makeText(this, "Не удалось подтвердить штатный экран.", Toast.LENGTH_LONG).show()
                     }.show()
-            }.setNegativeButton("Отмена", null).show()
+            }.setNegativeButton("Отмена", null)
+            .setNeutralButton("Проверить выбор через ТВ-менеджер") { _, _ -> showVerifiedHomeAssignmentDialog(false) }
+            .show()
     }
 
     private fun openHomeCompatibilityPermission() {
