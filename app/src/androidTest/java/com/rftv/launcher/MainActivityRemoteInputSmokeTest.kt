@@ -1450,9 +1450,12 @@ class MainActivityRemoteInputSmokeTest {
             focus(input)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertTrue(discovery.await(5, java.util.concurrent.TimeUnit.SECONDS))
-            SystemClock.sleep(300)
-            instrumentation.waitForIdleSync()
-            assertTrue(activity.hasWindowFocus())
+            val device = UiDevice.getInstance(instrumentation)
+            assertTrue("Input discovery failure must offer native-source help",
+                device.wait(Until.hasObject(By.text("Штатные источники телевизора")), WAIT_TIMEOUT_MS))
+            assertTrue(device.hasObject(By.text(Pattern.compile(".*INPUT / SOURCE / TV.*", Pattern.DOTALL))))
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Closing native-source help must restore Home focus") { activity.hasWindowFocus() }
             val allApps = waitForView(decor, ALL_APPS_TAG)
             focus(allApps)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
