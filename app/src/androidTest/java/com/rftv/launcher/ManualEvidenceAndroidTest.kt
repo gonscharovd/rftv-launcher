@@ -1361,4 +1361,92 @@ class ManualEvidenceAndroidTest {
             assertFalse(control.isEnabled)
         }
     }
+
+    /**
+     * A read-only audit of classifier coverage for the two reported parent-TV
+     * identities. The inventory is an intentionally optimistic union of related
+     * public profiles, not an installed-package dump or a physical safety claim.
+     * Synthetic empty manifests/valid test identity isolate catalogue and static
+     * protection from real OEM dependencies. No shell command may be sent.
+     */
+    @Test fun parentTvCatalogueCoverageAudit() {
+        val ctx = instrumentation.targetContext
+        val all = CleanYourTvReferenceDatabase.load(ctx)
+        val index = TvManagerReferenceIndex.profilesByPackage(all)
+        val shell = object : ITvManagerShellService.Stub() {
+            override fun getUid() = 2000
+            override fun destroy() = Unit
+            override fun setEnabledSetting(packageName: String, enabledState: Int, userId: Int): String =
+                error("Read-only audit must never mutate packages")
+        }
+        val controller = TvManagerPackageController(ctx, { shell }, { 2000 }, { PackageOperationPolicy.AccessMode.LOCAL_ADB_SHELL })
+        val signed = ctx.packageManager.getPackageInfo(ctx.packageName,
+            if (android.os.Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES)
+        val scenarios = listOf(
+            Triple("TCL-AR04",
+                ManualPackageEvidence.Device("TCL", "Smart TV Pro", "rtd288o",
+                    listOf("RP1A.200622.001", "AR04", "RP1A.200622.001/AR04"),
+                    deviceCode = "BeyondTV4", sdk = 30, buildId = "RP1A.200622.001",
+                    incremental = "AR04", brand = "TCL",
+                    fingerprint = "TCL/G03_4K_GB/BeyondTV4:11/RP1A.200622.001/AR04:user/release-keys",
+                    product = "G03_4K_GB"),
+                setOf("tcl-43p725", "tcl-50c725k", "tcl-beyondtv4-uk", "tcl-50s434",
+                    "tcl-g03-google-tv", "tcl-55c725", "tcl-43c645", "tcl-c635")),
+            Triple("Xiaomi-3796",
+                ManualPackageEvidence.Device("Xiaomi", "MiTV-MOSR1", "hermano",
+                    listOf("RTT8.210119.001", "3796", "RTT8.210119.001.3796"),
+                    deviceCode = "hermano", sdk = 30, buildId = "RTT8.210119.001",
+                    incremental = "3796", brand = "Xiaomi",
+                    fingerprint = "Xiaomi/hermano_eu/hermano:11/RTT8.210119.001/3796:user/release-keys",
+                    product = "hermano_eu"),
+                setOf("xiaomi-mitv-mosr1"))
+        )
+        for ((label, bareUnit, donorIds) in scenarios) {
+            val donors = all.filter { it.id in donorIds }
+            assertEquals("Required public donor profiles", donorIds, donors.map { it.id }.toSet())
+            val shared = setOf("android", "com.android.systemui", "com.android.tv.settings",
+                "com.google.android.tvlauncher", "com.google.android.apps.tv.launcherx",
+                "com.google.android.tungsten.setupwraith")
+            val hardware = if (label.startsWith("TCL")) setOf("com.tcl.tv", "com.tcl.tvinput", "com.tcl.keycustomfunctionservice")
+                else setOf("com.mitv.livetv", "com.mitv.tvhome.atv", "com.mitv.tvhome.mitvplus")
+            val extras = if (label.startsWith("Xiaomi")) setOf("com.miui.tv.analytics", "com.xiaomi.statistic",
+                "com.mitv.tvhome.michannel", "com.xm.webcontent", "com.xiaomi.mitv.tvmanager",
+                "com.google.android.videos", "com.jio.media.stb.ondemand", "com.google.android.play.games")
+                else emptySet()
+            val union = donors.flatMap { it.primaryPackages }.toSet() + shared + hardware + extras
+            val unit = bareUnit.copy(installedPackages = union)
+            val roles = TvManagerPackageController.ProtectionSnapshot(shared + hardware, true, hardware)
+            val fixtures = union.sorted().mapIndexed { n, id ->
+                val app = ApplicationInfo().apply { packageName = id; uid = 12000 + n; enabled = true
+                    flags = ApplicationInfo.FLAG_SYSTEM; nonLocalizedLabel = id }
+                PackageInfo().apply {
+                    packageName = id; applicationInfo = app; firstInstallTime = signed.firstInstallTime
+                    if (android.os.Build.VERSION.SDK_INT >= 28) signingInfo = signed.signingInfo else signatures = signed.signatures
+                }
+            }
+            var matches = 0
+            var eligible = 0
+            var allowed = 0
+            var hard = 0
+            var uncertain = 0
+            val exact = ExactCatalogueProfilePolicy.trustedPackages(all, unit)
+            for (info in fixtures) {
+                val id = info.packageName
+                val evidence = ManualPackageEvidence.assess(id, index[id].orEmpty(), unit)
+                val preview = requireNotNull(controller.previewFromMetadata(info.applicationInfo!!, info, 0,
+                    PackageOperationPolicy.Mode.MANUAL, false, unit, null, false, roles,
+                    { fixtures }) { info to arrayOf(id) })
+                if (preview.rawPrimaryMatch) matches++
+                if (evidence.eligible) eligible++
+                if (preview.decision.allowed) allowed++
+                if (preview.isProtected) hard++
+                if (!preview.isProtected && !preview.decision.allowed) uncertain++
+                assertNotEquals("Unconfirmed physical target may not get GREEN", PackageTrafficLightPolicy.Status.GREEN, preview.localTrafficLight)
+                if (id in shared || id in hardware) assertFalse("Core route must stay protected: $id", preview.decision.allowed)
+                android.util.Log.i("RFTV_PARENT_AUDIT", "$label | $id | raw=${preview.rawPrimaryMatch} eligible=${evidence.eligible} allowed=${preview.decision.allowed} protected=${preview.isProtected} keep=${evidence.keepProfile} risk=${evidence.riskProfile} | ${preview.trace.codes.joinToString(",")}")
+            }
+            android.util.Log.i("RFTV_PARENT_AUDIT", "$label SYNTHETIC ONLY; union=${union.size} raw=$matches eligible=$eligible allowedOptimistic=$allowed protected=$hard otherBlocked=$uncertain exact=${exact.size}")
+        }
+    }
+
 }
