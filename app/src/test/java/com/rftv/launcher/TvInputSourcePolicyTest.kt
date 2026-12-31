@@ -22,6 +22,19 @@ class TvInputSourcePolicyTest {
     )
 
     @Test
+    fun documentedNativeViewerIsAnExplicitFallbackNotAFakePhysicalSignal() {
+        val viewer = requireNotNull(TvInputSourcePolicy.nativeFallbackCandidate("com.mitv.livetv"))
+        assertEquals("ТВ", viewer.title)
+        assertEquals(false, viewer.connected)
+        assertEquals(false, viewer.builtInTuner)
+        assertEquals(true, viewer.nativeViewer)
+        assertNull(TvInputSourcePolicy.nativeFallbackCandidate("com.other.streaming"))
+        assertEquals(listOf(viewer), TvInputSourcePolicy.selectable(listOf(viewer,
+            viewer.copy(handlerPackage = "com.other.streaming"),
+            viewer.copy(connected = true))))
+    }
+
+    @Test
     fun oneBrokenOemInputCannotHideOtherPhysicalSockets() {
         val errors = mutableListOf<Exception>()
         val sources = TvInputSourcePolicy.readIndependently(listOf("hdmi1", "broken", "skip", "av"),

@@ -15,10 +15,24 @@ internal data class TvInputSourceCandidate(
     val inputType: Int,
     val passthrough: Boolean,
     val parentId: String?,
-    val builtInTuner: Boolean = false
+    val builtInTuner: Boolean = false,
+    // A documented native TV viewer shortcut, not a physical input ID or signal reading.
+    val nativeViewer: Boolean = false
 )
 
 internal object TvInputSourcePolicy {
+    // Capability fallback only when this exact, documented system viewer is
+    // actually installed, enabled and launchable. No model-name matching.
+    // https://github.com/Gathin23/cleanyourtv/blob/main/docs/devices/xiaomi-mitv-mosr1.md
+    val knownNativeViewers = listOf("com.mitv.livetv")
+
+    fun nativeFallbackCandidate(packageId: String): TvInputSourceCandidate? =
+        if (packageId in knownNativeViewers) TvInputSourceCandidate(
+            "native:$packageId", "ТВ", "штатное приложение ТВ · сигнал не определён",
+            "", "", packageId, false, TvInputInfo.TYPE_TUNER, false, null,
+            nativeViewer = true
+        ) else null
+
     /** A broken OEM input must not hide otherwise usable physical sockets. */
     fun <T> readIndependently(inputs: List<T>, onError: (Exception) -> Unit,
         read: (T) -> TvInputSourceCandidate?): List<TvInputSourceCandidate> = inputs.mapNotNull { input ->
@@ -86,7 +100,9 @@ internal object TvInputSourcePolicy {
     fun selectable(candidates: List<TvInputSourceCandidate>): List<TvInputSourceCandidate> =
         candidates
             .filter {
-                physicalKind(it.inputType, it.passthrough, it.parentId, it.builtInTuner) != null &&
+                if (it.nativeViewer) {
+                    it == nativeFallbackCandidate(it.handlerPackage)
+                } else physicalKind(it.inputType, it.passthrough, it.parentId, it.builtInTuner) != null &&
                     it.inputId.isNotBlank() &&
                     it.title.isNotBlank() &&
                     it.uri.isNotBlank() &&

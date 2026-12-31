@@ -575,6 +575,13 @@ class MainActivity : Activity() {
         refreshTvManagerAfterResume()
         screensaverModeStatusView?.text = currentScreensaverSummary()
         if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
+        if (returningFromHomeSettings) {
+            returningFromHomeSettings = false
+            if (page == "panel" && settingsNavigationActive && settingsHubVisible &&
+                SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
+                refreshSettingsDetail()
+            }
+        }
         if (page == "home") {
             startClock()
             resetIdleScreensaverTimer()
@@ -3537,11 +3544,13 @@ class MainActivity : Activity() {
             .setAdapter(adapter) { _, selectedIndex ->
                 val source = sources.getOrNull(selectedIndex) ?: return@setAdapter
                 try {
-                    startActivity(
-                        Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(Uri.parse(source.uri), source.mimeType)
-                            .setPackage(source.handlerPackage)
-                    )
+                    val intent = if (source.nativeViewer) {
+                        TvInputInventory.nativeViewerIntent(this, source.handlerPackage)
+                            ?: throw IllegalStateException("Native TV viewer is no longer available")
+                    } else Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(Uri.parse(source.uri), source.mimeType)
+                        .setPackage(source.handlerPackage)
+                    startActivity(intent)
                 } catch (error: Exception) {
                     Log.w("RFTVInputs", "Unable to open input ${source.inputId}", error)
                     showNativeInputHelp()
@@ -4112,15 +4121,19 @@ class MainActivity : Activity() {
         }
     }
 
+    private var returningFromHomeSettings = false
+
     private fun openHomeLauncherSettings(preferRoleRequest: Boolean = false) {
         fun requestHomeRole(): Boolean {
             val intent = HomeRoleRequestPolicy.requestIntent(this) ?: return false
             return try {
                 // Android's permission controller asks the viewer. Never choose
                 // HOME silently or infer success from launching this screen.
+                returningFromHomeSettings = true
                 startActivityForResult(intent, 7402)
                 true
             } catch (error: Exception) {
+                returningFromHomeSettings = false
                 Log.w("RFTVSettings", "System HOME role request unavailable", error)
                 false
             }
@@ -4135,10 +4148,12 @@ class MainActivity : Activity() {
             } else {
                 // Some OEM firmware does not expose a matching query result even
                 // though the settings activity accepts the implicit intent.
+                returningFromHomeSettings = true
                 startActivity(intent)
                 true
             }
         } catch (error: Exception) {
+            returningFromHomeSettings = false
             Log.w("RFTVSettings", "HOME settings intent unavailable", error)
             false
         }

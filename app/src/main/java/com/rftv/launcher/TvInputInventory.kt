@@ -32,7 +32,7 @@ internal object TvInputInventory {
 
     fun read(context: Context): List<TvInputSourceCandidate> {
         val manager = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
-        return read(object : Source<TvInputInfo> {
+        val standard = read(object : Source<TvInputInfo> {
             override fun inputs() = manager?.tvInputList.orEmpty()
             override fun id(input: TvInputInfo) = input.id
             override fun type(input: TvInputInfo) = input.type
@@ -73,6 +73,26 @@ internal object TvInputInventory {
             override fun state(inputId: String) = manager?.getInputState(inputId)
         }, onInputError = { Log.w("RFTVInputs", "Unable to read one TV input", it) },
             onInventoryError = { Log.w("RFTVInputs", "Unable to enumerate TV inputs", it) })
+        if (standard.any { it.builtInTuner }) return standard
+        val fallback = TvInputSourcePolicy.knownNativeViewers.firstNotNullOfOrNull { id ->
+            if (nativeViewerIntent(context, id) != null) TvInputSourcePolicy.nativeFallbackCandidate(id) else null
+        }
+        return if (fallback == null) standard else standard + fallback
+    }
+
+    /** Explicit native viewer route; never start an arbitrary package or a disabled activity. */
+    fun nativeViewerIntent(context: Context, packageId: String): Intent? {
+        if (packageId !in TvInputSourcePolicy.knownNativeViewers) return null
+        return runCatching {
+            val pm = context.packageManager
+            val app = pm.getApplicationInfo(packageId, 0)
+            if (!app.enabled || !isSystemApp(app)) return null
+            val intent = pm.getLeanbackLaunchIntentForPackage(packageId)
+                ?: pm.getLaunchIntentForPackage(packageId) ?: return null
+            val component = intent.component ?: return null
+            val activity = pm.getActivityInfo(component, 0)
+            intent.takeIf { component.packageName == packageId && activity.enabled && activity.exported }
+        }.getOrNull()
     }
 
     /**
