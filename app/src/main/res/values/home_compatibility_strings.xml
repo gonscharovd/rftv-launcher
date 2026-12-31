@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rftv_home_compatibility_description">По вашему выбору возвращает RFTV, если вместо него открывается выбранный штатный главный экран. Не читает содержимое экрана и не перехватывает кнопки.</string>
+</resources>

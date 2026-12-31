@@ -41,9 +41,13 @@ class MainActivityRemoteInputSmokeTest {
             val warning = AtomicReference<android.app.AlertDialog?>()
             val trigger = AtomicReference<android.widget.Button>()
             val host = AtomicReference<android.app.Dialog>()
-            fun open(automatic: Boolean): android.app.AlertDialog =
-                if (automatic) launcher.confirmAutomaticCleanup("• Fixture only") { confirms.incrementAndGet() }
-                else launcher.confirmYellowPackageDisable("Fixture only", { cancels.incrementAndGet() }, { confirms.incrementAndGet() })
+            fun open(mode: Int): android.app.AlertDialog = when (mode) {
+                0 -> launcher.confirmYellowPackageDisable("Fixture only", { cancels.incrementAndGet() }, { confirms.incrementAndGet() })
+                1 -> launcher.confirmAutomaticCleanup("• Fixture only") { confirms.incrementAndGet() }
+                2 -> launcher.confirmHomePreferenceChange(false, "Fixture launcher") { confirms.incrementAndGet() }
+                3 -> launcher.confirmHomePreferenceChange(true, "Fixture launcher") { confirms.incrementAndGet() }
+                else -> launcher.confirmHomeCompatibilityEnable { confirms.incrementAndGet() }
+            }
             fun focused(which: Int): Boolean {
                 val result = java.util.concurrent.atomic.AtomicBoolean()
                 instrumentation.runOnMainSync {
@@ -53,7 +57,7 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 return result.get()
             }
-            for (automatic in listOf(false, true)) {
+            for (mode in 0..4) {
                 val before = confirms.get()
                 instrumentation.runOnMainSync {
                     val parent = android.app.Dialog(launcher)
@@ -64,7 +68,7 @@ class MainActivityRemoteInputSmokeTest {
                             if (key != KeyEvent.KEYCODE_DPAD_CENTER) false
                             else {
                                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                                    warning.set(open(automatic))
+                                    warning.set(open(mode))
                                 }
                                 true
                             }
@@ -88,9 +92,9 @@ class MainActivityRemoteInputSmokeTest {
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
                     waitUntilTrue("Fresh default OK cancels") { warning.get()?.isShowing == false }
                     assertEquals(before, confirms.get())
-                    if (!automatic) assertEquals(1, cancels.get())
+                    if (mode == 0) assertEquals(1, cancels.get())
 
-                    instrumentation.runOnMainSync { warning.set(open(automatic)) }
+                    instrumentation.runOnMainSync { warning.set(open(mode)) }
                     waitUntilTrue("Cancel focused on reopening") { focused(android.app.AlertDialog.BUTTON_NEGATIVE) }
                     press(KeyEvent.KEYCODE_DPAD_RIGHT)
                     waitUntilTrue("Explicit selection focuses the action") { focused(android.app.AlertDialog.BUTTON_POSITIVE) }
@@ -279,6 +283,9 @@ class MainActivityRemoteInputSmokeTest {
                 instrumentation.runOnMainSync {
                     assertNotNull(findView(availability) { it is TextView && it.text == "Защита системы" })
                     assertNotNull(findView(availability) { it is TextView && it.text.contains("Изменение запрещено") })
+                    assertNotNull("Ordinary details show the actual package-specific protection reason", findView(availability) {
+                        it is TextView && it.text.contains("сам RFTV Launcher")
+                    })
                 }
                 assertNull(findViewOnMain(decor) { it.tag == "package-evidence" || it.tag == "package-diagnostics-toggle" })
                 assertNull(findViewOnMain(decor) { it is android.widget.Switch })
