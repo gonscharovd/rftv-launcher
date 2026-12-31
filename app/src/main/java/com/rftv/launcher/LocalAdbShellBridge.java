@@ -171,6 +171,11 @@ public final class LocalAdbShellBridge {
         if (!canUsePairedFallback(Build.VERSION.SDK_INT, legacyListenerReached, Thread.currentThread().isInterrupted())) return false;
         if (connectPaired()) return true;
         pairingMayBeNeeded = !Thread.currentThread().isInterrupted();
+        if (pairingMayBeNeeded) {
+            android.util.Log.i("RFTVManager", "Optional paired ADB unavailable: " + status);
+            status = "Доступ не получен. Включи «Отладка по USB» или «Отладка по сети» в настройках ТВ, если она есть. " +
+                    "Если ТВ требует код в разделе «Отладка по Wi-Fi», выбери сопряжение в настройках ТВ-менеджера.";
+        }
         return false;
     }
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.80 - initial compatibility and usability corrections (versionCode 92)
+
+- On a fresh dock, prioritize already installed, launchable popular video services (Russian online cinema leaders and international TV platforms), ordinary apps only as a fallback when no ranked service is installed. No installation, telemetry, reordering existing favorites, or re-seeding a deliberately empty dock. A single service is pinned once. Sources: [ICMR](https://www.icmr.ru/news/icmr-gfk-news-rost-podpisok-online-kinoteatry-2025/), [Nielsen](https://www.nielsen.com/news-center/2026/tv-viewing-cools-off-in-nielsens-august-gauge-reports-as-sports-take-a-breather-and-school-resumes/); curated mixed priority, not an asserted global rank.
+- When cleanup access is verified, the manual list colors reflect available switches; a blocked recommendation is shown as locked, with the original evidence retained in the decision report and the specific block reason in details. Offline list is explicitly read-only. No package authorization is loosened.
+- Protect native system viewers declaring TV-channel MIME types in addition to TV input services; missing role evidence fails closed. Native input help remains available if an OEM input is absent or fails. If the tuner is absent and the documented native Xiaomi TV viewer is installed, enabled, marked as a system app and launchable, offer its actual application shortcut without claiming a physical tuner or signal measurement.
+- Explain that Android's HOME selection is not evidence that the remote Home button actually works. Encourage checking familiar apps, channels and HDMI before any cleanup. Show an actionable error if a saved app can no longer be started.
+- Group multiple tuner services into one TV source row; retain distinct analogue/digital or undocumented routes inside the TV choice. Preserve every physical HDMI/AV socket.
+- Apply RFTV screensaver visual dimming at 10% and 50% on every manufacturer/Android version, alongside the window-only brightness request. Never change global screen brightness; follow-TV and 100% do not dim.
+- Start with all ten light and all ten dark bundled wallpapers in the carousel only on fresh preferences; persist defaults immediately and retain existing user selection on update.
+- Keep ordinary local/USB-debug-enabled ADB as the first transport, present system settings and retry on failure; Wi-Fi pairing becomes a separate optional action, never an unsolicited code dialog. Do not treat USB-only physical access as a local transport.
+- Physical Xiaomi 3796 playback, HOME and blocked package causes remain unverified. These changes do not guarantee that all OEM functions are exposed.
+
+## 0.9.79 - built-in tuner source (versionCode 91)
+
+- Add the built-in system hardware tuner where Android exposes a compatible viewer; retain HDMI/AV and exclude virtual CEC children. Improved HOME-choice guidance and remote confirmation navigation. Physical Xiaomi acceptance is still open.
+
 ## 0.9.78 - avoid re-decoding unchanged Home wallpaper (versionCode 90)
 
 - When returning from the app catalog with Back, reuse the existing completed wallpaper bitmap only if the selected, requested, displayed and complete keys agree and the previous dimensions still match. No retained Home view tree, additional cache or preview masquerading as a completed photo.

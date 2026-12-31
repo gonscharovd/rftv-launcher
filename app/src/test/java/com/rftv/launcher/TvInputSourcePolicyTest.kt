@@ -22,6 +22,19 @@ class TvInputSourcePolicyTest {
     )
 
     @Test
+    fun documentedNativeViewerIsAnExplicitFallbackNotAFakePhysicalSignal() {
+        val viewer = requireNotNull(TvInputSourcePolicy.nativeFallbackCandidate("com.mitv.livetv"))
+        assertEquals("ТВ", viewer.title)
+        assertEquals(false, viewer.connected)
+        assertEquals(false, viewer.builtInTuner)
+        assertEquals(true, viewer.nativeViewer)
+        assertNull(TvInputSourcePolicy.nativeFallbackCandidate("com.other.streaming"))
+        assertEquals(listOf(viewer), TvInputSourcePolicy.selectable(listOf(viewer,
+            viewer.copy(handlerPackage = "com.other.streaming"),
+            viewer.copy(connected = true))))
+    }
+
+    @Test
     fun oneBrokenOemInputCannotHideOtherPhysicalSockets() {
         val errors = mutableListOf<Exception>()
         val sources = TvInputSourcePolicy.readIndependently(listOf("hdmi1", "broken", "skip", "av"),
@@ -113,6 +126,31 @@ class TvInputSourcePolicyTest {
         assertEquals(false, TvInputSourcePolicy.hasBuiltInTunerEvidence(true, "streaming/.Input", false))
         assertEquals("ТВ", TvInputSourcePolicy.portTitle("ТВ", "Vendor TV Service"))
         assertEquals("ТВ (цифровое)", TvInputSourcePolicy.portTitle("ТВ", "DTV"))
+    }
+
+    @Test
+    fun multipleTunerServicesHaveOneVisibleTvRowWithoutLosingDistinctRoutes() {
+        val tuner = candidate("vendor/.Input/HW0", "ТВ", TvInputInfo.TYPE_TUNER,
+            passthrough = false, uri = "content://android.media.tv/channel?input=0",
+            mime = "vnd.android.cursor.dir/channel").copy(builtInTuner = true)
+        val other = tuner.copy(inputId = "vendor/.Input/HW1",
+            uri = "content://android.media.tv/channel?input=1", connected = false)
+        val duplicateRoute = tuner.copy(inputId = "vendor/.Input/HW2")
+        val hdmi = candidate("hdmi", "HDMI")
+        val anotherHdmi = candidate("hdmi2", "HDMI")
+        val rows = TvInputSourcePolicy.displayRows(listOf(tuner, other, duplicateRoute, hdmi, anotherHdmi))
+        assertEquals(1, rows.count { it.title == "ТВ" })
+        assertEquals(2, rows.count { it.title == "HDMI" })
+        val tv = rows.single { it.title == "ТВ" }
+        assertEquals(listOf(tuner, other), tv.routes)
+        assertEquals(true, tv.connected)
+        assertEquals(listOf("ТВ — вариант 1", "ТВ — вариант 2"),
+            TvInputSourcePolicy.tunerChoiceLabels(tv.routes))
+        assertEquals(listOf("Цифровое ТВ", "Аналоговое ТВ"),
+            TvInputSourcePolicy.tunerChoiceLabels(listOf(tuner.copy(title = "ТВ (цифровое)"),
+                other.copy(title = "ТВ (аналоговое)"))))
+        val fallback = requireNotNull(TvInputSourcePolicy.nativeFallbackCandidate("com.mitv.livetv"))
+        assertEquals(listOf(fallback), TvInputSourcePolicy.displayRows(listOf(fallback)).single().routes)
     }
 
     @Test

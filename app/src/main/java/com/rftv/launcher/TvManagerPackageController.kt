@@ -216,6 +216,9 @@ internal class TvManagerPackageController(
         // A broad capability does not establish the actual system role. Query
         // concrete installer/verifier/account/network-service roles before
         // allowing a nearby-profile warning to treat such capabilities as optional.
+        val viewersKnown = runCatching {
+            remember(TraceCode.TV_VIEWER, TvInputInventory.protectedViewerPackages(appContext).toList())
+        }.isSuccess
         val additionalRolesKnown = runCatching {
             val installer = android.content.Intent(android.content.Intent.ACTION_VIEW)
                 .setDataAndType(android.net.Uri.parse("content://rftv.role-check/package.apk"),
@@ -246,7 +249,7 @@ internal class TvManagerPackageController(
                 PackageManager.MATCH_DISABLED_COMPONENTS).mapNotNull { it.serviceInfo?.packageName })
             true
         }.getOrDefault(false)
-        return ProtectionSnapshot(known.toSet(), homeKnown && settingsKnown && secureKnown && additionalRolesKnown, tvInputs, evidence)
+        return ProtectionSnapshot(known.toSet(), homeKnown && settingsKnown && secureKnown && additionalRolesKnown && viewersKnown, tvInputs, evidence)
     }
 
     fun preview(

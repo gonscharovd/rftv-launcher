@@ -15,10 +15,32 @@ internal data class TvInputSourceCandidate(
     val inputType: Int,
     val passthrough: Boolean,
     val parentId: String?,
-    val builtInTuner: Boolean = false
+    val builtInTuner: Boolean = false,
+    // A documented native TV viewer shortcut, not a physical input ID or signal reading.
+    val nativeViewer: Boolean = false
 )
 
+/** One visible source row, retaining every genuinely distinct tuner route. */
+internal data class TvInputSourceRow(val title: String, val routes: List<TvInputSourceCandidate>) {
+    val connected: Boolean get() = routes.any { it.connected }
+    val accessibleLabel: String get() = if (routes.size == 1) {
+        TvInputSourcePolicy.accessibleLabel(routes.first())
+    } else "$title. Выбор режима телевидения"
+}
+
 internal object TvInputSourcePolicy {
+    // Capability fallback only when this exact, documented system viewer is
+    // actually installed, enabled and launchable. No model-name matching.
+    // https://github.com/Gathin23/cleanyourtv/blob/main/docs/devices/xiaomi-mitv-mosr1.md
+    val knownNativeViewers = listOf("com.mitv.livetv")
+
+    fun nativeFallbackCandidate(packageId: String): TvInputSourceCandidate? =
+        if (packageId in knownNativeViewers) TvInputSourceCandidate(
+            "native:$packageId", "ТВ", "штатное приложение ТВ · сигнал не определён",
+            "", "", packageId, false, TvInputInfo.TYPE_TUNER, false, null,
+            nativeViewer = true
+        ) else null
+
     /** A broken OEM input must not hide otherwise usable physical sockets. */
     fun <T> readIndependently(inputs: List<T>, onError: (Exception) -> Unit,
         read: (T) -> TvInputSourceCandidate?): List<TvInputSourceCandidate> = inputs.mapNotNull { input ->
@@ -83,10 +105,45 @@ internal object TvInputSourcePolicy {
     fun accessibleLabel(source: TvInputSourceCandidate): String =
         if (source.subtitle.isBlank()) source.title else "${source.title}. ${source.subtitle}"
 
+    // Multiple OEM tuner services can represent the same TV source. Group them
+    // without conflating different physical HDMI/AV sockets or losing usable routes.
+    fun displayRows(candidates: List<TvInputSourceCandidate>): List<TvInputSourceRow> {
+        val sources = selectable(candidates)
+        val tuners = sources.filter { it.inputType == TvInputInfo.TYPE_TUNER }
+            .distinctBy { Triple(it.handlerPackage, it.uri, it.mimeType) }
+        var shownTv = false
+        return sources.mapNotNull { source ->
+            if (source.inputType != TvInputInfo.TYPE_TUNER) {
+                TvInputSourceRow(source.title, listOf(source))
+            } else if (shownTv) {
+                null
+            } else {
+                shownTv = true
+                TvInputSourceRow("ТВ", tuners)
+            }
+        }
+    }
+
+    /** Label alternatives without guessing analogue/digital from an OEM service name. */
+    fun tunerChoiceLabels(routes: List<TvInputSourceCandidate>): List<String> {
+        val labels = routes.map {
+            when (it.title) {
+                "ТВ (аналоговое)" -> "Аналоговое ТВ"
+                "ТВ (цифровое)" -> "Цифровое ТВ"
+                else -> if (it.nativeViewer) "Штатное ТВ" else "ТВ"
+            }
+        }
+        return labels.mapIndexed { index, label ->
+            if (labels.count { it == label } > 1) "$label — вариант ${index + 1}" else label
+        }
+    }
+
     fun selectable(candidates: List<TvInputSourceCandidate>): List<TvInputSourceCandidate> =
         candidates
             .filter {
-                physicalKind(it.inputType, it.passthrough, it.parentId, it.builtInTuner) != null &&
+                if (it.nativeViewer) {
+                    it == nativeFallbackCandidate(it.handlerPackage)
+                } else physicalKind(it.inputType, it.passthrough, it.parentId, it.builtInTuner) != null &&
                     it.inputId.isNotBlank() &&
                     it.title.isNotBlank() &&
                     it.uri.isNotBlank() &&

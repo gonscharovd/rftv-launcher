@@ -28,6 +28,32 @@ class AppCatalogRefreshStateTest {
         assertEquals(Int.MAX_VALUE, initialized.inputPosition)
     }
 
+    @Test fun freshDockRanksInstalledPopularAppsWithoutChangingExistingDock() {
+        val installed = listOf("app.a", "ru.rt.video.app.tv", "ru.kinopoisk.tv", "ru.more.play",
+            "tv.okko.androidtv", "com.netflix.ninja", "com.google.android.youtube.tv", "ru.ivi.client", "hidden")
+        val fresh = AppCatalogRefreshState.reconcileLists(installed, emptyList(), setOf("hidden"),
+            Int.MAX_VALUE, false)
+        assertEquals(listOf("com.google.android.youtube.tv", "ru.kinopoisk.tv", "tv.okko.androidtv",
+            "ru.ivi.client", "ru.rt.video.app.tv", "com.netflix.ninja"), fresh.favorites)
+        assertEquals(listOf("app.a", "ru.more.play"), AppCatalogRefreshState.reconcileLists(
+            installed, listOf("app.a", "ru.more.play"), emptySet(), 1, true).favorites)
+        val hidden = AppCatalogRefreshState.reconcileLists(installed, emptyList(),
+            setOf("com.google.android.youtube.tv", "tv.okko.androidtv"), Int.MAX_VALUE, false)
+        assertFalse("com.google.android.youtube.tv" in hidden.favorites)
+        assertFalse("ru.more.play" in hidden.favorites)
+        assertEquals(listOf("ru.rutube.app.tv"), AppCatalogPolicy.seedPopularFavorites(
+            listOf("rtb.mobile.android", "ru.rutube.app.tv")))
+        assertTrue(AppCatalogPolicy.seedPopularFavorites(emptyList()).isEmpty())
+    }
+
+    @Test fun emptyResponsePreservesDockAndDoesNotInventShortcuts() {
+        val retained = AppCatalogRefreshState.reconcileLists(emptyList(), listOf("old"), setOf("hidden"), 1, true)
+        assertEquals(listOf("old"), retained.favorites)
+        assertEquals(setOf("hidden"), retained.hidden)
+        assertEquals(1, retained.inputPosition)
+        assertTrue(AppCatalogRefreshState.reconcileLists(emptyList(), emptyList(), emptySet(), 0, false).favorites.isEmpty())
+    }
+
     @Test fun ordinaryCatalogExclusionDoesNotPruneSavedFavoritesHiddenAppsOrInputPosition() {
         val full = listOf("service", "ordinary", "hidden")
         val ordinary = listOf("ordinary")

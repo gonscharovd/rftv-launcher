@@ -33,7 +33,7 @@ internal enum class TraceCode(val source: TraceSource) {
     IME(TraceSource.ProtectionSnapshot), SCREENSAVER(TraceSource.ProtectionSnapshot),
     INSTALLER(TraceSource.ProtectionSnapshot), VERIFIER(TraceSource.ProtectionSnapshot),
     AUTHENTICATOR(TraceSource.ProtectionSnapshot), VPN(TraceSource.ProtectionSnapshot),
-    TV_INPUT(TraceSource.ProtectionSnapshot), ACTIVE_ADMIN(TraceSource.ProtectionSnapshot),
+    TV_INPUT(TraceSource.ProtectionSnapshot), TV_VIEWER(TraceSource.ProtectionSnapshot), ACTIVE_ADMIN(TraceSource.ProtectionSnapshot),
     ACCESSIBILITY(TraceSource.ProtectionSnapshot), DYNAMIC_ROLE(TraceSource.ProtectionSnapshot),
     ROLES_INCOMPLETE(TraceSource.ProtectionSnapshot), TV_INPUT_QUERY_FAILED(TraceSource.ProtectionSnapshot),
     ADMIN_QUERY_UNAVAILABLE(TraceSource.ProtectionSnapshot),

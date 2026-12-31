@@ -1450,9 +1450,12 @@ class MainActivityRemoteInputSmokeTest {
             focus(input)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
             assertTrue(discovery.await(5, java.util.concurrent.TimeUnit.SECONDS))
-            SystemClock.sleep(300)
-            instrumentation.waitForIdleSync()
-            assertTrue(activity.hasWindowFocus())
+            val device = UiDevice.getInstance(instrumentation)
+            assertTrue("Input discovery failure must offer native-source help",
+                device.wait(Until.hasObject(By.text("Штатные источники телевизора")), WAIT_TIMEOUT_MS))
+            assertTrue(device.hasObject(By.text(Pattern.compile(".*INPUT / SOURCE / TV.*", Pattern.DOTALL))))
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Closing native-source help must restore Home focus") { activity.hasWindowFocus() }
             val allApps = waitForView(decor, ALL_APPS_TAG)
             focus(allApps)
             press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -2326,6 +2329,48 @@ class MainActivityRemoteInputSmokeTest {
                 assertEquals(0, settingsCalls.get())
                 assertEquals("Настройки ТВ", connect.text.toString())
             } finally { release.countDown() }
+        }
+    }
+
+    @Test
+    fun adbPairingIsOptionalAndNeverOpensAutomaticallyAfterFailure() {
+        org.junit.Assume.assumeTrue("Legacy denial fixture with simulated optional pairing capability",
+            android.os.Build.VERSION.SDK_INT < 30)
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = launcher.window.decorView
+            val device = UiDevice.getInstance(instrumentation)
+            launcher.legacyAdbConnect = { throw SecurityException("No local ADB in fixture") }
+            launcher.adbPairingSuggested = { true }
+            try {
+                instrumentation.runOnMainSync { launcher.showTvManagerSettings() }
+                val connect = waitForView(decor, "tv-adb-connect") as TextView
+                val pairing = waitForView(decor, "tv-adb-pair")
+                assertEquals(View.GONE, pairing.visibility)
+                focus(connect)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Failed connection leaves Settings primary and optional pairing visible") {
+                    connect.text == "Настройки ТВ" && pairing.visibility == View.VISIBLE && launcher.hasWindowFocus()
+                }
+                assertFalse(device.hasObject(By.text("Сопряжение ADB по Wi‑Fi")))
+                focus(pairing)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text("Сопряжение ADB по Wi‑Fi")), WAIT_TIMEOUT_MS))
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Cancel pairing restores TV Manager") { launcher.hasWindowFocus() }
+            } finally { launcher.adbPairingSuggested = { false } }
+        }
+    }
+
+    @Test
+    fun freshPreferencesPersistEveryBundledWallpaperInBothCarousels() {
+        withMainActivity(freshPreferencesFixture = true, seedFavorites = false) { activity ->
+            val prefs = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            val all = (0 until 10).map(Int::toString).toSet()
+            assertEquals(all, prefs.getStringSet("wallpaper_light_carousel_items", null))
+            assertEquals(all, prefs.getStringSet("wallpaper_dark_carousel_items", null))
+            assertTrue(prefs.getBoolean("wallpaper_light_carousel", false))
+            assertTrue(prefs.getBoolean("wallpaper_dark_carousel", false))
         }
     }
 
@@ -5028,6 +5073,34 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 press(KeyEvent.KEYCODE_BACK)
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+                launcher.inputSourceReader = { emptyList() }
+                focus(input)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text("Штатные источники телевизора")), WAIT_TIMEOUT_MS))
+                assertTrue(device.hasObject(By.text(Pattern.compile(".*INPUT / SOURCE / TV.*", Pattern.DOTALL))))
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Native input help closes to control center") { launcher.hasWindowFocus() }
+                assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+                val tuner = TvInputSourceCandidate("tuner1", "ТВ", "подключён",
+                    "content://android.media.tv/channel?input=1", "vnd.android.cursor.dir/channel",
+                    "tv.inputs", true, android.media.tv.TvInputInfo.TYPE_TUNER, false, null, true)
+                launcher.inputSourceReader = { listOf(tuner, tuner.copy(inputId = "tuner2",
+                    uri = "content://android.media.tv/channel?input=2"), candidates.first()) }
+                focus(input)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text("ТВ")), WAIT_TIMEOUT_MS))
+                assertEquals("Two tuner services must yield one visible TV row", 1,
+                    device.findObjects(By.text("ТВ")).size)
+                assertTrue(device.hasObject(By.text("HDMI 1")))
+                device.findObject(By.text("ТВ")).click()
+                assertTrue(device.wait(Until.hasObject(By.text("Телевидение")), WAIT_TIMEOUT_MS))
+                assertTrue(device.hasObject(By.text("ТВ — вариант 1")))
+                assertTrue(device.hasObject(By.text("ТВ — вариант 2")))
+                press(KeyEvent.KEYCODE_BACK)
+                assertTrue(device.wait(Until.hasObject(By.text("ТВ")), WAIT_TIMEOUT_MS))
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Grouped TV choices return to control center") { launcher.hasWindowFocus() }
+                assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
             } finally {
                 release.countDown()
                 launcher.inputSourceReader = original
@@ -5290,6 +5363,12 @@ class MainActivityRemoteInputSmokeTest {
                 instrumentation.runOnMainSync {
                     assertEquals("Screensaver must request the selected window brightness",
                         0.5f, screensaver!!.window.attributes.screenBrightness, 0.001f)
+                    val visualDim = screensaver!!.window.decorView.findViewWithTag<View>("screensaver-visual-dim")
+                    assertNotNull("Every TV must visually dim RFTV screensaver at 50%", visualDim)
+                    assertEquals(android.graphics.Color.argb(64, 0, 0, 0),
+                        (visualDim.background as android.graphics.drawable.ColorDrawable).color)
+                    assertFalse(visualDim.isFocusable)
+                    assertFalse(visualDim.isClickable)
                 }
                 press(KeyEvent.KEYCODE_DPAD_LEFT)
                 waitUntilTrue("An ordinary remote key must dismiss the ScreensaverActivity") {
@@ -5901,6 +5980,7 @@ class MainActivityRemoteInputSmokeTest {
                                  screensaverModeOverride: String? = null, inputPositionSeed: Int? = null,
                                  localWallpaperRevisionSeed: String? = null,
                                  wallpaperIntervalMinutes: Int? = null,
+                                 freshPreferencesFixture: Boolean = false,
                                  block: (Activity) -> Unit) {
         val context = instrumentation.targetContext
         val preferences = context.getSharedPreferences(
@@ -5938,6 +6018,7 @@ class MainActivityRemoteInputSmokeTest {
             if (lightWallpaperMembers != null) check(preferences.edit()
                 .putStringSet("wallpaper_light_carousel_items", lightWallpaperMembers.map(Int::toString).toSet())
                 .putBoolean("wallpaper_light_carousel", lightWallpaperMembers.size > 1).commit())
+            if (freshPreferencesFixture) check(preferences.edit().clear().commit())
             val intent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }

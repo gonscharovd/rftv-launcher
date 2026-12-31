@@ -5,6 +5,41 @@ internal object AppCatalogPolicy {
     fun shouldSeedDefaultFavorites(favoritesEmpty: Boolean, initialized: Boolean): Boolean =
         favoritesEmpty && !initialized
 
+    /**
+     * A curated starter order, not a local usage history or permission to install.
+     * Russian subscriptions: ICMR/TelecomDaily (Kinopoisk, Okko, Ivi, Wink, KION);
+     * international TV viewing: Nielsen (YouTube, Netflix, Prime Video).
+     * Exact IDs only; the caller provides already launchable, visible installed apps.
+     * No rank is used once the user initializes the dock.
+     */
+    private val starterServices = listOf(
+        listOf("com.google.android.youtube.tv"),
+        listOf("ru.kinopoisk.tv"),
+        listOf("tv.okko.androidtv"),
+        listOf("ru.ivi.client"),
+        listOf("com.vk.tv"),
+        listOf("ru.rutube.app.tv"),
+        listOf("ru.rt.video.app.tv"),
+        listOf("ru.mts.mtstv"),
+        listOf("com.netflix.ninja"),
+        listOf("com.amazon.amazonvideo.livingroom"),
+        listOf("com.disney.disneyplus"),
+        listOf("com.google.android.youtube.tvkids"),
+        listOf("com.google.android.youtube.tvmusic")
+    )
+
+    fun seedPopularFavorites(installedVisible: List<String>, limit: Int = 7): List<String> {
+        val installed = installedVisible.distinct()
+        val known = starterServices.flatten().toSet()
+        val preferred = starterServices.mapNotNull { variants ->
+            variants.firstOrNull { it in installed }
+        }
+        // A TV without any known service still gets its ordinary app shortcuts.
+        // Otherwise do not pad the dock with less useful or mobile variants.
+        return (if (preferred.isEmpty()) installed.filterNot { it in known } else preferred)
+            .take(limit.coerceAtLeast(0))
+    }
+
     /** Focus the initial Dock only when the user has not navigated before inventory arrives. */
     fun shouldFocusInitialDock(
         wasHome: Boolean,

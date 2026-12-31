@@ -32,7 +32,7 @@ internal object TvInputInventory {
 
     fun read(context: Context): List<TvInputSourceCandidate> {
         val manager = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
-        return read(object : Source<TvInputInfo> {
+        val standard = read(object : Source<TvInputInfo> {
             override fun inputs() = manager?.tvInputList.orEmpty()
             override fun id(input: TvInputInfo) = input.id
             override fun type(input: TvInputInfo) = input.type
@@ -73,7 +73,66 @@ internal object TvInputInventory {
             override fun state(inputId: String) = manager?.getInputState(inputId)
         }, onInputError = { Log.w("RFTVInputs", "Unable to read one TV input", it) },
             onInventoryError = { Log.w("RFTVInputs", "Unable to enumerate TV inputs", it) })
+        if (standard.any { it.builtInTuner }) return standard
+        val fallback = TvInputSourcePolicy.knownNativeViewers.firstNotNullOfOrNull { id ->
+            if (nativeViewerIntent(context, id) != null) TvInputSourcePolicy.nativeFallbackCandidate(id) else null
+        }
+        return if (fallback == null) standard else standard + fallback
     }
+
+    /** Explicit native viewer route; never start an arbitrary package or a disabled activity. */
+    fun nativeViewerIntent(context: Context, packageId: String): Intent? {
+        if (packageId !in TvInputSourcePolicy.knownNativeViewers) return null
+        return runCatching {
+            val pm = context.packageManager
+            val app = pm.getApplicationInfo(packageId, 0)
+            if (!app.enabled || !isSystemApp(app)) return null
+            val intent = pm.getLeanbackLaunchIntentForPackage(packageId)
+                ?: pm.getLaunchIntentForPackage(packageId) ?: return null
+            val component = intent.component ?: return null
+            val activity = pm.getActivityInfo(component, 0)
+            intent.takeIf { component.packageName == packageId && activity.enabled && activity.exported }
+        }.getOrNull()
+    }
+
+    /**
+     * Protect the native viewer as well as the service that exposes a hardware input.
+     * The viewer may live in a different package. Keep every system candidate
+     * for the standard TV channel intents (including disabled candidates).
+     * This is a conservative protection only, not a way to launch arbitrary apps.
+     */
+    fun protectedViewerPackages(context: Context): Set<String> {
+        val pm = context.packageManager
+        val manager = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
+        val routes = linkedSetOf(TvContract.Channels.CONTENT_URI.toString() to TUNER_CHANNELS_MIME)
+        for (input in manager?.tvInputList.orEmpty()) {
+            if (!input.parentId.isNullOrBlank()) continue
+            if (input.type == TvInputInfo.TYPE_TUNER && !input.isPassthroughInput &&
+                isSystemApp(input.serviceInfo.applicationInfo)) {
+                routes += TvContract.buildChannelsUriForInput(input.id).toString() to TUNER_CHANNELS_MIME
+            } else if (TvInputSourcePolicy.physicalKind(input.type, input.isPassthroughInput, input.parentId) != null) {
+                routes += TvContract.buildChannelUriForPassthroughInput(input.id).toString() to CHANNEL_MIME
+            }
+        }
+        val handlers = routes.flatMap { (uri, mime) ->
+            pm.queryIntentActivities(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), mime),
+                PackageManager.MATCH_DEFAULT_ONLY or PackageManager.MATCH_SYSTEM_ONLY or
+                    PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.GET_RESOLVED_FILTER)
+                // Do not protect a generic system document/browser handler just because
+                // it accepts */*. Require explicit evidence for the TV channel MIME.
+                .filter { resolved ->
+                    val types = resolved.filter?.typesIterator()
+                    types != null && types.asSequence().any { it == mime }
+                }
+                .mapNotNull { it.activityInfo }
+                .map { Handler(it.packageName, it.name, isSystemApp(it.applicationInfo)) }
+        }
+        return protectedSystemHandlers(handlers)
+    }
+
+    internal fun protectedSystemHandlers(handlers: List<Handler>): Set<String> =
+        handlers.filter { it.systemApp && it.packageName.isNotBlank() && it.packageName != "android" &&
+            !it.activityName.endsWith("ResolverActivity") }.mapTo(linkedSetOf()) { it.packageName }
 
     private fun isSystemApp(info: ApplicationInfo): Boolean =
         info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0

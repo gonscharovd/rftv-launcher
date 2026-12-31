@@ -41,6 +41,17 @@ class TvInputInventoryTest {
             else TvInputManager.INPUT_STATE_CONNECTED
     }
 
+    @Test fun nativeViewersAreProtectedEvenWhenSeveralCanOpenTheSameInput() {
+        val handlers = listOf(
+            TvInputInventory.Handler("oem.tv.viewer", "LiveTvActivity", true),
+            TvInputInventory.Handler("oem.tv.viewer", "HdmiActivity", true),
+            TvInputInventory.Handler("oem.inputs", "InputActivity", true),
+            TvInputInventory.Handler("third.party", "TvActivity", false),
+            TvInputInventory.Handler("android", "ResolverActivity", true),
+            TvInputInventory.Handler("oem.chooser", "ResolverActivity", true))
+        assertEquals(setOf("oem.tv.viewer", "oem.inputs"), TvInputInventory.protectedSystemHandlers(handlers))
+    }
+
     @Test fun brokenOemInputCannotHidePhysicalPortsAndNonphysicalInputsAreNotResolved() {
         val source = Fake(listOf(Input("hdmi"), Input("broken"), Input("av",
             TvInputInfo.TYPE_COMPOSITE, label = "AV"), Input("cec", parent = "hdmi"),

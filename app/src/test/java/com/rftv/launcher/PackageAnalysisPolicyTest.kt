@@ -56,6 +56,12 @@ class PackageAnalysisPolicyTest {
     }
 
     @Test
+    fun documentedOemLiveTvAndInputPopupRemainProtected() {
+        assertTrue(PackageAnalysisPolicy.isProtectedPackage("com.mitv.livetv"))
+        assertTrue(PackageAnalysisPolicy.isProtectedPackage("com.mitv.tvhome.atv"))
+    }
+
+    @Test
     fun dynamicallyProtectedHomeRoleIsReportedAsCritical() {
         val report = PackageAnalysisPolicy.analyze(
             PackageAnalysisPolicy.Signals(

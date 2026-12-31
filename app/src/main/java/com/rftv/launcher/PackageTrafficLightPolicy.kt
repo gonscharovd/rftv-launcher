@@ -83,6 +83,14 @@ internal object PackageTrafficLightPolicy {
     fun displayStatus(local: Status, locallyEligible: Boolean, accessVerified: Boolean,
                       canChange: Boolean): Status = local
 
+    /**
+     * User-facing manual inventory: while access is available, a blocked row
+     * must not promise a usable yellow/green switch. Keep raw source evidence
+     * separately in Preview/DecisionTrace. Offline mode is explicitly read-only.
+     */
+    fun manualActionStatus(evidence: Status, channelReady: Boolean, editable: Boolean): Status =
+        if (channelReady && !editable) Status.RED else evidence
+
     // Missing evidence never means verified or protected. Known platform flags
     // and the launcher itself remain authoritative even when the store fails.
     fun inventoryStatus(protected: Boolean, observed: Status?): Status =
