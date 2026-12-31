@@ -3893,6 +3893,67 @@ class MainActivity : Activity() {
         }.apply { tag = "system-home-picker" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         body.addView(tvNote("После обновления телевизор может снова попросить выбрать главный экран. Выбери RFTV и «Всегда», если появится такой выбор."))
+        body.addView(controlTile("Если кнопка Home не работает", HomeCompatibility.summary(this)) {
+            showHomeCompatibilityDialog()
+        }.apply { tag = "system-home-compatibility" },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+    }
+
+    private fun showHomeCompatibilityDialog() {
+        val selected = HomeCompatibility.selected(this)
+        if (selected != null) {
+            RftvDialogThemePolicy.builder(this, isDarkTheme())
+                .setTitle("Совместимость Home")
+                .setMessage(HomeCompatibility.summary(this) + "\n\nШтатный лаунчер останется установленным. Режим можно выключить здесь или в специальных возможностях ТВ.")
+                .setNegativeButton("Закрыть", null)
+                .setPositiveButton("Выключить") { _, _ ->
+                    HomeCompatibility.clear(this)
+                    refreshSettingsDetail()
+                }
+                .setNeutralButton("Разрешение ТВ") { _, _ -> openHomeCompatibilityPermission() }
+                .show()
+            return
+        }
+        if (!HomeCompatibility.isRftvHome(this)) {
+            RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Сначала выбери RFTV")
+                .setMessage("Этот резервный режим нужен, если Android уже выбрал RFTV, но кнопка Home всё равно открывает штатный экран.")
+                .setNegativeButton("Назад", null)
+                .setPositiveButton("Выбрать RFTV") { _, _ -> openHomeLauncherSettings(preferRoleRequest = true) }
+                .show()
+            return
+        }
+        val candidates = HomeCompatibility.candidates(this)
+        if (candidates.isEmpty()) {
+            RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Резервный режим недоступен")
+                .setMessage("Не найден отдельный штатный главный экран, который можно безопасно перенаправить. Приложения ТВ не изменены.")
+                .setPositiveButton("Понятно", null).show()
+            return
+        }
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Какой экран открывает Home?")
+            .setItems(candidates.map { it.label + " (" + it.component.packageName + ")" }.toTypedArray()) { _, index ->
+                val candidate = candidates[index]
+                RftvDialogThemePolicy.builder(this, isDarkTheme())
+                    .setTitle("Включить совместимость Home?")
+                    .setMessage("Если открывается выбранный штатный главный экран, RFTV вернётся на передний план. Это экспериментальный режим. Он не читает содержимое экрана, не перехватывает кнопки и не отключает приложения. Можно выключить его в любое время. Android попросит разрешение в специальных возможностях.")
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Продолжить") { _, _ ->
+                        if (HomeCompatibility.arm(this, candidate.component)) {
+                            refreshSettingsDetail()
+                            openHomeCompatibilityPermission()
+                        } else Toast.makeText(this, "Не удалось подтвердить штатный экран.", Toast.LENGTH_LONG).show()
+                    }.show()
+            }.setNegativeButton("Отмена", null).show()
+    }
+
+    private fun openHomeCompatibilityPermission() {
+        returningFromHomeSettings = true
+        try {
+            startActivity(HomeCompatibility.permissionIntent())
+        } catch (_: Exception) {
+            returningFromHomeSettings = false
+            Toast.makeText(this, "Открой специальные возможности в настройках ТВ вручную. Ничего не включено автоматически.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showWeatherCitySearchDialog() {
