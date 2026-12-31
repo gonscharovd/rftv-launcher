@@ -5039,6 +5039,26 @@ class MainActivityRemoteInputSmokeTest {
                 press(KeyEvent.KEYCODE_BACK)
                 waitUntilTrue("Native input help closes to control center") { launcher.hasWindowFocus() }
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+                val tuner = TvInputSourceCandidate("tuner1", "ТВ", "подключён",
+                    "content://android.media.tv/channel?input=1", "vnd.android.cursor.dir/channel",
+                    "tv.inputs", true, android.media.tv.TvInputInfo.TYPE_TUNER, false, null, true)
+                launcher.inputSourceReader = { listOf(tuner, tuner.copy(inputId = "tuner2",
+                    uri = "content://android.media.tv/channel?input=2"), candidates.first()) }
+                focus(input)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text("ТВ")), WAIT_TIMEOUT_MS))
+                assertEquals("Two tuner services must yield one visible TV row", 1,
+                    device.findObjects(By.text("ТВ")).size)
+                assertTrue(device.hasObject(By.text("HDMI 1")))
+                device.findObject(By.text("ТВ")).click()
+                assertTrue(device.wait(Until.hasObject(By.text("Телевидение")), WAIT_TIMEOUT_MS))
+                assertTrue(device.hasObject(By.text("ТВ — вариант 1")))
+                assertTrue(device.hasObject(By.text("ТВ — вариант 2")))
+                press(KeyEvent.KEYCODE_BACK)
+                assertTrue(device.wait(Until.hasObject(By.text("ТВ")), WAIT_TIMEOUT_MS))
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Grouped TV choices return to control center") { launcher.hasWindowFocus() }
+                assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
             } finally {
                 release.countDown()
                 launcher.inputSourceReader = original
@@ -5301,6 +5321,12 @@ class MainActivityRemoteInputSmokeTest {
                 instrumentation.runOnMainSync {
                     assertEquals("Screensaver must request the selected window brightness",
                         0.5f, screensaver!!.window.attributes.screenBrightness, 0.001f)
+                    val visualDim = screensaver!!.window.decorView.findViewWithTag<View>("screensaver-visual-dim")
+                    assertNotNull("Every TV must visually dim RFTV screensaver at 50%", visualDim)
+                    assertEquals(android.graphics.Color.argb(64, 0, 0, 0),
+                        (visualDim.background as android.graphics.drawable.ColorDrawable).color)
+                    assertFalse(visualDim.isFocusable)
+                    assertFalse(visualDim.isClickable)
                 }
                 press(KeyEvent.KEYCODE_DPAD_LEFT)
                 waitUntilTrue("An ordinary remote key must dismiss the ScreensaverActivity") {

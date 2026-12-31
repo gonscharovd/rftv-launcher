@@ -32,13 +32,12 @@ class ScreensaverDisplayPolicyTest {
     }
 
     @Test
-    fun visualFallbackOnlyForAffectedFirmwareAndDimLevels() {
-        assertTrue(ScreensaverDisplayPolicy.dimFallbackAlpha(10, "SaluteTV", "SaluteTV", 28) >
-            ScreensaverDisplayPolicy.dimFallbackAlpha(50, "SaluteTV", "SaluteTV", 28))
-        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(100, "Sber", "", 28))
-        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(-1, "Sber", "", 28))
-        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(10, "Sber", "", 33))
-        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(10, "Other", "", 28))
+    fun visualFallbackIsBrandIndependentAndOnlyForExplicitDimLevels() {
+        assertEquals(153, ScreensaverDisplayPolicy.dimFallbackAlpha(10))
+        assertEquals(64, ScreensaverDisplayPolicy.dimFallbackAlpha(50))
+        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(100))
+        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(-1))
+        assertEquals(0, ScreensaverDisplayPolicy.dimFallbackAlpha(150))
     }
 
     @Test

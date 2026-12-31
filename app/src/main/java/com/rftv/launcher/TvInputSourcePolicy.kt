@@ -20,6 +20,14 @@ internal data class TvInputSourceCandidate(
     val nativeViewer: Boolean = false
 )
 
+/** One visible source row, retaining every genuinely distinct tuner route. */
+internal data class TvInputSourceRow(val title: String, val routes: List<TvInputSourceCandidate>) {
+    val connected: Boolean get() = routes.any { it.connected }
+    val accessibleLabel: String get() = if (routes.size == 1) {
+        TvInputSourcePolicy.accessibleLabel(routes.first())
+    } else "$title. Выбор режима телевидения"
+}
+
 internal object TvInputSourcePolicy {
     // Capability fallback only when this exact, documented system viewer is
     // actually installed, enabled and launchable. No model-name matching.
@@ -96,6 +104,39 @@ internal object TvInputSourcePolicy {
 
     fun accessibleLabel(source: TvInputSourceCandidate): String =
         if (source.subtitle.isBlank()) source.title else "${source.title}. ${source.subtitle}"
+
+    // Multiple OEM tuner services can represent the same TV source. Group them
+    // without conflating different physical HDMI/AV sockets or losing usable routes.
+    fun displayRows(candidates: List<TvInputSourceCandidate>): List<TvInputSourceRow> {
+        val sources = selectable(candidates)
+        val tuners = sources.filter { it.inputType == TvInputInfo.TYPE_TUNER }
+            .distinctBy { Triple(it.handlerPackage, it.uri, it.mimeType) }
+        var shownTv = false
+        return sources.mapNotNull { source ->
+            if (source.inputType != TvInputInfo.TYPE_TUNER) {
+                TvInputSourceRow(source.title, listOf(source))
+            } else if (shownTv) {
+                null
+            } else {
+                shownTv = true
+                TvInputSourceRow("ТВ", tuners)
+            }
+        }
+    }
+
+    /** Label alternatives without guessing analogue/digital from an OEM service name. */
+    fun tunerChoiceLabels(routes: List<TvInputSourceCandidate>): List<String> {
+        val labels = routes.map {
+            when (it.title) {
+                "ТВ (аналоговое)" -> "Аналоговое ТВ"
+                "ТВ (цифровое)" -> "Цифровое ТВ"
+                else -> if (it.nativeViewer) "Штатное ТВ" else "ТВ"
+            }
+        }
+        return labels.mapIndexed { index, label ->
+            if (labels.count { it == label } > 1) "$label — вариант ${index + 1}" else label
+        }
+    }
 
     fun selectable(candidates: List<TvInputSourceCandidate>): List<TvInputSourceCandidate> =
         candidates

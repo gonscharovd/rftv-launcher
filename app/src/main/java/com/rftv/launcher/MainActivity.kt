@@ -3521,43 +3521,60 @@ class MainActivity : Activity() {
             showNativeInputHelp()
             return
         }
+        val rows = TvInputSourcePolicy.displayRows(sources)
         val builder = RftvDialogThemePolicy.builder(this, isDarkTheme())
         val adapter = object : android.widget.ArrayAdapter<String>(builder.context,
-            android.R.layout.select_dialog_item, sources.map { TvInputSourcePolicy.dialogLabel(it) }) {
+            android.R.layout.select_dialog_item, rows.map { it.title }) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val view = super.getView(position, convertView, parent)
                 val label = (view as? TextView) ?: view.findViewById<TextView>(android.R.id.text1)
-                val source = sources[position]
+                val row = rows[position]
                 val dot = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(TvInputSourcePolicy.indicatorColor(source.connected))
+                    setColor(TvInputSourcePolicy.indicatorColor(row.connected))
                     setBounds(0, 0, dp(9), dp(9))
                 }
                 label?.setCompoundDrawablesRelative(null, null, dot, null)
                 label?.compoundDrawablePadding = dp(12)
-                view.contentDescription = TvInputSourcePolicy.accessibleLabel(source)
+                view.contentDescription = row.accessibleLabel
                 return view
             }
         }
         val shown = builder.setTitle("Источник сигнала")
             .setNeutralButton("Штатные входы") { _, _ -> showNativeInputHelp() }
             .setAdapter(adapter) { _, selectedIndex ->
-                val source = sources.getOrNull(selectedIndex) ?: return@setAdapter
-                try {
-                    val intent = if (source.nativeViewer) {
-                        TvInputInventory.nativeViewerIntent(this, source.handlerPackage)
-                            ?: throw IllegalStateException("Native TV viewer is no longer available")
-                    } else Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(Uri.parse(source.uri), source.mimeType)
-                        .setPackage(source.handlerPackage)
-                    startActivity(intent)
-                } catch (error: Exception) {
-                    Log.w("RFTVInputs", "Unable to open input ${source.inputId}", error)
-                    showNativeInputHelp()
-                }
+                val row = rows.getOrNull(selectedIndex) ?: return@setAdapter
+                if (row.routes.size == 1) openInputSource(row.routes.first())
+                else showTunerChoices(row.routes, sources)
             }
             .show()
         inputSourceDialogShownForTest?.invoke(shown)
+    }
+
+    private fun showTunerChoices(routes: List<TvInputSourceCandidate>, previous: List<TvInputSourceCandidate>) {
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Телевидение")
+            .setItems(TvInputSourcePolicy.tunerChoiceLabels(routes).toTypedArray()) { _, index ->
+                routes.getOrNull(index)?.let(::openInputSource)
+            }
+            .setNegativeButton("Назад") { _, _ -> renderInputSources(previous) }
+            .setOnCancelListener { renderInputSources(previous) }
+            .show()
+    }
+
+    private fun openInputSource(source: TvInputSourceCandidate) {
+        try {
+            val intent = if (source.nativeViewer) {
+                TvInputInventory.nativeViewerIntent(this, source.handlerPackage)
+                    ?: throw IllegalStateException("Native TV viewer is no longer available")
+            } else Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.parse(source.uri), source.mimeType)
+                .setPackage(source.handlerPackage)
+            startActivity(intent)
+        } catch (error: Exception) {
+            Log.w("RFTVInputs", "Unable to open input ${source.inputId}", error)
+            showNativeInputHelp()
+        }
     }
 
     private fun showNativeInputHelp() {

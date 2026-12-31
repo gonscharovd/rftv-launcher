@@ -6,6 +6,8 @@
 - When cleanup access is verified, the manual list colors reflect available switches; a blocked recommendation is shown as locked, with the original evidence retained in the decision report and the specific block reason in details. Offline list is explicitly read-only. No package authorization is loosened.
 - Protect native system viewers declaring TV-channel MIME types in addition to TV input services; missing role evidence fails closed. Native input help remains available if an OEM input is absent or fails. If the tuner is absent and the documented native Xiaomi TV viewer is installed, enabled, marked as a system app and launchable, offer its actual application shortcut without claiming a physical tuner or signal measurement.
 - Explain that Android's HOME selection is not evidence that the remote Home button actually works. Encourage checking familiar apps, channels and HDMI before any cleanup. Show an actionable error if a saved app can no longer be started.
+- Group multiple tuner services into one TV source row; retain distinct analogue/digital or undocumented routes inside the TV choice. Preserve every physical HDMI/AV socket.
+- Apply RFTV screensaver visual dimming at 10% and 50% on every manufacturer/Android version, alongside the window-only brightness request. Never change global screen brightness; follow-TV and 100% do not dim.
 - Physical Xiaomi 3796 playback, HOME and blocked package causes remain unverified. These changes do not guarantee that all OEM functions are exposed.
 
 ## 0.9.79 - built-in tuner source (versionCode 91)

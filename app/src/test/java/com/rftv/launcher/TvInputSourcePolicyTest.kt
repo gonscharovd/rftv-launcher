@@ -129,6 +129,31 @@ class TvInputSourcePolicyTest {
     }
 
     @Test
+    fun multipleTunerServicesHaveOneVisibleTvRowWithoutLosingDistinctRoutes() {
+        val tuner = candidate("vendor/.Input/HW0", "ТВ", TvInputInfo.TYPE_TUNER,
+            passthrough = false, uri = "content://android.media.tv/channel?input=0",
+            mime = "vnd.android.cursor.dir/channel").copy(builtInTuner = true)
+        val other = tuner.copy(inputId = "vendor/.Input/HW1",
+            uri = "content://android.media.tv/channel?input=1", connected = false)
+        val duplicateRoute = tuner.copy(inputId = "vendor/.Input/HW2")
+        val hdmi = candidate("hdmi", "HDMI")
+        val anotherHdmi = candidate("hdmi2", "HDMI")
+        val rows = TvInputSourcePolicy.displayRows(listOf(tuner, other, duplicateRoute, hdmi, anotherHdmi))
+        assertEquals(1, rows.count { it.title == "ТВ" })
+        assertEquals(2, rows.count { it.title == "HDMI" })
+        val tv = rows.single { it.title == "ТВ" }
+        assertEquals(listOf(tuner, other), tv.routes)
+        assertEquals(true, tv.connected)
+        assertEquals(listOf("ТВ — вариант 1", "ТВ — вариант 2"),
+            TvInputSourcePolicy.tunerChoiceLabels(tv.routes))
+        assertEquals(listOf("Цифровое ТВ", "Аналоговое ТВ"),
+            TvInputSourcePolicy.tunerChoiceLabels(listOf(tuner.copy(title = "ТВ (цифровое)"),
+                other.copy(title = "ТВ (аналоговое)"))))
+        val fallback = requireNotNull(TvInputSourcePolicy.nativeFallbackCandidate("com.mitv.livetv"))
+        assertEquals(listOf(fallback), TvInputSourcePolicy.displayRows(listOf(fallback)).single().routes)
+    }
+
+    @Test
     fun sourceStatusDoesNotInventADisconnectionWhenFirmwareDoesNotReportIt() {
         assertEquals("подключён", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED))
         assertEquals("в ожидании", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED_STANDBY))
