@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.80 - initial compatibility and usability corrections (versionCode 92)
+
+- On a fresh dock, prioritize already installed, launchable popular video services (Russian online cinema leaders and international TV platforms), ordinary apps only as a fallback when no ranked service is installed. No installation, telemetry, reordering existing favorites, or re-seeding a deliberately empty dock. A single service is pinned once. Sources: [ICMR](https://www.icmr.ru/news/icmr-gfk-news-rost-podpisok-online-kinoteatry-2025/), [Nielsen](https://www.nielsen.com/news-center/2026/tv-viewing-cools-off-in-nielsens-august-gauge-reports-as-sports-take-a-breather-and-school-resumes/); curated mixed priority, not an asserted global rank.
+- When cleanup access is verified, the manual list colors reflect available switches; a blocked recommendation is shown as locked, with the original evidence retained in the decision report and the specific block reason in details. Offline list is explicitly read-only. No package authorization is loosened.
+- Protect native system viewers declaring TV-channel MIME types in addition to TV input services; missing role evidence fails closed. Native input help remains available if an OEM input is absent or fails, without pretending to launch a proprietary viewer.
+- Explain that Android's HOME selection is not evidence that the remote Home button actually works. Encourage checking familiar apps, channels and HDMI before any cleanup. Show an actionable error if a saved app can no longer be started.
+- Physical Xiaomi 3796 playback, HOME and blocked package causes remain unverified. These changes do not guarantee that all OEM functions are exposed.
+
+## 0.9.79 - built-in tuner source (versionCode 91)
+
+- Add the built-in system hardware tuner where Android exposes a compatible viewer; retain HDMI/AV and exclude virtual CEC children. Improved HOME-choice guidance and remote confirmation navigation. Physical Xiaomi acceptance is still open.
+
 ## 0.9.78 - avoid re-decoding unchanged Home wallpaper (versionCode 90)
 
 - When returning from the app catalog with Back, reuse the existing completed wallpaper bitmap only if the selected, requested, displayed and complete keys agree and the previous dimensions still match. No retained Home view tree, additional cache or preview masquerading as a completed photo.

@@ -5028,6 +5028,14 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 press(KeyEvent.KEYCODE_BACK)
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+                launcher.inputSourceReader = { emptyList() }
+                focus(input)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text("Штатные источники телевизора")), WAIT_TIMEOUT_MS))
+                assertTrue(device.hasObject(By.text(Pattern.compile(".*INPUT / SOURCE / TV.*", Pattern.DOTALL))))
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Native input help closes to control center") { launcher.hasWindowFocus() }
+                assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
             } finally {
                 release.countDown()
                 launcher.inputSourceReader = original

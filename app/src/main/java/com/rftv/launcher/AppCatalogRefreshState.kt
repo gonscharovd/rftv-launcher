@@ -27,13 +27,17 @@ internal class AppCatalogRefreshState {
             initialized: Boolean,
             defaultFavoritesCandidates: List<String> = orderedAvailable
         ): ReconciledLists {
+            // An empty/partial OEM response is not evidence that saved shortcuts
+            // were removed. Don't discard the configuration or consume first run.
+            if (orderedAvailable.isEmpty()) return ReconciledLists(
+                previousFavorites, previousHidden, previousInputPosition)
             val available = orderedAvailable.toSet()
             val retained = AppCatalogPolicy.retainedFavorites(previousFavorites, previousHidden, available)
             val inputPosition = if (previousInputPosition == Int.MAX_VALUE) Int.MAX_VALUE
                 else previousFavorites.take(previousInputPosition).count { it in retained }
             val hidden = previousHidden.intersect(available)
             val favorites = if (AppCatalogPolicy.shouldSeedDefaultFavorites(retained.isEmpty(), initialized))
-                defaultFavoritesCandidates.filter { it in available && it !in hidden }.take(7) else retained
+                AppCatalogPolicy.seedPopularFavorites(defaultFavoritesCandidates.filter { it in available && it !in hidden }) else retained
             return ReconciledLists(favorites, hidden, inputPosition)
         }
     }

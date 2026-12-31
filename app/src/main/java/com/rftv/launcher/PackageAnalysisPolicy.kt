@@ -132,6 +132,11 @@ internal object PackageAnalysisPolicy {
         "com.android.wifi.resources",
         "com.android.wifi.dialog",
         "com.android.tv.tuner",
+        // Observed native TV viewer and OEM input popup on Xiaomi MOSR1 (.1239).
+        // Keep them even if a vendor does not publish standard TV MIME routes.
+        // https://github.com/Gathin23/cleanyourtv/blob/main/docs/devices/xiaomi-mitv-mosr1.md
+        "com.mitv.livetv",
+        "com.mitv.tvhome.atv",
         "com.google.android.tv.remote.service",
         "com.google.android.tv.remote",
         "ru.sberdevices.rcfupdater",

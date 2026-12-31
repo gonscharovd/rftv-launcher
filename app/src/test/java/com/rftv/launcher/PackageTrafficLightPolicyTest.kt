@@ -152,6 +152,17 @@ class PackageTrafficLightPolicyTest {
         assertFalse(ExactCatalogueProfilePolicy.matches(profile.copy(firmware = null), target))
     }
 
+    @Test fun manualActionColorMatchesTheActualSwitchWhenAccessIsReady() {
+        val p = PackageTrafficLightPolicy
+        val red = PackageTrafficLightPolicy.Status.RED
+        for (color in listOf(PackageTrafficLightPolicy.Status.YELLOW, PackageTrafficLightPolicy.Status.GREEN)) {
+            assertEquals(color, p.manualActionStatus(color, true, true))
+            assertEquals(red, p.manualActionStatus(color, true, false))
+            assertEquals(color, p.manualActionStatus(color, false, false))
+        }
+        assertEquals(red, p.manualActionStatus(red, true, false))
+    }
+
     @Test fun displayRetainsEvidenceColorIndependentOfAuthorization() {
         val yellow = PackageTrafficLightPolicy.Status.YELLOW
         val green = PackageTrafficLightPolicy.Status.GREEN

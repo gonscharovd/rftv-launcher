@@ -131,6 +131,7 @@ class TvManagerPresentationTest {
         fun reason(vararg codes: TraceCode) = TvManagerPresentation.protectedExplanation(codes.toList())
         assertTrue(reason(TraceCode.OWN_PACKAGE)!!.contains("сам RFTV Launcher"))
         assertTrue(reason(TraceCode.TV_INPUT, TraceCode.NETWORK_NAME)!!.contains("вход сигнала"))
+        assertTrue(reason(TraceCode.TV_VIEWER)!!.contains("Штатное приложение"))
         assertTrue(reason(TraceCode.HOME)!!.contains("зарегистрирован как приложение главного экрана"))
         assertTrue(reason(TraceCode.AUTHENTICATOR)!!.contains("учётные записи"))
         assertTrue(reason(TraceCode.NON_APPLICATION_UID, TraceCode.HOME)!!.contains("вне диапазона обычных приложений"))

@@ -1178,14 +1178,18 @@ class MainActivity : Activity() {
         val reconciliation = AppCatalogRefreshState.reconcileLists(
             installedApps.map { it.packageName }, previousFavoriteOrder, hiddenPackages,
             dockInputPosition, prefs.getBoolean("favorites_initialized", false),
-            installedApps.filter { it.ordinaryCatalogVisible }.map { it.packageName }
+            installedApps.filter { it.ordinaryCatalogVisible &&
+                (it.packageName != "ru.mts.mtstv" || it.launchIntent.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)) }
+                .map { it.packageName }
         )
         favoritePackages.clear()
         favoritePackages.addAll(reconciliation.favorites)
         hiddenPackages.clear()
         hiddenPackages.addAll(reconciliation.hidden)
         dockInputPosition = reconciliation.inputPosition
-        persistAppLists()
+        // A zero-row OEM inventory may be transient. Never mark the starter
+        // dock initialized until a nonempty inventory arrives (or user edits it).
+        if (loadedApps.isNotEmpty()) persistAppLists()
         val availableById = installedApps.associateBy { it.packageName }
         val previousDockBindings = previousDockOrder.mapNotNull { previousById[it]?.let { app -> app.packageName to app.label } }
         val nextDockBindings = favoritePackages.mapNotNull { availableById[it]?.let { app -> app.packageName to app.label } }
@@ -3507,7 +3511,7 @@ class MainActivity : Activity() {
 
     private fun renderInputSources(sources: List<TvInputSourceCandidate>) {
         if (sources.isEmpty()) {
-            Toast.makeText(this, "Нет доступных источников сигнала", Toast.LENGTH_LONG).show()
+            showNativeInputHelp()
             return
         }
         val builder = RftvDialogThemePolicy.builder(this, isDarkTheme())
@@ -3529,6 +3533,7 @@ class MainActivity : Activity() {
             }
         }
         val shown = builder.setTitle("Источник сигнала")
+            .setNeutralButton("Штатные входы") { _, _ -> showNativeInputHelp() }
             .setAdapter(adapter) { _, selectedIndex ->
                 val source = sources.getOrNull(selectedIndex) ?: return@setAdapter
                 try {
@@ -3539,11 +3544,19 @@ class MainActivity : Activity() {
                     )
                 } catch (error: Exception) {
                     Log.w("RFTVInputs", "Unable to open input ${source.inputId}", error)
-                    Toast.makeText(this, "Не удалось открыть источник сигнала", Toast.LENGTH_LONG).show()
+                    showNativeInputHelp()
                 }
             }
             .show()
         inputSourceDialogShownForTest?.invoke(shown)
+    }
+
+    private fun showNativeInputHelp() {
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Штатные источники телевизора")
+            .setMessage("Если нужный вход не отображается или не открывается в RFTV, нажми INPUT / SOURCE / TV на пульте. Если такой кнопки нет, открой штатный экран телевизора и выбери источник там. RFTV не изменяет разъёмы и каналы.")
+            .setPositiveButton("Закрыть", null)
+            .show()
     }
 
     private fun readRamMemory(): RamCleanupPolicy.Memory {
@@ -3762,7 +3775,7 @@ class MainActivity : Activity() {
     private fun showFirstRunSetup() {
         showPanel(FirstRunSetupPolicy.TITLE, fullScreen = true, compactHeader = true,
             preferredFocusTag = "first-run-city") { body ->
-            body.addView(tvNote("Два необязательных шага, и телевизор готов к работе. Всё можно изменить позже в настройках."))
+            body.addView(tvNote("RFTV не изменяет приложения телевизора при установке. Выбери город и главный экран или пропусти эти шаги."))
             fun add(view: View) = body.addView(view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             add(controlTile("1. Выбрать город", "Погода на главном экране и заставке") {
                 showWeatherCitySearchDialog()
@@ -3775,7 +3788,7 @@ class MainActivity : Activity() {
             add(controlTile("Начать пользоваться", "Пропустить оставшиеся шаги") {
                 showHome()
             }.apply { tag = "first-run-finish" })
-            body.addView(tvNote("Ничего не отключается автоматически. ТВ-менеджер доступен отдельно в настройках."))
+            body.addView(tvNote("Проверь привычные приложения, телеканалы и HDMI перед очисткой. ТВ-менеджер доступен отдельно в настройках."))
         }
         root.setBackgroundColor(RftvDesignSystem.ColorTokens.HOME_BACKDROP)
         refreshFirstRunSummary()
@@ -3794,7 +3807,7 @@ class MainActivity : Activity() {
                 ?.activityInfo?.packageName?.takeIf { it in installed }
         }.getOrNull()
         root.findViewWithTag<TextView>("first-run-home-status")?.text = when (selected) {
-            packageName -> "RFTV уже выбран главным экраном."
+            packageName -> "Android сообщает, что RFTV выбран. Нажми Home на пульте, чтобы проверить."
             null -> "Статус главного экрана неизвестен. Выбор зависит от прошивки ТВ."
             else -> "Сейчас выбран другой главный экран. Выбор выполняется в настройках ТВ."
         }
@@ -3833,7 +3846,7 @@ class MainActivity : Activity() {
         val currentLabel = currentHome?.let { runCatching { it.loadLabel(packageManager).toString() }.getOrNull() }
         body.addView(controlTile(if (isRftvHome) "Изменить главный экран" else "Сделать RFTV главным экраном",
             when {
-                isRftvHome -> "RFTV уже выбран. Можно вернуть прежний лаунчер."
+                isRftvHome -> "Android сообщает, что RFTV выбран. Проверь кнопку Home. Можно вернуть прежний экран."
                 !currentLabel.isNullOrBlank() -> "Сейчас выбран: $currentLabel"
                 else -> SettingsNavigationSpec.homeChoiceWithoutDefault
             }) {
@@ -4473,7 +4486,7 @@ class MainActivity : Activity() {
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_RECOVERY,
                         "Восстановить приложения",
-                        "Если после очистки что-то перестало работать"
+                        "Отменить изменения RFTV, если что-то перестало работать"
                     ) { showTvManagerSettings(mode = ManagerSettingsMode.RECOVERY) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
@@ -6069,16 +6082,31 @@ class MainActivity : Activity() {
             body.addView(infoCard("ЗА ЧТО ОТВЕЧАЕТ", appLabel, purpose).apply {
                 tag = "package-purpose"
             })
-            val status = inventoryStatus(app, packagePreview)
+            val evidenceStatus = inventoryStatus(app, packagePreview)
+            val accessReady = verifiedAdbAccessReady()
+            val canChange = packagePreview?.let {
+                !it.isProtected && !it.isSuspended && it.dependenciesVerified &&
+                    (it.canRestoreOwned || it.canEnablePreExisting || it.decision.allowed)
+            } == true
+            val status = PackageTrafficLightPolicy.manualActionStatus(evidenceStatus, accessReady, canChange)
             val statusLabel = PackageTrafficLightPolicy.label(status)
-            val simpleStatus = when (status) {
+            val blockedRecommendation = status == PackageTrafficLightPolicy.Status.RED &&
+                evidenceStatus != PackageTrafficLightPolicy.Status.RED
+            val simpleStatus = when {
+                blockedRecommendation -> operationStatus.second
+                !accessReady && status != PackageTrafficLightPolicy.Status.RED ->
+                    "Только просмотр. Чтобы изменить приложение, сначала получи доступ к очистке."
+                else -> when (status) {
                 PackageTrafficLightPolicy.Status.GREEN -> "Проверено для этой прошивки."
                 PackageTrafficLightPolicy.Status.YELLOW -> "Предположительно безопасно. Изменение возможно только после предупреждения."
                 PackageTrafficLightPolicy.Status.RED -> TvManagerPresentation.redLockExplanation(
                     protectedInventoryEntry(app) || packagePreview?.isProtected == true,
                     packagePreview?.evidence?.conflict == true, packagePreview != null)
+                }
             }
-            val displayStatus = if (!technicalUi && status == PackageTrafficLightPolicy.Status.RED)
+            val displayStatus = if (blockedRecommendation) "Изменение заблокировано"
+            else if (!accessReady && status != PackageTrafficLightPolicy.Status.RED) "Только просмотр"
+            else if (!technicalUi && status == PackageTrafficLightPolicy.Status.RED)
                 TvManagerPresentation.redLockLabel(protectedInventoryEntry(app) || packagePreview?.isProtected == true,
                     packagePreview?.evidence?.conflict == true, packagePreview != null)
             else operationStatus.first
@@ -6812,7 +6840,11 @@ class MainActivity : Activity() {
                         PackageTrafficLightPolicy.Status.GREEN -> 0xFF55B982.toInt()
                     }
                     val suspended = preview?.isSuspended == true
-                    val trafficContext = TvManagerPresentation.rowStatus(trafficLight, protected,
+                    val evidenceColor = inventoryStatus(app, preview)
+                    val trafficContext = if (trafficLight == PackageTrafficLightPolicy.Status.RED &&
+                        evidenceColor != PackageTrafficLightPolicy.Status.RED && !protected)
+                        "Изменение заблокировано · i"
+                    else TvManagerPresentation.rowStatus(trafficLight, protected,
                         preview?.evidence?.variantEvidence == true, channelReady, editable(item),
                         storeBlocked, disabled, preview?.evidence?.conflict == true, preview != null)
                     val row = LinearLayout(this).apply {
@@ -7005,7 +7037,9 @@ class MainActivity : Activity() {
                 scheduleVisibleIcons()
             }
 
-            if (!technicalUi) body.addView(tvNote("Зелёные — проверены. Жёлтые — с предупреждением. Красные — защищены или не проверены: изменение запрещено.").apply {
+            if (!technicalUi) body.addView(tvNote(if (channelReady)
+                "Зелёные — проверены. Жёлтые — можно изменить с предупреждением. Красные — изменение заблокировано; причина по кнопке i."
+                else "Только просмотр: цвета показывают рекомендации. Для изменения получи доступ к очистке.").apply {
                 tag = "manual-color-guide"
             })
             val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -7078,8 +7112,13 @@ class MainActivity : Activity() {
                             setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
                             setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED ||
                             (setting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && !app.enabled)
-                        ManualPackageRow(app, label, preview, disabled, snapshots[app.packageName],
-                            inventoryStatus(app, preview), if (preview == null)
+                        val snapshot = snapshots[app.packageName]
+                        val editable = manualSwitchEditable(app, preview, channelReady && integrityOk,
+                            disabled, snapshot != null) && snapshot?.enableRollback != true
+                        val displayStatus = PackageTrafficLightPolicy.manualActionStatus(
+                            inventoryStatus(app, preview), channelReady && integrityOk, editable)
+                        ManualPackageRow(app, label, preview, disabled, snapshot,
+                            displayStatus, if (preview == null)
                                 assessment.trace.copy(setting = observedSetting) else assessment.trace)
                     }.sortedWith(
                         compareBy<ManualPackageRow> {
@@ -7898,7 +7937,12 @@ class MainActivity : Activity() {
     private fun launchApp(packageName: String) {
         // Launch intents are resolved during the background inventory pass; never
         // perform another PackageManager lookup on the DPAD/OK click path.
-        val intent = installedApps.firstOrNull { it.packageName == packageName }?.launchIntent ?: return
+        val intent = installedApps.firstOrNull { it.packageName == packageName }?.launchIntent
+        if (intent == null) {
+            Toast.makeText(this, "Приложение недоступно. Обновляем список.", Toast.LENGTH_SHORT).show()
+            loadInstalledApps()
+            return
+        }
         val launchedFromCatalog = page == "panel" && activePanelTitle == "Каталог приложений"
         if (launchedFromCatalog) catalogLaunchPending = true
         try {
@@ -7906,6 +7950,8 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             if (launchedFromCatalog) catalogLaunchPending = false
             // The package may have been removed or disabled since the last inventory refresh.
+            Toast.makeText(this, "Не удалось открыть приложение. Обновляем список.", Toast.LENGTH_SHORT).show()
+            loadInstalledApps()
         }
     }
 

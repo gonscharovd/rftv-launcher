@@ -106,6 +106,7 @@ internal object TvManagerPresentation {
             TraceCode.SHARED_USER_ID in codes || TraceCode.UID_MULTIPLE_OWNERS in codes ->
                 "Пакет использует общий идентификатор. Отключение может затронуть связанные компоненты."
             TraceCode.TV_INPUT in codes -> "Пакет предоставляет вход сигнала или ТВ-тюнер."
+            TraceCode.TV_VIEWER in codes -> "Штатное приложение открывает телеканалы или вход сигнала."
             TraceCode.HOME in codes -> "Пакет зарегистрирован как приложение главного экрана."
             TraceCode.SETTINGS in codes -> "Пакет связан с системными настройками телевизора."
             TraceCode.IME in codes -> "Пакет предоставляет системное средство ввода, например клавиатуру."
