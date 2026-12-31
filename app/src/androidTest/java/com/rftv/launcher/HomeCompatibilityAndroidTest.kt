@@ -32,6 +32,27 @@ class HomeCompatibilityAndroidTest {
         assertFalse(HomeCompatibility.systemPermissionEnabled(ctx))
     }
 
+    @Test fun directHomeKeyServiceRequiresSeparateConsentAndNoWindowContents() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val pm = ctx.packageManager
+        val info = pm.getServiceInfo(ComponentName(ctx, HomeKeyCompatibilityService::class.java), PackageManager.GET_META_DATA)
+        assertEquals(Manifest.permission.BIND_ACCESSIBILITY_SERVICE, info.permission)
+        assertTrue(info.exported)
+        val parser = info.loadXmlMetaData(pm, "android.accessibilityservice")
+        assertNotNull(parser)
+        parser!!.use {
+            while (it.eventType != XmlPullParser.START_TAG && it.eventType != XmlPullParser.END_DOCUMENT) it.next()
+            val ns = "http://schemas.android.com/apk/res/android"
+            assertEquals("accessibility-service", it.name)
+            assertFalse(it.getAttributeBooleanValue(ns, "canRetrieveWindowContent", false))
+            assertTrue(it.getAttributeBooleanValue(ns, "canRequestFilterKeyEvents", false))
+            // The runtime filter flag is requested only after explicit in-app choice.
+            assertNull(it.getAttributeValue(ns, "accessibilityFlags"))
+        }
+        assertFalse(HomeKeyCompatibility.armed(ctx))
+        assertFalse(HomeKeyCompatibility.systemPermissionEnabled(ctx))
+    }
+
     @Test fun shellHomeParserRequiresExactlyOneSafeComponent() {
         assertEquals("com.google.android.tvlauncher/com.google.android.tvlauncher.MainActivity",
             LocalAdbShellBridge.parseHomeComponent("priority=0 preferredOrder=0 match=0x100000 specificIndex=-1 isDefault=true\ncom.google.android.tvlauncher/.MainActivity\n"))

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rftv_home_key_label">RFTV — кнопка Home</string>
+    <string name="rftv_home_key_description">Открывает RFTV по кнопке Home, если режим выбран в настройках RFTV. Остальные кнопки пропускает, не читает экран и не сохраняет нажатия.</string>
+</resources>
