@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.82 - experimental direct Home key and TV Bluetooth settings (versionCode 94)
+
+- Add a separate, optional Home-key accessibility service for firmware that keeps the stock launcher selected. Requires explicit RFTV choice and separate Android consent. Handles the Home gesture only; other keys are passed through, no screen content or key logging, no automatic permission grant, and no stock launcher or package-state changes. Existing window-only compatibility retains its original permissions. Physical TCL/Xiaomi Home delivery and volume hold must be tested; disable the mode if the firmware or another remapper conflicts.
+- Open the native Android TV accessory pairing route from Control Center before ordinary Bluetooth settings. Try only enabled, exported, callable system activities and provide a clear general-settings fallback. No Bluetooth scanning, pairing or permissions are performed by RFTV. Physical device search on TCL remains unverified.
+
 ## 0.9.81 - experimental Home compatibility and clearer lock reasons (versionCode 93)
 
 - Add an optional compatibility mode for firmware that opens a separate stock Home activity even when Android resolves RFTV as the default. Requires explicit choice and Android accessibility consent; observes only the chosen exact window, never reads screen contents or intercepts keys, never disables packages, and stops on repeated redirects. Shared TV viewers and setup/settings/fallback homes are excluded. Physical Xiaomi and TCL remote behavior remains unverified.
