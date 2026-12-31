@@ -3704,14 +3704,12 @@ class MainActivity : Activity() {
     }
 
     private fun openBluetoothPairing() {
-        try {
-            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_SETTINGS))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Настройки Bluetooth недоступны", Toast.LENGTH_SHORT).show()
-            }
+        when (BluetoothSettingsRouter.open(this)) {
+            BluetoothSettingsRoutePolicy.Result.PAIRING -> Unit
+            BluetoothSettingsRoutePolicy.Result.GENERAL_SETTINGS ->
+                Toast.makeText(this, "Открой «Пульты и аксессуары» или Bluetooth в настройках ТВ.", Toast.LENGTH_LONG).show()
+            BluetoothSettingsRoutePolicy.Result.UNAVAILABLE ->
+                Toast.makeText(this, "Не удалось открыть Bluetooth. Используй системные настройки ТВ.", Toast.LENGTH_LONG).show()
         }
     }
 
