@@ -80,4 +80,21 @@ class HomeCompatibilityAndroidTest {
         assertFalse(LocalAdbShellBridge.isHomeUserZero(null))
     }
 
+
+    @Test fun emulatorShellCandidateQueryIsReadableWithoutChangingHome() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        fun shell(command: String): String =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+                .bufferedReader().use { it.readText() }
+        val ctx = instrumentation.targetContext
+        val ownerBefore = shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME")
+        assertTrue(LocalAdbShellBridge.isHomeUserZero(shell("am get-current-user")))
+        val output = shell("cmd package query-activities --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME")
+        val own = ComponentName(ctx, MainActivity::class.java).flattenToString()
+        assertTrue("Expected strict complete HOME candidate list on the test emulator: $output",
+            LocalAdbShellBridge.uniqueHomeForPackage(LocalAdbShellBridge.parseHomeCandidates(output), own))
+        val ownerAfter = shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME")
+        assertEquals("Read-only queries must not change HOME", ownerBefore.trim(), ownerAfter.trim())
+    }
+
 }
