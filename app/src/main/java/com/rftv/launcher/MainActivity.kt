@@ -3940,37 +3940,49 @@ class MainActivity : Activity() {
                 }
                 val expected = if (restore) previous!! else current!!
                 val label = homeAssignmentController.label(expected)
-                RftvDialogThemePolicy.builder(this, isDarkTheme())
-                    .setTitle(if (restore) "Вернуть прежний экран?" else "Назначить RFTV?")
-                    .setMessage(if (restore) "Вернуть $label. Приложения останутся как есть."
-                        else "Сейчас главный экран: $label. Сохраним этот выбор для отката и попросим Android назначить RFTV. Приложения не отключаются.")
-                    .setNegativeButton("Отмена", null)
-                    .setPositiveButton(if (restore) "Вернуть" else "Назначить") { _, _ ->
-                        if (homeAssignmentInFlight || !verifiedAdbAccessReady()) return@setPositiveButton
-                        homeAssignmentInFlight = true
-                        tvManagerExecutor.execute {
-                            val result = if (restore) homeAssignmentController.restore(expected)
-                                else homeAssignmentController.assign(expected)
-                            handler.post {
-                                homeAssignmentInFlight = false
-                                if (activityDestroyed || isFinishing || isDestroyed) return@post
-                                val message = when (result) {
-                                    HomeAssignmentPolicy.Outcome.APPLIED -> "Android подтверждает RFTV. Проверь кнопку Home с пульта."
-                                    HomeAssignmentPolicy.Outcome.RESTORED -> "Прежний главный экран подтверждён."
-                                    HomeAssignmentPolicy.Outcome.ALREADY_SELECTED -> "RFTV уже выбран. Проверь кнопку Home."
-                                    HomeAssignmentPolicy.Outcome.UNCHANGED -> "Прошивка оставила прежний выбор. Приложения не изменены."
-                                    HomeAssignmentPolicy.Outcome.EXTERNAL_CHANGE -> "Выбор изменился независимо. RFTV не будет его перезаписывать."
-                                    HomeAssignmentPolicy.Outcome.UNVERIFIED -> "Результат не подтверждён. Проверь доступ и системный выбор; запись для восстановления сохранена, если была создана."
-                                    else -> "Операция недоступна на этой прошивке. Используй системный выбор."
-                                }
-                                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                                if (origin?.isAttachedToWindow == true) refreshSettingsDetail()
+                confirmHomePreferenceChange(restore, label) {
+                    if (homeAssignmentInFlight || !verifiedAdbAccessReady()) return@confirmHomePreferenceChange
+                    homeAssignmentInFlight = true
+                    tvManagerExecutor.execute {
+                        val result = if (restore) homeAssignmentController.restore(expected)
+                            else homeAssignmentController.assign(expected)
+                        handler.post {
+                            homeAssignmentInFlight = false
+                            if (activityDestroyed || isFinishing || isDestroyed) return@post
+                            val message = when (result) {
+                                HomeAssignmentPolicy.Outcome.APPLIED -> "Android подтверждает RFTV. Проверь кнопку Home с пульта."
+                                HomeAssignmentPolicy.Outcome.RESTORED -> "Прежний главный экран подтверждён."
+                                HomeAssignmentPolicy.Outcome.ALREADY_SELECTED -> "RFTV уже выбран. Проверь кнопку Home."
+                                HomeAssignmentPolicy.Outcome.UNCHANGED -> "Прошивка оставила прежний выбор. Приложения не изменены."
+                                HomeAssignmentPolicy.Outcome.EXTERNAL_CHANGE -> "Выбор изменился независимо. RFTV не будет его перезаписывать."
+                                HomeAssignmentPolicy.Outcome.UNVERIFIED -> "Результат не подтверждён. Проверь доступ и системный выбор; запись для восстановления сохранена, если была создана."
+                                else -> "Операция недоступна на этой прошивке. Используй системный выбор."
                             }
+                            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                            if (origin?.isAttachedToWindow == true) refreshSettingsDetail()
                         }
-                    }.show()
+                    }
+                }
             }
         }
     }
+
+    internal fun confirmHomePreferenceChange(restore: Boolean, label: String, onConfirm: () -> Unit): android.app.AlertDialog =
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle(if (restore) "Вернуть прежний экран?" else "Назначить RFTV?")
+            .setMessage(if (restore) "Вернуть $label. Приложения останутся как есть."
+                else "Сейчас главный экран: $label. Сохраним этот выбор для отката и попросим Android назначить RFTV. Приложения не отключаются. Если прошивка не позволяет точно восстановить прежний экран, ничего не изменим.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton(if (restore) "Вернуть" else "Назначить") { _, _ -> onConfirm() }
+            .create().showWithSafeTvConsent()
+
+    internal fun confirmHomeCompatibilityEnable(onConfirm: () -> Unit): android.app.AlertDialog =
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Включить совместимость Home?")
+            .setMessage("Если открывается выбранный штатный главный экран, RFTV вернётся на передний план. Это экспериментальный режим. Он не читает содержимое экрана, не перехватывает кнопки и не отключает приложения. Можно выключить его в любое время. Android попросит разрешение в специальных возможностях.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Продолжить") { _, _ -> onConfirm() }
+            .create().showWithSafeTvConsent()
 
     private fun showHomeCompatibilityDialog() {
         val selected = HomeCompatibility.selected(this)
@@ -4008,16 +4020,12 @@ class MainActivity : Activity() {
             .setTitle("Какой экран открывает Home?")
             .setItems(candidates.map { it.label + " (" + it.component.packageName + ")" }.toTypedArray()) { _, index ->
                 val candidate = candidates[index]
-                RftvDialogThemePolicy.builder(this, isDarkTheme())
-                    .setTitle("Включить совместимость Home?")
-                    .setMessage("Если открывается выбранный штатный главный экран, RFTV вернётся на передний план. Это экспериментальный режим. Он не читает содержимое экрана, не перехватывает кнопки и не отключает приложения. Можно выключить его в любое время. Android попросит разрешение в специальных возможностях.")
-                    .setNegativeButton("Отмена", null)
-                    .setPositiveButton("Продолжить") { _, _ ->
-                        if (HomeCompatibility.arm(this, candidate.component)) {
-                            refreshSettingsDetail()
-                            openHomeCompatibilityPermission()
-                        } else Toast.makeText(this, "Не удалось подтвердить штатный экран.", Toast.LENGTH_LONG).show()
-                    }.show()
+                confirmHomeCompatibilityEnable {
+                    if (HomeCompatibility.arm(this, candidate.component)) {
+                        refreshSettingsDetail()
+                        openHomeCompatibilityPermission()
+                    } else Toast.makeText(this, "Не удалось подтвердить штатный экран.", Toast.LENGTH_LONG).show()
+                }
             }.setNegativeButton("Отмена", null)
             .setNeutralButton("Проверить выбор через ТВ-менеджер") { _, _ -> showVerifiedHomeAssignmentDialog(false) }
             .show()

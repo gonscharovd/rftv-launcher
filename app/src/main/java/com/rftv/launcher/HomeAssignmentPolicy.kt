@@ -24,8 +24,8 @@ internal object HomeAssignmentPolicy {
         if (!backend.savePrevious(before)) return Outcome.BLOCKED
         backend.set(before, own)
         return when (backend.current()) {
-            own -> Outcome.APPLIED
-            before -> if (backend.clearPrevious()) Outcome.UNCHANGED else Outcome.UNVERIFIED
+            own -> if (backend.eligible(before) && backend.eligible(own)) Outcome.APPLIED else Outcome.UNVERIFIED
+            before -> if (backend.eligible(before) && backend.eligible(own) && backend.clearPrevious()) Outcome.UNCHANGED else Outcome.UNVERIFIED
             null -> Outcome.UNVERIFIED
             else -> Outcome.EXTERNAL_CHANGE
         }
@@ -35,12 +35,12 @@ internal object HomeAssignmentPolicy {
         val previous = backend.previous() ?: return Outcome.NO_RECORD
         if (previous != expectedPrevious) return Outcome.EXTERNAL_CHANGE
         val before = backend.current() ?: return Outcome.UNVERIFIED
-        if (before == previous) return if (backend.clearPrevious()) Outcome.RESTORED else Outcome.UNVERIFIED
+        if (before == previous) return if (backend.eligible(previous) && backend.clearPrevious()) Outcome.RESTORED else Outcome.UNVERIFIED
         if (before != own) return Outcome.EXTERNAL_CHANGE
         if (!backend.eligible(previous) || !backend.eligible(own)) return Outcome.BLOCKED
         backend.set(own, previous)
         return when (backend.current()) {
-            previous -> if (backend.clearPrevious()) Outcome.RESTORED else Outcome.UNVERIFIED
+            previous -> if (backend.eligible(previous) && backend.eligible(own) && backend.clearPrevious()) Outcome.RESTORED else Outcome.UNVERIFIED
             own -> Outcome.UNCHANGED
             null -> Outcome.UNVERIFIED
             else -> Outcome.EXTERNAL_CHANGE
