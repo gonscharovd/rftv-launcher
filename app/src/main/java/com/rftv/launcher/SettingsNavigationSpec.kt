@@ -20,6 +20,8 @@ internal object SettingsNavigationSpec {
     const val RETURN_TV_RECOVERY = "settings:return:tv-recovery"
     const val RETURN_TV_CLEANUP = "settings:return:tv-cleanup"
     const val RETURN_TV_DISABLED = "settings:return:tv-disabled"
+    const val RETURN_TV_HELP = "settings:return:tv-help"
+    const val RETURN_LAUNCHER_HELP = "settings:return:launcher-help"
 
     // StarOS resolves standard default-apps actions to this no-op activity.
     // Unknown/unresolved activities are still tried through Android's normal API.

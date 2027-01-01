@@ -3863,7 +3863,7 @@ class MainActivity : Activity() {
             add(controlTile("Начать пользоваться", "Пропустить оставшиеся шаги") {
                 showHome()
             }.apply { tag = "first-run-finish" })
-            body.addView(tvNote("Проверь привычные приложения, телеканалы и HDMI перед очисткой. ТВ-менеджер доступен отдельно в настройках."))
+            body.addView(tvNote("Сначала проверь кнопку «Домой», привычные приложения, телеканалы и HDMI. Очистка не нужна для работы RFTV. Инструкции — в настройках."))
         }
         root.setBackgroundColor(RftvDesignSystem.ColorTokens.HOME_BACKDROP)
         refreshFirstRunSummary()
@@ -3928,7 +3928,7 @@ class MainActivity : Activity() {
             openHomeLauncherSettings(preferRoleRequest = true)
         }.apply { tag = "system-home-picker" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        body.addView(tvNote("После обновления телевизор может снова попросить выбрать главный экран. Выбери RFTV и «Всегда», если появится такой выбор."))
+        body.addView(tvNote("После выбора нажми «Домой» на пульте. Если открывается прежний экран, попробуй перехват ниже. После обновления ТВ может снова предложить выбор."))
         body.addView(controlTile("Перехват кнопки Home", HomeCompatibility.summary(this)) {
             showHomeCompatibilityDialog()
         }.apply { tag = "system-home-compatibility" },
@@ -3938,6 +3938,17 @@ class MainActivity : Activity() {
             if (!homeAssignmentInFlight) confirmStockHomeReturn { returnToStockHome() }
         }.apply { tag = "system-home-return-stock" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+    }
+
+    private fun showLauncherHelp(tvManager: Boolean) {
+        val title = if (tvManager) LauncherHelpText.TV_TITLE else LauncherHelpText.LAUNCHER_TITLE
+        showPanel(title, fullScreen = true, compactHeader = true) { body ->
+            val steps = if (tvManager) LauncherHelpText.tvManagerSteps else LauncherHelpText.launcherSteps
+            steps.forEachIndexed { index, step ->
+                body.addView(infoCard("ШАГ ${index + 1}", step.title, step.text),
+                    LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            }
+        }
     }
 
     private val homeAssignmentController by lazy { HomeAssignmentController(this, localAdbShellBridge) }
@@ -4746,20 +4757,21 @@ class MainActivity : Activity() {
                     })
                 }
                 SettingsNavigationSpec.Section.TV_MANAGER -> {
+                    detail.addView(tvNote(LauncherHelpText.managerIntro).apply { tag = "tv-manager-intro" })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS,
                         "Доступ к очистке",
-                        if (verifiedAdbAccessReady()) "Получен" else "Получить доступ для отключения приложений"
+                        if (verifiedAdbAccessReady()) "Доступ получен" else "Без доступа можно только смотреть список"
                     ) { showTvManagerSettings(mode = ManagerSettingsMode.ACCESS) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_CLEANUP,
                         "Автоматическая очистка",
-                        "Отключить только проверенные для твоего ТВ приложения"
+                        "Только проверенные для этой прошивки приложения"
                     ) { showTvAutomaticCleanup() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DISABLED,
                         "Ручная очистка",
-                        "Выбрать приложения самостоятельно"
+                        "Посмотреть цвета и выбрать приложения"
                     ) { openManualInventoryFromSettings() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_RECOVERY,
@@ -4770,10 +4782,20 @@ class MainActivity : Activity() {
                         SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
                         "Информация о телевизоре",
                         "Модель, прошивка, память и количество приложений"
-                    ) { showTvDeviceInfo() }, LinearLayout.LayoutParams(-1, -2))
+                    ) { showTvDeviceInfo() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                    detail.addView(nestedSettingsTile(
+                        SettingsNavigationSpec.RETURN_TV_HELP,
+                        LauncherHelpText.TV_TITLE,
+                        "Доступ, цвета, очистка и восстановление"
+                    ) { showLauncherHelp(tvManager = true) }, LinearLayout.LayoutParams(-1, -2))
                 }
                 SettingsNavigationSpec.Section.ABOUT -> {
                     addSystemSettings(detail)
+                    detail.addView(nestedSettingsTile(
+                        SettingsNavigationSpec.RETURN_LAUNCHER_HELP,
+                        LauncherHelpText.LAUNCHER_TITLE,
+                        "Пульт, приложения, источники и главный экран"
+                    ) { showLauncherHelp(tvManager = false) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     addAboutSystemSettings(detail)
                 }
             }
@@ -5942,7 +5964,7 @@ class MainActivity : Activity() {
                 if (mode == ManagerSettingsMode.RECOVERY) addSetting(tvNote("Для восстановления нужен доступ к очистке."))
                 addSetting(adbButton(managerSettings = true))
             }
-            if (mode == ManagerSettingsMode.ACCESS) addSetting(tvNote("После получения доступа можно отключать и восстанавливать приложения. Само получение доступа ничего не отключает."))
+            if (mode == ManagerSettingsMode.ACCESS) addSetting(tvNote(LauncherHelpText.accessInstructions).apply { tag = "tv-access-help" })
             val technicalUi = tvManagerTechnicalUi()
             fun scopedRecovery() = recoveryActionButton(
                 if (technicalUi) "Отменить очистку RFTV" else "Отменить изменения RFTV (рекомендуется)",
@@ -6930,6 +6952,7 @@ class MainActivity : Activity() {
         val channelReady = verifiedAdbAccessReady()
         showPanel("Ручная очистка", fullScreen = true, compactHeader = true,
             preferredFocusTag = returnInfo?.let { "manual-info:$it" } ?: focusTag) { body ->
+            if (!technicalUi) body.addView(tvNote(LauncherHelpText.trafficLegend).apply { tag = "manual-traffic-help" })
             if (!channelReady) {
                 body.addView(tvNote(if (technicalUi) "Цвет показывает данные базы. Изменения доступны после проверки безопасности и подключения ADB."
                     else "Для отключения и восстановления приложений нужен доступ."))
@@ -7541,7 +7564,7 @@ class MainActivity : Activity() {
         dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
         val isCatalog = title == "Каталог приложений"
-        val isTvManagerPanel = title in setOf("Ручная очистка", "Автоматическая очистка", "Данные по ТВ", "Настройки менеджера", "Доступ к очистке", "Восстановление приложений", "Журнал операций") || title.startsWith("Пакет ·")
+        val isTvManagerPanel = title in setOf("Ручная очистка", "Автоматическая очистка", "Данные по ТВ", "Настройки менеджера", "Доступ к очистке", "Восстановление приложений", "Журнал операций", LauncherHelpText.TV_TITLE, LauncherHelpText.LAUNCHER_TITLE) || title.startsWith("Пакет ·")
         // The icon picker has a fixed heading above a vertically scrolling grid.
         // Its offscreen rows must never paint over the heading or rounded panel.
         val clipPanelViewport = isTvManagerPanel || title == dockAddTitle
