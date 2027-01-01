@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 
 /** One opt-in window redirect for OEMs that ignore the Android HOME default.
@@ -118,5 +117,4 @@ internal object HomeCompatibility {
         else -> "Служба подключена. Проверь Home из другого приложения."
     }
 
-    fun permissionIntent() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 }

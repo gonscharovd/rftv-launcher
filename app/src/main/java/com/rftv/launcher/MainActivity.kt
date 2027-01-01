@@ -4095,17 +4095,21 @@ class MainActivity : Activity() {
         val selected = HomeCompatibility.selected(this)
         if (selected != null) {
             val connected = HomeCompatibilityService.connectedTarget == selected.flattenToString()
+            val permission = HomeCompatibility.systemPermissionEnabled(this)
+            val guidance = when {
+                !permission -> "\n\nЕсли экран разрешения не открылся, нажми «Настройки ТВ» → Настройки устройства (или Система) → Специальные возможности → RFTV — кнопка Home."
+                !connected -> "\n\nТВ может ограничивать автозапуск приложений. Разреши автозапуск RFTV, если такая настройка есть, затем выключи и снова включи только службу RFTV в специальных возможностях."
+                else -> "\n\nШтатный лаунчер останется установленным. Режим можно выключить здесь."
+            }
             RftvDialogThemePolicy.builder(this, isDarkTheme())
                 .setTitle("Перехват кнопки Home")
-                .setMessage(HomeCompatibility.summary(this) + if (!connected && HomeCompatibility.systemPermissionEnabled(this))
-                    "\n\nТВ может ограничивать автозапуск приложений. Разреши автозапуск RFTV, если такая настройка есть, затем выключи и снова включи только службу RFTV в специальных возможностях." else
-                    "\n\nШтатный лаунчер останется установленным. Режим можно выключить здесь.")
+                .setMessage(HomeCompatibility.summary(this) + guidance)
                 .setNegativeButton("Закрыть", null)
                 .setPositiveButton("Выключить") { _, _ ->
                     HomeCompatibility.clear(this)
                     refreshSettingsDetail()
                 }
-                .setNeutralButton("Разрешение ТВ") { _, _ -> openHomeCompatibilityPermission() }
+                .setNeutralButton("Настройки ТВ") { _, _ -> openHomeCompatibilityPermission(generalOnly = true) }
                 .show()
             return
         }
@@ -4124,13 +4128,21 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openHomeCompatibilityPermission() {
+    private fun openHomeCompatibilityPermission(generalOnly: Boolean = false) {
         returningFromHomeSettings = true
-        try {
-            startActivity(HomeCompatibility.permissionIntent())
-        } catch (_: Exception) {
-            returningFromHomeSettings = false
-            Toast.makeText(this, "Открой специальные возможности в настройках ТВ вручную. Ничего не включено автоматически.", Toast.LENGTH_LONG).show()
+        val route = HomePermissionSettingsRouter.open(this, generalOnly)
+        when (route) {
+            HomePermissionSettingsRoutePolicy.Result.ACCESSIBILITY -> Unit
+            HomePermissionSettingsRouter.Result.GENERAL_SETTINGS -> Toast.makeText(this,
+                "Настройки устройства (или Система) → Специальные возможности → RFTV — кнопка Home.",
+                Toast.LENGTH_LONG).show()
+            HomePermissionSettingsRouter.Result.UNAVAILABLE -> {
+                returningFromHomeSettings = false
+                RftvDialogThemePolicy.builder(this, isDarkTheme())
+                    .setTitle("Открой настройки ТВ вручную")
+                    .setMessage("ТВ не открыл экран разрешения. Нажми кнопку настроек на пульте, затем Настройки устройства (или Система) → Специальные возможности → RFTV — кнопка Home. Если службы нет или включение запрещено, перехват пока недоступен. Ничего не включено автоматически.")
+                    .setPositiveButton("Понятно", null).show()
+            }
         }
     }
 
