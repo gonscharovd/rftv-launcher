@@ -25,10 +25,29 @@ internal object HomeCompatibility {
             resolved.name == MainActivity::class.java.name && resolved.enabled && resolved.exported
     }.getOrDefault(false)
 
-    fun candidates(context: Context): List<Candidate> = runCatching {
+    fun candidates(context: Context): List<Candidate> = systemHomeCandidates(context, forRedirect = true)
+
+    /** Returning to an existing native HOME does not redirect or disable a shared TV viewer. */
+    fun stockCandidates(context: Context): List<Candidate> = systemHomeCandidates(context, forRedirect = false)
+
+    fun resolvedHome(context: Context): ComponentName? = runCatching {
+        val pm = context.packageManager
+        val available = pm.queryIntentActivities(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)
+            .mapNotNull { it.activityInfo?.let { info -> ComponentName(info.packageName, info.name) } }.toSet()
+        pm.resolveActivity(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+            ?.let { ComponentName(it.packageName, it.name) }?.takeIf { it in available }
+    }.getOrNull()
+
+    fun resolvedStockHome(context: Context): Candidate? {
+        val current = resolvedHome(context) ?: return null
+        return stockCandidates(context).singleOrNull { it.component == current }
+    }
+
+    private fun systemHomeCandidates(context: Context, forRedirect: Boolean): List<Candidate> = runCatching {
         val pm = context.packageManager
         // Do not redirect a shared Live TV/input viewer, even if it also declares HOME.
-        val protected = TvInputInventory.protectedViewerPackages(context) + TvInputSourcePolicy.knownNativeViewers
+        val protected = if (forRedirect) TvInputInventory.protectedViewerPackages(context) +
+            TvInputSourcePolicy.knownNativeViewers else emptySet()
         pm.queryIntentActivities(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)
             .mapNotNull { result ->
                 val info = result.activityInfo ?: return@mapNotNull null
@@ -71,6 +90,14 @@ internal object HomeCompatibility {
 
     fun clear(context: Context) {
         preferences(context).edit().remove(TARGET).remove(STOPPED).apply()
+    }
+
+    /** Explicit stock-return request. Persist only this feature's OFF state before changing HOME. */
+    fun disarmForStockReturn(context: Context): Boolean {
+        val current = preferences(context).edit().remove(TARGET).remove(STOPPED).commit()
+        val legacy = context.getSharedPreferences("rftv_direct_home_key", Context.MODE_PRIVATE)
+            .edit().remove("armed").commit()
+        return current && legacy
     }
 
     fun systemPermissionEnabled(context: Context): Boolean = runCatching {

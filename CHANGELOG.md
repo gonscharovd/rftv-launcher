@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.84 - return to stock launcher (versionCode 96)
+
+- Add an always-visible, cancel-first “Return to stock launcher” action in Launcher and updates. Disarm both current and legacy Home interception and stop the compatibility service before returning. Preserve wallpaper, Dock, preferences and package states.
+- Return to an already-selected stock HOME, clear only RFTV's own legacy preferred activities where supported, or use the existing verified ADB assignment path with exact native HOME readback. Refuse ambiguous or externally changed defaults; otherwise open the native chooser and explain unresolved selection. No automatic permission grants or package disabling.
+- Android 9 and Android 11 regression tests cover consent, disarming, stock Home staying foreground and unchanged system default. Physical TCL/Xiaomi acceptance remains pending.
+
 ## 0.9.83 - unified Home compatibility and remote focus recovery (versionCode 95)
 
 - Replace the two experimental compatibility modes with one optional Home control. Automatically identify the exact safe stock HOME component (including firmware that refuses to change the Android default), refuse ambiguous or shared TV-viewer candidates, and redirect only that window with loop protection. No global key filtering, screen-content access, automatic permission grant or stock package changes. Show actual service connection separately from permission; owners who used direct interception must opt in to the remaining service.

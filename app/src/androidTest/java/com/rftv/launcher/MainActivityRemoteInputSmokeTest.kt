@@ -46,7 +46,8 @@ class MainActivityRemoteInputSmokeTest {
                 1 -> launcher.confirmAutomaticCleanup("• Fixture only") { confirms.incrementAndGet() }
                 2 -> launcher.confirmHomePreferenceChange(false, "Fixture launcher") { confirms.incrementAndGet() }
                 3 -> launcher.confirmHomePreferenceChange(true, "Fixture launcher") { confirms.incrementAndGet() }
-                else -> launcher.confirmHomeCompatibilityEnable { confirms.incrementAndGet() }
+                4 -> launcher.confirmHomeCompatibilityEnable { confirms.incrementAndGet() }
+                else -> launcher.confirmStockHomeReturn { confirms.incrementAndGet() }
             }
             fun focused(which: Int): Boolean {
                 val result = java.util.concurrent.atomic.AtomicBoolean()
@@ -57,7 +58,7 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 return result.get()
             }
-            for (mode in 0..4) {
+            for (mode in 0..5) {
                 val before = confirms.get()
                 instrumentation.runOnMainSync {
                     val parent = android.app.Dialog(launcher)
@@ -2738,6 +2739,7 @@ class MainActivityRemoteInputSmokeTest {
                             press(KeyEvent.KEYCODE_DPAD_RIGHT)
                             waitUntilTrue("Home choice is first") { focusedView(decor)?.tag == "system-home-picker" }
                             waitForView(decor, "system-home-compatibility")
+                            waitForView(decor, "system-home-return-stock")
                             assertNull(findViewOnMain(decor) { it.tag == "system-home-key-compatibility" })
                             waitForView(decor, "ota-status")
                             assertNotNull(findViewOnMain(decor) { it is TextView && it.text.startsWith("Версия ") })

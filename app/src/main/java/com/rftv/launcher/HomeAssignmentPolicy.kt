@@ -46,4 +46,23 @@ internal object HomeAssignmentPolicy {
             else -> Outcome.EXTERNAL_CHANGE
         }
     }
+    /** Consent to leave RFTV can restore an exact stock component without a
+     * historical ADB assignment (e.g. RFTV selected using the Android chooser).
+     * Caller must establish that target is a real enabled system HOME.
+     */
+    fun returnWithoutRecord(backend: Backend, expectedStock: String, own: String): Outcome {
+        if (backend.previous() != null || expectedStock == own ||
+            !backend.eligible(expectedStock) || !backend.eligible(own)) return Outcome.BLOCKED
+        val before = backend.current() ?: return Outcome.UNVERIFIED
+        if (before == expectedStock) return Outcome.RESTORED
+        if (before != own) return Outcome.EXTERNAL_CHANGE
+        backend.set(own, expectedStock)
+        return when (backend.current()) {
+            expectedStock -> if (backend.eligible(expectedStock) && backend.eligible(own)) Outcome.RESTORED else Outcome.UNVERIFIED
+            own -> Outcome.UNCHANGED
+            null -> Outcome.UNVERIFIED
+            else -> Outcome.EXTERNAL_CHANGE
+        }
+    }
+
 }

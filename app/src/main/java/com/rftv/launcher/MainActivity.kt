@@ -590,6 +590,16 @@ class MainActivity : Activity() {
         if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
         if (returningFromHomeSettings) {
             returningFromHomeSettings = false
+            if (returningFromStockSettings) {
+                returningFromStockSettings = false
+                val stock = HomeCompatibility.resolvedStockHome(this)
+                if (stock != null) {
+                    homeAssignmentController.reconcileStockReturn(stock.component)
+                    Toast.makeText(this, "Штатный главный экран выбран. Проверь кнопку Home.", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this, "Перехват выключен. Выбор штатного экрана пока не подтверждён.", Toast.LENGTH_LONG).show()
+                }
+            }
             if (page == "panel" && settingsNavigationActive && settingsHubVisible &&
                 SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.ABOUT) {
                 refreshSettingsDetail()
@@ -3923,16 +3933,76 @@ class MainActivity : Activity() {
             showHomeCompatibilityDialog()
         }.apply { tag = "system-home-compatibility" },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
-        if (homeAssignmentController.previous() != null) {
-            body.addView(controlTile("Вернуть прежний главный экран", "Только выбор главного экрана; приложения не изменяются.") {
-                showVerifiedHomeAssignmentDialog(true)
-            }.apply { tag = "system-home-assignment-restore" },
-                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        }
+        body.addView(controlTile("Вернуть штатный лаунчер",
+            "Выключить перехват Home и вернуть системный главный экран. Настройки RFTV сохранятся.") {
+            if (!homeAssignmentInFlight) confirmStockHomeReturn { returnToStockHome() }
+        }.apply { tag = "system-home-return-stock" },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private val homeAssignmentController by lazy { HomeAssignmentController(this, localAdbShellBridge) }
     private var homeAssignmentInFlight = false
+
+    internal fun confirmStockHomeReturn(onConfirm: () -> Unit): android.app.AlertDialog =
+        RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Вернуть штатный лаунчер?")
+            .setMessage("Перехват Home будет выключен. Вернём штатный главный экран, если ТВ разрешает это сделать. При необходимости Android предложит выбрать его вручную. Обои, ярлыки, настройки RFTV и приложения ТВ сохранятся.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Вернуть") { _, _ -> onConfirm() }
+            .create().showWithSafeTvConsent()
+
+    private fun returnToStockHome() {
+        if (homeAssignmentInFlight) return
+        if (!HomeCompatibility.disarmForStockReturn(this)) {
+            Toast.makeText(this, "Не удалось сохранить выключение перехвата. Проверь разрешение ТВ.", Toast.LENGTH_LONG).show()
+            return
+        }
+        // No package-state modifications. If stock already owns HOME, simply return to it.
+        fun completeIfStock(): Boolean {
+            val stock = HomeCompatibility.resolvedStockHome(this) ?: return false
+            homeAssignmentController.reconcileStockReturn(stock.component)
+            refreshSettingsDetail()
+            return runCatching {
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(stock.component))
+                Toast.makeText(this, "Штатный главный экран выбран. Проверь кнопку Home.", Toast.LENGTH_LONG).show()
+                true
+            }.getOrDefault(false)
+        }
+        fun openNative() {
+            refreshSettingsDetail()
+            Toast.makeText(this, "Перехват выключен. Выбери штатный лаунчер в настройках ТВ.", Toast.LENGTH_LONG).show()
+            openHomeLauncherSettings(returnToStock = true)
+        }
+        if (completeIfStock()) return
+        // Android 9 and earlier allow clearing our own preferred activities.
+        // On newer versions HOME is a system role; do not pretend clearing it works.
+        if (android.os.Build.VERSION.SDK_INT <= 28 && HomeCompatibility.isRftvHome(this)) {
+            @Suppress("DEPRECATION")
+            runCatching { packageManager.clearPackagePreferredActivities(packageName) }
+            if (completeIfStock()) return
+        }
+        val candidates = HomeCompatibility.stockCandidates(this)
+        val recorded = homeAssignmentController.previous()?.takeIf { homeAssignmentController.sameFirmware() }
+        val candidate = if (recorded != null) candidates.singleOrNull { it.component.flattenToString() == recorded }
+            else candidates.singleOrNull()
+        if (!HomeCompatibility.isRftvHome(this) || candidate == null || !verifiedAdbAccessReady()) {
+            openNative()
+            return
+        }
+        // Use existing verified access only. The system owner and candidate
+        // must still match exactly when the shell transaction starts.
+        val expected = candidate.component.flattenToString()
+        homeAssignmentInFlight = true
+        tvManagerExecutor.execute {
+            val result = homeAssignmentController.returnToStock(expected)
+            handler.post {
+                homeAssignmentInFlight = false
+                if (activityDestroyed || isFinishing || isDestroyed || page != "panel" ||
+                    root.findViewWithTag<View>("system-home-return-stock") == null) return@post
+                if (result != HomeAssignmentPolicy.Outcome.RESTORED || !completeIfStock()) openNative()
+            }
+        }
+    }
 
     private fun showVerifiedHomeAssignmentDialog(restore: Boolean) {
         if (homeAssignmentInFlight) return
@@ -4310,8 +4380,9 @@ class MainActivity : Activity() {
     }
 
     private var returningFromHomeSettings = false
+    private var returningFromStockSettings = false
 
-    private fun openHomeLauncherSettings(preferRoleRequest: Boolean = false) {
+    private fun openHomeLauncherSettings(preferRoleRequest: Boolean = false, returnToStock: Boolean = false) {
         fun requestHomeRole(): Boolean {
             val intent = HomeRoleRequestPolicy.requestIntent(this) ?: return false
             return try {
@@ -4326,7 +4397,7 @@ class MainActivity : Activity() {
                 false
             }
         }
-        if (preferRoleRequest && requestHomeRole()) return
+        if (!returnToStock && preferRoleRequest && requestHomeRole()) return
         fun open(intent: Intent): Boolean = try {
             // StarOS exposes these settings actions via an intentionally empty activity.
             val resolved = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
@@ -4337,11 +4408,13 @@ class MainActivity : Activity() {
                 // Some OEM firmware does not expose a matching query result even
                 // though the settings activity accepts the implicit intent.
                 returningFromHomeSettings = true
+                returningFromStockSettings = returnToStock
                 startActivity(intent)
                 true
             }
         } catch (error: Exception) {
             returningFromHomeSettings = false
+            returningFromStockSettings = false
             Log.w("RFTVSettings", "HOME settings intent unavailable", error)
             false
         }
@@ -4351,7 +4424,7 @@ class MainActivity : Activity() {
         )) {
             if (open(intent)) return
         }
-        if (!preferRoleRequest && requestHomeRole()) return
+        if (!returnToStock && !preferRoleRequest && requestHomeRole()) return
 
         // Do not simulate HOME, launch a one-time chooser as if it set defaults,
         // clear another app's defaults, or disable the original launcher.
@@ -4367,16 +4440,18 @@ class MainActivity : Activity() {
                 .getOrNull()?.takeUnless { it.isBlank() || it == id }
         }
         val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
-            .setTitle("Выбор главного экрана")
-            .setMessage(SettingsNavigationSpec.homeChoiceFallbackMessage(currentHome != null, currentHomeLabel))
+            .setTitle(if (returnToStock) "Вернуть штатный лаунчер" else "Выбор главного экрана")
+            .setMessage(if (returnToStock) "Перехват RFTV выключен, но прошивка не предоставила системный выбор главного экрана. Открой настройки ТВ, найди приложения по умолчанию или карточку RFTV и очисти выбор по умолчанию, если он доступен. Затем нажми Home и выбери штатный лаунчер."
+                else SettingsNavigationSpec.homeChoiceFallbackMessage(currentHome != null, currentHomeLabel))
             .setNegativeButton("Закрыть", null)
             .setPositiveButton("Настройки ТВ") { _, _ ->
                 if (!open(Intent(Settings.ACTION_SETTINGS))) {
                     Toast.makeText(this, "Настройки ТВ недоступны из приложения.", Toast.LENGTH_LONG).show()
                 }
             }
-        if (currentHome != null) dialog.setNeutralButton("Карточка лаунчера") { _, _ ->
-            if (!open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$currentHome")))) {
+        val detailsPackage = if (returnToStock) packageName else currentHome
+        if (detailsPackage != null) dialog.setNeutralButton(if (returnToStock) "Карточка RFTV" else "Карточка лаунчера") { _, _ ->
+            if (!open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$detailsPackage")))) {
                 Toast.makeText(this, "Карточка недоступна. Открой настройки ТВ вручную.", Toast.LENGTH_LONG).show()
             }
         }
