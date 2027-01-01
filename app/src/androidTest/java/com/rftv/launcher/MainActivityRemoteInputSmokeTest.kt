@@ -4164,6 +4164,20 @@ class MainActivityRemoteInputSmokeTest {
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
                 waitUntilTrue("Down follows the five manager actions in order") { focusedView(decor)?.tag == tag }
             }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            waitUntilTrue("Manager guide is reachable with the remote") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_HELP
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntil("Guide shows read-only instructions") {
+                findViewOnMain(decor) { it is android.widget.TextView && it.text == LauncherHelpText.TV_TITLE }
+            }
+            assertNotNull(findViewOnMain(decor) { it is android.widget.TextView && it.text == LauncherHelpText.tvManagerSteps.first().text })
+            assertNull(findViewOnMain(decor) { it.tag == "tv-adb-connect" || it.tag == "tv-enable-all" || it.tag == "tv-restore-rftv" })
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from Guide restores its exact Settings tile") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_HELP
+            }
             fun openManagerTile(title: String) {
                 val tile = waitUntil("TV Manager must expose $title") {
                     findViewOnMain(decor) { view ->
