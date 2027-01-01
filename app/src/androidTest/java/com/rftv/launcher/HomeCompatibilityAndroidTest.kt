@@ -64,13 +64,13 @@ class HomeCompatibilityAndroidTest {
                 if (predicate()) return
                 android.os.SystemClock.sleep(250)
             }
-            assertTrue(message + "\nFocus: " + shell("dumpsys window").lineSequence()
+            assertTrue(message + "\nFocus: " + shell("dumpsys -t 3 window").lineSequence()
                 .filter { it.contains("mCurrentFocus=") }.joinToString("\n"), predicate())
         }
         // On TV this is commonly com.android.tv.settings, not phone Settings.
         // On Android 11 the current focus may be in the display section rather
         // than the filtered "windows" dump. Read only the focus lines.
-        fun focusReport(): String = shell("dumpsys window").lineSequence()
+        fun focusReport(): String = shell("dumpsys -t 3 window").lineSequence()
             .filter { it.contains("mCurrentFocus=") }.joinToString("\n")
         fun focusedPackage(packageName: String): Boolean =
             focusReport().lineSequence().any { it.contains("$packageName/") }
@@ -84,29 +84,43 @@ class HomeCompatibilityAndroidTest {
         assertTrue(settings.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0)
         assertNotEquals(stock.component.packageName, settings.packageName)
         assertNotEquals(ctx.packageName, settings.packageName)
+        fun mark(stage: String) { android.util.Log.i("RFTV_HOME_TEST", stage) }
         try {
-            val startSettings = shell("am start -W -a android.settings.SETTINGS -n " + settingsComponent.flattenToString())
+            mark("Starting resolved Settings: $settingsComponent")
+            val startSettings = shell("am start -a android.settings.SETTINGS -n " + settingsComponent.flattenToString())
             waitFor("Start in resolved system Settings: $settingsComponent; $startSettings") {
                 focusedPackage(settings.packageName)
             }
+            mark("Settings focused; arming stock HOME: " + stock.component.flattenToString())
             assertTrue(HomeCompatibility.arm(ctx, stock.component))
+            mark("Test permission setup")
             shell("settings put secure enabled_accessibility_services $service")
             shell("settings put secure accessibility_enabled 1")
+            mark("Waiting for service binding")
             waitFor("Enabled service must actually bind") {
                 HomeCompatibilityService.connectedTarget == stock.component.flattenToString()
             }
             // Non-HOME system activity stays in front; only the real stock HOME window redirects.
             assertTrue("Unexpected focus: " + focusReport(), focusedPackage(settings.packageName))
-            shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n " +
+            // Do not wait for the stock activity to draw: the service deliberately
+            // moves it to the background, so am start -W can stall on newer Android.
+            // Verify the visible result independently with bounded window dumps.
+            mark("Service connected; launching actual stock HOME")
+            val startStock = shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME -n " +
                 stock.component.flattenToString())
+            mark("Stock start returned: $startStock")
+            assertFalse("Stock HOME launch failed: $startStock", startStock.contains("Error:"))
             waitFor("Actual stock HOME window should bring RFTV forward") { focusedPackage(ctx.packageName) }
+            mark("RFTV focused")
             assertEquals(homeBefore, shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME"))
         } finally {
+            mark("Restoring emulator service settings")
             HomeCompatibility.clear(ctx)
             restoreSetting("enabled_accessibility_services", enabledBefore)
             restoreSetting("accessibility_enabled", accessibilityBefore)
             waitFor("Service disconnected after test") { HomeCompatibilityService.connectedTarget == null }
             shell("am start -a android.settings.SETTINGS")
+            mark("Restored")
         }
     }
 
