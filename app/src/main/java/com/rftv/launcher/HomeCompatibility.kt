@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 
 /** One opt-in window redirect for OEMs that ignore the Android HOME default.
@@ -85,15 +84,18 @@ internal object HomeCompatibility {
 
     fun arm(context: Context, candidate: ComponentName): Boolean {
         if (automaticCandidate(context)?.component != candidate) return false
+        HomeCompatibilityService.attempt.reset()
         return preferences(context).edit().putString(TARGET, candidate.flattenToString()).remove(STOPPED).commit()
     }
 
     fun clear(context: Context) {
+        HomeCompatibilityService.attempt.reset()
         preferences(context).edit().remove(TARGET).remove(STOPPED).apply()
     }
 
     /** Explicit stock-return request. Persist only this feature's OFF state before changing HOME. */
     fun disarmForStockReturn(context: Context): Boolean {
+        HomeCompatibilityService.attempt.reset()
         val current = preferences(context).edit().remove(TARGET).remove(STOPPED).commit()
         val legacy = context.getSharedPreferences("rftv_direct_home_key", Context.MODE_PRIVATE)
             .edit().remove("armed").commit()
@@ -109,14 +111,40 @@ internal object HomeCompatibility {
             }
     }.getOrDefault(false)
 
+    /** Read-only local diagnosis on demand. No grants, package changes or event history. */
+    fun diagnosticSummary(context: Context): String {
+        val listed = runCatching {
+            val manager = context.getSystemService(AccessibilityManager::class.java) ?: return@runCatching null
+            manager.installedAccessibilityServiceList.any { service ->
+                val info = service.resolveInfo.serviceInfo
+                info.packageName == context.packageName && info.name == HomeCompatibilityService::class.java.name
+            }
+        }.getOrNull()
+        val target = selected(context)
+        val connected = target != null && HomeCompatibilityService.connectedTarget == target.flattenToString()
+        val outcome = HomeCompatibilityService.attempt.describe(connected)
+        return buildString {
+            append("Служба в списке Android: ").append(when (listed) { true -> "да"; false -> "нет"; null -> "неизвестно" })
+            append("\nРазрешение: ").append(if (systemPermissionEnabled(context)) "есть" else "нет")
+            append("\nПодключение: ").append(if (connected) "есть" else "нет")
+            append("\nТекущее HOME: ").append(resolvedHome(context)?.flattenToShortString() ?: "не определено")
+            append("\nЦель перехвата: ").append(target?.flattenToShortString() ?: "не выбрана")
+            append("\nПодходящих штатных экранов: ").append(candidates(context).size)
+            append("\n").append(outcome)
+        }
+    }
+
+    fun lastFailureGuidance(): String =
+        HomeCompatibilityService.attempt.outcome?.takeIf { it.stopped }?.let { "\n\nПоследняя попытка: ${it.text}." } ?: ""
+
     fun summary(context: Context): String = when {
         preferences(context).getBoolean(STOPPED, false) -> "Режим остановлен: обнаружен повторный переход."
-        selected(context) == null -> "Выключен. Только если кнопка Home ведёт не в RFTV."
+        selected(context) == null -> HomeCompatibilityService.attempt.outcome?.takeIf { it.stopped }?.text
+            ?: "Выключен. Только если кнопка Home ведёт не в RFTV."
         !systemPermissionEnabled(context) -> "Включи «RFTV — кнопка Home» в специальных возможностях ТВ."
         HomeCompatibilityService.connectedTarget != selected(context)?.flattenToString() ->
             "Разрешение есть, но ТВ не подключил службу. Открой для проверки."
         else -> "Служба подключена. Проверь Home из другого приложения."
     }
 
-    fun permissionIntent() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 }

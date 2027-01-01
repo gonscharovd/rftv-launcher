@@ -13,6 +13,8 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
     companion object {
         @Volatile internal var connectedTarget: String? = null
             private set
+        // One ephemeral outcome independent of binding; no content or event history.
+        internal val attempt = HomeCompatibilityPolicy.AttemptState()
     }
     private var target: ComponentName? = null
     private var rateLimit = HomeCompatibilityPolicy.RateLimit()
@@ -50,7 +52,12 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
             event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val observedPackage = event.packageName?.toString() ?: return
         val observedClass = event.className?.toString() ?: return
-        if (observedPackage != selected.packageName || observedClass != selected.className) return
+        if (observedPackage != selected.packageName) return
+        if (observedClass != selected.className) {
+            attempt.record(HomeCompatibilityPolicy.AttemptState.Outcome.OTHER_WINDOW)
+            return
+        }
+        attempt.record(HomeCompatibilityPolicy.AttemptState.Outcome.EXACT_WINDOW)
         val now = SystemClock.uptimeMillis()
         if (!HomeCompatibilityPolicy.matches(
                 HomeCompatibilityPolicy.Component(selected.packageName, selected.className),
@@ -59,6 +66,7 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
         // Re-check the narrow scope against today's installed components after an update.
         if (HomeCompatibility.candidates(this).none { it.component == selected }) {
             HomeCompatibility.clear(this)
+            attempt.record(HomeCompatibilityPolicy.AttemptState.Outcome.TARGET_UNAVAILABLE)
             return
         }
         val checkedNow = SystemClock.uptimeMillis()
@@ -68,17 +76,22 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
             HomeCompatibilityPolicy.RateLimit.Decision.STOP -> {
                 HomeCompatibility.preferences(this).edit().remove(HomeCompatibility.TARGET)
                     .putBoolean(HomeCompatibility.STOPPED, true).apply()
+                attempt.record(HomeCompatibilityPolicy.AttemptState.Outcome.LOOP_STOPPED)
                 disableSelf()
                 return
             }
             HomeCompatibilityPolicy.RateLimit.Decision.REDIRECT -> Unit
         }
         // Open only our own HOME activity; no synthetic key events, no shell or app changes.
-        runCatching {
+        attempt.launch(open = {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .setClass(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { HomeCompatibility.clear(this) }
+        }, disarm = {
+            target = null
+            connectedTarget = null
+            try { HomeCompatibility.clear(this) } finally { disableSelf() }
+        })
     }
 
     override fun onInterrupt() = Unit

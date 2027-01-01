@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.86 - Home setup compatibility and physical input labels (versionCode 98)
+
+- Route Home setup through available callable system accessibility or TV settings rather than relying on one settings action. Provide a manual native-settings path and on-demand diagnostics for registration, consent, binding and the scoped stock HOME redirect outcome. A launch request alone does not establish foreground success.
+- Keep a single optional Home compatibility mechanism. Stop on launch refusal and retain the reason; no broader event scope, global key filtering, automatic permission grants or stock package changes.
+- Canonicalize physical HDMI and AV labels by input type, group verified tuner routes under one TV entry and preserve distinct physical ports and tuner modes.
+- Android 9 and Android 11 checks passed before versioning. Actual TCL Home behavior and Xiaomi source-list behavior require physical acceptance.
+
 ## 0.9.85 - clearer settings and beginner guides (versionCode 97)
 
 - Add built-in RFTV and TV Manager guides, covering Home, remote shortcuts, optional cleanup, access and recovery. Preserve five settings sections and existing navigation.

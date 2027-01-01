@@ -114,7 +114,13 @@ internal object TvInputSourcePolicy {
         var shownTv = false
         return sources.mapNotNull { source ->
             if (source.inputType != TvInputInfo.TYPE_TUNER) {
-                TvInputSourceRow(source.title, listOf(source))
+                // Canonicalize at the final presentation boundary too. An OEM
+                // physical port can be named "ТВ", but only a verified tuner
+                // may use that label. Retain the actual distinct input route.
+                val kind = physicalKind(source.inputType, source.passthrough, source.parentId)
+                    ?: return@mapNotNull null
+                val normalized = source.copy(title = portTitle(kind, source.title))
+                TvInputSourceRow(normalized.title, listOf(normalized))
             } else if (shownTv) {
                 null
             } else {

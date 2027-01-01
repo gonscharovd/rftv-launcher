@@ -29,6 +29,32 @@ class HomeCompatibilityPolicyTest {
         assertFalse(HomeCompatibilityPolicy.eligible(stock.copy(className = "vendor.FallbackHome"), "rftv", true, false))
     }
 
+    @Test fun failedLaunchDisarmsAndRemainsExplainableAfterBindingIsGone() {
+        val attempt = HomeCompatibilityPolicy.AttemptState()
+        var armed = true
+        attempt.record(HomeCompatibilityPolicy.AttemptState.Outcome.EXACT_WINDOW)
+        attempt.launch(open = { throw SecurityException("OEM rejected launch") }, disarm = {
+            armed = false
+            // The real disarm clears the current selection and can reset the visible state.
+            attempt.reset()
+        })
+        assertFalse(armed)
+        assertEquals(HomeCompatibilityPolicy.AttemptState.Outcome.LAUNCH_FAILED, attempt.outcome)
+        assertTrue(attempt.describe(false).contains("перехват остановлен"))
+        attempt.reset()
+        assertNull(attempt.outcome)
+        assertEquals("Служба не подключена", attempt.describe(false))
+    }
+
+    @Test fun requestedLaunchDoesNotClaimForegroundOrDisarm() {
+        val attempt = HomeCompatibilityPolicy.AttemptState()
+        var disarmed = false
+        attempt.launch(open = {}, disarm = { disarmed = true })
+        assertFalse(disarmed)
+        assertEquals(HomeCompatibilityPolicy.AttemptState.Outcome.LAUNCH_REQUESTED, attempt.outcome)
+        assertTrue(attempt.describe(true).contains("результат не подтверждён"))
+    }
+
     @Test fun duplicateEventsIgnoredAndLoopStops() {
         val gate = HomeCompatibilityPolicy.RateLimit()
         assertEquals(HomeCompatibilityPolicy.RateLimit.Decision.REDIRECT, gate.decide(1000))
