@@ -64,18 +64,31 @@ class HomeCompatibilityAndroidTest {
                 if (predicate()) return
                 android.os.SystemClock.sleep(250)
             }
-            assertTrue(message, predicate())
+            assertTrue(message + "\nFocus: " + shell("dumpsys window").lineSequence()
+                .filter { it.contains("mCurrentFocus=") }.joinToString("\n"), predicate())
         }
+        // On TV this is commonly com.android.tv.settings, not phone Settings.
+        // On Android 11 the current focus may be in the display section rather
+        // than the filtered "windows" dump. Read only the focus lines.
+        fun focusReport(): String = shell("dumpsys window").lineSequence()
+            .filter { it.contains("mCurrentFocus=") }.joinToString("\n")
         fun focusedPackage(packageName: String): Boolean =
-            shell("dumpsys window windows").lineSequence().any {
-                it.contains("mCurrentFocus=") && it.contains("$packageName/")
-            }
+            focusReport().lineSequence().any { it.contains("$packageName/") }
         val homeBefore = shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME")
         val stock = requireNotNull(HomeCompatibility.automaticCandidate(ctx)) { "No unambiguous safe emulator stock HOME" }
         val service = ComponentName(ctx, HomeCompatibilityService::class.java).flattenToString()
+        val settings = requireNotNull(ctx.packageManager.resolveActivity(
+            android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
+            PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo)
+        val settingsComponent = ComponentName(settings.packageName, settings.name)
+        assertTrue(settings.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0)
+        assertNotEquals(stock.component.packageName, settings.packageName)
+        assertNotEquals(ctx.packageName, settings.packageName)
         try {
-            shell("am start -W -a android.settings.SETTINGS")
-            waitFor("Start in system Settings rather than RFTV") { focusedPackage("com.android.settings") }
+            val startSettings = shell("am start -W -a android.settings.SETTINGS -n " + settingsComponent.flattenToString())
+            waitFor("Start in resolved system Settings: $settingsComponent; $startSettings") {
+                focusedPackage(settings.packageName)
+            }
             assertTrue(HomeCompatibility.arm(ctx, stock.component))
             shell("settings put secure enabled_accessibility_services $service")
             shell("settings put secure accessibility_enabled 1")
@@ -83,7 +96,7 @@ class HomeCompatibilityAndroidTest {
                 HomeCompatibilityService.connectedTarget == stock.component.flattenToString()
             }
             // Non-HOME system activity stays in front; only the real stock HOME window redirects.
-            assertTrue(focusedPackage("com.android.settings"))
+            assertTrue("Unexpected focus: " + focusReport(), focusedPackage(settings.packageName))
             shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n " +
                 stock.component.flattenToString())
             waitFor("Actual stock HOME window should bring RFTV forward") { focusedPackage(ctx.packageName) }
