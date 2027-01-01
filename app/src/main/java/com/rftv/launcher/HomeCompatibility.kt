@@ -108,6 +108,29 @@ internal object HomeCompatibility {
             }
     }.getOrDefault(false)
 
+    /** Read-only local diagnosis on demand. No grants, package changes or event history. */
+    fun diagnosticSummary(context: Context): String {
+        val listed = runCatching {
+            val manager = context.getSystemService(AccessibilityManager::class.java) ?: return@runCatching null
+            manager.installedAccessibilityServiceList.any { service ->
+                val info = service.resolveInfo.serviceInfo
+                info.packageName == context.packageName && info.name == HomeCompatibilityService::class.java.name
+            }
+        }.getOrNull()
+        val target = selected(context)
+        val connected = target != null && HomeCompatibilityService.connectedTarget == target.flattenToString()
+        val outcome = if (connected) HomeCompatibilityService.lastWindowOutcome ?: "Событие HOME ещё не получено" else "Служба не подключена"
+        return buildString {
+            append("Служба в списке Android: ").append(when (listed) { true -> "да"; false -> "нет"; null -> "неизвестно" })
+            append("\nРазрешение: ").append(if (systemPermissionEnabled(context)) "есть" else "нет")
+            append("\nПодключение: ").append(if (connected) "есть" else "нет")
+            append("\nТекущее HOME: ").append(resolvedHome(context)?.flattenToShortString() ?: "не определено")
+            append("\nЦель перехвата: ").append(target?.flattenToShortString() ?: "не выбрана")
+            append("\nПодходящих штатных экранов: ").append(candidates(context).size)
+            append("\n").append(outcome)
+        }
+    }
+
     fun summary(context: Context): String = when {
         preferences(context).getBoolean(STOPPED, false) -> "Режим остановлен: обнаружен повторный переход."
         selected(context) == null -> "Выключен. Только если кнопка Home ведёт не в RFTV."

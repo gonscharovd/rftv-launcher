@@ -5150,13 +5150,17 @@ class MainActivityRemoteInputSmokeTest {
                     "content://android.media.tv/channel?input=1", "vnd.android.cursor.dir/channel",
                     "tv.inputs", true, android.media.tv.TvInputInfo.TYPE_TUNER, false, null, true)
                 launcher.inputSourceReader = { listOf(tuner, tuner.copy(inputId = "tuner2",
-                    uri = "content://android.media.tv/channel?input=2"), candidates.first()) }
+                    uri = "content://android.media.tv/channel?input=2"), candidates.first(),
+                    source("mislabelled-av", "ТВ", "не подключён", android.media.tv.TvInputInfo.TYPE_COMPOSITE, false),
+                    source("mislabelled-hdmi", "ТВ", "не подключён", android.media.tv.TvInputInfo.TYPE_HDMI, false)) }
                 focus(input)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 assertTrue(device.wait(Until.hasObject(By.text("ТВ")), WAIT_TIMEOUT_MS))
                 assertEquals("Two tuner services must yield one visible TV row", 1,
                     device.findObjects(By.text("ТВ")).size)
                 assertTrue(device.hasObject(By.text("HDMI 1")))
+                assertTrue("Physical AV mislabelled as TV must remain AV", device.hasObject(By.text("AV")))
+                assertTrue("Physical HDMI mislabelled as TV must remain HDMI", device.hasObject(By.text("HDMI")))
                 device.findObject(By.text("ТВ")).click()
                 assertTrue(device.wait(Until.hasObject(By.text("Телевидение")), WAIT_TIMEOUT_MS))
                 assertTrue(device.hasObject(By.text("ТВ — вариант 1")))

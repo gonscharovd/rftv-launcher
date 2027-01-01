@@ -154,6 +154,21 @@ class TvInputSourcePolicyTest {
     }
 
     @Test
+    fun onlyVerifiedTunerCanDisplayTvEvenWhenOemLabelsOtherPortsTv() {
+        val tuner = candidate("vendor/.Input/HW0", "ТВ", TvInputInfo.TYPE_TUNER,
+            passthrough = false, uri = "content://android.media.tv/channel?input=0",
+            mime = "vnd.android.cursor.dir/channel").copy(builtInTuner = true)
+        val hdmi = candidate("hdmi", "ТВ")
+        val av = candidate("av", "ТВ", TvInputInfo.TYPE_COMPOSITE)
+        val rows = TvInputSourcePolicy.displayRows(listOf(tuner, hdmi, av))
+        assertEquals(1, rows.count { it.title == "ТВ" })
+        assertEquals(setOf("ТВ", "HDMI", "AV"), rows.map { it.title }.toSet())
+        assertEquals(setOf(tuner.inputId, hdmi.inputId, av.inputId),
+            rows.flatMap { it.routes }.map { it.inputId }.toSet())
+        assertEquals("HDMI", rows.single { it.title == "HDMI" }.routes.single().title)
+    }
+
+    @Test
     fun sourceStatusDoesNotInventADisconnectionWhenFirmwareDoesNotReportIt() {
         assertEquals("подключён", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED))
         assertEquals("в ожидании", TvInputSourcePolicy.connectionLabel(TvInputManager.INPUT_STATE_CONNECTED_STANDBY))

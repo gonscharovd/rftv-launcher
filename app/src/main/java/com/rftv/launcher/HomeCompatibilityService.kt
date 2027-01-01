@@ -13,6 +13,9 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
     companion object {
         @Volatile internal var connectedTarget: String? = null
             private set
+        // Only ephemeral outcome of the already scoped HOME window event; no content or event history.
+        @Volatile internal var lastWindowOutcome: String? = null
+            private set
     }
     private var target: ComponentName? = null
     private var rateLimit = HomeCompatibilityPolicy.RateLimit()
@@ -29,6 +32,7 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
         }
         rateLimit = HomeCompatibilityPolicy.RateLimit()
         connectedTarget = null
+        lastWindowOutcome = null
         val info = serviceInfo ?: return
         // Never subscribe to all packages, or request key events or window contents.
         info.packageNames = arrayOf(target?.packageName ?: packageName)
@@ -50,7 +54,12 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
             event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val observedPackage = event.packageName?.toString() ?: return
         val observedClass = event.className?.toString() ?: return
-        if (observedPackage != selected.packageName || observedClass != selected.className) return
+        if (observedPackage != selected.packageName) return
+        if (observedClass != selected.className) {
+            lastWindowOutcome = "Окно штатного приложения отличается от HOME"
+            return
+        }
+        lastWindowOutcome = "Точное окно HOME получено"
         val now = SystemClock.uptimeMillis()
         if (!HomeCompatibilityPolicy.matches(
                 HomeCompatibilityPolicy.Component(selected.packageName, selected.className),
@@ -78,7 +87,8 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .setClass(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { HomeCompatibility.clear(this) }
+        }.onSuccess { lastWindowOutcome = "Запрошено открытие RFTV" }
+            .onFailure { lastWindowOutcome = "ТВ отклонил открытие RFTV"; HomeCompatibility.clear(this) }
     }
 
     override fun onInterrupt() = Unit

@@ -4103,7 +4103,7 @@ class MainActivity : Activity() {
             }
             RftvDialogThemePolicy.builder(this, isDarkTheme())
                 .setTitle("Перехват кнопки Home")
-                .setMessage(HomeCompatibility.summary(this) + guidance)
+                .setMessage(HomeCompatibility.summary(this) + guidance + "\n\n" + HomeCompatibility.diagnosticSummary(this))
                 .setNegativeButton("Закрыть", null)
                 .setPositiveButton("Выключить") { _, _ ->
                     HomeCompatibility.clear(this)
@@ -4116,7 +4116,7 @@ class MainActivity : Activity() {
         val candidate = HomeCompatibility.automaticCandidate(this)
         if (candidate == null) {
             RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Перехват пока недоступен")
-                .setMessage("Не удалось однозначно определить безопасный штатный главный экран. Приложения ТВ не изменены.")
+                .setMessage("Не удалось однозначно определить безопасный штатный главный экран. Приложения ТВ не изменены.\n\n" + HomeCompatibility.diagnosticSummary(this))
                 .setPositiveButton("Понятно", null).show()
             return
         }
