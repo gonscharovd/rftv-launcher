@@ -42,6 +42,61 @@ class HomeCompatibilityAndroidTest {
         assertNull(HomeCompatibilityService.connectedTarget)
     }
 
+    @Test fun actualStockHomeWindowReturnsToRftvWithoutChangingDefault() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ctx = instrumentation.targetContext
+        val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        fun shell(command: String): String =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+                .bufferedReader().use { it.readText().trim() }
+        // Never change real-device settings, even if this suite is run manually.
+        org.junit.Assume.assumeTrue(shell("getprop ro.kernel.qemu") == "1")
+        val enabledBefore = shell("settings get secure enabled_accessibility_services")
+        val accessibilityBefore = shell("settings get secure accessibility_enabled")
+        org.junit.Assume.assumeTrue(enabledBefore == "null" || enabledBefore.isEmpty())
+        fun restoreSetting(key: String, value: String) {
+            if (value == "null") shell("settings delete secure $key")
+            else shell("settings put secure $key '$value'")
+        }
+        fun waitFor(message: String, predicate: () -> Boolean) {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
+            while (android.os.SystemClock.elapsedRealtime() < deadline) {
+                if (predicate()) return
+                android.os.SystemClock.sleep(250)
+            }
+            assertTrue(message, predicate())
+        }
+        fun focusedPackage(packageName: String): Boolean =
+            shell("dumpsys window windows").lineSequence().any {
+                it.contains("mCurrentFocus=") && it.contains("$packageName/")
+            }
+        val homeBefore = shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME")
+        val stock = requireNotNull(HomeCompatibility.automaticCandidate(ctx)) { "No unambiguous safe emulator stock HOME" }
+        val service = ComponentName(ctx, HomeCompatibilityService::class.java).flattenToString()
+        try {
+            shell("am start -W -a android.settings.SETTINGS")
+            waitFor("Start in system Settings rather than RFTV") { focusedPackage("com.android.settings") }
+            assertTrue(HomeCompatibility.arm(ctx, stock.component))
+            shell("settings put secure enabled_accessibility_services $service")
+            shell("settings put secure accessibility_enabled 1")
+            waitFor("Enabled service must actually bind") {
+                HomeCompatibilityService.connectedTarget == stock.component.flattenToString()
+            }
+            // Non-HOME system activity stays in front; only the real stock HOME window redirects.
+            assertTrue(focusedPackage("com.android.settings"))
+            shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n " +
+                stock.component.flattenToString())
+            waitFor("Actual stock HOME window should bring RFTV forward") { focusedPackage(ctx.packageName) }
+            assertEquals(homeBefore, shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME"))
+        } finally {
+            HomeCompatibility.clear(ctx)
+            restoreSetting("enabled_accessibility_services", enabledBefore)
+            restoreSetting("accessibility_enabled", accessibilityBefore)
+            waitFor("Service disconnected after test") { HomeCompatibilityService.connectedTarget == null }
+            shell("am start -a android.settings.SETTINGS")
+        }
+    }
+
     @Test fun shellHomeParserRequiresExactlyOneSafeComponent() {
         assertEquals("com.google.android.tvlauncher/com.google.android.tvlauncher.MainActivity",
             LocalAdbShellBridge.parseHomeComponent("priority=0 preferredOrder=0 match=0x100000 specificIndex=-1 isDefault=true\ncom.google.android.tvlauncher/.MainActivity\n"))
