@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.83 - unified Home compatibility and remote focus recovery (versionCode 95)
+
+- Replace the two experimental compatibility modes with one optional Home control. Automatically identify the exact safe stock HOME component (including firmware that refuses to change the Android default), refuse ambiguous or shared TV-viewer candidates, and redirect only that window with loop protection. No global key filtering, screen-content access, automatic permission grant or stock package changes. Show actual service connection separately from permission; owners who used direct interception must opt in to the remaining service.
+- Restore visible Dock focus when Home loses focus, including during app-inventory loading, after returning to Home and on the first directional/OK gesture without activating an unfocused shortcut. Keep other remote keys on their normal path.
+- Android 9 and Android 11 emulator regression tests cover an actual stock Home launch, explicit service connection, unchanged system HOME selection and focus recovery. TCL/Xiaomi hardware acceptance, Bluetooth search and normal remote behavior remain unverified.
+
 ## 0.9.82 - experimental direct Home key and TV Bluetooth settings (versionCode 94)
 
 - Add a separate, optional Home-key accessibility service for firmware that keeps the stock launcher selected. Requires explicit RFTV choice and separate Android consent. Handles the Home gesture only; other keys are passed through, no screen content or key logging, no automatic permission grant, and no stock launcher or package-state changes. Existing window-only compatibility retains its original permissions. Physical TCL/Xiaomi Home delivery and volume hold must be tested; disable the mode if the firmware or another remapper conflicts.

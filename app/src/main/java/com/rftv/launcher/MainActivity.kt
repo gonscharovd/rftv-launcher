@@ -769,6 +769,14 @@ class MainActivity : Activity() {
         // restored parent. Consume its release as well as subsequent repeats.
         if (event.keyCode == KeyEvent.KEYCODE_BACK &&
             (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0)) return true
+        // A missing root focus is not a dead remote. Recover without activating an invisible tile.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            (isDockConfirmKey || event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) &&
+            restoreMissingHomeFocus()) {
+            onUserInteraction()
+            if (isDockConfirmKey) dockConfirmGesture.begin(event.keyCode, event.downTime)
+            return true
+        }
         if (isDockConfirmKey && handleDockConfirm(event)) return true
         if (!isDockConfirmKey && event.action == KeyEvent.ACTION_DOWN) cancelDockPress()
         if (event.action == KeyEvent.ACTION_DOWN) {
@@ -921,8 +929,14 @@ class MainActivity : Activity() {
         // A fresh gesture is identified by its downTime, not window focus. Never
         // clear the consumed gesture merely because the dialog gained/lost focus.
         if (hasWindowFocus) {
-            if (pendingDockDialogFocusTag != null && ::root.isInitialized) {
-                root.post { restorePendingDockDialogFocus() }
+            if (::root.isInitialized) {
+                val expectedRoot = root
+                expectedRoot.post {
+                    if (root === expectedRoot && hasWindowFocus()) {
+                        restorePendingDockDialogFocus()
+                        restoreMissingHomeFocus()
+                    }
+                }
             }
         }
     }
@@ -1240,6 +1254,8 @@ class MainActivity : Activity() {
                     val target = targetTag?.let { dockContent.findViewWithTag<View>(it) }
                     if (target?.requestFocus() != true) focusFirstApp()
                 }
+            } else {
+                dockContent.post { restoreMissingHomeFocus() }
             }
         } else if (wasHome && ::dockContent.isInitialized) {
             currentDockArtwork?.takeIf { it.grid.isAttachedToWindow }?.let { artwork ->
@@ -2346,11 +2362,23 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun restoreMissingHomeFocus(): Boolean {
+        if (!::root.isInitialized || !::dockContent.isInitialized || !hasWindowFocus() ||
+            dockReorderPackage != null || !canRestoreDockFocus(dockContent) ||
+            (currentFocus != null && currentFocus !== root)) return false
+        focusFirstApp()
+        return currentFocus != null && currentFocus !== root
+    }
+
     private fun focusFirstApp() {
-        if (!appCatalogLoaded || !::dockContent.isInitialized) return
+        if (!::dockContent.isInitialized) return
         val rowScroll = dockContent.getChildAt(0) as? HorizontalScrollView ?: return
         val row = rowScroll.getChildAt(0) as? LinearLayout ?: return
-        row.getChildAt(0)?.requestFocus()
+        // The placeholder row already contains usable tiles while inventory loads.
+        for (index in 0 until row.childCount) {
+            val tile = row.getChildAt(index)
+            if (tile.isShown && tile.isFocusable && tile.requestFocus()) return
+        }
     }
 
     private fun showDockInputActions() {
@@ -3891,13 +3919,9 @@ class MainActivity : Activity() {
         }.apply { tag = "system-home-picker" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         body.addView(tvNote("После обновления телевизор может снова попросить выбрать главный экран. Выбери RFTV и «Всегда», если появится такой выбор."))
-        body.addView(controlTile("Если кнопка Home не работает", HomeCompatibility.summary(this)) {
+        body.addView(controlTile("Перехват кнопки Home", HomeCompatibility.summary(this)) {
             showHomeCompatibilityDialog()
         }.apply { tag = "system-home-compatibility" },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
-        body.addView(controlTile("Прямой перехват кнопки Home", HomeKeyCompatibility.summary(this)) {
-            showHomeKeyCompatibilityDialog()
-        }.apply { tag = "system-home-key-compatibility" },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
         if (homeAssignmentController.previous() != null) {
             body.addView(controlTile("Вернуть прежний главный экран", "Только выбор главного экрана; приложения не изменяются.") {
@@ -3980,25 +4004,21 @@ class MainActivity : Activity() {
 
     internal fun confirmHomeCompatibilityEnable(onConfirm: () -> Unit): android.app.AlertDialog =
         RftvDialogThemePolicy.builder(this, isDarkTheme())
-            .setTitle("Включить совместимость Home?")
-            .setMessage("Если открывается выбранный штатный главный экран, RFTV вернётся на передний план. Это экспериментальный режим. Он не читает содержимое экрана, не перехватывает кнопки и не отключает приложения. Можно выключить его в любое время. Android попросит разрешение в специальных возможностях.")
+            .setTitle("Включить перехват кнопки Home?")
+            .setMessage("Если телевизор открывает штатный главный экран, RFTV вернётся на передний план. Остальные кнопки пульта не перехватываются. Приложения не отключаются. В специальных возможностях ТВ включи «RFTV — кнопка Home».")
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Продолжить") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
 
     private fun showHomeCompatibilityDialog() {
-        if (HomeKeyCompatibility.armed(this)) {
-            RftvDialogThemePolicy.builder(this, isDarkTheme())
-                .setTitle("Прямой перехват Home выбран")
-                .setMessage("Чтобы попробовать перенаправление штатного окна, сначала выключи прямой перехват в соседнем пункте.")
-                .setPositiveButton("Понятно", null).show()
-            return
-        }
         val selected = HomeCompatibility.selected(this)
         if (selected != null) {
+            val connected = HomeCompatibilityService.connectedTarget == selected.flattenToString()
             RftvDialogThemePolicy.builder(this, isDarkTheme())
-                .setTitle("Совместимость Home")
-                .setMessage(HomeCompatibility.summary(this) + "\n\nШтатный лаунчер останется установленным. Режим можно выключить здесь или в специальных возможностях ТВ.")
+                .setTitle("Перехват кнопки Home")
+                .setMessage(HomeCompatibility.summary(this) + if (!connected && HomeCompatibility.systemPermissionEnabled(this))
+                    "\n\nТВ может ограничивать автозапуск приложений. Разреши автозапуск RFTV, если такая настройка есть, затем выключи и снова включи только службу RFTV в специальных возможностях." else
+                    "\n\nШтатный лаунчер останется установленным. Режим можно выключить здесь.")
                 .setNegativeButton("Закрыть", null)
                 .setPositiveButton("Выключить") { _, _ ->
                     HomeCompatibility.clear(this)
@@ -4008,66 +4028,18 @@ class MainActivity : Activity() {
                 .show()
             return
         }
-        if (!HomeCompatibility.isRftvHome(this)) {
-            RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Сначала выбери RFTV")
-                .setMessage("Этот резервный режим нужен, если Android уже выбрал RFTV, но кнопка Home всё равно открывает штатный экран.")
-                .setNegativeButton("Назад", null)
-                .setPositiveButton("Выбрать RFTV") { _, _ -> openHomeLauncherSettings(preferRoleRequest = true) }
-                .setNeutralButton("Назначить через ТВ-менеджер") { _, _ -> showVerifiedHomeAssignmentDialog(false) }
-                .show()
-            return
-        }
-        val candidates = HomeCompatibility.candidates(this)
-        if (candidates.isEmpty()) {
-            RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Резервный режим недоступен")
-                .setMessage("Не найден отдельный штатный главный экран, который можно безопасно перенаправить. Приложения ТВ не изменены.")
-                .setNeutralButton("Проверить выбор через ТВ-менеджер") { _, _ -> showVerifiedHomeAssignmentDialog(false) }
+        val candidate = HomeCompatibility.automaticCandidate(this)
+        if (candidate == null) {
+            RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Перехват пока недоступен")
+                .setMessage("Не удалось однозначно определить безопасный штатный главный экран. Приложения ТВ не изменены.")
                 .setPositiveButton("Понятно", null).show()
             return
         }
-        RftvDialogThemePolicy.builder(this, isDarkTheme())
-            .setTitle("Какой экран открывает Home?")
-            .setItems(candidates.map { it.label + " (" + it.component.packageName + ")" }.toTypedArray()) { _, index ->
-                val candidate = candidates[index]
-                confirmHomeCompatibilityEnable {
-                    if (HomeCompatibility.arm(this, candidate.component)) {
-                        refreshSettingsDetail()
-                        openHomeCompatibilityPermission()
-                    } else Toast.makeText(this, "Не удалось подтвердить штатный экран.", Toast.LENGTH_LONG).show()
-                }
-            }.setNegativeButton("Отмена", null)
-            .setNeutralButton("Проверить выбор через ТВ-менеджер") { _, _ -> showVerifiedHomeAssignmentDialog(false) }
-            .show()
-    }
-
-    internal fun confirmHomeKeyCompatibilityEnable(onConfirm: () -> Unit): android.app.AlertDialog =
-        RftvDialogThemePolicy.builder(this, isDarkTheme())
-            .setTitle("Перехватывать кнопку Home?")
-            .setMessage("Этот экспериментальный режим открывает RFTV по кнопке Home, даже если штатный главный экран остаётся выбранным. Android передаёт службе события кнопок: RFTV обрабатывает только Home, остальные пропускает, не читает экран и не сохраняет нажатия. В настройках ТВ включи «RFTV — кнопка Home». Другой режим совместимости будет выключен. На некоторых ТВ перехват может мешать удержанию громкости или другому переназначению кнопок. Можно выключить его здесь или в специальных возможностях.")
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Продолжить") { _, _ -> onConfirm() }
-            .create().showWithSafeTvConsent()
-
-    private fun showHomeKeyCompatibilityDialog() {
-        if (HomeKeyCompatibility.armed(this)) {
-            RftvDialogThemePolicy.builder(this, isDarkTheme())
-                .setTitle("Прямой перехват Home")
-                .setMessage(HomeKeyCompatibility.summary(this) + "\n\nШтатный лаунчер не изменён. Если Home, громкость или другие кнопки работают неверно, выключи режим.")
-                .setNegativeButton("Закрыть", null)
-                .setPositiveButton("Выключить") { _, _ ->
-                    HomeKeyCompatibility.clear(this)
-                    refreshSettingsDetail()
-                }
-                .setNeutralButton("Разрешение ТВ") { _, _ -> openHomeCompatibilityPermission() }
-                .show()
-            return
-        }
-        confirmHomeKeyCompatibilityEnable {
-            if (HomeKeyCompatibility.arm(this)) {
-                HomeCompatibility.clear(this)
+        confirmHomeCompatibilityEnable {
+            if (HomeCompatibility.arm(this, candidate.component)) {
                 refreshSettingsDetail()
                 openHomeCompatibilityPermission()
-            } else Toast.makeText(this, "Не удалось сохранить выбор.", Toast.LENGTH_LONG).show()
+            } else Toast.makeText(this, "Не удалось подтвердить штатный экран.", Toast.LENGTH_LONG).show()
         }
     }
 

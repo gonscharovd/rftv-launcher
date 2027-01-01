@@ -32,25 +32,96 @@ class HomeCompatibilityAndroidTest {
         assertFalse(HomeCompatibility.systemPermissionEnabled(ctx))
     }
 
-    @Test fun directHomeKeyServiceRequiresSeparateConsentAndNoWindowContents() {
+    @Test fun onlyOneAccessibilityServiceAndNoActiveConnectionOnFreshInstall() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val pm = ctx.packageManager
-        val info = pm.getServiceInfo(ComponentName(ctx, HomeKeyCompatibilityService::class.java), PackageManager.GET_META_DATA)
-        assertEquals(Manifest.permission.BIND_ACCESSIBILITY_SERVICE, info.permission)
-        assertTrue(info.exported)
-        val parser = info.loadXmlMetaData(pm, "android.accessibilityservice")
-        assertNotNull(parser)
-        parser!!.use {
-            while (it.eventType != XmlPullParser.START_TAG && it.eventType != XmlPullParser.END_DOCUMENT) it.next()
-            val ns = "http://schemas.android.com/apk/res/android"
-            assertEquals("accessibility-service", it.name)
-            assertFalse(it.getAttributeBooleanValue(ns, "canRetrieveWindowContent", false))
-            assertTrue(it.getAttributeBooleanValue(ns, "canRequestFilterKeyEvents", false))
-            // The runtime filter flag is requested only after explicit in-app choice.
-            assertNull(it.getAttributeValue(ns, "accessibilityFlags"))
+        val services = ctx.packageManager.queryIntentServices(
+            android.content.Intent(android.accessibilityservice.AccessibilityService.SERVICE_INTERFACE)
+                .setPackage(ctx.packageName), 0)
+        assertEquals(listOf(HomeCompatibilityService::class.java.name),
+            services.map { it.serviceInfo.name })
+        assertNull(HomeCompatibilityService.connectedTarget)
+    }
+
+    @Test fun actualStockHomeWindowReturnsToRftvWithoutChangingDefault() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ctx = instrumentation.targetContext
+        val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        fun shell(command: String): String =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+                .bufferedReader().use { it.readText().trim() }
+        // Never change real-device settings, even if this suite is run manually.
+        org.junit.Assume.assumeTrue(shell("getprop ro.kernel.qemu") == "1")
+        val enabledBefore = shell("settings get secure enabled_accessibility_services")
+        val accessibilityBefore = shell("settings get secure accessibility_enabled")
+        org.junit.Assume.assumeTrue(enabledBefore == "null" || enabledBefore.isEmpty())
+        fun restoreSetting(key: String, value: String) {
+            if (value == "null") shell("settings delete secure $key")
+            else shell("settings put secure $key '$value'")
         }
-        assertFalse(HomeKeyCompatibility.armed(ctx))
-        assertFalse(HomeKeyCompatibility.systemPermissionEnabled(ctx))
+        fun waitFor(message: String, predicate: () -> Boolean) {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
+            while (android.os.SystemClock.elapsedRealtime() < deadline) {
+                if (predicate()) return
+                android.os.SystemClock.sleep(250)
+            }
+            assertTrue(message + "\nFocus: " + shell("dumpsys -t 3 window").lineSequence()
+                .filter { it.contains("mCurrentFocus=") }.joinToString("\n"), predicate())
+        }
+        // On TV this is commonly com.android.tv.settings, not phone Settings.
+        // On Android 11 the current focus may be in the display section rather
+        // than the filtered "windows" dump. Read only the focus lines.
+        fun focusReport(): String = shell("dumpsys -t 3 window").lineSequence()
+            .filter { it.contains("mCurrentFocus=") }.joinToString("\n")
+        fun focusedPackage(packageName: String): Boolean =
+            focusReport().lineSequence().any { it.contains("$packageName/") }
+        val homeBefore = shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME")
+        val stock = requireNotNull(HomeCompatibility.automaticCandidate(ctx)) { "No unambiguous safe emulator stock HOME" }
+        val service = ComponentName(ctx, HomeCompatibilityService::class.java).flattenToString()
+        val settings = requireNotNull(ctx.packageManager.resolveActivity(
+            android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
+            PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo)
+        val settingsComponent = ComponentName(settings.packageName, settings.name)
+        assertTrue(settings.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0)
+        assertNotEquals(stock.component.packageName, settings.packageName)
+        assertNotEquals(ctx.packageName, settings.packageName)
+        fun mark(stage: String) { android.util.Log.i("RFTV_HOME_TEST", stage) }
+        try {
+            mark("Starting resolved Settings: $settingsComponent")
+            val startSettings = shell("am start -a android.settings.SETTINGS -n " + settingsComponent.flattenToString())
+            waitFor("Start in resolved system Settings: $settingsComponent; $startSettings") {
+                focusedPackage(settings.packageName)
+            }
+            mark("Settings focused; arming stock HOME: " + stock.component.flattenToString())
+            assertTrue(HomeCompatibility.arm(ctx, stock.component))
+            mark("Test permission setup")
+            shell("settings put secure enabled_accessibility_services $service")
+            shell("settings put secure accessibility_enabled 1")
+            mark("Waiting for service binding")
+            waitFor("Enabled service must actually bind") {
+                HomeCompatibilityService.connectedTarget == stock.component.flattenToString()
+            }
+            // Non-HOME system activity stays in front; only the real stock HOME window redirects.
+            assertTrue("Unexpected focus: " + focusReport(), focusedPackage(settings.packageName))
+            // Do not wait for the stock activity to draw: the service deliberately
+            // moves it to the background, so am start -W can stall on newer Android.
+            // Verify the visible result independently with bounded window dumps.
+            mark("Service connected; launching actual stock HOME")
+            val startStock = shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME -n " +
+                stock.component.flattenToString())
+            mark("Stock start returned: $startStock")
+            assertFalse("Stock HOME launch failed: $startStock", startStock.contains("Error:"))
+            waitFor("Actual stock HOME window should bring RFTV forward") { focusedPackage(ctx.packageName) }
+            mark("RFTV focused")
+            assertEquals(homeBefore, shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME"))
+        } finally {
+            mark("Restoring emulator service settings")
+            HomeCompatibility.clear(ctx)
+            restoreSetting("enabled_accessibility_services", enabledBefore)
+            restoreSetting("accessibility_enabled", accessibilityBefore)
+            waitFor("Service disconnected after test") { HomeCompatibilityService.connectedTarget == null }
+            shell("am start -a android.settings.SETTINGS")
+            mark("Restored")
+        }
     }
 
     @Test fun shellHomeParserRequiresExactlyOneSafeComponent() {

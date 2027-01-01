@@ -8,8 +8,8 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 
-/** User-selected compatibility for OEMs that ignore the Android HOME default.
- * No global key interception, screen contents, package-state or permission changes.
+/** One opt-in window redirect for OEMs that ignore the Android HOME default.
+ * No global key filtering, screen contents, package-state or permission changes.
  */
 internal object HomeCompatibility {
     const val PREFERENCES = "home_compatibility"
@@ -48,8 +48,24 @@ internal object HomeCompatibility {
     fun selected(context: Context): ComponentName? =
         preferences(context).getString(TARGET, null)?.let(ComponentName::unflattenFromString)
 
+    /** Prefer the actual resolved system HOME, otherwise require an unambiguous safe candidate. */
+    fun automaticCandidate(context: Context): Candidate? {
+        val safe = candidates(context)
+        val resolved = runCatching {
+            context.packageManager.resolveActivity(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.let { ComponentName(it.packageName, it.name) }
+        }.getOrNull()
+        fun key(c: ComponentName) = HomeCompatibilityPolicy.Component(c.packageName, c.className)
+        // A non-RFTV resolved HOME which is not safe (e.g. a shared input viewer)
+        // must never be replaced by an unrelated candidate.
+        if (resolved != null && resolved.packageName != context.packageName &&
+            resolved.packageName != "android" && safe.none { it.component == resolved }) return null
+        val chosen = HomeCompatibilityPolicy.choose(safe.map { key(it.component) }, resolved?.let(::key))
+        return safe.singleOrNull { key(it.component) == chosen }
+    }
+
     fun arm(context: Context, candidate: ComponentName): Boolean {
-        if (!isRftvHome(context) || candidates(context).none { it.component == candidate }) return false
+        if (automaticCandidate(context)?.component != candidate) return false
         return preferences(context).edit().putString(TARGET, candidate.flattenToString()).remove(STOPPED).commit()
     }
 
@@ -69,9 +85,10 @@ internal object HomeCompatibility {
     fun summary(context: Context): String = when {
         preferences(context).getBoolean(STOPPED, false) -> "Режим остановлен: обнаружен повторный переход."
         selected(context) == null -> "Выключен. Только если кнопка Home ведёт не в RFTV."
-        !systemPermissionEnabled(context) -> "Нужно включить разрешение в специальных возможностях ТВ."
-        !isRftvHome(context) -> "Приостановлен: выбери RFTV главным экраном."
-        else -> "Включён для выбранного штатного экрана. Проверь Home на пульте."
+        !systemPermissionEnabled(context) -> "Включи «RFTV — кнопка Home» в специальных возможностях ТВ."
+        HomeCompatibilityService.connectedTarget != selected(context)?.flattenToString() ->
+            "Разрешение есть, но ТВ не подключил службу. Открой для проверки."
+        else -> "Служба подключена. Проверь Home из другого приложения."
     }
 
     fun permissionIntent() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
