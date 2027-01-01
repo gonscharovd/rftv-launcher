@@ -2741,6 +2741,16 @@ class MainActivityRemoteInputSmokeTest {
                             waitForView(decor, "system-home-compatibility")
                             waitForView(decor, "system-home-return-stock")
                             assertNull(findViewOnMain(decor) { it.tag == "system-home-key-compatibility" })
+                            focus(waitForView(decor, SettingsNavigationSpec.RETURN_LAUNCHER_HELP))
+                            press(KeyEvent.KEYCODE_DPAD_CENTER)
+                            waitUntil("Launcher guide opens at $scale%") {
+                                findViewOnMain(decor) { it is TextView && it.text == LauncherHelpText.LAUNCHER_TITLE }
+                            }
+                            assertNotNull(findViewOnMain(decor) { it is TextView && it.text == LauncherHelpText.launcherSteps.first().text })
+                            press(KeyEvent.KEYCODE_BACK)
+                            waitUntilTrue("Back from Launcher guide restores focus at $scale%") {
+                                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_LAUNCHER_HELP
+                            }
                             waitForView(decor, "ota-status")
                             assertNotNull(findViewOnMain(decor) { it is TextView && it.text.startsWith("Версия ") })
                             assertNull(findViewOnMain(decor) { it is TextView && it.text.contains("Android TV · package") })
@@ -4178,6 +4188,10 @@ class MainActivityRemoteInputSmokeTest {
             waitUntilTrue("Back from Guide restores its exact Settings tile") {
                 focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_HELP
             }
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            waitUntilTrue("Up from Guide returns to TV information") {
+                focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_DEVICE_INFO
+            }
             fun openManagerTile(title: String) {
                 val tile = waitUntil("TV Manager must expose $title") {
                     findViewOnMain(decor) { view ->
@@ -4916,7 +4930,7 @@ class MainActivityRemoteInputSmokeTest {
                         val node = view.createAccessibilityNodeInfo()
                         try {
                             assertEquals(role, node.className.toString())
-                            assertTrue(node.isEnabled && node.isClickable)
+                            assertTrue("At $scale%: ${view.tag ?: view.contentDescription}, enabled=${node.isEnabled}, clickable=${node.isClickable}, attached=${view.isAttachedToWindow}", node.isEnabled && node.isClickable)
                             if (checked != null) {
                                 assertTrue(node.isCheckable)
                                 assertEquals(checked, node.isChecked)
