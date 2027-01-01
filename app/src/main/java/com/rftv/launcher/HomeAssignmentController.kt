@@ -33,4 +33,19 @@ internal class HomeAssignmentController(context: Context, private val bridge: Lo
     fun restore(expected: String): HomeAssignmentPolicy.Outcome =
         if (!sameFirmware()) HomeAssignmentPolicy.Outcome.BLOCKED
         else HomeAssignmentPolicy.restore(backend, expected, own)
+    fun returnToStock(expected: String): HomeAssignmentPolicy.Outcome {
+        val candidate = ComponentName.unflattenFromString(expected) ?: return HomeAssignmentPolicy.Outcome.BLOCKED
+        if (HomeCompatibility.stockCandidates(app).none { it.component == candidate }) return HomeAssignmentPolicy.Outcome.BLOCKED
+        val previous = previous()
+        return if (previous != null) {
+            if (previous != expected || !sameFirmware()) HomeAssignmentPolicy.Outcome.BLOCKED
+            else restore(expected)
+        } else HomeAssignmentPolicy.returnWithoutRecord(backend, expected, own)
+    }
+
+    /** Retire only our own stale HOME rollback record after a verified stock return. */
+    fun reconcileStockReturn(expected: ComponentName): Boolean =
+        if (HomeCompatibility.resolvedStockHome(app)?.component == expected)
+            backend.clearPrevious() else false
+
 }

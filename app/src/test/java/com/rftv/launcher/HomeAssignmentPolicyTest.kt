@@ -99,4 +99,26 @@ class HomeAssignmentPolicyTest {
         assertEquals(1, f.writes)
     }
 
+    @Test fun returnWithoutJournalUsesExactStockAndChecksReadback() {
+        val f = PackageRoleBackend().apply { owner = own }
+        assertEquals(HomeAssignmentPolicy.Outcome.RESTORED, HomeAssignmentPolicy.returnWithoutRecord(f, f.stock, f.own))
+        assertEquals(f.stock, f.owner)
+        assertNull(f.record)
+        assertEquals(1, f.writes)
+        assertEquals(HomeAssignmentPolicy.Outcome.RESTORED, HomeAssignmentPolicy.returnWithoutRecord(f, f.stock, f.own))
+        assertEquals(1, f.writes)
+    }
+
+    @Test fun returnWithoutJournalNeverOverridesAnotherHomeOrAmbiguousPackage() {
+        val f = PackageRoleBackend().apply { owner = "third/Main" }
+        assertEquals(HomeAssignmentPolicy.Outcome.EXTERNAL_CHANGE, HomeAssignmentPolicy.returnWithoutRecord(f, f.stock, f.own))
+        f.owner = f.own
+        f.candidates.add("stock/Other")
+        assertEquals(HomeAssignmentPolicy.Outcome.BLOCKED, HomeAssignmentPolicy.returnWithoutRecord(f, f.stock, f.own))
+        f.candidates.remove("stock/Other")
+        f.record = f.stock
+        assertEquals(HomeAssignmentPolicy.Outcome.BLOCKED, HomeAssignmentPolicy.returnWithoutRecord(f, f.stock, f.own))
+        assertEquals(0, f.writes)
+    }
+
 }

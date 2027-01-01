@@ -113,6 +113,18 @@ class HomeCompatibilityAndroidTest {
             waitFor("Actual stock HOME window should bring RFTV forward") { focusedPackage(ctx.packageName) }
             mark("RFTV focused")
             assertEquals(homeBefore, shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME"))
+            // Exercise the same disarm entry used by the stock-return button.
+            assertTrue(HomeCompatibility.disarmForStockReturn(ctx))
+            waitFor("Stock return disconnects the redirect service") {
+                HomeCompatibilityService.connectedTarget == null && HomeCompatibility.selected(ctx) == null
+            }
+            assertFalse(HomeCompatibility.preferences(ctx).contains(HomeCompatibility.TARGET))
+            shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME -n " + stock.component.flattenToString())
+            waitFor("Stock HOME remains usable after disarming") { focusedPackage(stock.component.packageName) }
+            android.os.SystemClock.sleep(1200)
+            assertTrue("No delayed RFTV redirect", focusedPackage(stock.component.packageName))
+            assertEquals(homeBefore, shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME"))
+            mark("Stock return verified")
         } finally {
             mark("Restoring emulator service settings")
             HomeCompatibility.clear(ctx)
