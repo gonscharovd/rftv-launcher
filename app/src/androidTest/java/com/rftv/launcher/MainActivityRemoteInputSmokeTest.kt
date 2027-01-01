@@ -46,8 +46,7 @@ class MainActivityRemoteInputSmokeTest {
                 1 -> launcher.confirmAutomaticCleanup("• Fixture only") { confirms.incrementAndGet() }
                 2 -> launcher.confirmHomePreferenceChange(false, "Fixture launcher") { confirms.incrementAndGet() }
                 3 -> launcher.confirmHomePreferenceChange(true, "Fixture launcher") { confirms.incrementAndGet() }
-                4 -> launcher.confirmHomeCompatibilityEnable { confirms.incrementAndGet() }
-                else -> launcher.confirmHomeKeyCompatibilityEnable { confirms.incrementAndGet() }
+                else -> launcher.confirmHomeCompatibilityEnable { confirms.incrementAndGet() }
             }
             fun focused(which: Int): Boolean {
                 val result = java.util.concurrent.atomic.AtomicBoolean()
@@ -58,7 +57,7 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 return result.get()
             }
-            for (mode in 0..5) {
+            for (mode in 0..4) {
                 val before = confirms.get()
                 instrumentation.runOnMainSync {
                     val parent = android.app.Dialog(launcher)
@@ -2738,6 +2737,8 @@ class MainActivityRemoteInputSmokeTest {
                         SettingsNavigationSpec.Section.ABOUT -> {
                             press(KeyEvent.KEYCODE_DPAD_RIGHT)
                             waitUntilTrue("Home choice is first") { focusedView(decor)?.tag == "system-home-picker" }
+                            waitForView(decor, "system-home-compatibility")
+                            assertNull(findViewOnMain(decor) { it.tag == "system-home-key-compatibility" })
                             waitForView(decor, "ota-status")
                             assertNotNull(findViewOnMain(decor) { it is TextView && it.text.startsWith("Версия ") })
                             assertNull(findViewOnMain(decor) { it is TextView && it.text.contains("Android TV · package") })
@@ -2769,6 +2770,32 @@ class MainActivityRemoteInputSmokeTest {
                 press(KeyEvent.KEYCODE_BACK)
                 waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
             }
+        }
+    }
+
+    @Test
+    fun remoteRestoresLostHomeFocusWithoutLaunchingAnApp() {
+        withMainActivity { activity ->
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            instrumentation.runOnMainSync {
+                assertTrue(root.requestFocus())
+                assertSame(root, activity.currentFocus)
+            }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitUntilTrue("First OK restores visible focus, without activating a shortcut") {
+                val focused = focusedView(decor)
+                focused != null && focused !== root && focused.tag is String
+            }
+            assertNotNull(findViewOnMain(decor) { it.tag == CONTROL_CENTER_TRIGGER_TAG })
+            val trigger = waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+            focus(trigger)
+            instrumentation.runOnMainSync {
+                activity.onWindowFocusChanged(true)
+            }
+            instrumentation.waitForIdleSync()
+            assertSame(trigger, focusedView(decor))
         }
     }
 

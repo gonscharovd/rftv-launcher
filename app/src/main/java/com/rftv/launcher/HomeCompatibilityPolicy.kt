@@ -13,9 +13,13 @@ internal object HomeCompatibilityPolicy {
             .none { name.contains(it) }
     }
 
-    fun matches(selected: Component?, observed: Component?, stillRftvHome: Boolean,
+    /** Never guess between multiple safe alternatives if Android has no resolved stock HOME. */
+    fun choose(candidates: List<Component>, resolved: Component?): Component? =
+        candidates.distinct().let { safe -> resolved?.takeIf { it in safe } ?: safe.singleOrNull() }
+
+    fun matches(selected: Component?, observed: Component?, armed: Boolean,
                 isWindowStateEvent: Boolean, eventAgeMs: Long): Boolean =
-        selected != null && selected == observed && stillRftvHome && isWindowStateEvent &&
+        selected != null && selected == observed && armed && isWindowStateEvent &&
             eventAgeMs in 0..2000
 
     /** Stop on a redirect loop, and ignore duplicate window events. */

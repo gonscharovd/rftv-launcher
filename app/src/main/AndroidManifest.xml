@@ -50,7 +50,7 @@
         </activity>
         <service
             android:name=".HomeCompatibilityService"
-            android:label="RFTV — совместимость Home"
+            android:label="RFTV — кнопка Home"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
@@ -58,17 +58,6 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice"
                 android:resource="@xml/rftv_home_compatibility" />
-        </service>
-        <service
-            android:name=".HomeKeyCompatibilityService"
-            android:label="@string/rftv_home_key_label"
-            android:exported="true"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data android:name="android.accessibilityservice"
-                android:resource="@xml/rftv_home_key_compatibility" />
         </service>
         <receiver
             android:name=".OtaInstallReceiver"

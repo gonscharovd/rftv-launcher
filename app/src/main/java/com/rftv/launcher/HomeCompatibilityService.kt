@@ -10,6 +10,10 @@ import android.view.accessibility.AccessibilityEvent
 
 /** Only enabled through the user's Android Accessibility settings. */
 class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
+    companion object {
+        @Volatile internal var connectedTarget: String? = null
+            private set
+    }
     private var target: ComponentName? = null
     private var rateLimit = HomeCompatibilityPolicy.RateLimit()
     override fun onServiceConnected() {
@@ -24,6 +28,7 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
             HomeCompatibility.candidates(this).any { it.component == candidate }
         }
         rateLimit = HomeCompatibilityPolicy.RateLimit()
+        connectedTarget = null
         val info = serviceInfo ?: return
         // Never subscribe to all packages, or request key events or window contents.
         info.packageNames = arrayOf(target?.packageName ?: packageName)
@@ -31,6 +36,7 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
         info.flags = 0
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
         serviceInfo = info
+        connectedTarget = target?.flattenToString()
         if (target == null) disableSelf()
     }
 
@@ -49,7 +55,7 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
         if (!HomeCompatibilityPolicy.matches(
                 HomeCompatibilityPolicy.Component(selected.packageName, selected.className),
                 HomeCompatibilityPolicy.Component(observedPackage, observedClass),
-                HomeCompatibility.isRftvHome(this), true, now - event.eventTime)) return
+                HomeCompatibility.selected(this) == selected, true, now - event.eventTime)) return
         // Re-check the narrow scope against today's installed components after an update.
         if (HomeCompatibility.candidates(this).none { it.component == selected }) {
             HomeCompatibility.clear(this)
@@ -77,7 +83,15 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
 
     override fun onInterrupt() = Unit
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        connectedTarget = null
+        target = null
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        connectedTarget = null
+        target = null
         HomeCompatibility.preferences(this).unregisterOnSharedPreferenceChangeListener(this)
         super.onDestroy()
     }

@@ -5,7 +5,14 @@ import org.junit.Test
 
 class HomeCompatibilityPolicyTest {
     private val stock = HomeCompatibilityPolicy.Component("stock.android.tv", "stock.android.tv.HomeActivity")
-    @Test fun onlyExactSelectedWindowAndCurrentDefault() {
+    @Test fun resolvedStockOrSingleCandidateWithoutGuessing() {
+        val other = stock.copy(packageName = "other.system", className = "other.system.Home")
+        assertEquals(stock, HomeCompatibilityPolicy.choose(listOf(stock, other), stock))
+        assertEquals(stock, HomeCompatibilityPolicy.choose(listOf(stock), null))
+        assertNull(HomeCompatibilityPolicy.choose(listOf(stock, other), null))
+        assertNull(HomeCompatibilityPolicy.choose(emptyList(), stock))
+    }
+    @Test fun onlyExactSelectedWindowWhenArmed() {
         assertTrue(HomeCompatibilityPolicy.matches(stock, stock, true, true, 200))
         assertFalse(HomeCompatibilityPolicy.matches(null, stock, true, true, 200))
         assertFalse(HomeCompatibilityPolicy.matches(stock, stock.copy(className = "stock.android.tv.Settings"), true, true, 200))
