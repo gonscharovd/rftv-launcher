@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.85 - clearer settings and beginner guides (versionCode 97)
+
+- Add built-in RFTV and TV Manager guides, covering Home, remote shortcuts, optional cleanup, access and recovery. Preserve five settings sections and existing navigation.
+- Explain normal USB/network debugging before optional Wi-Fi pairing, traffic-light classifications and scoped recovery. No package-operation policy, permissions or app states changed.
+- Test remote navigation and exact Back focus at different scales on Android 9, with Android 11 regression checks. Physical Home behavior on TCL/Xiaomi remains unresolved.
+
 ## 0.9.84 - return to stock launcher (versionCode 96)
 
 - Add an always-visible, cancel-first “Return to stock launcher” action in Launcher and updates. Disarm both current and legacy Home interception and stop the compatibility service before returning. Preserve wallpaper, Dock, preferences and package states.
