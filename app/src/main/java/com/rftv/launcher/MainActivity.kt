@@ -4086,7 +4086,7 @@ class MainActivity : Activity() {
     internal fun confirmHomeCompatibilityEnable(onConfirm: () -> Unit): android.app.AlertDialog =
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Включить перехват кнопки Home?")
-            .setMessage("Если телевизор открывает штатный главный экран, RFTV вернётся на передний план. Остальные кнопки пульта не перехватываются. Приложения не отключаются. В специальных возможностях ТВ включи «RFTV — кнопка Home».")
+            .setMessage("Если телевизор открывает штатный главный экран, RFTV попробует вернуться на передний план. Остальные кнопки пульта не перехватываются. Приложения не отключаются. В специальных возможностях ТВ включи «RFTV — кнопка Home»." + HomeCompatibility.lastFailureGuidance())
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Продолжить") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
@@ -4133,10 +4133,10 @@ class MainActivity : Activity() {
         val route = HomePermissionSettingsRouter.open(this, generalOnly)
         when (route) {
             HomePermissionSettingsRoutePolicy.Result.ACCESSIBILITY -> Unit
-            HomePermissionSettingsRouter.Result.GENERAL_SETTINGS -> Toast.makeText(this,
+            HomePermissionSettingsRoutePolicy.Result.GENERAL_SETTINGS -> Toast.makeText(this,
                 "Настройки устройства (или Система) → Специальные возможности → RFTV — кнопка Home.",
                 Toast.LENGTH_LONG).show()
-            HomePermissionSettingsRouter.Result.UNAVAILABLE -> {
+            HomePermissionSettingsRoutePolicy.Result.UNAVAILABLE -> {
                 returningFromHomeSettings = false
                 RftvDialogThemePolicy.builder(this, isDarkTheme())
                     .setTitle("Открой настройки ТВ вручную")

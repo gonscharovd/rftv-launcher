@@ -84,15 +84,18 @@ internal object HomeCompatibility {
 
     fun arm(context: Context, candidate: ComponentName): Boolean {
         if (automaticCandidate(context)?.component != candidate) return false
+        HomeCompatibilityService.attempt.reset()
         return preferences(context).edit().putString(TARGET, candidate.flattenToString()).remove(STOPPED).commit()
     }
 
     fun clear(context: Context) {
+        HomeCompatibilityService.attempt.reset()
         preferences(context).edit().remove(TARGET).remove(STOPPED).apply()
     }
 
     /** Explicit stock-return request. Persist only this feature's OFF state before changing HOME. */
     fun disarmForStockReturn(context: Context): Boolean {
+        HomeCompatibilityService.attempt.reset()
         val current = preferences(context).edit().remove(TARGET).remove(STOPPED).commit()
         val legacy = context.getSharedPreferences("rftv_direct_home_key", Context.MODE_PRIVATE)
             .edit().remove("armed").commit()
@@ -119,7 +122,7 @@ internal object HomeCompatibility {
         }.getOrNull()
         val target = selected(context)
         val connected = target != null && HomeCompatibilityService.connectedTarget == target.flattenToString()
-        val outcome = if (connected) HomeCompatibilityService.lastWindowOutcome ?: "Событие HOME ещё не получено" else "Служба не подключена"
+        val outcome = HomeCompatibilityService.attempt.describe(connected)
         return buildString {
             append("Служба в списке Android: ").append(when (listed) { true -> "да"; false -> "нет"; null -> "неизвестно" })
             append("\nРазрешение: ").append(if (systemPermissionEnabled(context)) "есть" else "нет")
@@ -131,9 +134,13 @@ internal object HomeCompatibility {
         }
     }
 
+    fun lastFailureGuidance(): String =
+        HomeCompatibilityService.attempt.outcome?.takeIf { it.stopped }?.let { "\n\nПоследняя попытка: ${it.text}." } ?: ""
+
     fun summary(context: Context): String = when {
         preferences(context).getBoolean(STOPPED, false) -> "Режим остановлен: обнаружен повторный переход."
-        selected(context) == null -> "Выключен. Только если кнопка Home ведёт не в RFTV."
+        selected(context) == null -> HomeCompatibilityService.attempt.outcome?.takeIf { it.stopped }?.text
+            ?: "Выключен. Только если кнопка Home ведёт не в RFTV."
         !systemPermissionEnabled(context) -> "Включи «RFTV — кнопка Home» в специальных возможностях ТВ."
         HomeCompatibilityService.connectedTarget != selected(context)?.flattenToString() ->
             "Разрешение есть, но ТВ не подключил службу. Открой для проверки."
