@@ -3856,8 +3856,8 @@ class MainActivity : Activity() {
                 showWeatherCitySearchDialog()
             }.apply { tag = "first-run-city" })
             body.addView(tvNote("").apply { tag = "first-run-city-status" })
-            add(controlTile("2. Сделать RFTV главным экраном", "Подтвердить системный выбор") {
-                openHomeLauncherSettings(preferRoleRequest = true)
+            add(controlTile("2. Настроить главный экран", "Чтобы кнопка «Домой» открывала RFTV") {
+                showHomeSetupDialog()
             }.apply { tag = "first-run-home" })
             body.addView(tvNote("").apply { tag = "first-run-home-status" })
             add(controlTile("Начать пользоваться", "Пропустить оставшиеся шаги") {
@@ -3881,9 +3881,10 @@ class MainActivity : Activity() {
             packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
                 ?.activityInfo?.packageName?.takeIf { it in installed }
         }.getOrNull()
-        root.findViewWithTag<TextView>("first-run-home-status")?.text = when (selected) {
-            packageName -> "Android сообщает, что RFTV выбран. Нажми Home на пульте, чтобы проверить."
-            null -> "Статус главного экрана неизвестен. Выбор зависит от прошивки ТВ."
+        root.findViewWithTag<TextView>("first-run-home-status")?.text = when {
+            HomeCompatibility.selected(this) != null -> HomeCompatibility.summary(this)
+            selected == packageName -> "Android сообщает, что RFTV выбран. Нажми Home на пульте, чтобы проверить."
+            selected == null -> "Статус главного экрана неизвестен. Выбор зависит от прошивки ТВ."
             else -> "Сейчас выбран другой главный экран. Выбор выполняется в настройках ТВ."
         }
     }
@@ -3919,20 +3920,17 @@ class MainActivity : Activity() {
         }.getOrNull()
         val isRftvHome = currentHome?.activityInfo?.packageName == packageName
         val currentLabel = currentHome?.let { runCatching { it.loadLabel(packageManager).toString() }.getOrNull() }
-        body.addView(controlTile(if (isRftvHome) "Изменить главный экран" else "Сделать RFTV главным экраном",
-            when {
-                isRftvHome -> "Android сообщает, что RFTV выбран. Проверь кнопку Home. Можно вернуть прежний экран."
-                !currentLabel.isNullOrBlank() -> "Сейчас выбран: $currentLabel"
-                else -> SettingsNavigationSpec.homeChoiceWithoutDefault
-            }) {
-            openHomeLauncherSettings(preferRoleRequest = true)
+        val state = when {
+            HomeCompatibility.selected(this) != null -> HomeCompatibility.summary(this)
+            isRftvHome -> "Android сообщает, что RFTV выбран. Проверь кнопку «Домой»."
+            !currentLabel.isNullOrBlank() -> "Сейчас выбран: $currentLabel"
+            else -> "Статус не определён"
+        }
+        body.addView(controlTile("Настроить главный экран", state) {
+            showHomeSetupDialog()
         }.apply { tag = "system-home-picker" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        body.addView(tvNote("После выбора нажми «Домой» на пульте. Если открывается прежний экран, попробуй перехват ниже. После обновления ТВ может снова предложить выбор."))
-        body.addView(controlTile("Перехват кнопки Home", HomeCompatibility.summary(this)) {
-            showHomeCompatibilityDialog()
-        }.apply { tag = "system-home-compatibility" },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+        body.addView(tvNote("Один путь настройки: системный выбор, проверка кнопки «Домой» и помощь, если ТВ возвращается на старый экран."))
         body.addView(controlTile("Вернуть штатный лаунчер",
             "Выключить перехват Home и вернуть системный главный экран. Настройки RFTV сохранятся.") {
             if (!homeAssignmentInFlight) confirmStockHomeReturn { returnToStockHome() }
@@ -4091,6 +4089,22 @@ class MainActivity : Activity() {
             .setPositiveButton("Продолжить") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
 
+    private fun refreshHomeSetupUi() {
+        if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
+        else refreshSettingsDetail()
+    }
+
+    private fun showHomeSetupDialog() {
+        if (HomeCompatibility.selected(this) != null) {
+            // Keep the existing working mechanism and exact diagnostic/disable actions.
+            showHomeCompatibilityDialog()
+            return
+        }
+        HomeSetupDialog.show(this, isDarkTheme(), HomeCompatibility.isRftvHome(this),
+            onNative = { openHomeLauncherSettings(preferRoleRequest = true) },
+            onFallback = { showHomeCompatibilityDialog() })
+    }
+
     private fun showHomeCompatibilityDialog() {
         val selected = HomeCompatibility.selected(this)
         if (selected != null) {
@@ -4102,7 +4116,7 @@ class MainActivity : Activity() {
                 .setNegativeButton("Закрыть", null)
                 .setPositiveButton("Выключить") { _, _ ->
                     HomeCompatibility.clear(this)
-                    refreshSettingsDetail()
+                    refreshHomeSetupUi()
                 }
                 .setNeutralButton("Настройки ТВ") { _, _ -> openHomeCompatibilityPermission(generalOnly = true) }
                 .show()
@@ -4117,7 +4131,7 @@ class MainActivity : Activity() {
         }
         confirmHomeCompatibilityEnable {
             if (HomeCompatibility.arm(this, candidate.component)) {
-                refreshSettingsDetail()
+                refreshHomeSetupUi()
                 openHomeCompatibilityPermission()
             } else Toast.makeText(this, "Не удалось подтвердить штатный экран.", Toast.LENGTH_LONG).show()
         }
