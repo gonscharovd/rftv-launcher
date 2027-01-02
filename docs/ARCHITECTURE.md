@@ -1,6 +1,6 @@
 # RFTV Launcher — архитектура
 
-**Stable** v0.9.74/86. Аудит текущего кода: main `6d918538c99387b55551fb5e7b9f82f77a8daa1d` (29.12.2026), после #333; следующий номер версии ещё не выпущен. Android Views и локальный ADB сохранены.
+**Срез на 02.01.2027:** stable v0.9.87/99, main `b005e5e983b3afcbfe1edc290a89a0372347046d`. [Актуальные проверки](CURRENT_STATUS.md). Архитектурное описание ниже основано на срезе 29.12.2026; Android Views и локальный ADB сохранены.
 **Package / namespace:** com.rftv.launcher
 **Build:** Kotlin 2.0.21, Android Views, Gradle 8.9, AGP 8.7.3, JDK 17, compileSdk 35, minSdk 24, targetSdk 28.
 
@@ -10,11 +10,13 @@
 
 ### Главный экран и оболочка
 
-- MainActivity.kt — HOME/LEANBACK entry point, Home, Dock, каталог, overlays, Control Center, Settings, weather and OTA entry points. Файл 8 313 строк; в нём сосредоточено много UI/поведения.
+- MainActivity.kt — HOME/LEANBACK entry point, Home, Dock, каталог, overlays, Control Center, Settings, weather and OTA entry points. Файл 8 287 строк в указанном срезе; в нём сосредоточено много UI/поведения.
 - RftvDesignSystem.kt — семантические цветовые/размерные токены, surfaces, focus и motion helpers.
 - RftvControlIconView.kt, RftvWeatherIconView.kt, DockTooltipDrawable.kt — переиспользуемые элементы визуального слоя.
 - AppCatalogLoader.kt, AppCatalogPolicy.kt, CatalogReturnPolicy.kt — инвентаризация, правила каталога и возврат фокуса.
 - SettingsNavigationSpec.kt, SettingsFocusNavigationPolicy.kt — модель навигации и DPAD focus policy.
+
+- HomeCompatibility.kt, HomeCompatibilityPolicy.kt, HomeCompatibilityService.kt — одна добровольная точечная совместимость Home, отдельные состояния разрешения/подключения/цели и остановка при повторном переходе. Не глобальный перехват; штатные пакеты не изменяются.
 
 ### Обои и backdrop
 

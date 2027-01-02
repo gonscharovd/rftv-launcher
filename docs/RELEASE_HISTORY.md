@@ -2,6 +2,22 @@
 
 Источник артефактных сведений — GitHub Releases и Publisher. История не заменяет проверку live Release при каждом обновлении.
 
+## v0.9.79–v0.9.87 — stable (30 декабря 2026 — 2 января 2027)
+
+Сверено 02.01.2027 по Release API и соответствующим workflow: 9/9 опубликованы, каждый содержит четыре файла, CI/Publisher/каталог успешны. Digest и размер в таблице взяты из опубликованного APK metadata GitHub; 0.9.87 отдельно сверена с фактическим выводом Publisher (сертификат, package, версия, размер и SHA-256). Это не повторное скачивание APK на ТВ.
+
+| Релиз | versionCode | Дата UTC | Commit | Байты APK | SHA-256 | Проверки |
+|---|---:|---|---|---:|---|---|
+| [v0.9.87](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.87) | 99 | 2027-01-02 | `b005e5e983b3afcbfe1edc290a89a0372347046d` | 12603457 | `651573d65a80daceb0b415451da887d0a3259dab6d29fc8b21c27e6ef9bff8c8` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/53262088524) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/53264100842) |
+| [v0.9.86](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.86) | 98 | 2027-01-01 | `2253fc32d45d8d07fe225c9ee093eda5fb26a06c` | 12602181 | `9b60363405fdc8a42dd05b275cb2ab041c39f1b2b63119e62afa3e1e4abd9ec3` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/53179194485) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/53181432794) |
+| [v0.9.85](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.85) | 97 | 2027-01-01 | `60039ea0faf1b6b25f4188b0893bb33762f74b15` | 12596341 | `85494d027c3fb4fa2f2c91ef40953cb5a092c20d271dc9321b722ccb7fb430bb` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/53168213691) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/53170165720) |
+| [v0.9.84](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.84) | 96 | 2027-01-01 | `e13edf10013b86819a686282c0ba8b8ac658524b` | 12591677 | `27caea6752b07ca918fff0de51ddeecb18a6c70cb5a1285226d70f901a913a04` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/53137182529) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/53139749125) |
+| [v0.9.83](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.83) | 95 | 2027-01-01 | `ba506c640331890c031a89c44569160bea2a2141` | 12589041 | `c89031436e069d23a83023e7577f0aa594c395fecd1ec33da288ac0e811c4291` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/53130779945) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/53132685254) |
+| [v0.9.82](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.82) | 94 | 2026-12-31 | `aaf0a65eece9ed66e4c96b457c43a34e81ec2add` | 12594137 | `d7e4340933b18ef0d27e1cc14fe0f85342c32cca072692cd9d198e1e41586343` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/53009262275) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/53012162842) |
+| [v0.9.81](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.81) | 93 | 2026-12-31 | `4d12d7e92c076acdc451a69f13c266631fe9189a` | 12585365 | `aa417f830fec347b213fc937f93b8ae4dbcf4c434bd6faf411fe3ef7c2a985eb` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/52931968669) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/52934619331) |
+| [v0.9.80](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.80) | 92 | 2026-12-31 | `d68035b6ca06a4d70bb153a5c110016a37195268` | 12570937 | `882436405e8e4fb6391538a286d529d212f912fe5252f94136b161d00e783dd5` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/52916431207) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/52918863561) |
+| [v0.9.79](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.79) | 91 | 2026-12-30 | `76d6477ba198faa0008465a181fc71221c968b94` | 12566745 | `ffda09e3db1d61d09a124f24a6a057cbca5d93b7aeca409486f08b4d9bb38b12` | [CI](https://github.com/gonscharovd/rftv-launcher/actions/runs/52810082428) · [Publisher](https://github.com/gonscharovd/rftv-launcher/actions/runs/52812803389) |
+
 ## v0.9.72–v0.9.78 — stable (28–29 декабря 2026)
 
 Сверено 30 декабря по официальному GitHub Releases API: все семь релизов опубликованы, не draft/prerelease, у каждого четыре файла (APK, SHA-256, метаданные, подпись); CI соответствующих commit успешна. Значения SHA-256 в таблице — опубликованный digest APK GitHub, не новая независимая загрузка бинарника.
