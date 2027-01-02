@@ -4353,8 +4353,9 @@ class MainActivity : Activity() {
         val city = RftvWeatherRepository.shortPlace(snapshot?.place ?: fallbackName)
         val presentation = WeatherHomeTextPolicy.present(
             city = city, configured = location.isConfigured, loading = loading,
-            temperature = snapshot?.temperature, code = snapshot?.code,
-            description = snapshot?.let { RftvWeatherRepository.weatherDescription(it.code) }
+            reading = snapshot?.let {
+                WeatherHomeTextPolicy.Reading(it.temperature, it.code, RftvWeatherRepository.weatherDescription(it.code))
+            }
         )
         homeWeatherCity.text = presentation.city
         homeWeatherText.text = presentation.status
