@@ -128,6 +128,8 @@ class MainActivity : Activity() {
     internal var localWallpaperPickerOverrideForTest: ((Intent) -> Unit)? = null
     private var localWallpaperImportBusy = false
     private var localWallpaperPickerPending = false
+    private var appearanceExportPending = false
+    private var appearanceExportGeneration = 0L
     private var localWallpaperLoadingKey: String? = null
     private var localWallpaperGeneration = 0L
     private fun localWallpaperRevision(): String? = LocalWallpaperSelection.revision(prefs)
@@ -1588,10 +1590,53 @@ class MainActivity : Activity() {
         Toast.makeText(this, "На этом телевизоре нет приложения для выбора фотографий. Обои RFTV остаются доступны.", Toast.LENGTH_LONG).show()
     }
 
+    private fun exportAppearanceBackup() {
+        if (appearanceExportPending || activityDestroyed) return
+        val payload = runCatching {
+            AppearanceBackupTransfer.encode(AppearanceBackupCodec.Appearance(
+                themeMode, launcherScalePercent, wallpaperLight, wallpaperDark,
+                lightCarouselEnabledWallpapers.toSet(), darkCarouselEnabledWallpapers.toSet(),
+                carouselIntervalMinutes, favoritePackages.distinct().take(32),
+                prefs.getBoolean("dock_input_shortcut_enabled", true),
+                prefs.getInt("dock_input_shortcut_position", Int.MAX_VALUE)
+            ))
+        }.getOrElse {
+            Toast.makeText(this, "Не удалось подготовить резервную копию оформления.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val generation = ++appearanceExportGeneration
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            type = "application/octet-stream"; addCategory(Intent.CATEGORY_OPENABLE)
+            putExtra(Intent.EXTRA_TITLE, "rftv-appearance.backup")
+        }
+        appearanceExportPending = true
+        try { startActivityForResult(intent, 7404) }
+        catch (_: Exception) {
+            appearanceExportPending = false
+            Toast.makeText(this, "На этом ТВ нет доступного выбора файла. Оформление не изменено.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun handleAppearanceExportResult(resultCode: Int, data: Intent?) {
+        if (!appearanceExportPending) return
+        appearanceExportPending = false
+        if (resultCode != RESULT_OK || data?.data == null) {
+            Toast.makeText(this, "Сохранение отменено. Оформление не изменено.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri = data.data ?: return
+        val generation = appearanceExportGeneration
+        localWallpaperImportExecutor.execute {
+            val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(AppearanceBackupTransfer.encode(AppearanceBackupCodec.Appearance(themeMode, launcherScalePercent, wallpaperLight, wallpaperDark, lightCarouselEnabledWallpapers.toSet(), darkCarouselEnabledWallpapers.toSet(), carouselIntervalMinutes, favoritePackages.distinct().take(32), prefs.getBoolean("dock_input_shortcut_enabled", true), prefs.getInt("dock_input_shortcut_position", Int.MAX_VALUE))) } ?: error("no output") }.isSuccess
+            handler.post { if (!activityDestroyed && generation == appearanceExportGeneration) Toast.makeText(this, if (ok) "Резервная копия сохранена." else "Не удалось сохранить файл.", Toast.LENGTH_LONG).show() }
+        }
+    }
+
     @Deprecated("Use the system activity result callback on legacy Android TV.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 7403) handleLocalWallpaperResult(resultCode, data)
+        if (requestCode == 7404) handleAppearanceExportResult(resultCode, data)
     }
 
     internal fun handleLocalWallpaperResult(resultCode: Int, data: Intent?) {
@@ -5546,6 +5591,8 @@ class MainActivity : Activity() {
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
 
         addLocalWallpaperSettings(body)
+        body.addView(glassButton("Сохранить оформление") { exportAppearanceBackup() }.apply { tag = "appearance-export"; contentDescription = "Сохранить резервную копию оформления. Личные обои нужно выбрать заново." })
+        body.addView(tvNote("Сохраняются только настройки оформления и порядок ярлыков. Личные обои не копируются — их нужно выбрать заново."))
         body.addView(sectionLabel("СВЕТЛЫЕ ОБОИ"))
         body.addView(wallpaperCarouselHint(false))
         body.addView(wallpaperPicker(false))
