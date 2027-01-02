@@ -6015,11 +6015,13 @@ class MainActivity : Activity() {
                 addSetting(choices)
             }
             if (mode != ManagerSettingsMode.ACCESS) addSetting(recoveryStatus)
-            val journal = tvButton("Журнал операций и восстановление") {
+            val journal = tvButton("История изменений") {
                 navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true, mode = mode) }) { showTvOperationLog() }
             }.apply { tag = "tv-manager-journal" }
+            // Recovery history is available in ordinary builds, but not in the access-only screen.
+            if (mode == ManagerSettingsMode.RECOVERY ||
+                (mode == ManagerSettingsMode.ALL && technicalUi)) addSetting(journal)
             if (tvManagerTechnicalUi()) {
-                addSetting(journal)
                 body.addView(tvNote("Справочник CleanYourTV входит в текущую версию RFTV. " +
                     "Он содержит опыт других устройств, не разрешения на отключение. " +
                     "Обновление справочника выполняется с обновлением лаунчера."))
@@ -7443,10 +7445,11 @@ class MainActivity : Activity() {
                         val snapshot = snapshots[app.packageName]
                         val editable = manualSwitchEditable(app, preview, channelReady && integrityOk,
                             disabled, snapshot != null) && snapshot?.enableRollback != true
-                        val displayStatus = PackageTrafficLightPolicy.manualActionStatus(
-                            inventoryStatus(app, preview), channelReady && integrityOk, editable)
+                        // manualActionStatus deliberately returns evidence color only;
+                        // editable remains the independent mutation gate below.
+                        val evidenceStatus = inventoryStatus(app, preview)
                         ManualPackageRow(app, label, preview, disabled, snapshot,
-                            displayStatus, if (preview == null)
+                            PackageTrafficLightPolicy.manualActionStatus(evidenceStatus, channelReady && integrityOk, editable), if (preview == null)
                                 assessment.trace.copy(setting = observedSetting) else assessment.trace)
                     }.sortedWith(
                         compareBy<ManualPackageRow> {
