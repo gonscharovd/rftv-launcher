@@ -198,4 +198,12 @@ class TvInputSourcePolicyTest {
         assertEquals(listOf("hdmi1", "hdmi2", "av"), sources.map { it.inputId })
         assertEquals("HDMI 1", sources.first().title)
     }
+    @Test fun sameViewerCollapseRequiresExplicitCapability() {
+        val a = TvInputSourceCandidate("a/HW0","ТВ","", "content://channel/0","vnd.android.cursor.dir/channel","viewer",true,android.media.tv.TvInputInfo.TYPE_TUNER,false,null,true)
+        val b = a.copy(inputId="a/HW1", uri="content://channel/1")
+        assertEquals(2, TvInputSourcePolicy.displayRows(listOf(a,b)).single { it.title=="ТВ" }.routes.size)
+        assertEquals(1, TvInputSourcePolicy.displayRows(listOf(a,b), true).single { it.title=="ТВ" }.routes.size)
+        assertEquals(2, TvInputSourcePolicy.displayRows(listOf(a,b.copy(handlerPackage="other")), true).single { it.title=="ТВ" }.routes.size)
+    }
+
 }
