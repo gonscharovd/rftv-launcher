@@ -4,5 +4,5 @@
     android:accessibilityFeedbackType="feedbackGeneric"
     android:packageNames="com.rftv.launcher"
     android:description="@string/rftv_home_compatibility_description"
-    android:notificationTimeout="100"
+    android:notificationTimeout="0"
     android:canRetrieveWindowContent="false" />

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 
 /** One opt-in window redirect for OEMs that ignore the Android HOME default.
@@ -102,17 +103,23 @@ internal object HomeCompatibility {
         return current && legacy
     }
 
-    fun systemPermissionEnabled(context: Context): Boolean = runCatching {
-        val manager = context.getSystemService(AccessibilityManager::class.java) ?: return false
-        manager.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any { service ->
-                val info = service.resolveInfo.serviceInfo
-                info.packageName == context.packageName && info.name == HomeCompatibilityService::class.java.name
-            }
-    }.getOrDefault(false)
+    fun setupState(context: Context): HomeCompatibilityPolicy.SetupState {
+        // Read only the exact RFTV component's configured switch. Android's accessibility
+        // manager enabled-service list may actually enumerate bound services (API 28/30).
+        val config = runCatching {
+            HomeCompatibilityPolicy.configuredSwitch(
+                Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+                HomeCompatibilityPolicy.Component(context.packageName, HomeCompatibilityService::class.java.name)
+            )
+        }.getOrDefault(HomeCompatibilityPolicy.SwitchState.UNKNOWN)
+        val bound = HomeCompatibilityService.isBound
+        val target = selected(context)
+        return HomeCompatibilityPolicy.SetupState(config, bound,
+            bound && target != null && HomeCompatibilityService.connectedTarget == target.flattenToString())
+    }
 
     /** Read-only local diagnosis on demand. No grants, package changes or event history. */
-    fun diagnosticSummary(context: Context): String {
+    fun diagnosticSummary(context: Context, setup: HomeCompatibilityPolicy.SetupState = setupState(context)): String {
         val listed = runCatching {
             val manager = context.getSystemService(AccessibilityManager::class.java) ?: return@runCatching null
             manager.installedAccessibilityServiceList.any { service ->
@@ -121,12 +128,12 @@ internal object HomeCompatibility {
             }
         }.getOrNull()
         val target = selected(context)
-        val connected = target != null && HomeCompatibilityService.connectedTarget == target.flattenToString()
-        val outcome = HomeCompatibilityService.attempt.describe(connected)
+        val outcome = HomeCompatibilityService.attempt.describe(setup.scopeReady)
         return buildString {
             append("Служба в списке Android: ").append(when (listed) { true -> "да"; false -> "нет"; null -> "неизвестно" })
-            append("\nРазрешение: ").append(if (systemPermissionEnabled(context)) "есть" else "нет")
-            append("\nПодключение: ").append(if (connected) "есть" else "нет")
+            append("\nПереключатель в ТВ: ").append(setup.configured.label)
+            append("\nПодключение службы: ").append(if (setup.bound) "есть" else "нет")
+            append("\nЦель активирована: ").append(if (setup.scopeReady) "да" else "нет")
             append("\nТекущее HOME: ").append(resolvedHome(context)?.flattenToShortString() ?: "не определено")
             append("\nЦель перехвата: ").append(target?.flattenToShortString() ?: "не выбрана")
             append("\nПодходящих штатных экранов: ").append(candidates(context).size)
@@ -137,14 +144,11 @@ internal object HomeCompatibility {
     fun lastFailureGuidance(): String =
         HomeCompatibilityService.attempt.outcome?.takeIf { it.stopped }?.let { "\n\nПоследняя попытка: ${it.text}." } ?: ""
 
-    fun summary(context: Context): String = when {
+    fun summary(context: Context, setup: HomeCompatibilityPolicy.SetupState = setupState(context)): String = when {
         preferences(context).getBoolean(STOPPED, false) -> "Режим остановлен: обнаружен повторный переход."
         selected(context) == null -> HomeCompatibilityService.attempt.outcome?.takeIf { it.stopped }?.text
             ?: "Выключен. Только если кнопка Home ведёт не в RFTV."
-        !systemPermissionEnabled(context) -> "Включи «RFTV — кнопка Home» в специальных возможностях ТВ."
-        HomeCompatibilityService.connectedTarget != selected(context)?.flattenToString() ->
-            "Разрешение есть, но ТВ не подключил службу. Открой для проверки."
-        else -> "Служба подключена. Проверь Home из другого приложения."
+        else -> setup.summary()
     }
 
 }

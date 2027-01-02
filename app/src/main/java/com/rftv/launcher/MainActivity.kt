@@ -4094,16 +4094,11 @@ class MainActivity : Activity() {
     private fun showHomeCompatibilityDialog() {
         val selected = HomeCompatibility.selected(this)
         if (selected != null) {
-            val connected = HomeCompatibilityService.connectedTarget == selected.flattenToString()
-            val permission = HomeCompatibility.systemPermissionEnabled(this)
-            val guidance = when {
-                !permission -> "\n\nЕсли экран разрешения не открылся, нажми «Настройки ТВ» → Настройки устройства (или Система) → Специальные возможности → RFTV — кнопка Home."
-                !connected -> "\n\nТВ может ограничивать автозапуск приложений. Разреши автозапуск RFTV, если такая настройка есть, затем выключи и снова включи только службу RFTV в специальных возможностях."
-                else -> "\n\nШтатный лаунчер останется установленным. Режим можно выключить здесь."
-            }
+            val setup = HomeCompatibility.setupState(this)
             RftvDialogThemePolicy.builder(this, isDarkTheme())
                 .setTitle("Перехват кнопки Home")
-                .setMessage(HomeCompatibility.summary(this) + guidance + "\n\n" + HomeCompatibility.diagnosticSummary(this))
+                .setMessage(HomeCompatibility.summary(this, setup) + "\n\n" + setup.guidance() +
+                    "\n\n" + HomeCompatibility.diagnosticSummary(this, setup))
                 .setNegativeButton("Закрыть", null)
                 .setPositiveButton("Выключить") { _, _ ->
                     HomeCompatibility.clear(this)
