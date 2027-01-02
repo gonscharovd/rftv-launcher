@@ -89,6 +89,11 @@ class MainActivityRemoteInputSmokeTest {
                     waitUntilTrue("Held repeat and release do not activate the warning") {
                         warning.get()?.isShowing == true && focused(android.app.AlertDialog.BUTTON_NEGATIVE)
                     }
+                    if (mode in setOf(0, 1, 5)) instrumentation.runOnMainSync {
+                        val message = warning.get()?.findViewById<TextView>(android.R.id.message)?.text.toString()
+                        assertTrue("Recovery warning visible before confirmation: $message",
+                            message.contains(LauncherHelpText.recoveryJournalWarning))
+                    }
                     assertEquals(before, confirms.get())
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
                     waitUntilTrue("Fresh default OK cancels") { warning.get()?.isShowing == false }
@@ -367,8 +372,14 @@ class MainActivityRemoteInputSmokeTest {
             assertEquals(systemIntent.`package`, intent.`package`)
             focus(waitForView(decor, "first-run-home"))
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitUntilTrue("System consent screen must take focus") { !activity.hasWindowFocus() }
             val device = UiDevice.getInstance(instrumentation)
+            assertTrue(device.wait(Until.hasObject(By.text(HomeSetupDialog.TITLE)), 5000))
+            assertNull("Opening the setup must not arm interception", HomeCompatibility.selected(activity))
+            val native = device.wait(Until.findObject(By.res("android", "button1")), 5000)
+            assertNotNull(native)
+            assertTrue(native!!.text.equals("Выбрать RFTV", ignoreCase = true))
+            native.click()
+            waitUntilTrue("System consent screen must take focus") { !activity.hasWindowFocus() }
             val permissionController = requireNotNull(systemIntent.`package`)
             assertTrue("Real system permission controller must be visible",
                 device.wait(Until.hasObject(By.pkg(permissionController)), 8000))
@@ -2724,7 +2735,8 @@ class MainActivityRemoteInputSmokeTest {
                             press(KeyEvent.KEYCODE_DPAD_CENTER)
                             waitForView(decor, "tv-restore-rftv")
                             waitForView(decor, "tv-enable-all")
-                            assertNull(findViewOnMain(decor) { it.tag == "tv-recovery-open" || it.tag == "tv-manager-journal" })
+                            assertNull(findViewOnMain(decor) { it.tag == "tv-recovery-open" })
+                            waitForView(decor, "tv-manager-journal")
                             press(KeyEvent.KEYCODE_BACK)
                             waitUntilTrue("Back returns to Restore apps") { focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_RECOVERY }
                             focus(waitForView(decor, SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS))
@@ -2738,9 +2750,30 @@ class MainActivityRemoteInputSmokeTest {
                         SettingsNavigationSpec.Section.ABOUT -> {
                             press(KeyEvent.KEYCODE_DPAD_RIGHT)
                             waitUntilTrue("Home choice is first") { focusedView(decor)?.tag == "system-home-picker" }
-                            waitForView(decor, "system-home-compatibility")
+                            assertNull("Only one setup entry, not a second interception tile",
+                                findViewOnMain(decor) { it.tag == "system-home-compatibility" })
                             waitForView(decor, "system-home-return-stock")
                             assertNull(findViewOnMain(decor) { it.tag == "system-home-key-compatibility" })
+                            press(KeyEvent.KEYCODE_DPAD_CENTER)
+                            val setupDevice = UiDevice.getInstance(instrumentation)
+                            assertTrue("Shared setup opens at $scale%", setupDevice.wait(
+                                Until.hasObject(By.text(HomeSetupDialog.TITLE)), 5000))
+                            val fallback = setupDevice.wait(Until.findObject(By.res("android", "button3")), 5000)
+                            assertNotNull("Fallback stays inside the same setup", fallback)
+                            assertTrue(fallback!!.text.equals("Home не работает", ignoreCase = true))
+                            assertNull("Opening the setup must not enable anything", HomeCompatibility.selected(activity))
+                            if (scale == 100) {
+                                val candidate = HomeCompatibility.automaticCandidate(activity)
+                                fallback.click()
+                                val expected = if (candidate == null) "Перехват пока недоступен" else "Включить перехват кнопки Home?"
+                                assertTrue("Fallback must ask consent or explain unavailability", setupDevice.wait(
+                                    Until.hasObject(By.text(expected)), 5000))
+                                assertNull("Fallback preview must not arm interception", HomeCompatibility.selected(activity))
+                            }
+                            press(KeyEvent.KEYCODE_BACK)
+                            waitUntilTrue("Back from setup returns to its single entry") {
+                                focusedView(decor)?.tag == "system-home-picker"
+                            }
                             focus(waitForView(decor, SettingsNavigationSpec.RETURN_LAUNCHER_HELP))
                             press(KeyEvent.KEYCODE_DPAD_CENTER)
                             waitUntil("Launcher guide opens at $scale%") {
@@ -2977,6 +3010,9 @@ class MainActivityRemoteInputSmokeTest {
                 assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
                 press(KeyEvent.KEYCODE_BACK)
                 waitForView(decor, CONTROL_CENTER_TRIGGER_TAG)
+                waitUntilTrue("The obsolete table is no longer visible") {
+                    findViewOnMain(decor) { it.tag == "app-table-loading" } == null
+                }
                 release.countDown()
                 assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
                 assertEquals("No further package metadata reads after leaving the table", 1, attempts.get())
@@ -6040,6 +6076,35 @@ class MainActivityRemoteInputSmokeTest {
         }
         val config = views.first().resources.configuration
         android.util.Log.i("RFTV_TV_BOUNDS", "$label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
+    }
+
+    @Test
+    fun ordinaryRecoveryShowsReadOnlyJournalAndEvidenceColorIsNotAuthorization() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            launcher.tvManagerTechnicalUiOverrideForTest = false
+            val decor = activity.window.decorView
+            instrumentation.runOnMainSync {
+                launcher.showTvManagerSettings(
+                    restoreJournalFocus = true,
+                    mode = MainActivity.ManagerSettingsMode.RECOVERY
+                )
+            }
+            val journalButton = waitForView(decor, "tv-manager-journal")
+            assertEquals("История изменений", (journalButton as TextView).text.toString())
+            assertTrue(journalButton.isShown)
+            focus(journalButton)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val history = waitForView(decor, "tv-journal-history")
+            assertTrue(history.isShown)
+            assertNull(findViewOnMain(decor) { it.tag == "tv-restore-rftv" || it.tag == "tv-enable-all" })
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from read-only history restores the exact entry") {
+                focusedView(decor)?.tag == "tv-manager-journal"
+            }
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW,
+                PackageTrafficLightPolicy.manualActionStatus(PackageTrafficLightPolicy.Status.YELLOW, true, false))
+        }
     }
 
     private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
