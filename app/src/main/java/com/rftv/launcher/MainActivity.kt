@@ -297,6 +297,7 @@ class MainActivity : Activity() {
     private var inputSourceLoadingDialog: AlertDialog? = null
     @Volatile internal var inputSourceReader: () -> List<TvInputSourceCandidate> = ::readTvInputCandidates
     @Volatile internal var inputSourceDialogShownForTest: ((AlertDialog) -> Unit)? = null
+    @Volatile internal var commonTunerViewerLaunchForTest: ((List<TvInputSourceCandidate>) -> Boolean)? = null
 
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
@@ -351,6 +352,7 @@ class MainActivity : Activity() {
     private var appDetailsPendingRefresh = false
     private var appDetailsReturnFocusPackage: String? = null
     @Volatile private var appListGeneration = 0
+    private val appTableMetadataLock = Any()
     private val idleScreensaverTask = object : Runnable {
         override fun run() {
             if (page == "home" && screensaverTimeoutMinutes > 0 &&
@@ -1877,6 +1879,8 @@ class MainActivity : Activity() {
 
 
     private fun showHome(reuseCatalogWallpaper: Boolean = false) {
+        // Invalidate before building Home; the former panel may detach later.
+        ++appListGeneration
         // The catalog already holds the last Home image. Keep only the existing
         // complete bitmap, never the old view tree or a stale/fallback preview.
         val dark = isDarkTheme()
@@ -3596,10 +3600,20 @@ class MainActivity : Activity() {
             .setAdapter(adapter) { _, selectedIndex ->
                 val row = rows.getOrNull(selectedIndex) ?: return@setAdapter
                 if (row.routes.size == 1) openInputSource(row.routes.first())
-                else showTunerChoices(row.routes, sources)
+                else if (!openCommonTunerViewer(row.routes)) showTunerChoices(row.routes, sources)
             }
             .show()
         inputSourceDialogShownForTest?.invoke(shown)
+    }
+
+    private fun openCommonTunerViewer(routes: List<TvInputSourceCandidate>): Boolean {
+        if (TvInputSourcePolicy.commonUnlabelledTunerViewer(routes) == null) return false
+        commonTunerViewerLaunchForTest?.let { return it(routes) }
+        return runCatching {
+            val intent = TvInputInventory.commonTunerViewerIntent(this, routes) ?: return false
+            startActivity(intent)
+            true
+        }.getOrDefault(false)
     }
 
     private fun showTunerChoices(routes: List<TvInputSourceCandidate>, previous: List<TvInputSourceCandidate>) {
@@ -3856,8 +3870,8 @@ class MainActivity : Activity() {
                 showWeatherCitySearchDialog()
             }.apply { tag = "first-run-city" })
             body.addView(tvNote("").apply { tag = "first-run-city-status" })
-            add(controlTile("2. Сделать RFTV главным экраном", "Подтвердить системный выбор") {
-                openHomeLauncherSettings(preferRoleRequest = true)
+            add(controlTile("2. Настроить главный экран", "Чтобы кнопка «Домой» открывала RFTV") {
+                showHomeSetupDialog()
             }.apply { tag = "first-run-home" })
             body.addView(tvNote("").apply { tag = "first-run-home-status" })
             add(controlTile("Начать пользоваться", "Пропустить оставшиеся шаги") {
@@ -3881,9 +3895,10 @@ class MainActivity : Activity() {
             packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
                 ?.activityInfo?.packageName?.takeIf { it in installed }
         }.getOrNull()
-        root.findViewWithTag<TextView>("first-run-home-status")?.text = when (selected) {
-            packageName -> "Android сообщает, что RFTV выбран. Нажми Home на пульте, чтобы проверить."
-            null -> "Статус главного экрана неизвестен. Выбор зависит от прошивки ТВ."
+        root.findViewWithTag<TextView>("first-run-home-status")?.text = when {
+            HomeCompatibility.selected(this) != null -> HomeCompatibility.summary(this)
+            selected == packageName -> "Android сообщает, что RFTV выбран. Нажми Home на пульте, чтобы проверить."
+            selected == null -> "Статус главного экрана неизвестен. Выбор зависит от прошивки ТВ."
             else -> "Сейчас выбран другой главный экран. Выбор выполняется в настройках ТВ."
         }
     }
@@ -3919,20 +3934,17 @@ class MainActivity : Activity() {
         }.getOrNull()
         val isRftvHome = currentHome?.activityInfo?.packageName == packageName
         val currentLabel = currentHome?.let { runCatching { it.loadLabel(packageManager).toString() }.getOrNull() }
-        body.addView(controlTile(if (isRftvHome) "Изменить главный экран" else "Сделать RFTV главным экраном",
-            when {
-                isRftvHome -> "Android сообщает, что RFTV выбран. Проверь кнопку Home. Можно вернуть прежний экран."
-                !currentLabel.isNullOrBlank() -> "Сейчас выбран: $currentLabel"
-                else -> SettingsNavigationSpec.homeChoiceWithoutDefault
-            }) {
-            openHomeLauncherSettings(preferRoleRequest = true)
+        val state = when {
+            HomeCompatibility.selected(this) != null -> HomeCompatibility.summary(this)
+            isRftvHome -> "Android сообщает, что RFTV выбран. Проверь кнопку «Домой»."
+            !currentLabel.isNullOrBlank() -> "Сейчас выбран: $currentLabel"
+            else -> "Статус не определён"
+        }
+        body.addView(controlTile("Настроить главный экран", state) {
+            showHomeSetupDialog()
         }.apply { tag = "system-home-picker" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        body.addView(tvNote("После выбора нажми «Домой» на пульте. Если открывается прежний экран, попробуй перехват ниже. После обновления ТВ может снова предложить выбор."))
-        body.addView(controlTile("Перехват кнопки Home", HomeCompatibility.summary(this)) {
-            showHomeCompatibilityDialog()
-        }.apply { tag = "system-home-compatibility" },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+        body.addView(tvNote("Один путь настройки: системный выбор, проверка кнопки «Домой» и помощь, если ТВ возвращается на старый экран."))
         body.addView(controlTile("Вернуть штатный лаунчер",
             "Выключить перехват Home и вернуть системный главный экран. Настройки RFTV сохранятся.") {
             if (!homeAssignmentInFlight) confirmStockHomeReturn { returnToStockHome() }
@@ -3957,7 +3969,8 @@ class MainActivity : Activity() {
     internal fun confirmStockHomeReturn(onConfirm: () -> Unit): android.app.AlertDialog =
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Вернуть штатный лаунчер?")
-            .setMessage("Перехват Home будет выключен. Вернём штатный главный экран, если ТВ разрешает это сделать. При необходимости Android предложит выбрать его вручную. Обои, ярлыки, настройки RFTV и приложения ТВ сохранятся.")
+            .setMessage("Перехват Home будет выключен. Вернём штатный главный экран, если ТВ разрешает это сделать. При необходимости Android предложит выбрать его вручную. Обои, ярлыки и настройки RFTV сохранятся.\n\n" +
+                "Отключённые приложения автоматически не восстановятся. " + LauncherHelpText.recoveryJournalWarning)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Вернуть") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
@@ -4091,6 +4104,22 @@ class MainActivity : Activity() {
             .setPositiveButton("Продолжить") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
 
+    private fun refreshHomeSetupUi() {
+        if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary()
+        else refreshSettingsDetail()
+    }
+
+    private fun showHomeSetupDialog() {
+        if (HomeCompatibility.selected(this) != null) {
+            // Keep the existing working mechanism and exact diagnostic/disable actions.
+            showHomeCompatibilityDialog()
+            return
+        }
+        HomeSetupDialog.show(this, isDarkTheme(), HomeCompatibility.isRftvHome(this),
+            onNative = { openHomeLauncherSettings(preferRoleRequest = true) },
+            onFallback = { showHomeCompatibilityDialog() })
+    }
+
     private fun showHomeCompatibilityDialog() {
         val selected = HomeCompatibility.selected(this)
         if (selected != null) {
@@ -4102,7 +4131,7 @@ class MainActivity : Activity() {
                 .setNegativeButton("Закрыть", null)
                 .setPositiveButton("Выключить") { _, _ ->
                     HomeCompatibility.clear(this)
-                    refreshSettingsDetail()
+                    refreshHomeSetupUi()
                 }
                 .setNeutralButton("Настройки ТВ") { _, _ -> openHomeCompatibilityPermission(generalOnly = true) }
                 .show()
@@ -4117,13 +4146,35 @@ class MainActivity : Activity() {
         }
         confirmHomeCompatibilityEnable {
             if (HomeCompatibility.arm(this, candidate.component)) {
-                refreshSettingsDetail()
+                refreshHomeSetupUi()
                 openHomeCompatibilityPermission()
             } else Toast.makeText(this, "Не удалось подтвердить штатный экран.", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun openHomeCompatibilityPermission(generalOnly: Boolean = false) {
+    internal fun openHomeCompatibilityPermission(generalOnly: Boolean = false) {
+        // Keep the manual route on screen even when an OEM accepts an intent
+        // but immediately closes its settings page with an unsupported toast.
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Разрешение для кнопки Home")
+            .setMessage(HomePermissionSettingsRoutePolicy.manualGuide)
+            .setNegativeButton("Закрыть", null)
+            .setPositiveButton("Специальные возможности", null)
+            .setNeutralButton("Настройки ТВ", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                launchHomeCompatibilityPermission(false)
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                launchHomeCompatibilityPermission(true)
+            }
+            if (generalOnly) dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus()
+        }
+        dialog.showWithSafeTvConsent()
+    }
+
+    private fun launchHomeCompatibilityPermission(generalOnly: Boolean) {
         returningFromHomeSettings = true
         val route = HomePermissionSettingsRouter.open(this, generalOnly)
         when (route) {
@@ -4133,10 +4184,8 @@ class MainActivity : Activity() {
                 Toast.LENGTH_LONG).show()
             HomePermissionSettingsRoutePolicy.Result.UNAVAILABLE -> {
                 returningFromHomeSettings = false
-                RftvDialogThemePolicy.builder(this, isDarkTheme())
-                    .setTitle("Открой настройки ТВ вручную")
-                    .setMessage("ТВ не открыл экран разрешения. Нажми кнопку настроек на пульте, затем Настройки устройства (или Система) → Специальные возможности → RFTV — кнопка Home. Если службы нет или включение запрещено, перехват пока недоступен. Ничего не включено автоматически.")
-                    .setPositiveButton("Понятно", null).show()
+                Toast.makeText(this, "Открой настройки ТВ кнопкой на пульте. Инструкция остаётся на экране.",
+                    Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -4557,10 +4606,15 @@ class MainActivity : Activity() {
                 .show()
         }.apply { tag = "rftv-privacy-support" },
             LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        body.addView(glassButton("Диагностика ТВ") {
+            showTvCapabilityReport()
+        }.apply { tag = "rftv-tv-capability-report" },
+            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         otaUpdateCoordinator.checkForUpdates(status, updateButton)
     }
 
     private fun showLauncherSettings() {
+        ++appListGeneration
         settingsDetailFocusListener?.let { listener ->
             if (::root.isInitialized && root.viewTreeObserver.isAlive) {
                 root.viewTreeObserver.removeOnGlobalFocusChangeListener(listener)
@@ -5237,8 +5291,8 @@ class MainActivity : Activity() {
         val apps = installedApps
             .filter { it.packageName !in hiddenPackages }
             .sortedBy { it.label.lowercase(Locale.getDefault()) }
-        val generation = ++appListGeneration
         showPanel("Все приложения", fullScreen = true, showHeader = false) { body ->
+            val generation = appListGeneration
             if (apps.isEmpty()) {
                 body.addView(infoCard("ПРИЛОЖЕНИЯ", "Список пуст", "Нет доступных установленных приложений."))
                 return@showPanel
@@ -5257,12 +5311,17 @@ class MainActivity : Activity() {
             })
             fun obsolete() = activityDestroyed || detached.get() || generation != appListGeneration
             appIconExecutor.execute {
-                val metadata = installedAppInventory.readTableMetadata(
-                    apps.map { it.packageName },
-                    obsolete = ::obsolete,
-                    beforeRead = { beforeAppTableMetadataReadForTest?.invoke(it) },
-                    afterScan = { afterAppTableMetadataScanForTest?.invoke() }
-                ) ?: return@execute
+                // An inventory refresh can replace this table while its previous
+                // scan is still running. Serialize only metadata reads, never UI work.
+                // The new generation is rechecked inside the lock before every read.
+                val metadata = synchronized(appTableMetadataLock) {
+                    installedAppInventory.readTableMetadata(
+                        apps.map { it.packageName },
+                        obsolete = ::obsolete,
+                        beforeRead = { beforeAppTableMetadataReadForTest?.invoke(it) },
+                        afterScan = { afterAppTableMetadataScanForTest?.invoke() }
+                    )
+                } ?: return@execute
                 handler.post {
                     if (obsolete() || page != "panel" || activePanelTitle != "Все приложения") return@post
                     body.removeView(loading)
@@ -6010,11 +6069,13 @@ class MainActivity : Activity() {
                 addSetting(choices)
             }
             if (mode != ManagerSettingsMode.ACCESS) addSetting(recoveryStatus)
-            val journal = tvButton("Журнал операций и восстановление") {
+            val journal = tvButton("История изменений") {
                 navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true, mode = mode) }) { showTvOperationLog() }
             }.apply { tag = "tv-manager-journal" }
+            // Recovery history is available in ordinary builds, but not in the access-only screen.
+            if (mode == ManagerSettingsMode.RECOVERY ||
+                (mode == ManagerSettingsMode.ALL && technicalUi)) addSetting(journal)
             if (tvManagerTechnicalUi()) {
-                addSetting(journal)
                 body.addView(tvNote("Справочник CleanYourTV входит в текущую версию RFTV. " +
                     "Он содержит опыт других устройств, не разрешения на отключение. " +
                     "Обновление справочника выполняется с обновлением лаунчера."))
@@ -6025,6 +6086,54 @@ class MainActivity : Activity() {
 
     @Volatile internal var beforeTvDeviceInfoPackageReadForTest: ((String) -> Unit)? = null
     @Volatile internal var afterTvDeviceInfoScanForTest: (() -> Unit)? = null
+
+    private fun showTvCapabilityReport() {
+        val setup = HomeCompatibility.setupState(this)
+        val resolved = HomeCompatibility.resolvedHome(this)
+        val home = when {
+            HomeCompatibility.isRftvHome(this) -> TvCapabilityReportFormatter.Home.RFTV
+            resolved != null && HomeCompatibility.stockCandidates(this).any { it.component == resolved } ->
+                TvCapabilityReportFormatter.Home.STOCK
+            else -> TvCapabilityReportFormatter.Home.UNKNOWN
+        }
+        // Only aggregate platform-visible source types, never channel/port identifiers or labels.
+        val inputs = runCatching {
+            val manager = getSystemService(Context.TV_INPUT_SERVICE) as? android.media.tv.TvInputManager
+                ?: return@runCatching null
+            val types = manager.tvInputList.map { it.type }
+            TvCapabilityReportFormatter.InputCounts(
+                types.count { it == android.media.tv.TvInputInfo.TYPE_TUNER },
+                types.count { it == android.media.tv.TvInputInfo.TYPE_HDMI },
+                types.count { it in setOf(android.media.tv.TvInputInfo.TYPE_COMPOSITE,
+                    android.media.tv.TvInputInfo.TYPE_SVIDEO, android.media.tv.TvInputInfo.TYPE_COMPONENT,
+                    android.media.tv.TvInputInfo.TYPE_SCART) }
+            )
+        }.getOrNull()
+        val report = TvCapabilityReportFormatter.format(TvCapabilityReportFormatter.Input(
+            runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty(),
+            Build.MANUFACTURER, Build.MODEL, Build.PRODUCT, Build.DEVICE,
+            Build.VERSION.SDK_INT, listOf(Build.DISPLAY, Build.ID, Build.VERSION.INCREMENTAL),
+            home, setup.configured, setup.bound, setup.scopeReady,
+            HomeCompatibilityService.attempt.outcome, inputs))
+        val previousFocus = currentFocus
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Диагностика ТВ").setMessage(report)
+            .setNegativeButton("Закрыть", null)
+            .setPositiveButton("Копировать отчёт") { _, _ ->
+                val copied = runCatching {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        ?: return@runCatching false
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("RFTV TV report", report))
+                    true
+                }.getOrDefault(false)
+                Toast.makeText(this, if (copied) "Отчёт скопирован локально." else
+                    "ТВ не позволил скопировать отчёт. Его можно сфотографировать.", Toast.LENGTH_SHORT).show()
+            }.create()
+        dialog.setOnDismissListener {
+            if (previousFocus?.isAttachedToWindow == true) previousFocus.requestFocus()
+        }
+        dialog.showWithSafeTvConsent()
+    }
 
     internal fun showTvDeviceInfo() {
         val generation = ++tvManagerInventoryGeneration
@@ -6184,7 +6293,7 @@ class MainActivity : Activity() {
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Отключить $label?")
             .setMessage(TvManagerPresentation.yellowWarning(variantEvidence) +
-                (individualWarning?.let { "\n\n$it" } ?: ""))
+                (individualWarning?.let { "\n\n$it" } ?: "") + "\n\n" + LauncherHelpText.recoveryJournalWarning)
             .setNegativeButton("Отмена") { _, _ -> onCancel() }
             .setPositiveButton("Отключить") { _, _ -> onConfirm() }
             .setOnCancelListener { onCancel() }
@@ -6193,7 +6302,8 @@ class MainActivity : Activity() {
     internal fun confirmAutomaticCleanup(summary: String, onConfirm: () -> Unit): AlertDialog =
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Запустить автоматическую очистку?")
-            .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
+            .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и попытается восстановить уже изменённые пакеты в обратном порядке.\n\n" +
+                LauncherHelpText.recoveryJournalWarning)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Запустить") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
@@ -7107,7 +7217,8 @@ class MainActivity : Activity() {
                                         .setMessage(
                                             "Отключение проверяли на других ТВ, но не на этой прошивке. " +
                                                 "Функции выбранных приложений могут перестать работать.\n\n$summary\n\n" +
-                                                "RFTV проверит каждый пакет, сохранит исходное состояние и при первой ошибке попытается восстановить изменённые пакеты."
+                                                "RFTV проверит каждый пакет, сохранит исходное состояние и при первой ошибке попытается восстановить изменённые пакеты.\n\n" +
+                                                LauncherHelpText.recoveryJournalWarning
                                         )
                                         .setNegativeButton("Отмена", null)
                                         .setPositiveButton("Отключить выбранные") { _, _ ->
@@ -7438,10 +7549,11 @@ class MainActivity : Activity() {
                         val snapshot = snapshots[app.packageName]
                         val editable = manualSwitchEditable(app, preview, channelReady && integrityOk,
                             disabled, snapshot != null) && snapshot?.enableRollback != true
-                        val displayStatus = PackageTrafficLightPolicy.manualActionStatus(
-                            inventoryStatus(app, preview), channelReady && integrityOk, editable)
+                        // manualActionStatus deliberately returns evidence color only;
+                        // editable remains the independent mutation gate below.
+                        val evidenceStatus = inventoryStatus(app, preview)
                         ManualPackageRow(app, label, preview, disabled, snapshot,
-                            displayStatus, if (preview == null)
+                            PackageTrafficLightPolicy.manualActionStatus(evidenceStatus, channelReady && integrityOk, editable), if (preview == null)
                                 assessment.trace.copy(setting = observedSetting) else assessment.trace)
                     }.sortedWith(
                         compareBy<ManualPackageRow> {
@@ -7567,6 +7679,7 @@ class MainActivity : Activity() {
         preferredFocusTag: String? = null,
         content: (LinearLayout) -> Unit
     ) {
+        ++appListGeneration
         cancelInputSourceRequest()
         dismissDockActionsOverlay(restoreFocus = false)
         clearSettingsViewReferences()
@@ -8246,14 +8359,17 @@ class MainActivity : Activity() {
         String.format(Locale.getDefault(), "%.1f ГБ", bytes / (1024.0 * 1024.0 * 1024.0))
 
     private fun openSettings(action: String) {
-        try {
-            startActivity(Intent(action))
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_SETTINGS))
-            } catch (_: Exception) {
-                // Some vendor firmware restricts settings entry points.
-            }
+        val wifi = action == Settings.ACTION_WIFI_SETTINGS
+        when (SystemSettingsRouter.open(this, wifi)) {
+            SystemSettingsRoutePolicy.Result.DIRECT -> Unit
+            SystemSettingsRoutePolicy.Result.FALLBACK -> Toast.makeText(this,
+                "Открой раздел «Сеть» или Wi-Fi в настройках ТВ.", Toast.LENGTH_LONG).show()
+            SystemSettingsRoutePolicy.Result.UNAVAILABLE ->
+                RftvDialogThemePolicy.builder(this, isDarkTheme())
+                    .setTitle("Открой настройки ТВ вручную")
+                    .setMessage(if (wifi) "Телевизор не открыл настройки сети. Нажми кнопку настроек на пульте, затем выбери «Сеть» или Wi-Fi." else
+                        "Телевизор не открыл системные настройки. Нажми кнопку настроек на пульте.")
+                    .setPositiveButton("Понятно", null).show()
         }
     }
 
