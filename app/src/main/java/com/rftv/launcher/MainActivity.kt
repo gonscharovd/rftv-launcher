@@ -112,6 +112,9 @@ class MainActivity : Activity() {
     @Volatile private var tvManagerAccessMode = PackageOperationPolicy.AccessMode.NONE
     private var tvManagerFocusPackage: String? = null
     private var tvManagerManualFilter = "Все"
+    private var tvManagerManualQuery = ""
+    internal var manualSearchDialogForTest: AlertDialog? = null
+        private set
     private val tvManagerReconnect = TvManagerReconnectPolicy()
     @Volatile private var tvManagerInventoryGeneration: Int = 0
     private var tvManagerAdbInFlight = false
@@ -645,6 +648,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        manualSearchDialogForTest?.setOnDismissListener(null)
+        manualSearchDialogForTest?.dismiss()
+        manualSearchDialogForTest = null
         tvManagerResumeRefresh = null
         cancelDockPress()
         dismissDockActionsOverlay(restoreFocus = false)
@@ -6516,7 +6522,8 @@ class MainActivity : Activity() {
         if (page != "panel") return
         when {
             isManagerSettingsPanel() -> showTvManagerSettings(mode = managerSettingsMode)
-            activePanelTitle.startsWith("Ручная очистка") -> showTvManualCleanup(tvManagerManualFilter)
+            activePanelTitle.startsWith("Ручная очистка") ->
+                showTvManualCleanup(tvManagerManualFilter, initialQuery = tvManagerManualQuery)
             activePanelTitle == "Автоматическая очистка" -> showTvAutomaticCleanup()
             activePanelTitle == "Журнал операций" -> showTvOperationLog()
         }
@@ -6884,7 +6891,7 @@ class MainActivity : Activity() {
     private var manualDisplayEpoch = 0
 
     private data class TvManagerResumeRefresh(
-        val title: String, val panel: View, val filter: String,
+        val title: String, val panel: View, val filter: String, val query: String,
         val focusTag: String?, val packageId: String?, val scrollY: Int?,
         val rows: List<ManualDisplayRow>
     )
@@ -6906,7 +6913,7 @@ class MainActivity : Activity() {
             ancestor = ancestor.parent as? View
         }
         tvManagerResumeRefresh = TvManagerResumeRefresh(activePanelTitle, root, tvManagerManualFilter,
-            focusTag, packageId, scrollY, manualDisplayRows.toList())
+            tvManagerManualQuery, focusTag, packageId, scrollY, manualDisplayRows.toList())
         // Reject stale previews/dialog actions from the paused screen. Already
         // accepted operations keep running on the serialized controller executor.
         tvManagerInventoryGeneration++
@@ -6923,8 +6930,11 @@ class MainActivity : Activity() {
             "Ручная очистка" -> {
                 val infoId = saved.focusTag?.takeIf { it.startsWith("manual-info:") }?.removePrefix("manual-info:")
                 if (infoId == null) tvManagerFocusPackage = saved.packageId
-                val filterFocus = saved.focusTag?.takeIf { it.startsWith("manual-filter:") || it == "manual-report" }
-                showTvManualCleanup(saved.filter, infoId, saved.scrollY, neutralManualRows(saved.rows), filterFocus)
+                val filterFocus = saved.focusTag?.takeIf {
+                    it.startsWith("manual-filter:") || it == "manual-report" || it == "manual-search"
+                }
+                showTvManualCleanup(saved.filter, infoId, saved.scrollY, neutralManualRows(saved.rows), filterFocus,
+                    initialQuery = saved.query)
             }
             "Автоматическая очистка" -> showTvAutomaticCleanup()
             "Данные по ТВ" -> showTvDeviceInfo()
@@ -6951,11 +6961,12 @@ class MainActivity : Activity() {
 
     private fun showTvManualCleanup(initialFilter: String = "Все", returnInfo: String? = null,
                                     scrollY: Int? = null, previousRows: List<ManualPackageRow> = emptyList(),
-                                    focusTag: String? = null) {
+                                    focusTag: String? = null, initialQuery: String = "") {
         val generation = ++tvManagerInventoryGeneration
         val displayEpoch = manualDisplayEpoch
         val technicalUi = tvManagerTechnicalUi()
         tvManagerManualFilter = initialFilter
+        tvManagerManualQuery = TvManagerSearchPolicy.normalize(initialQuery)
         val channelReady = verifiedAdbAccessReady()
         showPanel("Ручная очистка", fullScreen = true, compactHeader = true,
             preferredFocusTag = returnInfo?.let { "manual-info:$it" } ?: focusTag) { body ->
@@ -7020,7 +7031,7 @@ class MainActivity : Activity() {
                 page == "panel" && activePanelTitle == "Ручная очистка" && list.isAttachedToWindow
 
             var selectedTrafficFilter = initialFilter
-            var searchQuery = ""
+            var searchQuery = tvManagerManualQuery
 
             fun editable(item: ManualPackageRow) = manualSwitchEditable(item.app, item.preview,
                 inventoryLoaded && channelReady && !storeBlocked, item.disabled, item.snapshot != null) &&
@@ -7045,7 +7056,8 @@ class MainActivity : Activity() {
                     list.addView(infoCard("ПРОВЕРКА НЕДОСТУПНА", "Список не подтверждён · изменения заблокированы", scanError ?: "Неизвестная ошибка"))
                     list.addView(tvButton("Повторить проверку") {
                         if (currentManualPanel() && operationGate.message == null) {
-                            showTvManualCleanup(selectedTrafficFilter, focusTag = "manual-filter:$selectedTrafficFilter")
+                            showTvManualCleanup(selectedTrafficFilter, focusTag = "manual-filter:$selectedTrafficFilter",
+                                initialQuery = searchQuery)
                         }
                     }.apply { tag = "manual-inventory-retry" }, LinearLayout.LayoutParams(-1, -2))
                     return
@@ -7073,22 +7085,28 @@ class MainActivity : Activity() {
                 else if (selectedTrafficFilter == "Жёлтые")
                     if (technicalUi) TvManagerPresentation.manualYellowSummary(rawMatches, donorMatched, protectedRecommendations,
                         yellowFound, yellowAvailable)
-                    else " · Можно отключить: $yellowAvailable"
+                    else " · Можно отключить${if (searchQuery.isNotEmpty()) " в группе" else ""}: $yellowAvailable"
                 else if (selectedTrafficFilter == "Все") {
                     val green = rows.count { it.status == PackageTrafficLightPolicy.Status.GREEN }
                     val red = rows.size - green - yellowFound
                     " · Зелёные: $green · Жёлтые: $yellowFound · Красные: $red"
                 } else ""
                 list.addView(tvNote((if (technicalUi) "Пакеты" else "Приложения") + " · ${filtered.size} из ${rows.size}$description").apply { tag = "manual-package-count" })
-                if (inventoryLoaded && filtered.isEmpty()) list.addView(tvNote("Ничего не найдено").apply { tag = "manual-no-results" })
+                if (searchQuery.isNotEmpty()) list.addView(tvNote("Поиск: $searchQuery").apply {
+                    tag = "manual-search-status"
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
                 // This action is intentionally only on the Manual/YELLOW filter.
                 // All entries start unchecked and the confirmed set is revalidated
                 // by the controller before every reversible state change.
-                val yellowCandidates = filtered.filter {
+                val yellowCandidates = rows.filter {
                     it.status == PackageTrafficLightPolicy.Status.YELLOW && !it.disabled &&
                         editable(it) && it.preview?.requiresIndividualWarning == false
                 }
-                if (inventoryLoaded && !storeBlocked && channelReady && selectedTrafficFilter == "Жёлтые" && yellowCandidates.isNotEmpty()) {
+                // A filtered view never changes the scope of a bulk operation; clear search first.
+                if (inventoryLoaded && !storeBlocked && channelReady && searchQuery.isEmpty() &&
+                    selectedTrafficFilter == "Жёлтые" && yellowCandidates.isNotEmpty()) {
                     list.addView(tvButton("Выбрать для отключения (${yellowCandidates.size})") {
                         val checked = BooleanArray(yellowCandidates.size)
                         val darkDialog = isDarkTheme()
@@ -7148,7 +7166,9 @@ class MainActivity : Activity() {
                     })
                 }
                 if (filtered.isEmpty()) {
-                    list.addView(infoCard("Нет пакетов в этой группе", "Выбери другой цветовой фильтр", ""))
+                    if (searchQuery.isNotEmpty()) list.addView(infoCard("Ничего не найдено",
+                        "Измени запрос или цветовой фильтр", "").apply { tag = "manual-no-results" })
+                    else list.addView(infoCard("Нет пакетов в этой группе", "Выбери другой цветовой фильтр", ""))
                 }
                 filtered.forEach { item ->
                     val app = item.app
@@ -7203,6 +7223,7 @@ class MainActivity : Activity() {
                         if (!inventoryLoaded) return
                         val id = app.packageName
                         val filter = selectedTrafficFilter
+                        val query = searchQuery
                         tvManagerFocusPackage = id
                         val viewport = body.parent as? ScrollView
                         val offset = viewport?.scrollY
@@ -7210,7 +7231,8 @@ class MainActivity : Activity() {
                         val detailsEpoch = manualDisplayEpoch
                         navigateToNestedPanel({
                             showTvManualCleanup(filter, id, offset,
-                                if (detailsEpoch == manualDisplayEpoch) readOnly else emptyList())
+                                if (detailsEpoch == manualDisplayEpoch) readOnly else emptyList(),
+                                initialQuery = query)
                         }) { showTvPackageDetails(app, item.trace) }
                     }
                     val titleView = tvNote(label).apply {
@@ -7285,7 +7307,7 @@ class MainActivity : Activity() {
                                     if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing ||
                                         isDestroyed || page != "panel" || activePanelTitle != "Ручная очистка") return@runOnUiThread
                                     Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
-                                    showTvManualCleanup(selectedTrafficFilter)
+                                    showTvManualCleanup(selectedTrafficFilter, initialQuery = searchQuery)
                                 }
                             }
                         }
@@ -7352,7 +7374,7 @@ class MainActivity : Activity() {
                                             if (generation != tvManagerInventoryGeneration || activityDestroyed || isFinishing || isDestroyed ||
                                                 page != "panel" || !activePanelTitle.startsWith("Ручная очистка")) return@runOnUiThread
                                             Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
-                                            showTvManualCleanup(selectedTrafficFilter)
+                                            showTvManualCleanup(selectedTrafficFilter, initialQuery = searchQuery)
                                         }
                                     }
                                 }.show()
@@ -7408,12 +7430,54 @@ class MainActivity : Activity() {
             if (technicalUi) filterRow.addView(report, LinearLayout.LayoutParams(0, -2, 1f))
             updateFilterLabels()
             val search = tvButton("Поиск") {
-                val input = android.widget.EditText(this).apply { hint = "Название или ID пакета"; singleLine = true; setText(searchQuery) }
-                RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Поиск приложений").setView(input)
+                if (!currentManualPanel() || operationGate.message != null) return@tvButton
+                val input = android.widget.EditText(this).apply {
+                    tag = "manual-search-input"
+                    hint = "Название или ID пакета"
+                    setSingleLine(true)
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT
+                    imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                    this.filters = arrayOf(android.text.InputFilter.LengthFilter(TvManagerSearchPolicy.MAX_QUERY_LENGTH))
+                    setText(searchQuery)
+                    setSelection(text.length)
+                }
+                fun applyQuery(next: String) {
+                    if (!currentManualPanel() || operationGate.message != null) return
+                    val normalized = TvManagerSearchPolicy.normalize(next)
+                    if (searchQuery == normalized) return
+                    infoToRestore = null
+                    scrollToRestore = null
+                    tvManagerFocusPackage = null
+                    searchQuery = normalized
+                    tvManagerManualQuery = normalized
+                    render()
+                }
+                val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+                    .setTitle("Поиск приложений")
+                    .setView(input)
                     .setNegativeButton("Отмена", null)
-                    .setNeutralButton("Очистить") { _, _ -> searchQuery = ""; render() }
-                    .setPositiveButton("Найти") { _, _ -> searchQuery = input.text.toString().trim(); render() }.show()
-            }.apply { tag = "manual-search" }
+                    .setNeutralButton("Очистить") { _, _ -> applyQuery("") }
+                    .setPositiveButton("Найти") { _, _ -> applyQuery(input.text.toString()) }
+                    .create()
+                manualSearchDialogForTest = dialog
+                dialog.setOnDismissListener {
+                    if (manualSearchDialogForTest === dialog) manualSearchDialogForTest = null
+                    if (currentManualPanel()) root.findViewWithTag<View>("manual-search")?.requestFocus()
+                }
+                dialog.show()
+                dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                input.requestFocus()
+                input.setOnEditorActionListener { _, action, _ ->
+                    if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                        applyQuery(input.text.toString())
+                        dialog.dismiss()
+                        true
+                    } else false
+                }
+            }.apply {
+                tag = "manual-search"
+                contentDescription = "Поиск по названию или ID пакета"
+            }
             filterRow.addView(search, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) })
             filterRow.tag = "manual-package-filters"
             body.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
