@@ -143,13 +143,6 @@ class MainActivity : Activity() {
         get() = !appearanceImportPending && !appearanceImportBusy
     private var appearanceImportGeneration = 0L
     private var appearanceImportOrigin: View? = null
-    private data class AppearanceImportPlan(
-        val value: AppearanceBackupCodec.Appearance,
-        val dock: List<String>,
-        val inputSupported: Boolean,
-        val inputEnabled: Boolean,
-        val inputPosition: Int
-    )
     private var localWallpaperLoadingKey: String? = null
     private var localWallpaperGeneration = 0L
     private fun localWallpaperRevision(): String? = LocalWallpaperSelection.revision(prefs)
@@ -1786,19 +1779,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun appearancePlan(value: AppearanceBackupCodec.Appearance, inputSupported: Boolean): AppearanceImportPlan? {
+    private fun appearancePlan(value: AppearanceBackupCodec.Appearance, inputSupported: Boolean): AppearanceImportPolicy.Plan? {
         if (!appCatalogLoaded || installedApps.isEmpty()) return null
         val available = installedApps.asSequence().filter {
             it.ordinaryCatalogVisible && it.packageName !in hiddenPackages
         }.map { it.packageName }.toSet()
-        val dock = value.dockPackages.filter { it in available }
-        val position = if (!inputSupported) dockInputPosition else if (value.inputShortcutPosition == Int.MAX_VALUE)
-            Int.MAX_VALUE else value.dockPackages.take(value.inputShortcutPosition).count { it in available }
-        return AppearanceImportPlan(value, dock, inputSupported,
-            if (inputSupported) value.inputShortcutEnabled else dockInputEnabled(), position)
+        return AppearanceImportPolicy.plan(value, available, inputSupported, dockInputEnabled(), dockInputPosition)
     }
 
-    private fun showAppearanceImportPreview(plan: AppearanceImportPlan, generation: Long) {
+    private fun showAppearanceImportPreview(plan: AppearanceImportPolicy.Plan, generation: Long) {
         if (!appearanceImportCurrent(generation)) {
             finishAppearanceImport(); return
         }
@@ -1831,7 +1820,7 @@ class MainActivity : Activity() {
         dialog.showWithSafeTvConsent()
     }
 
-    private fun revalidateAppearanceImport(plan: AppearanceImportPlan, generation: Long) {
+    private fun revalidateAppearanceImport(plan: AppearanceImportPolicy.Plan, generation: Long) {
         val sources = inputSourceReader
         try {
             localWallpaperImportExecutor.execute {
@@ -1852,7 +1841,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun applyAppearanceImport(plan: AppearanceImportPlan) {
+    private fun applyAppearanceImport(plan: AppearanceImportPolicy.Plan) {
         val value = plan.value
         // Explicit whitelist. In particular do not call persistAppLists() (it also writes hidden packages).
         val editor = prefs.edit()
