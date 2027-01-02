@@ -107,7 +107,7 @@ internal object TvInputSourcePolicy {
 
     // Multiple OEM tuner services can represent the same TV source. Group them
     // without conflating different physical HDMI/AV sockets or losing usable routes.
-    fun displayRows(candidates: List<TvInputSourceCandidate>, directViewerVerified: Boolean = false): List<TvInputSourceRow> {
+    fun displayRows(candidates: List<TvInputSourceCandidate>): List<TvInputSourceRow> {
         val sources = selectable(candidates)
         val tuners = sources.filter { it.inputType == TvInputInfo.TYPE_TUNER }
             .distinctBy { Triple(it.handlerPackage, it.uri, it.mimeType) }
@@ -125,9 +125,23 @@ internal object TvInputSourcePolicy {
                 null
             } else {
                 shownTv = true
-                TvInputSourceRow("ТВ", if (directViewerVerified && tuners.map { it.handlerPackage }.distinct().size == 1) listOf(tuners.first()) else tuners)
+                TvInputSourceRow("ТВ", tuners)
             }
         }
+    }
+
+    /**
+     * Multiple unlabelled hardware tuner routes can share one television viewer.
+     * This is only a candidate for opening its complete native entry, not proof
+     * of identical channels. Never remove the original routes from displayRows.
+     */
+    fun commonUnlabelledTunerViewer(routes: List<TvInputSourceCandidate>): String? {
+        if (routes.size < 2 || routes.any {
+                !it.builtInTuner || it.nativeViewer || it.title != "ТВ" ||
+                    it.inputType != TvInputInfo.TYPE_TUNER || it.passthrough ||
+                    it.mimeType != "vnd.android.cursor.dir/channel" || it.uri.isBlank()
+            } || selectable(routes).size != routes.size) return null
+        return routes.map { it.handlerPackage }.distinct().singleOrNull()
     }
 
     /** Label alternatives without guessing analogue/digital from an OEM service name. */

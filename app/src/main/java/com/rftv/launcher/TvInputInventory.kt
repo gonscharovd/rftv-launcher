@@ -83,6 +83,64 @@ internal object TvInputInventory {
     /** Explicit native viewer route; never start an arbitrary package or a disabled activity. */
     fun nativeViewerIntent(context: Context, packageId: String): Intent? {
         if (packageId !in TvInputSourcePolicy.knownNativeViewers) return null
+        return verifiedNativeViewerIntent(context, packageId)
+    }
+
+    /**
+     * Use a complete native viewer entry only after revalidating every claimed
+     * hardware tuner route against that same actual callable system package.
+     * The original per-input choices remain available if verification or launch fails.
+     */
+    fun commonTunerViewerIntent(context: Context, routes: List<TvInputSourceCandidate>): Intent? {
+        val packageId = TvInputSourcePolicy.commonUnlabelledTunerViewer(routes) ?: return null
+        return runCatching {
+            val pm = context.packageManager
+            val manager = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
+                ?: return null
+            val actual = manager.tvInputList
+            if (routes.any { route ->
+                    val input = actual.singleOrNull { it.id == route.inputId }
+                    input == null || input.type != TvInputInfo.TYPE_TUNER || input.isPassthroughInput ||
+                        input.isHidden(context) || !input.parentId.isNullOrBlank() ||
+                        !TvInputSourcePolicy.hasBuiltInTunerEvidence(
+                            isSystemApp(input.serviceInfo.applicationInfo), input.id,
+                            pm.checkPermission(HARDWARE_PERMISSION, input.serviceInfo.packageName) ==
+                                PackageManager.PERMISSION_GRANTED) ||
+                        TvContract.buildChannelsUriForInput(input.id).toString() != route.uri
+                }) return null
+            val common = routes.map { callableTunerHandlers(context, packageId, it.uri) }
+                .reduce { left, right -> left.intersect(right) }
+            if (common.isEmpty()) return null
+            // Do not open an unrelated MAIN in a package that happens to contain
+            // a channel handler. Verify the native entry or generic TV channel URI.
+            verifiedNativeViewerIntent(context, packageId)?.takeIf { it.component?.let { component -> component in common } == true }
+                ?: run {
+                    val generic = TvContract.Channels.CONTENT_URI.toString()
+                    val candidates = callableTunerHandlers(context, packageId, generic).intersect(common)
+                    val component = candidates.singleOrNull() ?: return null
+                    Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(generic), TUNER_CHANNELS_MIME)
+                        .setComponent(component)
+                }
+        }.getOrNull()
+    }
+
+    private fun callableTunerHandlers(context: Context, packageId: String, uri: String): Set<ComponentName> {
+        val pm = context.packageManager
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), TUNER_CHANNELS_MIME)
+            .setPackage(packageId)
+        return pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY or PackageManager.MATCH_SYSTEM_ONLY)
+            .mapNotNull { result ->
+                val info = result.activityInfo ?: return@mapNotNull null
+                if (info.packageName == packageId && info.enabled && info.exported &&
+                    info.applicationInfo.enabled && isSystemApp(info.applicationInfo) &&
+                    !info.name.endsWith("ResolverActivity") &&
+                    (info.permission.isNullOrBlank() ||
+                        pm.checkPermission(info.permission, context.packageName) == PackageManager.PERMISSION_GRANTED))
+                    ComponentName(info.packageName, info.name) else null
+            }.toSet()
+    }
+
+    private fun verifiedNativeViewerIntent(context: Context, packageId: String): Intent? {
         return runCatching {
             val pm = context.packageManager
             val app = pm.getApplicationInfo(packageId, 0)
@@ -91,7 +149,10 @@ internal object TvInputInventory {
                 ?: pm.getLaunchIntentForPackage(packageId) ?: return null
             val component = intent.component ?: return null
             val activity = pm.getActivityInfo(component, 0)
-            intent.takeIf { component.packageName == packageId && activity.enabled && activity.exported }
+            intent.takeIf { component.packageName == packageId && activity.enabled && activity.exported &&
+                activity.applicationInfo.enabled && isSystemApp(activity.applicationInfo) &&
+                (activity.permission.isNullOrBlank() ||
+                    pm.checkPermission(activity.permission, context.packageName) == PackageManager.PERMISSION_GRANTED) }
         }.getOrNull()
     }
 

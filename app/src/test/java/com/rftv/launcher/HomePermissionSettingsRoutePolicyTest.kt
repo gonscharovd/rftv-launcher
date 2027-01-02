@@ -4,13 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomePermissionSettingsRoutePolicyTest {
-    @Test fun prefersTvRouteAndStopsAfterSuccessfulLaunch() {
+    @Test fun prefersVerifiedAospScreenAndStopsAfterSuccessfulLaunch() {
         val seen = mutableListOf<HomePermissionSettingsRoutePolicy.Route>()
         val result = HomePermissionSettingsRoutePolicy.open(false) {
-            seen.add(it); it == HomePermissionSettingsRoutePolicy.Route.TV_ACCESSIBILITY
+            seen.add(it); it == HomePermissionSettingsRoutePolicy.Route.AOSP_TV_ACCESSIBILITY
         }
         assertEquals(HomePermissionSettingsRoutePolicy.Result.ACCESSIBILITY, result)
-        assertEquals(listOf(HomePermissionSettingsRoutePolicy.Route.TV_ACCESSIBILITY), seen)
+        assertEquals(listOf(HomePermissionSettingsRoutePolicy.Route.AOSP_TV_ACCESSIBILITY), seen)
+    }
+
+    @Test fun standardAccessibilityPrecedesOemIfAospScreenUnavailable() {
+        val seen = mutableListOf<HomePermissionSettingsRoutePolicy.Route>()
+        val result = HomePermissionSettingsRoutePolicy.open(false) {
+            seen.add(it); it == HomePermissionSettingsRoutePolicy.Route.ACCESSIBILITY
+        }
+        assertEquals(HomePermissionSettingsRoutePolicy.Result.ACCESSIBILITY, result)
+        assertEquals(listOf(HomePermissionSettingsRoutePolicy.Route.AOSP_TV_ACCESSIBILITY,
+            HomePermissionSettingsRoutePolicy.Route.ACCESSIBILITY), seen)
+        assertTrue(HomePermissionSettingsRoutePolicy.manualGuide.contains("на пульте"))
+        assertTrue(HomePermissionSettingsRoutePolicy.manualGuide.contains("RFTV — кнопка Home"))
     }
 
     @Test fun unsupportedDirectRoutesFallBackToSettings() {
