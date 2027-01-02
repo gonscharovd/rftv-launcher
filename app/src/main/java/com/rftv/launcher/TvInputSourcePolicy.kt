@@ -107,7 +107,7 @@ internal object TvInputSourcePolicy {
 
     // Multiple OEM tuner services can represent the same TV source. Group them
     // without conflating different physical HDMI/AV sockets or losing usable routes.
-    fun displayRows(candidates: List<TvInputSourceCandidate>): List<TvInputSourceRow> {
+    fun displayRows(candidates: List<TvInputSourceCandidate>, directViewerVerified: Boolean = false): List<TvInputSourceRow> {
         val sources = selectable(candidates)
         val tuners = sources.filter { it.inputType == TvInputInfo.TYPE_TUNER }
             .distinctBy { Triple(it.handlerPackage, it.uri, it.mimeType) }
@@ -125,7 +125,7 @@ internal object TvInputSourcePolicy {
                 null
             } else {
                 shownTv = true
-                TvInputSourceRow("ТВ", tuners)
+                TvInputSourceRow("ТВ", if (directViewerVerified && tuners.map { it.handlerPackage }.distinct().size == 1) listOf(tuners.first()) else tuners)
             }
         }
     }
