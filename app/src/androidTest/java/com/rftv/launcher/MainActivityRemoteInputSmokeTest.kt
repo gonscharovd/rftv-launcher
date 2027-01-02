@@ -4815,6 +4815,129 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun appearanceImportRequiresFreshConsentAndPreservesNonAppearanceState() {
+        withMainActivity(themeMode = 0, launcherScale = 100, lightWallpaperMembers = setOf(0, 2)) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val prefs = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            val chosen = android.net.Uri.parse("content://rftv-test/import")
+            val missing = "com.rftv.fixture.uninstalled"
+            val backup = AppearanceBackupCodec.encode(AppearanceBackupCodec.Appearance(1, 75, 4, 3,
+                setOf(4, 6), setOf(1, 3), 10, listOf(missing), false, 0))
+            val data = Intent().setData(chosen)
+            val opens = java.util.concurrent.atomic.AtomicInteger()
+            val payload = AtomicReference(backup)
+            val priorSourceReader = launcher.inputSourceReader
+            try {
+                waitForDockFavorite(decor)
+                val favoriteBefore = prefs.getString("favorite_packages_order", "")
+                val hiddenBefore = prefs.getStringSet("hidden_packages", emptySet())?.toSet()
+                val saverBefore = prefs.getInt("screensaver_timeout_minutes", 15)
+                val inputBefore = prefs.getBoolean("dock_input_shortcut_enabled", true)
+                val inputPositionBefore = prefs.getInt("dock_input_shortcut_position", Int.MAX_VALUE)
+                instrumentation.runOnMainSync {
+                    launcher.inputSourceReader = { emptyList() }
+                    launcher.appearanceImportPickerOverrideForTest = { intent ->
+                        assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+                        assertTrue(intent.hasCategory(Intent.CATEGORY_OPENABLE))
+                    }
+                    launcher.appearanceImportReaderOverrideForTest = { uri ->
+                        assertEquals(chosen, uri)
+                        opens.incrementAndGet()
+                        payload.get().inputStream()
+                    }
+                    launcher.handleAppearanceImportResult(Activity.RESULT_OK, data)
+                }
+                assertEquals(0, opens.get())
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_ENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Launcher settings tile") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                fun assertUnchanged() {
+                    assertEquals(0, prefs.getInt("theme_mode", 2))
+                    assertEquals(100, prefs.getInt("launcher_scale_percent", 100))
+                    assertEquals(setOf("0", "2"), prefs.getStringSet("wallpaper_light_carousel_items", null))
+                    assertEquals(favoriteBefore, prefs.getString("favorite_packages_order", ""))
+                }
+                fun startResult(code: Int, result: Intent?) {
+                    focus(waitForView(decor, "appearance-import"))
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    instrumentation.runOnMainSync { launcher.handleAppearanceImportResult(code, result) }
+                }
+                fun dialogFocused(which: Int): Boolean {
+                    val result = java.util.concurrent.atomic.AtomicBoolean()
+                    instrumentation.runOnMainSync {
+                        val dialog = launcher.appearanceImportDialogForTest
+                        result.set(dialog?.isShowing == true && dialog.getButton(which)?.hasFocus() == true)
+                    }
+                    return result.get()
+                }
+                fun waitPreview() = waitUntilTrue("Appearance import preview defaults to Cancel") {
+                    dialogFocused(android.app.AlertDialog.BUTTON_NEGATIVE)
+                }
+                startResult(Activity.RESULT_CANCELED, null)
+                assertEquals(0, opens.get())
+                assertUnchanged()
+                startResult(Activity.RESULT_OK, data)
+                waitPreview()
+                assertUnchanged()
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Cancel returns to restore control") { focusedView(decor)?.tag == "appearance-import" }
+                assertUnchanged()
+                startResult(Activity.RESULT_OK, data)
+                waitPreview()
+                press(KeyEvent.KEYCODE_BACK)
+                waitUntilTrue("Back returns to restore control") { focusedView(decor)?.tag == "appearance-import" }
+                assertUnchanged()
+
+                payload.set(byteArrayOf(1, 2, 3))
+                startResult(Activity.RESULT_OK, data)
+                waitUntilTrue("Damaged document has been read") { opens.get() == 3 }
+                instrumentation.waitForIdleSync()
+                assertUnchanged()
+                payload.set(backup)
+                // Wait for the failed worker to release the request guard before retrying.
+                waitUntilTrue("Invalid file restores focus and releases request") {
+                    val idle = java.util.concurrent.atomic.AtomicBoolean()
+                    instrumentation.runOnMainSync { idle.set(launcher.appearanceImportIdleForTest) }
+                    idle.get() && focusedView(decor)?.tag == "appearance-import"
+                }
+                // Retry from the real button after the invalid-file completion.
+                startResult(Activity.RESULT_OK, data)
+                waitPreview()
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                waitUntilTrue("Restore receives fresh explicit selection") {
+                    dialogFocused(android.app.AlertDialog.BUTTON_POSITIVE)
+                }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Imported appearance applied") { prefs.getInt("theme_mode", 2) == 1 }
+                assertEquals(75, prefs.getInt("launcher_scale_percent", 100))
+                assertEquals(setOf("4", "6"), prefs.getStringSet("wallpaper_light_carousel_items", null))
+                assertEquals(setOf("1", "3"), prefs.getStringSet("wallpaper_dark_carousel_items", null))
+                assertEquals(10, prefs.getInt("wallpaper_interval", 5))
+                assertEquals("", prefs.getString("favorite_packages_order", ""))
+                assertEquals(hiddenBefore, prefs.getStringSet("hidden_packages", emptySet()))
+                assertEquals(saverBefore, prefs.getInt("screensaver_timeout_minutes", 15))
+                assertEquals(inputBefore, prefs.getBoolean("dock_input_shortcut_enabled", true))
+                assertEquals(inputPositionBefore, prefs.getInt("dock_input_shortcut_position", Int.MAX_VALUE))
+                assertNull(prefs.getString("local_wallpaper_revision", null))
+                waitUntilTrue("Restore returns to exact control after scale update") { focusedView(decor)?.tag == "appearance-import" }
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, ALL_APPS_TAG)
+            } finally {
+                instrumentation.runOnMainSync {
+                    launcher.inputSourceReader = priorSourceReader
+                    launcher.appearanceImportPickerOverrideForTest = null
+                    launcher.appearanceImportReaderOverrideForTest = null
+                }
+            }
+        }
+    }
+
+    @Test
     fun customWallpaperImportAndReturnPreserveCarouselAndHomeReuse() {
         withMainActivity(themeMode = 0, lightWallpaperMembers = setOf(0, 2)) { activity ->
             val launcher = activity as MainActivity

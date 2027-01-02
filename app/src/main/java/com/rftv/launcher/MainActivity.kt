@@ -133,6 +133,23 @@ class MainActivity : Activity() {
     private var appearanceExportPending: ByteArray? = null
     private var appearanceExportBusy = false
     private var appearanceExportGeneration = 0L
+    internal var appearanceImportPickerOverrideForTest: ((Intent) -> Unit)? = null
+    internal var appearanceImportReaderOverrideForTest: ((android.net.Uri) -> java.io.InputStream?)? = null
+    internal var appearanceImportDialogForTest: AlertDialog? = null
+        private set
+    private var appearanceImportPending = false
+    private var appearanceImportBusy = false
+    internal val appearanceImportIdleForTest: Boolean
+        get() = !appearanceImportPending && !appearanceImportBusy
+    private var appearanceImportGeneration = 0L
+    private var appearanceImportOrigin: View? = null
+    private data class AppearanceImportPlan(
+        val value: AppearanceBackupCodec.Appearance,
+        val dock: List<String>,
+        val inputSupported: Boolean,
+        val inputEnabled: Boolean,
+        val inputPosition: Int
+    )
     private var localWallpaperLoadingKey: String? = null
     private var localWallpaperGeneration = 0L
     private fun localWallpaperRevision(): String? = LocalWallpaperSelection.revision(prefs)
@@ -652,6 +669,12 @@ class MainActivity : Activity() {
         activityDestroyed = true
         appearanceExportPending = null
         appearanceExportGeneration++
+        appearanceImportPending = false
+        appearanceImportGeneration++
+        appearanceImportOrigin = null
+        appearanceImportDialogForTest?.setOnDismissListener(null)
+        appearanceImportDialogForTest?.dismiss()
+        appearanceImportDialogForTest = null
         tvManagerResumeRefresh = null
         cancelDockPress()
         dismissDockActionsOverlay(restoreFocus = false)
@@ -1596,7 +1619,8 @@ class MainActivity : Activity() {
     }
 
     private fun exportAppearanceBackup() {
-        if (appearanceExportPending != null || appearanceExportBusy || activityDestroyed || isFinishing) return
+        if (appearanceExportPending != null || appearanceExportBusy || appearanceImportPending ||
+            appearanceImportBusy || activityDestroyed || isFinishing) return
         val payload = runCatching {
             AppearanceBackupTransfer.encode(AppearanceBackupCodec.Appearance(
                 themeMode, launcherScalePercent, wallpaperLight, wallpaperDark,
@@ -1676,11 +1700,205 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun appearanceSettingsOpen(): Boolean = !activityDestroyed && !isFinishing &&
+        page == "panel" && settingsHubVisible && settingsNavigationActive &&
+        SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.APPEARANCE
+
+    private fun appearanceImportCurrent(generation: Long): Boolean =
+        generation == appearanceImportGeneration && appearanceSettingsOpen() && appearanceImportOrigin === root
+
+    private fun finishAppearanceImport(message: String? = null) {
+        appearanceImportBusy = false
+        appearanceImportOrigin = null
+        if (!activityDestroyed && !isFinishing) {
+            if (message != null) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            if (appearanceSettingsOpen()) root.findViewWithTag<View>("appearance-import")?.requestFocus()
+        }
+    }
+
+    private fun chooseAppearanceBackup() {
+        if (!appearanceSettingsOpen() || appearanceImportPending || appearanceImportBusy ||
+            appearanceExportPending != null || appearanceExportBusy) return
+        if (!appCatalogLoaded || installedApps.isEmpty()) {
+            finishAppearanceImport("Список приложений ещё не готов. Попробуй позже; оформление не изменено.")
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            type = "application/octet-stream"
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        appearanceImportPending = true
+        appearanceImportOrigin = root
+        appearanceImportGeneration++
+        try {
+            val picker = appearanceImportPickerOverrideForTest
+            if (picker != null) picker(intent) else startActivityForResult(intent, 7405)
+        } catch (_: Exception) {
+            appearanceImportPending = false
+            finishAppearanceImport("На этом ТВ нет доступного выбора файла. Оформление не изменено.")
+        }
+    }
+
+    internal fun handleAppearanceImportResult(resultCode: Int, data: Intent?) {
+        if (!appearanceImportPending) return
+        appearanceImportPending = false
+        if (!appearanceImportCurrent(appearanceImportGeneration)) {
+            finishAppearanceImport()
+            return
+        }
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            finishAppearanceImport()
+            return
+        }
+        if (uri.scheme != "content") {
+            finishAppearanceImport("Не удалось открыть выбранный файл. Оформление не изменено.")
+            return
+        }
+        appearanceImportBusy = true
+        val generation = appearanceImportGeneration
+        val reader = appearanceImportReaderOverrideForTest
+        val sources = inputSourceReader
+        try {
+            localWallpaperImportExecutor.execute {
+                val value = runCatching {
+                    val stream = if (reader != null) reader(uri) else contentResolver.openInputStream(uri)
+                    requireNotNull(stream).use(AppearanceBackupTransfer::decode)
+                }.getOrNull()
+                val supported = value != null && runCatching {
+                    TvInputSourcePolicy.selectable(sources()).isNotEmpty()
+                }.getOrDefault(false)
+                handler.post {
+                    if (generation != appearanceImportGeneration || activityDestroyed) return@post
+                    if (!appearanceImportCurrent(generation)) { finishAppearanceImport(); return@post }
+                    if (value == null) {
+                        finishAppearanceImport("Файл повреждён или не поддерживается. Оформление не изменено.")
+                    } else {
+                        val plan = appearancePlan(value, supported)
+                        if (plan == null) finishAppearanceImport("Список приложений недоступен. Оформление не изменено.")
+                        else showAppearanceImportPreview(plan, generation)
+                    }
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            finishAppearanceImport("Не удалось прочитать файл. Оформление не изменено.")
+        }
+    }
+
+    private fun appearancePlan(value: AppearanceBackupCodec.Appearance, inputSupported: Boolean): AppearanceImportPlan? {
+        if (!appCatalogLoaded || installedApps.isEmpty()) return null
+        val available = installedApps.asSequence().filter {
+            it.ordinaryCatalogVisible && it.packageName !in hiddenPackages
+        }.map { it.packageName }.toSet()
+        val dock = value.dockPackages.filter { it in available }
+        val position = if (!inputSupported) dockInputPosition else if (value.inputShortcutPosition == Int.MAX_VALUE)
+            Int.MAX_VALUE else value.dockPackages.take(value.inputShortcutPosition).count { it in available }
+        return AppearanceImportPlan(value, dock, inputSupported,
+            if (inputSupported) value.inputShortcutEnabled else dockInputEnabled(), position)
+    }
+
+    private fun showAppearanceImportPreview(plan: AppearanceImportPlan, generation: Long) {
+        if (!appearanceImportCurrent(generation)) {
+            finishAppearanceImport(); return
+        }
+        val value = plan.value
+        val theme = listOf("Светлая", "Тёмная", "Авто")[value.themeMode]
+        val skipped = value.dockPackages.size - plan.dock.size
+        val input = if (plan.inputSupported) {
+            if (plan.inputEnabled) "Ярлык источников будет включён." else "Ярлык источников будет скрыт."
+        } else "Источники не подтверждены: настройка ярлыка не изменится."
+        val photo = if (localWallpaperSelectionKey() != null)
+            "Своё фото останется; новое оформление встроенных обоев видно после возврата к ним."
+        else "Личные фотографии в копии не хранятся."
+        var confirmed = false
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Восстановить оформление?")
+            .setMessage("Тема: $theme · Размер: ${value.scalePercent}%\n" +
+                "Карусель: светлых ${value.lightCarousel.size}, тёмных ${value.darkCarousel.size}\n" +
+                "Ярлыки: ${plan.dock.size}; пропущено: $skipped.\n$input\n$photo\n" +
+                "Текущий док и встроенное оформление будут заменены. Приложения, разрешения и ТВ-менеджер не меняются.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Восстановить") { _, _ ->
+                confirmed = true
+                revalidateAppearanceImport(plan, generation)
+            }.create()
+        appearanceImportDialogForTest = dialog
+        dialog.setOnDismissListener {
+            if (appearanceImportDialogForTest === dialog) appearanceImportDialogForTest = null
+            if (!confirmed) finishAppearanceImport()
+        }
+        dialog.showWithSafeTvConsent()
+    }
+
+    private fun revalidateAppearanceImport(plan: AppearanceImportPlan, generation: Long) {
+        val sources = inputSourceReader
+        try {
+            localWallpaperImportExecutor.execute {
+                val supported = runCatching { TvInputSourcePolicy.selectable(sources()).isNotEmpty() }.getOrDefault(false)
+                handler.post {
+                    if (generation != appearanceImportGeneration || activityDestroyed) return@post
+                    if (!appearanceImportCurrent(generation)) { finishAppearanceImport(); return@post }
+                    val current = appearancePlan(plan.value, supported)
+                    when {
+                        current == null -> finishAppearanceImport("Список приложений недоступен. Оформление не изменено.")
+                        current != plan -> showAppearanceImportPreview(current, generation)
+                        else -> applyAppearanceImport(plan)
+                    }
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            finishAppearanceImport("Не удалось проверить оформление. Изменения не внесены.")
+        }
+    }
+
+    private fun applyAppearanceImport(plan: AppearanceImportPlan) {
+        val value = plan.value
+        // Explicit whitelist. In particular do not call persistAppLists() (it also writes hidden packages).
+        val editor = prefs.edit()
+            .putInt("theme_mode", value.themeMode)
+            .putInt("launcher_scale_percent", value.scalePercent)
+            .putInt("wallpaper_light", value.lightWallpaper)
+            .putInt("wallpaper_dark", value.darkWallpaper)
+            .putStringSet("wallpaper_light_carousel_items", value.lightCarousel.map(Int::toString).toSet())
+            .putStringSet("wallpaper_dark_carousel_items", value.darkCarousel.map(Int::toString).toSet())
+            .putBoolean("wallpaper_light_carousel", value.lightCarousel.size > 1)
+            .putBoolean("wallpaper_dark_carousel", value.darkCarousel.size > 1)
+            .putInt("wallpaper_interval", value.carouselIntervalMinutes)
+            .putString("favorite_packages_order", plan.dock.joinToString("|"))
+            .putBoolean("favorites_initialized", true)
+        if (plan.inputSupported) editor.putBoolean(dockInputPreference, plan.inputEnabled)
+            .putInt(dockInputPositionPreference, plan.inputPosition)
+        editor.apply()
+        if (launcherScalePercent != value.scalePercent) appIconArtworkStore.cancelPending()
+        themeMode = value.themeMode
+        launcherScalePercent = value.scalePercent
+        RftvDesignSystem.setLauncherScalePercent(launcherScalePercent)
+        wallpaperLight = value.lightWallpaper
+        wallpaperDark = value.darkWallpaper
+        lightCarouselEnabledWallpapers = value.lightCarousel.toMutableSet()
+        darkCarouselEnabledWallpapers = value.darkCarousel.toMutableSet()
+        lightCarousel = lightCarouselEnabledWallpapers.size > 1
+        darkCarousel = darkCarouselEnabledWallpapers.size > 1
+        carouselIntervalMinutes = value.carouselIntervalMinutes
+        favoritePackages.clear()
+        favoritePackages.addAll(plan.dock)
+        if (plan.inputSupported) dockInputPosition = plan.inputPosition
+        handler.removeCallbacks(carouselTask)
+        applyWallpaper()
+        settingsReturnFocusTag = "appearance-import"
+        appearanceImportBusy = false
+        appearanceImportOrigin = null
+        showLauncherSettings()
+        Toast.makeText(this, "Оформление восстановлено.", Toast.LENGTH_SHORT).show()
+    }
+
     @Deprecated("Use the system activity result callback on legacy Android TV.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 7403) handleLocalWallpaperResult(resultCode, data)
         if (requestCode == 7404) handleAppearanceExportResult(resultCode, data)
+        if (requestCode == 7405) handleAppearanceImportResult(resultCode, data)
     }
 
     internal fun handleLocalWallpaperResult(resultCode: Int, data: Intent?) {
@@ -5639,6 +5857,10 @@ class MainActivity : Activity() {
         body.addView(glassButton("Сохранить оформление") { exportAppearanceBackup() }.apply {
             tag = "appearance-export"
             contentDescription = "Сохранить резервную копию оформления. Личные обои нужно выбрать заново."
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(6) })
+        body.addView(glassButton("Восстановить оформление") { chooseAppearanceBackup() }.apply {
+            tag = "appearance-import"
+            contentDescription = "Восстановить оформление из резервной копии с подтверждением"
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(6) })
         body.addView(tvNote("Сохраняются только настройки оформления и порядок ярлыков. Личные обои не копируются — их нужно выбрать заново."))
         body.addView(sectionLabel("СВЕТЛЫЕ ОБОИ"))
