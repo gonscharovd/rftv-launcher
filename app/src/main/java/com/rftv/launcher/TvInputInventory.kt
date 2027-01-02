@@ -1,5 +1,6 @@
 package com.rftv.launcher
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
