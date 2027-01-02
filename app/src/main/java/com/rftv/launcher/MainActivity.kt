@@ -3856,8 +3856,8 @@ class MainActivity : Activity() {
                 showWeatherCitySearchDialog()
             }.apply { tag = "first-run-city" })
             body.addView(tvNote("").apply { tag = "first-run-city-status" })
-            add(controlTile("2. Сделать RFTV главным экраном", "Подтвердить системный выбор") {
-                openHomeLauncherSettings(preferRoleRequest = true)
+            add(controlTile("2. Настроить главный экран", "Чтобы кнопка «Домой» открывала RFTV") {
+                showHomeSetupDialog()
             }.apply { tag = "first-run-home" })
             body.addView(tvNote("").apply { tag = "first-run-home-status" })
             add(controlTile("Начать пользоваться", "Пропустить оставшиеся шаги") {
@@ -3919,16 +3919,17 @@ class MainActivity : Activity() {
         }.getOrNull()
         val isRftvHome = currentHome?.activityInfo?.packageName == packageName
         val currentLabel = currentHome?.let { runCatching { it.loadLabel(packageManager).toString() }.getOrNull() }
-        body.addView(controlTile(if (isRftvHome) "Изменить главный экран" else "Сделать RFTV главным экраном",
+        body.addView(controlTile("Настроить главный экран",
             when {
                 isRftvHome -> "Android сообщает, что RFTV выбран. Проверь кнопку Home. Можно вернуть прежний экран."
                 !currentLabel.isNullOrBlank() -> "Сейчас выбран: $currentLabel"
                 else -> SettingsNavigationSpec.homeChoiceWithoutDefault
             }) {
-            openHomeLauncherSettings(preferRoleRequest = true)
+            showHomeSetupDialog()
         }.apply { tag = "system-home-picker" },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         body.addView(tvNote("После выбора нажми «Домой» на пульте. Если открывается прежний экран, попробуй перехват ниже. После обновления ТВ может снова предложить выбор."))
+        body.addView(tvNote("Один путь настройки: системный выбор, проверка кнопки «Домой» и помощь, если ТВ возвращается на старый экран."))
         body.addView(controlTile("Перехват кнопки Home", HomeCompatibility.summary(this)) {
             showHomeCompatibilityDialog()
         }.apply { tag = "system-home-compatibility" },
@@ -4090,6 +4091,10 @@ class MainActivity : Activity() {
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Продолжить") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
+
+    private fun refreshHomeSetupUi() { if (activePanelTitle == FirstRunSetupPolicy.TITLE) refreshFirstRunSummary() else refreshSettingsDetail() }
+
+    private fun showHomeSetupDialog() { HomeSetupDialog.show(this, isDarkTheme(), HomeCompatibility.isRftvHome(this), { openHomeLauncherSettings(preferRoleRequest = true) }, { showHomeCompatibilityDialog() }) }
 
     private fun showHomeCompatibilityDialog() {
         val selected = HomeCompatibility.selected(this)
@@ -6010,7 +6015,7 @@ class MainActivity : Activity() {
                 addSetting(choices)
             }
             if (mode != ManagerSettingsMode.ACCESS) addSetting(recoveryStatus)
-            val journal = tvButton("Журнал операций и восстановление") {
+            val journal = tvButton("История изменений") {
                 navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true, mode = mode) }) { showTvOperationLog() }
             }.apply { tag = "tv-manager-journal" }
             if (tvManagerTechnicalUi()) {
