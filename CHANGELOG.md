@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.87 - faster Home return and precise service status (versionCode 99)
+
+- Remove the configured 100 ms delay for scoped Home window events and request no transition animation only for the explicit RFTV redirect. Keep exact target checks, duplicate gate, loop protection and unchanged stock packages.
+- Distinguish the native configured accessibility switch (on/off/unknown), actual binding and active target. Read the exact service component state without granting access or retaining other configured components.
+- Android 9 and Android 11 tests verify the restricted redirect intent, service configuration, actual foreground return and stock restoration. TCL Home worked in 0.9.86 with a brief visible stock screen; OEM firmware may still display that screen before delivering the window event. Physical latency acceptance remains pending.
+
 ## 0.9.86 - Home setup compatibility and physical input labels (versionCode 98)
 
 - Route Home setup through available callable system accessibility or TV settings rather than relying on one settings action. Provide a manual native-settings path and on-demand diagnostics for registration, consent, binding and the scoped stock HOME redirect outcome. A launch request alone does not establish foreground success.
