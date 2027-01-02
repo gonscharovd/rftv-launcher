@@ -5170,11 +5170,53 @@ class MainActivityRemoteInputSmokeTest {
                 press(KeyEvent.KEYCODE_BACK)
                 waitUntilTrue("Grouped TV choices return to control center") { launcher.hasWindowFocus() }
                 assertSame(overlay, waitForView(decor, CONTROL_CENTER_TAG))
+
+                // Verified common-viewer success is wired to one direct open; the
+                // real unverified fake package above still produced both choices.
+                val commonLaunch = AtomicReference<List<TvInputSourceCandidate>?>(null)
+                launcher.commonTunerViewerLaunchForTest = { routes ->
+                    commonLaunch.set(routes)
+                    true
+                }
+                focus(input)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.hasObject(By.text("ТВ")), WAIT_TIMEOUT_MS))
+                device.findObject(By.text("ТВ")).click()
+                waitUntilTrue("A verified common viewer opens once without artificial choices") {
+                    commonLaunch.get()?.size == 2 && launcher.hasWindowFocus()
+                }
+                assertFalse(device.hasObject(By.text("Телевидение")))
+                assertFalse(device.hasObject(By.text("ТВ — вариант 1")))
             } finally {
                 release.countDown()
                 launcher.inputSourceReader = original
                 launcher.inputSourceDialogShownForTest = null
+                launcher.commonTunerViewerLaunchForTest = null
             }
+        }
+    }
+
+    @Test
+    fun homePermissionGuideAlwaysOffersRemotePathWithoutGrantingConsent() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            val selectedBefore = HomeCompatibility.selected(activity)
+            val configuredBefore = HomeCompatibility.setupState(activity).configured
+            instrumentation.runOnMainSync { launcher.openHomeCompatibilityPermission() }
+            val device = UiDevice.getInstance(instrumentation)
+            assertTrue(device.wait(Until.hasObject(By.text("Разрешение для кнопки Home")), WAIT_TIMEOUT_MS))
+            assertTrue(device.hasObject(By.textContains("на пульте")))
+            assertTrue(device.hasObject(By.textContains("RFTV — кнопка Home")))
+            assertNotNull(device.wait(Until.findObject(By.res("android", "button1")), 5000))
+            assertNotNull(device.wait(Until.findObject(By.res("android", "button3")), 5000))
+            // The default fresh OK closes the guide, not starts a settings app.
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            assertTrue(device.wait(Until.gone(By.text("Разрешение для кнопки Home")), WAIT_TIMEOUT_MS))
+            assertEquals(selectedBefore, HomeCompatibility.selected(activity))
+            assertEquals(configuredBefore, HomeCompatibility.setupState(activity).configured)
+            waitUntilTrue("Closing the permission guide returns to launcher") { launcher.hasWindowFocus() }
         }
     }
 

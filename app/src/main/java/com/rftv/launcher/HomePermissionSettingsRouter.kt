@@ -22,7 +22,22 @@ internal object HomePermissionSettingsRouter {
                     pm.checkPermission(info.permission, context.packageName) == PackageManager.PERMISSION_GRANTED)
 
         fun tryRoute(route: HomePermissionSettingsRoutePolicy.Route): Boolean {
+            if (route == HomePermissionSettingsRoutePolicy.Route.AOSP_TV_ACCESSIBILITY) {
+                // Older AOSP TvSettings exposes this actual settings screen without
+                // requiring a generic action filter. Verify exact installed capability.
+                // https://android.googlesource.com/platform/packages/apps/TvSettings/+/29e0208/Settings/res/xml/preferences.xml
+                val component = ComponentName("com.android.tv.settings",
+                    "com.android.tv.settings.system.AccessibilityActivity")
+                return runCatching {
+                    val info = pm.getActivityInfo(component, 0)
+                    if (!supported(info) || info.packageName != component.packageName ||
+                        info.name != component.className) return false
+                    context.startActivity(Intent().setComponent(component))
+                    true
+                }.getOrDefault(false)
+            }
             val intent = when (route) {
+                HomePermissionSettingsRoutePolicy.Route.AOSP_TV_ACCESSIBILITY -> return false
                 // TV-specific AOSP OEM link; probe actual firmware support, not brand/model.
                 HomePermissionSettingsRoutePolicy.Route.TV_ACCESSIBILITY -> Intent("android.settings.ACCESSIBILITY_TV_OEM_LINK")
                 HomePermissionSettingsRoutePolicy.Route.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
