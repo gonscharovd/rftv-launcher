@@ -4351,22 +4351,15 @@ class MainActivity : Activity() {
         val location = RftvWeatherRepository.selectedLocation(this)
         val snapshot = candidate?.takeIf { RftvWeatherRepository.cacheMatchesLocation(it.locationKey, location.key) }
         val city = RftvWeatherRepository.shortPlace(snapshot?.place ?: fallbackName)
-        val unavailable = when {
-            !location.isConfigured -> "Выбрать город"
-            loading -> "Получаем погоду…"
-            else -> "Погода временно недоступна"
-        }
-        val fullStatus = snapshot?.let { "${it.temperature}° · ${RftvWeatherRepository.weatherDescription(it.code)}" }
-            ?: unavailable
-        val compactStatus = when (snapshot?.code) {
-            1 -> "${snapshot.temperature}° · Почти ясно"
-            2 -> "${snapshot.temperature}° · Перем. облачность"
-            else -> fullStatus
-        }
-        homeWeatherCity.text = city
-        homeWeatherText.text = compactStatus
-        pill.contentDescription = if (location.isConfigured) "Погода. $city. $fullStatus. OK — прогноз"
-            else "Погода. Город не выбран. OK — выбрать город"
+        val presentation = WeatherHomeTextPolicy.present(
+            city = city, configured = location.isConfigured, loading = loading,
+            reading = snapshot?.let {
+                WeatherHomeTextPolicy.Reading(it.temperature, it.code, RftvWeatherRepository.weatherDescription(it.code))
+            }
+        )
+        homeWeatherCity.text = presentation.city
+        homeWeatherText.text = presentation.status
+        pill.contentDescription = presentation.contentDescription
         root.findViewWithTag<RftvWeatherIconView>("rftv-home-weather-icon")?.setWeatherCode(snapshot?.code)
     }
 
