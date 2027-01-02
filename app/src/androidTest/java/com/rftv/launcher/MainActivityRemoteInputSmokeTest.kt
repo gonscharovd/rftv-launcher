@@ -6042,6 +6042,33 @@ class MainActivityRemoteInputSmokeTest {
         android.util.Log.i("RFTV_TV_BOUNDS", "$label ${config.screenWidthDp}x${config.screenHeightDp}dp dpi=${config.densityDpi} font=${config.fontScale} $rects")
     }
 
+    @Test
+    fun ordinaryRecoveryShowsReadOnlyJournalAndEvidenceColorIsNotAuthorization() {
+        withMainActivity { activity ->
+            val launcher = activity as MainActivity
+            launcher.tvManagerTechnicalUiOverrideForTest = false
+            activity.runOnUiThread {
+                launcher.showTvManagerSettings(
+                    restoreJournalFocus = true,
+                    mode = MainActivity.ManagerSettingsMode.RECOVERY
+                )
+            }
+            val journal = waitForView(activity.window.decorView, "tv-manager-journal")
+            assertTrue(journal.isShown)
+            assertTrue(journal.isFocusable)
+            assertEquals(
+                PackageTrafficLightPolicy.Status.YELLOW,
+                PackageTrafficLightPolicy.displayStatus(
+                    PackageTrafficLightPolicy.Status.YELLOW,
+                    locallyEligible = false,
+                    accessVerified = true,
+                    canChange = false
+                )
+            )
+            instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        }
+    }
+
     private fun withMainActivity(themeMode: Int? = null, launcherScale: Int? = null, firstRunPending: Boolean = false,
                                  seedFavorites: Boolean = true, lightWallpaperMembers: Set<Int>? = null,
                                  minimumFavorites: Int = 7, hiddenAppCount: Int = 0, emptyDock: Boolean = false,
