@@ -3957,7 +3957,8 @@ class MainActivity : Activity() {
     internal fun confirmStockHomeReturn(onConfirm: () -> Unit): android.app.AlertDialog =
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Вернуть штатный лаунчер?")
-            .setMessage("Перехват Home будет выключен. Вернём штатный главный экран, если ТВ разрешает это сделать. При необходимости Android предложит выбрать его вручную. Обои, ярлыки, настройки RFTV и приложения ТВ сохранятся.")
+            .setMessage("Перехват Home будет выключен. Вернём штатный главный экран, если ТВ разрешает это сделать. При необходимости Android предложит выбрать его вручную. Обои, ярлыки и настройки RFTV сохранятся.\n\n" +
+                "Отключённые приложения автоматически не восстановятся. " + LauncherHelpText.recoveryJournalWarning)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Вернуть") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
@@ -6189,7 +6190,7 @@ class MainActivity : Activity() {
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Отключить $label?")
             .setMessage(TvManagerPresentation.yellowWarning(variantEvidence) +
-                (individualWarning?.let { "\n\n$it" } ?: ""))
+                (individualWarning?.let { "\n\n$it" } ?: "") + "\n\n" + LauncherHelpText.recoveryJournalWarning)
             .setNegativeButton("Отмена") { _, _ -> onCancel() }
             .setPositiveButton("Отключить") { _, _ -> onConfirm() }
             .setOnCancelListener { onCancel() }
@@ -6198,7 +6199,8 @@ class MainActivity : Activity() {
     internal fun confirmAutomaticCleanup(summary: String, onConfirm: () -> Unit): AlertDialog =
         RftvDialogThemePolicy.builder(this, isDarkTheme())
             .setTitle("Запустить автоматическую очистку?")
-            .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и восстановит уже изменённые пакеты в обратном порядке.")
+            .setMessage("Будут отключены только эти пакеты:\n\n$summary\n\nRFTV сохранит исходные состояния перед каждой операцией. При первой ошибке остановится и попытается восстановить уже изменённые пакеты в обратном порядке.\n\n" +
+                LauncherHelpText.recoveryJournalWarning)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Запустить") { _, _ -> onConfirm() }
             .create().showWithSafeTvConsent()
@@ -7112,7 +7114,8 @@ class MainActivity : Activity() {
                                         .setMessage(
                                             "Отключение проверяли на других ТВ, но не на этой прошивке. " +
                                                 "Функции выбранных приложений могут перестать работать.\n\n$summary\n\n" +
-                                                "RFTV проверит каждый пакет, сохранит исходное состояние и при первой ошибке попытается восстановить изменённые пакеты."
+                                                "RFTV проверит каждый пакет, сохранит исходное состояние и при первой ошибке попытается восстановить изменённые пакеты.\n\n" +
+                                                LauncherHelpText.recoveryJournalWarning
                                         )
                                         .setNegativeButton("Отмена", null)
                                         .setPositiveButton("Отключить выбранные") { _, _ ->

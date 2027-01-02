@@ -89,6 +89,11 @@ class MainActivityRemoteInputSmokeTest {
                     waitUntilTrue("Held repeat and release do not activate the warning") {
                         warning.get()?.isShowing == true && focused(android.app.AlertDialog.BUTTON_NEGATIVE)
                     }
+                    if (mode in setOf(0, 1, 5)) instrumentation.runOnMainSync {
+                        val message = warning.get()?.findViewById<TextView>(android.R.id.message)?.text.toString()
+                        assertTrue("Recovery warning visible before confirmation: $message",
+                            message.contains(LauncherHelpText.recoveryJournalWarning))
+                    }
                     assertEquals(before, confirms.get())
                     press(KeyEvent.KEYCODE_DPAD_CENTER)
                     waitUntilTrue("Fresh default OK cancels") { warning.get()?.isShowing == false }
