@@ -11,6 +11,8 @@ import android.view.accessibility.AccessibilityEvent
 /** Only enabled through the user's Android Accessibility settings. */
 class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
     companion object {
+        @Volatile internal var isBound: Boolean = false
+            private set
         @Volatile internal var connectedTarget: String? = null
             private set
         // One ephemeral outcome independent of binding; no content or event history.
@@ -20,6 +22,7 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
     private var rateLimit = HomeCompatibilityPolicy.RateLimit()
     override fun onServiceConnected() {
         super.onServiceConnected()
+        isBound = true
         HomeCompatibility.preferences(this).registerOnSharedPreferenceChangeListener(this)
         updateScope()
     }
@@ -97,12 +100,14 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
+        isBound = false
         connectedTarget = null
         target = null
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        isBound = false
         connectedTarget = null
         target = null
         HomeCompatibility.preferences(this).unregisterOnSharedPreferenceChangeListener(this)

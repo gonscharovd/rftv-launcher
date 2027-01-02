@@ -29,7 +29,10 @@ class HomeCompatibilityAndroidTest {
             assertNull(it.getAttributeValue(ns, "accessibilityFlags"))
         }
         // CI has not enabled the service; installing RFTV must not grant permission.
-        assertFalse(HomeCompatibility.systemPermissionEnabled(ctx))
+        val setup = HomeCompatibility.setupState(ctx)
+        assertNotEquals(HomeCompatibilityPolicy.SwitchState.ON, setup.configured)
+        assertFalse(setup.bound)
+        assertFalse(setup.scopeReady)
     }
 
     @Test fun onlyOneAccessibilityServiceAndNoActiveConnectionOnFreshInstall() {
@@ -40,6 +43,7 @@ class HomeCompatibilityAndroidTest {
         assertEquals(listOf(HomeCompatibilityService::class.java.name),
             services.map { it.serviceInfo.name })
         assertNull(HomeCompatibilityService.connectedTarget)
+        assertFalse(HomeCompatibilityService.isBound)
     }
 
     @Test fun actualStockHomeWindowReturnsToRftvWithoutChangingDefault() {
@@ -100,6 +104,11 @@ class HomeCompatibilityAndroidTest {
             waitFor("Enabled service must actually bind") {
                 HomeCompatibilityService.connectedTarget == stock.component.flattenToString()
             }
+            val setup = HomeCompatibility.setupState(ctx)
+            assertEquals(HomeCompatibilityPolicy.SwitchState.ON, setup.configured)
+            assertTrue(setup.bound)
+            assertTrue(setup.scopeReady)
+            assertTrue(HomeCompatibility.diagnosticSummary(ctx, setup).contains("Переключатель в ТВ: включён"))
             // Non-HOME system activity stays in front; only the real stock HOME window redirects.
             assertTrue("Unexpected focus: " + focusReport(), focusedPackage(settings.packageName))
             // Do not wait for the stock activity to draw: the service deliberately
