@@ -24,6 +24,8 @@ class HomeCompatibilityAndroidTest {
             assertEquals(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
                 it.getAttributeIntValue(ns, "accessibilityEventTypes", 0))
             assertEquals("com.rftv.launcher", it.getAttributeValue(ns, "packageNames"))
+            assertEquals("Do not delay the narrow window event", 0,
+                it.getAttributeIntValue(ns, "notificationTimeout", -1))
             assertFalse(it.getAttributeBooleanValue(ns, "canRetrieveWindowContent", false))
             assertFalse(it.getAttributeBooleanValue(ns, "canRequestFilterKeyEvents", false))
             assertNull(it.getAttributeValue(ns, "accessibilityFlags"))
@@ -33,6 +35,17 @@ class HomeCompatibilityAndroidTest {
         assertNotEquals(HomeCompatibilityPolicy.SwitchState.ON, setup.configured)
         assertFalse(setup.bound)
         assertFalse(setup.scopeReady)
+    }
+
+    @Test fun redirectLaunchRequestsNoTransitionAnimationAndOnlyOwnHome() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = HomeCompatibilityService.redirectIntent(ctx)
+        assertEquals(android.content.Intent.ACTION_MAIN, intent.action)
+        assertEquals(setOf(android.content.Intent.CATEGORY_HOME), intent.categories)
+        assertEquals(ComponentName(ctx, MainActivity::class.java), intent.component)
+        assertEquals(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION,
+            intent.flags)
+        assertNull(intent.extras)
     }
 
     @Test fun onlyOneAccessibilityServiceAndNoActiveConnectionOnFreshInstall() {
@@ -115,12 +128,14 @@ class HomeCompatibilityAndroidTest {
             // moves it to the background, so am start -W can stall on newer Android.
             // Verify the visible result independently with bounded window dumps.
             mark("Service connected; launching actual stock HOME")
+            val redirectTestStart = android.os.SystemClock.elapsedRealtime()
             val startStock = shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME -n " +
                 stock.component.flattenToString())
             mark("Stock start returned: $startStock")
             assertFalse("Stock HOME launch failed: $startStock", startStock.contains("Error:"))
             waitFor("Actual stock HOME window should bring RFTV forward") { focusedPackage(ctx.packageName) }
-            mark("RFTV focused")
+            mark("RFTV focused; end-to-end emulator shell/focus observation: " +
+                (android.os.SystemClock.elapsedRealtime() - redirectTestStart) + " ms (not a display frame measurement)")
             assertEquals(homeBefore, shell("cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME"))
             // Exercise the same disarm entry used by the stock-return button.
             assertTrue(HomeCompatibility.disarmForStockReturn(ctx))

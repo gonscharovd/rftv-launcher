@@ -17,6 +17,12 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
             private set
         // One ephemeral outcome independent of binding; no content or event history.
         internal val attempt = HomeCompatibilityPolicy.AttemptState()
+
+        // Avoid adding our own transition animation after the OEM has opened HOME.
+        internal fun redirectIntent(context: android.content.Context): Intent =
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .setClass(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
     }
     private var target: ComponentName? = null
     private var rateLimit = HomeCompatibilityPolicy.RateLimit()
@@ -40,6 +46,9 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
         info.eventTypes = if (target == null) 0 else AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         info.flags = 0
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+        // AOSP waits notificationTimeout milliseconds before dispatching each scoped window event.
+        // There is no need to batch these rare events; the exact-window rate gate still applies.
+        info.notificationTimeout = 0L
         serviceInfo = info
         connectedTarget = target?.flattenToString()
         if (target == null) disableSelf()
@@ -87,9 +96,7 @@ class HomeCompatibilityService : AccessibilityService(), SharedPreferences.OnSha
         }
         // Open only our own HOME activity; no synthetic key events, no shell or app changes.
         attempt.launch(open = {
-            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                .setClass(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(redirectIntent(this))
         }, disarm = {
             target = null
             connectedTarget = null
