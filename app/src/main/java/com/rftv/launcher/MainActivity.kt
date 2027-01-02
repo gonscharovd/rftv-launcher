@@ -4557,6 +4557,10 @@ class MainActivity : Activity() {
                 .show()
         }.apply { tag = "rftv-privacy-support" },
             LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        body.addView(glassButton("Диагностика ТВ") {
+            showTvCapabilityReport()
+        }.apply { tag = "rftv-tv-capability-report" },
+            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         otaUpdateCoordinator.checkForUpdates(status, updateButton)
     }
 
@@ -4785,10 +4789,6 @@ class MainActivity : Activity() {
                         "Восстановить приложения",
                         "Отменить изменения RFTV, если что-то перестало работать"
                     ) { showTvManagerSettings(mode = ManagerSettingsMode.RECOVERY) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-                    detail.addView(nestedSettingsTile(
-                        "rftv-settings-tv-diagnostics", "Диагностика ТВ",
-                        "Локальный отчёт без серийных номеров и сетевых данных"
-                    ) { showTvCapabilityReport() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
                         "Информация о телевизоре",
@@ -6031,16 +6031,51 @@ class MainActivity : Activity() {
     @Volatile internal var afterTvDeviceInfoScanForTest: (() -> Unit)? = null
 
     private fun showTvCapabilityReport() {
+        val setup = HomeCompatibility.setupState(this)
+        val resolved = HomeCompatibility.resolvedHome(this)
+        val home = when {
+            HomeCompatibility.isRftvHome(this) -> TvCapabilityReportFormatter.Home.RFTV
+            resolved != null && HomeCompatibility.stockCandidates(this).any { it.component == resolved } ->
+                TvCapabilityReportFormatter.Home.STOCK
+            else -> TvCapabilityReportFormatter.Home.UNKNOWN
+        }
+        // Only aggregate platform-visible source types, never channel/port identifiers or labels.
+        val inputs = runCatching {
+            val manager = getSystemService(Context.TV_INPUT_SERVICE) as? android.media.tv.TvInputManager
+                ?: return@runCatching null
+            val types = manager.tvInputList.map { it.type }
+            TvCapabilityReportFormatter.InputCounts(
+                types.count { it == android.media.tv.TvInputInfo.TYPE_TUNER },
+                types.count { it == android.media.tv.TvInputInfo.TYPE_HDMI },
+                types.count { it in setOf(android.media.tv.TvInputInfo.TYPE_COMPOSITE,
+                    android.media.tv.TvInputInfo.TYPE_SVIDEO, android.media.tv.TvInputInfo.TYPE_COMPONENT,
+                    android.media.tv.TvInputInfo.TYPE_SCART) }
+            )
+        }.getOrNull()
         val report = TvCapabilityReportFormatter.format(TvCapabilityReportFormatter.Input(
-            BuildConfig.VERSION_NAME, Build.MANUFACTURER, Build.MODEL, Build.PRODUCT, Build.DEVICE, Build.VERSION.SDK_INT,
-            listOf(Build.DISPLAY, Build.ID, Build.VERSION.INCREMENTAL).filter { it.isNotBlank() }.distinct().joinToString(" · "),
-            HomeCompatibility.summary(this), HomeCompatibility.diagnosticSummary(this)))
-        RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Диагностика ТВ").setMessage(report)
-            .setNegativeButton("Закрыть", null).setPositiveButton("Копировать отчёт") { _, _ ->
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RFTV TV report", report))
-                Toast.makeText(this, "Отчёт скопирован локально.", Toast.LENGTH_SHORT).show()
-            }.show()
+            runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty(),
+            Build.MANUFACTURER, Build.MODEL, Build.PRODUCT, Build.DEVICE,
+            Build.VERSION.SDK_INT, listOf(Build.DISPLAY, Build.ID, Build.VERSION.INCREMENTAL),
+            home, setup.configured, setup.bound, setup.scopeReady,
+            HomeCompatibilityService.attempt.outcome, inputs))
+        val previousFocus = currentFocus
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Диагностика ТВ").setMessage(report)
+            .setNegativeButton("Закрыть", null)
+            .setPositiveButton("Копировать отчёт") { _, _ ->
+                val copied = runCatching {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        ?: return@runCatching false
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("RFTV TV report", report))
+                    true
+                }.getOrDefault(false)
+                Toast.makeText(this, if (copied) "Отчёт скопирован локально." else
+                    "ТВ не позволил скопировать отчёт. Его можно сфотографировать.", Toast.LENGTH_SHORT).show()
+            }.create()
+        dialog.setOnDismissListener {
+            if (previousFocus?.isAttachedToWindow == true) previousFocus.requestFocus()
+        }
+        dialog.showWithSafeTvConsent()
     }
 
     internal fun showTvDeviceInfo() {

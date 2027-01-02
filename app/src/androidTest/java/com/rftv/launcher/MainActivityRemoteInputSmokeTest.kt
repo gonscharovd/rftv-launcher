@@ -2786,6 +2786,71 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun tvCapabilityReportRequiresExplicitRemoteCopyAndBackRestoresFocus() {
+        withMainActivity { activity ->
+            val decor = activity.window.decorView
+            waitForDockFavorite(decor)
+            focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+            focus(waitUntil("Open launcher settings") {
+                findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+            })
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            focus(waitForView(decor, "settings-nav-ABOUT"))
+            val entry = "rftv-tv-capability-report"
+            focus(waitForView(decor, entry))
+            val clipboard = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                as android.content.ClipboardManager
+            val previous = AtomicReference<android.content.ClipData?>()
+            val sentinel = "RFTV instrumentation clipboard sentinel"
+            fun clipText(): String? {
+                val value = AtomicReference<String?>()
+                instrumentation.runOnMainSync {
+                    value.set(clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+                }
+                return value.get()
+            }
+            instrumentation.runOnMainSync {
+                previous.set(clipboard.primaryClip)
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", sentinel))
+            }
+            try {
+                val device = UiDevice.getInstance(instrumentation)
+                fun openReport() {
+                    press(KeyEvent.KEYCODE_DPAD_CENTER)
+                    assertTrue(device.wait(Until.hasObject(By.text("Диагностика ТВ")), 5000))
+                    assertTrue(device.wait(Until.hasObject(By.textContains("Версия RFTV:")), 5000))
+                    assertEquals("Opening the local report must not change clipboard", sentinel, clipText())
+                }
+                openReport()
+                press(KeyEvent.KEYCODE_BACK)
+                assertTrue(device.wait(Until.gone(By.res("android", "button1")), 5000))
+                waitUntilTrue("Closing report restores exact entry") { focusedView(decor)?.tag == entry }
+                assertEquals(sentinel, clipText())
+                openReport()
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertTrue(device.wait(Until.gone(By.res("android", "button1")), 5000))
+                waitUntilTrue("A fresh explicit Copy action restores the entry") { focusedView(decor)?.tag == entry }
+                val report = requireNotNull(clipText())
+                assertTrue(report.startsWith("RFTV TV — локальная диагностика"))
+                assertTrue(report.contains("Android SDK:"))
+                assertTrue(report.contains("Текущий HOME:"))
+                assertFalse(report.contains("Fingerprint:"))
+                assertFalse(report.contains(activity.packageName))
+            } finally {
+                instrumentation.runOnMainSync {
+                    val original = previous.get()
+                    if (original != null) clipboard.setPrimaryClip(original)
+                    else if (android.os.Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
+                    else clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+                }
+            }
+        }
+    }
+
+    @Test
     fun remoteRestoresLostHomeFocusWithoutLaunchingAnApp() {
         withMainActivity { activity ->
             val decor = activity.window.decorView
