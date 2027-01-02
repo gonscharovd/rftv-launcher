@@ -22,6 +22,45 @@ internal object HomeCompatibilityPolicy {
         selected != null && selected == observed && armed && isWindowStateEvent &&
             eventAgeMs in 0..2000
 
+    enum class SwitchState(val label: String) {
+        ON("включён"), OFF("выключен"), UNKNOWN("не удалось проверить")
+    }
+
+    /** Settings.Secure lists configured components, not running services. Do not retain the list. */
+    fun configuredSwitch(raw: String?, own: Component): SwitchState {
+        if (raw == null) return SwitchState.UNKNOWN
+        var malformed = false
+        for (entry in raw.split(':').filter { it.isNotEmpty() }) {
+            val parts = entry.split('/')
+            if (parts.size != 2 || parts.any { it.isBlank() || it.any(Char::isWhitespace) } ||
+                parts[1] == ".") {
+                malformed = true
+                continue
+            }
+            val name = if (parts[1].startsWith(".")) parts[0] + parts[1] else parts[1]
+            if (Component(parts[0], name) == own) return SwitchState.ON
+        }
+        return if (malformed) SwitchState.UNKNOWN else SwitchState.OFF
+    }
+
+    data class SetupState(val configured: SwitchState, val bound: Boolean, val scopeReady: Boolean) {
+        fun summary(): String = when {
+            scopeReady -> "Служба подключена. Проверь Home из другого приложения."
+            bound -> "Служба подключена, но цель перехвата не активирована."
+            configured == SwitchState.ON -> "Переключатель включён, но ТВ не подключил службу."
+            configured == SwitchState.OFF -> "Включи «RFTV — кнопка Home» в специальных возможностях ТВ."
+            else -> "Не удалось проверить переключатель в ТВ. Проверь его в специальных возможностях."
+        }
+
+        fun guidance(): String = when {
+            scopeReady -> "Штатный лаунчер останется установленным. Режим можно выключить здесь."
+            bound -> "Служба запущена, но безопасный штатный экран не подтверждён. Не отключай приложения ТВ."
+            configured == SwitchState.ON ->
+                "ТВ ещё не запустил службу. Проверь, разрешён ли автозапуск RFTV, если у ТВ есть такая настройка."
+            else -> "Нажми «Настройки ТВ» → Настройки устройства (или Система) → Специальные возможности → RFTV — кнопка Home."
+        }
+    }
+
     /** A single in-memory outcome, not a history. Retain the failure even if disarming unbinds the service. */
     class AttemptState {
         enum class Outcome(val text: String, val stopped: Boolean = false) {
@@ -45,9 +84,9 @@ internal object HomeCompatibilityPolicy {
                 try { disarm() } finally { record(Outcome.LAUNCH_FAILED) }
             }
         }
-        fun describe(connected: Boolean): String =
-            outcome?.takeIf { connected || it.stopped }?.text
-                ?: if (connected) "Событие HOME ещё не получено" else "Служба не подключена"
+        fun describe(scopeReady: Boolean): String =
+            outcome?.takeIf { scopeReady || it.stopped }?.text
+                ?: if (scopeReady) "Событие HOME ещё не получено" else "Перехват не готов"
     }
 
     /** Stop on a redirect loop, and ignore duplicate window events. */

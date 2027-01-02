@@ -367,8 +367,14 @@ class MainActivityRemoteInputSmokeTest {
             assertEquals(systemIntent.`package`, intent.`package`)
             focus(waitForView(decor, "first-run-home"))
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitUntilTrue("System consent screen must take focus") { !activity.hasWindowFocus() }
             val device = UiDevice.getInstance(instrumentation)
+            assertTrue(device.wait(Until.hasObject(By.text(HomeSetupDialog.TITLE)), 5000))
+            assertNull("Opening the setup must not arm interception", HomeCompatibility.selected(activity))
+            val native = device.wait(Until.findObject(By.res("android", "button1")), 5000)
+            assertNotNull(native)
+            assertTrue(native!!.text.equals("Выбрать RFTV", ignoreCase = true))
+            native.click()
+            waitUntilTrue("System consent screen must take focus") { !activity.hasWindowFocus() }
             val permissionController = requireNotNull(systemIntent.`package`)
             assertTrue("Real system permission controller must be visible",
                 device.wait(Until.hasObject(By.pkg(permissionController)), 8000))
@@ -2738,9 +2744,30 @@ class MainActivityRemoteInputSmokeTest {
                         SettingsNavigationSpec.Section.ABOUT -> {
                             press(KeyEvent.KEYCODE_DPAD_RIGHT)
                             waitUntilTrue("Home choice is first") { focusedView(decor)?.tag == "system-home-picker" }
-                            waitForView(decor, "system-home-compatibility")
+                            assertNull("Only one setup entry, not a second interception tile",
+                                findViewOnMain(decor) { it.tag == "system-home-compatibility" })
                             waitForView(decor, "system-home-return-stock")
                             assertNull(findViewOnMain(decor) { it.tag == "system-home-key-compatibility" })
+                            press(KeyEvent.KEYCODE_DPAD_CENTER)
+                            val setupDevice = UiDevice.getInstance(instrumentation)
+                            assertTrue("Shared setup opens at $scale%", setupDevice.wait(
+                                Until.hasObject(By.text(HomeSetupDialog.TITLE)), 5000))
+                            val fallback = setupDevice.wait(Until.findObject(By.res("android", "button3")), 5000)
+                            assertNotNull("Fallback stays inside the same setup", fallback)
+                            assertTrue(fallback!!.text.equals("Home не работает", ignoreCase = true))
+                            assertNull("Opening the setup must not enable anything", HomeCompatibility.selected(activity))
+                            if (scale == 100) {
+                                val candidate = HomeCompatibility.automaticCandidate(activity)
+                                fallback.click()
+                                val expected = if (candidate == null) "Перехват пока недоступен" else "Включить перехват кнопки Home?"
+                                assertTrue("Fallback must ask consent or explain unavailability", setupDevice.wait(
+                                    Until.hasObject(By.text(expected)), 5000))
+                                assertNull("Fallback preview must not arm interception", HomeCompatibility.selected(activity))
+                            }
+                            press(KeyEvent.KEYCODE_BACK)
+                            waitUntilTrue("Back from setup returns to its single entry") {
+                                focusedView(decor)?.tag == "system-home-picker"
+                            }
                             focus(waitForView(decor, SettingsNavigationSpec.RETURN_LAUNCHER_HELP))
                             press(KeyEvent.KEYCODE_DPAD_CENTER)
                             waitUntil("Launcher guide opens at $scale%") {

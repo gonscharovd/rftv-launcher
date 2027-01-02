@@ -29,6 +29,31 @@ class HomeCompatibilityPolicyTest {
         assertFalse(HomeCompatibilityPolicy.eligible(stock.copy(className = "vendor.FallbackHome"), "rftv", true, false))
     }
 
+    @Test fun configuredSwitchMatchesExactComponentAndPreservesUnknown() {
+        val own = HomeCompatibilityPolicy.Component("com.rftv.launcher", "com.rftv.launcher.HomeCompatibilityService")
+        val parse = { raw: String? -> HomeCompatibilityPolicy.configuredSwitch(raw, own) }
+        assertEquals(HomeCompatibilityPolicy.SwitchState.ON, parse("com.other/.Service:com.rftv.launcher/.HomeCompatibilityService"))
+        assertEquals(HomeCompatibilityPolicy.SwitchState.ON, parse("com.rftv.launcher/com.rftv.launcher.HomeCompatibilityService"))
+        assertEquals(HomeCompatibilityPolicy.SwitchState.OFF, parse("com.rftv.launcher/.Other:com.other/com.rftv.launcher.HomeCompatibilityService"))
+        assertEquals(HomeCompatibilityPolicy.SwitchState.OFF, parse(""))
+        assertEquals(HomeCompatibilityPolicy.SwitchState.UNKNOWN, parse(null))
+        assertEquals(HomeCompatibilityPolicy.SwitchState.UNKNOWN, parse("invalid-component"))
+    }
+
+    @Test fun configuredOnDoesNotMeanBoundOrAskToEnableAgain() {
+        val setup = HomeCompatibilityPolicy.SetupState(HomeCompatibilityPolicy.SwitchState.ON, false, false)
+        assertTrue(setup.summary().contains("Переключатель включён"))
+        assertTrue(setup.summary().contains("не подключил"))
+        assertFalse(setup.guidance().contains("снова включи"))
+        val unknown = setup.copy(configured = HomeCompatibilityPolicy.SwitchState.UNKNOWN)
+        assertTrue(unknown.summary().contains("Не удалось проверить"))
+        assertFalse(unknown.summary().startsWith("Включи"))
+        val boundWithoutTarget = setup.copy(bound = true)
+        assertTrue(boundWithoutTarget.summary().contains("цель перехвата не активирована"))
+        val ready = unknown.copy(bound = true, scopeReady = true)
+        assertTrue(ready.summary().contains("Проверь Home"))
+    }
+
     @Test fun failedLaunchDisarmsAndRemainsExplainableAfterBindingIsGone() {
         val attempt = HomeCompatibilityPolicy.AttemptState()
         var armed = true
@@ -43,7 +68,7 @@ class HomeCompatibilityPolicyTest {
         assertTrue(attempt.describe(false).contains("перехват остановлен"))
         attempt.reset()
         assertNull(attempt.outcome)
-        assertEquals("Служба не подключена", attempt.describe(false))
+        assertEquals("Перехват не готов", attempt.describe(false))
     }
 
     @Test fun requestedLaunchDoesNotClaimForegroundOrDisarm() {
