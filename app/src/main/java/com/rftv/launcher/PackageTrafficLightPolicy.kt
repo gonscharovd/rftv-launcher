@@ -78,18 +78,8 @@ internal object PackageTrafficLightPolicy {
             facts.isCriticalOemOrSoc ||
             facts.hardProtectedByPlatformPolicy
 
-    /** Evidence color does not grant an operation. Unknown local checks lock actions separately. */
-    @Suppress("UNUSED_PARAMETER")
-    fun displayStatus(local: Status, locallyEligible: Boolean, accessVerified: Boolean,
-                      canChange: Boolean): Status = local
-
-    /**
-     * User-facing manual inventory: while access is available, a blocked row
-     * must not promise a usable yellow/green switch. Keep raw source evidence
-     * separately in Preview/DecisionTrace. Offline mode is explicitly read-only.
-     */
-    fun manualActionStatus(evidence: Status, channelReady: Boolean, editable: Boolean): Status =
-        if (channelReady && !editable) Status.RED else evidence
+    /** Evidence color is independent from authorization; the switch gate remains separate. */
+    fun manualActionStatus(evidence: Status, channelReady: Boolean, editable: Boolean): Status = evidence
 
     // Missing evidence never means verified or protected. Known platform flags
     // and the launcher itself remain authoritative even when the store fails.

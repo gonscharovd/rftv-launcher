@@ -6015,12 +6015,11 @@ class MainActivity : Activity() {
                 addSetting(choices)
             }
             if (mode != ManagerSettingsMode.ACCESS) addSetting(recoveryStatus)
-            val journal = tvButton("Журнал операций и восстановление") {
+            val journal = tvButton("История изменений") {
                 navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true, mode = mode) }) { showTvOperationLog() }
             }.apply { tag = "tv-manager-journal" }
-            // History is a recovery affordance, not a technical/debug feature. Keep it visible
-            // in ordinary builds so a blocked action always has an auditable explanation.
-            addSetting(journal)
+            // Recovery history is available in ordinary builds, but not in the access-only screen.
+            if (mode == ManagerSettingsMode.RECOVERY) addSetting(journal)
             if (tvManagerTechnicalUi()) {
                 body.addView(tvNote("Справочник CleanYourTV входит в текущую версию RFTV. " +
                     "Он содержит опыт других устройств, не разрешения на отключение. " +
@@ -7445,12 +7444,11 @@ class MainActivity : Activity() {
                         val snapshot = snapshots[app.packageName]
                         val editable = manualSwitchEditable(app, preview, channelReady && integrityOk,
                             disabled, snapshot != null) && snapshot?.enableRollback != true
-                        // Keep the traffic-light color tied to evidence. ADB and local
-                        // editability are a separate capability gate shown by the switch/status,
-                        // otherwise recommendations disappear as soon as access is connected.
+                        // manualActionStatus deliberately returns evidence color only;
+                        // editable remains the independent mutation gate below.
                         val evidenceStatus = inventoryStatus(app, preview)
                         ManualPackageRow(app, label, preview, disabled, snapshot,
-                            evidenceStatus, if (preview == null)
+                            PackageTrafficLightPolicy.manualActionStatus(evidenceStatus, channelReady && integrityOk, editable), if (preview == null)
                                 assessment.trace.copy(setting = observedSetting) else assessment.trace)
                     }.sortedWith(
                         compareBy<ManualPackageRow> {

@@ -6053,19 +6053,17 @@ class MainActivityRemoteInputSmokeTest {
                     mode = MainActivity.ManagerSettingsMode.RECOVERY
                 )
             }
-            val journal = waitForView(activity.window.decorView, "tv-manager-journal")
-            assertTrue(journal.isShown)
-            assertTrue(journal.isFocusable)
-            assertEquals(
-                PackageTrafficLightPolicy.Status.YELLOW,
-                PackageTrafficLightPolicy.displayStatus(
-                    PackageTrafficLightPolicy.Status.YELLOW,
-                    locallyEligible = false,
-                    accessVerified = true,
-                    canChange = false
-                )
-            )
+            val journalButton = waitForView(activity.window.decorView, "tv-manager-journal")
+            assertEquals("История изменений", (journalButton as TextView).text.toString())
+            assertTrue(journalButton.isShown)
+            journalButton.performClick()
+            val history = waitForView(activity.window.decorView, "tv-journal-history")
+            assertTrue(history.isShown)
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            instrumentation.waitForIdleSync()
+            assertTrue(waitForView(activity.window.decorView, "tv-manager-journal").hasFocus)
+            assertEquals(PackageTrafficLightPolicy.Status.YELLOW,
+                PackageTrafficLightPolicy.manualActionStatus(PackageTrafficLightPolicy.Status.YELLOW, true, false))
         }
     }
 
