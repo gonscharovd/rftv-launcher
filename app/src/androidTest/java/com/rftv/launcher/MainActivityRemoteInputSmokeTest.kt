@@ -2724,7 +2724,8 @@ class MainActivityRemoteInputSmokeTest {
                             press(KeyEvent.KEYCODE_DPAD_CENTER)
                             waitForView(decor, "tv-restore-rftv")
                             waitForView(decor, "tv-enable-all")
-                            assertNull(findViewOnMain(decor) { it.tag == "tv-recovery-open" || it.tag == "tv-manager-journal" })
+                            assertNull(findViewOnMain(decor) { it.tag == "tv-recovery-open" })
+                            waitForView(decor, "tv-manager-journal")
                             press(KeyEvent.KEYCODE_BACK)
                             waitUntilTrue("Back returns to Restore apps") { focusedView(decor)?.tag == SettingsNavigationSpec.RETURN_TV_RECOVERY }
                             focus(waitForView(decor, SettingsNavigationSpec.RETURN_TV_MANAGER_SETTINGS))
@@ -6047,21 +6048,25 @@ class MainActivityRemoteInputSmokeTest {
         withMainActivity { activity ->
             val launcher = activity as MainActivity
             launcher.tvManagerTechnicalUiOverrideForTest = false
-            activity.runOnUiThread {
+            val decor = activity.window.decorView
+            instrumentation.runOnMainSync {
                 launcher.showTvManagerSettings(
                     restoreJournalFocus = true,
                     mode = MainActivity.ManagerSettingsMode.RECOVERY
                 )
             }
-            val journalButton = waitForView(activity.window.decorView, "tv-manager-journal")
+            val journalButton = waitForView(decor, "tv-manager-journal")
             assertEquals("История изменений", (journalButton as TextView).text.toString())
             assertTrue(journalButton.isShown)
-            journalButton.performClick()
-            val history = waitForView(activity.window.decorView, "tv-journal-history")
+            focus(journalButton)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val history = waitForView(decor, "tv-journal-history")
             assertTrue(history.isShown)
-            instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-            instrumentation.waitForIdleSync()
-            assertTrue(waitForView(activity.window.decorView, "tv-manager-journal").hasFocus)
+            assertNull(findViewOnMain(decor) { it.tag == "tv-restore-rftv" || it.tag == "tv-enable-all" })
+            press(KeyEvent.KEYCODE_BACK)
+            waitUntilTrue("Back from read-only history restores the exact entry") {
+                focusedView(decor)?.tag == "tv-manager-journal"
+            }
             assertEquals(PackageTrafficLightPolicy.Status.YELLOW,
                 PackageTrafficLightPolicy.manualActionStatus(PackageTrafficLightPolicy.Status.YELLOW, true, false))
         }

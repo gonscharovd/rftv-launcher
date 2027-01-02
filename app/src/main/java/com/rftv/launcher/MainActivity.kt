@@ -6019,7 +6019,8 @@ class MainActivity : Activity() {
                 navigateToNestedPanel({ showTvManagerSettings(restoreJournalFocus = true, mode = mode) }) { showTvOperationLog() }
             }.apply { tag = "tv-manager-journal" }
             // Recovery history is available in ordinary builds, but not in the access-only screen.
-            if (mode == ManagerSettingsMode.RECOVERY) addSetting(journal)
+            if (mode == ManagerSettingsMode.RECOVERY ||
+                (mode == ManagerSettingsMode.ALL && technicalUi)) addSetting(journal)
             if (tvManagerTechnicalUi()) {
                 body.addView(tvNote("Справочник CleanYourTV входит в текущую версию RFTV. " +
                     "Он содержит опыт других устройств, не разрешения на отключение. " +

@@ -79,7 +79,13 @@ internal object PackageTrafficLightPolicy {
             facts.hardProtectedByPlatformPolicy
 
     /** Evidence color is independent from authorization; the switch gate remains separate. */
+    @Suppress("UNUSED_PARAMETER")
     fun manualActionStatus(evidence: Status, channelReady: Boolean, editable: Boolean): Status = evidence
+
+    /** Same evidence-only policy for the original display helper. */
+    @Suppress("UNUSED_PARAMETER")
+    fun displayStatus(local: Status, locallyEligible: Boolean, accessVerified: Boolean,
+                      canChange: Boolean): Status = manualActionStatus(local, accessVerified, canChange)
 
     // Missing evidence never means verified or protected. Known platform flags
     // and the launcher itself remain authoritative even when the store fails.
