@@ -297,6 +297,7 @@ class MainActivity : Activity() {
     private var inputSourceLoadingDialog: AlertDialog? = null
     @Volatile internal var inputSourceReader: () -> List<TvInputSourceCandidate> = ::readTvInputCandidates
     @Volatile internal var inputSourceDialogShownForTest: ((AlertDialog) -> Unit)? = null
+    @Volatile internal var commonTunerViewerLaunchForTest: ((List<TvInputSourceCandidate>) -> Boolean)? = null
 
     private var controlCenterReturnFocus: View? = null
     private var controlCenterReturnFocusTag: String? = null
@@ -3599,10 +3600,20 @@ class MainActivity : Activity() {
             .setAdapter(adapter) { _, selectedIndex ->
                 val row = rows.getOrNull(selectedIndex) ?: return@setAdapter
                 if (row.routes.size == 1) openInputSource(row.routes.first())
-                else showTunerChoices(row.routes, sources)
+                else if (!openCommonTunerViewer(row.routes)) showTunerChoices(row.routes, sources)
             }
             .show()
         inputSourceDialogShownForTest?.invoke(shown)
+    }
+
+    private fun openCommonTunerViewer(routes: List<TvInputSourceCandidate>): Boolean {
+        if (TvInputSourcePolicy.commonUnlabelledTunerViewer(routes) == null) return false
+        commonTunerViewerLaunchForTest?.let { return it(routes) }
+        return runCatching {
+            val intent = TvInputInventory.commonTunerViewerIntent(this, routes) ?: return false
+            startActivity(intent)
+            true
+        }.getOrDefault(false)
     }
 
     private fun showTunerChoices(routes: List<TvInputSourceCandidate>, previous: List<TvInputSourceCandidate>) {
@@ -4141,7 +4152,29 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openHomeCompatibilityPermission(generalOnly: Boolean = false) {
+    internal fun openHomeCompatibilityPermission(generalOnly: Boolean = false) {
+        // Keep the manual route on screen even when an OEM accepts an intent
+        // but immediately closes its settings page with an unsupported toast.
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Разрешение для кнопки Home")
+            .setMessage(HomePermissionSettingsRoutePolicy.manualGuide)
+            .setNegativeButton("Закрыть", null)
+            .setPositiveButton("Специальные возможности", null)
+            .setNeutralButton("Настройки ТВ", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                launchHomeCompatibilityPermission(false)
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                launchHomeCompatibilityPermission(true)
+            }
+            if (generalOnly) dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus()
+        }
+        dialog.showWithSafeTvConsent()
+    }
+
+    private fun launchHomeCompatibilityPermission(generalOnly: Boolean) {
         returningFromHomeSettings = true
         val route = HomePermissionSettingsRouter.open(this, generalOnly)
         when (route) {
@@ -4151,10 +4184,8 @@ class MainActivity : Activity() {
                 Toast.LENGTH_LONG).show()
             HomePermissionSettingsRoutePolicy.Result.UNAVAILABLE -> {
                 returningFromHomeSettings = false
-                RftvDialogThemePolicy.builder(this, isDarkTheme())
-                    .setTitle("Открой настройки ТВ вручную")
-                    .setMessage("ТВ не открыл экран разрешения. Нажми кнопку настроек на пульте, затем Настройки устройства (или Система) → Специальные возможности → RFTV — кнопка Home. Если службы нет или включение запрещено, перехват пока недоступен. Ничего не включено автоматически.")
-                    .setPositiveButton("Понятно", null).show()
+                Toast.makeText(this, "Открой настройки ТВ кнопкой на пульте. Инструкция остаётся на экране.",
+                    Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -4574,6 +4605,10 @@ class MainActivity : Activity() {
                 }
                 .show()
         }.apply { tag = "rftv-privacy-support" },
+            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+        body.addView(glassButton("Диагностика ТВ") {
+            showTvCapabilityReport()
+        }.apply { tag = "rftv-tv-capability-report" },
             LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
         otaUpdateCoordinator.checkForUpdates(status, updateButton)
     }
@@ -6051,6 +6086,54 @@ class MainActivity : Activity() {
 
     @Volatile internal var beforeTvDeviceInfoPackageReadForTest: ((String) -> Unit)? = null
     @Volatile internal var afterTvDeviceInfoScanForTest: (() -> Unit)? = null
+
+    private fun showTvCapabilityReport() {
+        val setup = HomeCompatibility.setupState(this)
+        val resolved = HomeCompatibility.resolvedHome(this)
+        val home = when {
+            HomeCompatibility.isRftvHome(this) -> TvCapabilityReportFormatter.Home.RFTV
+            resolved != null && HomeCompatibility.stockCandidates(this).any { it.component == resolved } ->
+                TvCapabilityReportFormatter.Home.STOCK
+            else -> TvCapabilityReportFormatter.Home.UNKNOWN
+        }
+        // Only aggregate platform-visible source types, never channel/port identifiers or labels.
+        val inputs = runCatching {
+            val manager = getSystemService(Context.TV_INPUT_SERVICE) as? android.media.tv.TvInputManager
+                ?: return@runCatching null
+            val types = manager.tvInputList.map { it.type }
+            TvCapabilityReportFormatter.InputCounts(
+                types.count { it == android.media.tv.TvInputInfo.TYPE_TUNER },
+                types.count { it == android.media.tv.TvInputInfo.TYPE_HDMI },
+                types.count { it in setOf(android.media.tv.TvInputInfo.TYPE_COMPOSITE,
+                    android.media.tv.TvInputInfo.TYPE_SVIDEO, android.media.tv.TvInputInfo.TYPE_COMPONENT,
+                    android.media.tv.TvInputInfo.TYPE_SCART) }
+            )
+        }.getOrNull()
+        val report = TvCapabilityReportFormatter.format(TvCapabilityReportFormatter.Input(
+            runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty(),
+            Build.MANUFACTURER, Build.MODEL, Build.PRODUCT, Build.DEVICE,
+            Build.VERSION.SDK_INT, listOf(Build.DISPLAY, Build.ID, Build.VERSION.INCREMENTAL),
+            home, setup.configured, setup.bound, setup.scopeReady,
+            HomeCompatibilityService.attempt.outcome, inputs))
+        val previousFocus = currentFocus
+        val dialog = RftvDialogThemePolicy.builder(this, isDarkTheme())
+            .setTitle("Диагностика ТВ").setMessage(report)
+            .setNegativeButton("Закрыть", null)
+            .setPositiveButton("Копировать отчёт") { _, _ ->
+                val copied = runCatching {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        ?: return@runCatching false
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("RFTV TV report", report))
+                    true
+                }.getOrDefault(false)
+                Toast.makeText(this, if (copied) "Отчёт скопирован локально." else
+                    "ТВ не позволил скопировать отчёт. Его можно сфотографировать.", Toast.LENGTH_SHORT).show()
+            }.create()
+        dialog.setOnDismissListener {
+            if (previousFocus?.isAttachedToWindow == true) previousFocus.requestFocus()
+        }
+        dialog.showWithSafeTvConsent()
+    }
 
     internal fun showTvDeviceInfo() {
         val generation = ++tvManagerInventoryGeneration

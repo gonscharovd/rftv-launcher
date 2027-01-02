@@ -130,6 +130,20 @@ internal object TvInputSourcePolicy {
         }
     }
 
+    /**
+     * Multiple unlabelled hardware tuner routes can share one television viewer.
+     * This is only a candidate for opening its complete native entry, not proof
+     * of identical channels. Never remove the original routes from displayRows.
+     */
+    fun commonUnlabelledTunerViewer(routes: List<TvInputSourceCandidate>): String? {
+        if (routes.size < 2 || routes.any {
+                !it.builtInTuner || it.nativeViewer || it.title != "ТВ" ||
+                    it.inputType != TvInputInfo.TYPE_TUNER || it.passthrough ||
+                    it.mimeType != "vnd.android.cursor.dir/channel" || it.uri.isBlank()
+            } || selectable(routes).size != routes.size) return null
+        return routes.map { it.handlerPackage }.distinct().singleOrNull()
+    }
+
     /** Label alternatives without guessing analogue/digital from an OEM service name. */
     fun tunerChoiceLabels(routes: List<TvInputSourceCandidate>): List<String> {
         val labels = routes.map {

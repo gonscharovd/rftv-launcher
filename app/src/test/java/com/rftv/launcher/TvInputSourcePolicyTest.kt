@@ -198,4 +198,19 @@ class TvInputSourcePolicyTest {
         assertEquals(listOf("hdmi1", "hdmi2", "av"), sources.map { it.inputId })
         assertEquals("HDMI 1", sources.first().title)
     }
+
+    @Test fun commonViewerCandidateRetainsEveryRouteAndRejectsKnownModes() {
+        val tuner = candidate("vendor/.Input/HW0", "ТВ", TvInputInfo.TYPE_TUNER,
+            passthrough = false, uri = "content://android.media.tv/channel?input=0",
+            mime = "vnd.android.cursor.dir/channel", handler = "verified.viewer").copy(builtInTuner = true)
+        val other = tuner.copy(inputId = "vendor/.Input/HW1", uri = "content://android.media.tv/channel?input=1")
+        val routes = listOf(tuner, other)
+        assertEquals("verified.viewer", TvInputSourcePolicy.commonUnlabelledTunerViewer(routes))
+        assertEquals(routes, TvInputSourcePolicy.displayRows(routes).single().routes)
+        assertNull(TvInputSourcePolicy.commonUnlabelledTunerViewer(routes.take(1)))
+        assertNull(TvInputSourcePolicy.commonUnlabelledTunerViewer(listOf(tuner, other.copy(handlerPackage = "other.viewer"))))
+        assertNull(TvInputSourcePolicy.commonUnlabelledTunerViewer(listOf(tuner, other.copy(title = "ТВ (цифровое)"))))
+        assertNull(TvInputSourcePolicy.commonUnlabelledTunerViewer(listOf(tuner, other.copy(builtInTuner = false))))
+        assertNull(TvInputSourcePolicy.commonUnlabelledTunerViewer(listOf(tuner, candidate("hdmi", "HDMI 1"))))
+    }
 }
