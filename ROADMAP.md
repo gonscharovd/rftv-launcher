@@ -1,8 +1,8 @@
 # RFTV Launcher — дорожная карта
 
-Последняя актуализация: 2026-12-22. Для текущих фактов приоритет имеет [PROJECT_STATE.md](docs/PROJECT_STATE.md). Этот файл содержит активный backlog и ниже — исторический журнал работ; старые статусы в журнале не являются текущими.
+**Текущий срез и приоритет P0 → P1 → P2:** [02.01.2027](docs/CURRENT_STATUS.md). Ниже сохранена дорожная карта от 22.12.2026 и исторический журнал; старые статусы не являются текущими.
 
-## Текущее состояние
+## Историческое состояние (22.12.2026)
 
 - Main `52e6603e49bbb3f2a1f1d0d58f3000aed988a567` · [v0.9.30/42](https://github.com/gonscharovd/rftv-launcher/releases/tag/v0.9.30). [Android CI 51271571008](https://github.com/gonscharovd/rftv-launcher/actions/runs/51271571008) и [Publisher 51272344957](https://github.com/gonscharovd/rftv-launcher/actions/runs/51272344957) завершены успешно.
 - Кандидат 0.9.31/43. Проверить доступ и управление пультом в TV Manager. Приёмка по DEVICE_TESTING.md пока открыта. Метаданные подписанной сборки приведены в docs/RELEASE_HISTORY.md.

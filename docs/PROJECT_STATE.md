@@ -1,3 +1,7 @@
+# Текущий срез проекта
+
+[02.01.2027: 0.9.87, физические проверки и открытые задачи](CURRENT_STATUS.md). Ниже — исторические записи; их версии и статусы не являются текущими.
+
 ## Verified stable 0.9.72/84 — overnight release (28 December 2026)
 
 - Frozen product source `85a3a281defd35d66bc8280a843debf20ac37dd6`; final acceptance main `79fcb49feca207e751d88fc013841de30ecce5ed`. The latter changes only three test workflow files relative to the product source. 80 verified sprint stages: 67 product/code, 11 test/compatibility, 2 documentation. See [complete Russian report](NIGHT_SPRINT_20261228.md).
