@@ -2264,7 +2264,10 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 val panel = bounds(filters)
                 var previousRight = panel.left
-                assertEquals(5, filters.childCount)
+                assertEquals(6, filters.childCount)
+                assertEquals(listOf("manual-filter:Все", "manual-filter:Зелёные", "manual-filter:Жёлтые",
+                    "manual-filter:Красные", "manual-report", "manual-search"),
+                    (0 until filters.childCount).map { filters.getChildAt(it).tag })
                 for (i in 0 until filters.childCount) {
                     val child = filters.getChildAt(i) as android.widget.TextView
                     val box = bounds(child)
