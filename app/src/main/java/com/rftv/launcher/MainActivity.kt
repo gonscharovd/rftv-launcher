@@ -8251,14 +8251,17 @@ class MainActivity : Activity() {
         String.format(Locale.getDefault(), "%.1f ГБ", bytes / (1024.0 * 1024.0 * 1024.0))
 
     private fun openSettings(action: String) {
-        try {
-            startActivity(Intent(action))
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_SETTINGS))
-            } catch (_: Exception) {
-                // Some vendor firmware restricts settings entry points.
-            }
+        val wifi = action == Settings.ACTION_WIFI_SETTINGS
+        when (SystemSettingsRouter.open(this, wifi)) {
+            SystemSettingsRoutePolicy.Result.DIRECT -> Unit
+            SystemSettingsRoutePolicy.Result.FALLBACK -> Toast.makeText(this,
+                "Открой раздел «Сеть» или Wi-Fi в настройках ТВ.", Toast.LENGTH_LONG).show()
+            SystemSettingsRoutePolicy.Result.UNAVAILABLE ->
+                RftvDialogThemePolicy.builder(this, isDarkTheme())
+                    .setTitle("Открой настройки ТВ вручную")
+                    .setMessage(if (wifi) "Телевизор не открыл настройки сети. Нажми кнопку настроек на пульте, затем выбери «Сеть» или Wi-Fi." else
+                        "Телевизор не открыл системные настройки. Нажми кнопку настроек на пульте.")
+                    .setPositiveButton("Понятно", null).show()
         }
     }
 
