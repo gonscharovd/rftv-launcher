@@ -4786,6 +4786,10 @@ class MainActivity : Activity() {
                         "Отменить изменения RFTV, если что-то перестало работать"
                     ) { showTvManagerSettings(mode = ManagerSettingsMode.RECOVERY) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
                     detail.addView(nestedSettingsTile(
+                        "rftv-settings-tv-diagnostics", "Диагностика ТВ",
+                        "Локальный отчёт без серийных номеров и сетевых данных"
+                    ) { showTvCapabilityReport() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                    detail.addView(nestedSettingsTile(
                         SettingsNavigationSpec.RETURN_TV_DEVICE_INFO,
                         "Информация о телевизоре",
                         "Модель, прошивка, память и количество приложений"
@@ -6025,6 +6029,19 @@ class MainActivity : Activity() {
 
     @Volatile internal var beforeTvDeviceInfoPackageReadForTest: ((String) -> Unit)? = null
     @Volatile internal var afterTvDeviceInfoScanForTest: (() -> Unit)? = null
+
+    private fun showTvCapabilityReport() {
+        val report = TvCapabilityReportFormatter.format(TvCapabilityReportFormatter.Input(
+            BuildConfig.VERSION_NAME, Build.MANUFACTURER, Build.MODEL, Build.PRODUCT, Build.DEVICE, Build.VERSION.SDK_INT,
+            listOf(Build.DISPLAY, Build.ID, Build.VERSION.INCREMENTAL).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+            HomeCompatibility.summary(this), HomeCompatibility.diagnosticSummary(this)))
+        RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Диагностика ТВ").setMessage(report)
+            .setNegativeButton("Закрыть", null).setPositiveButton("Копировать отчёт") { _, _ ->
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("RFTV TV report", report))
+                Toast.makeText(this, "Отчёт скопирован локально.", Toast.LENGTH_SHORT).show()
+            }.show()
+    }
 
     internal fun showTvDeviceInfo() {
         val generation = ++tvManagerInventoryGeneration
