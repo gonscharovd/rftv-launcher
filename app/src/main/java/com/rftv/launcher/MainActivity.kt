@@ -128,7 +128,10 @@ class MainActivity : Activity() {
     internal var localWallpaperPickerOverrideForTest: ((Intent) -> Unit)? = null
     private var localWallpaperImportBusy = false
     private var localWallpaperPickerPending = false
-    private var appearanceExportPending = false
+    internal var appearanceExportPickerOverrideForTest: ((Intent) -> Unit)? = null
+    internal var appearanceExportWriterOverrideForTest: ((android.net.Uri, ByteArray) -> Unit)? = null
+    private var appearanceExportPending: ByteArray? = null
+    private var appearanceExportBusy = false
     private var appearanceExportGeneration = 0L
     private var localWallpaperLoadingKey: String? = null
     private var localWallpaperGeneration = 0L
@@ -647,6 +650,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         activityDestroyed = true
+        appearanceExportPending = null
+        appearanceExportGeneration++
         tvManagerResumeRefresh = null
         cancelDockPress()
         dismissDockActionsOverlay(restoreFocus = false)
@@ -1591,44 +1596,83 @@ class MainActivity : Activity() {
     }
 
     private fun exportAppearanceBackup() {
-        if (appearanceExportPending || activityDestroyed) return
+        if (appearanceExportPending != null || appearanceExportBusy || activityDestroyed || isFinishing) return
         val payload = runCatching {
             AppearanceBackupTransfer.encode(AppearanceBackupCodec.Appearance(
                 themeMode, launcherScalePercent, wallpaperLight, wallpaperDark,
                 lightCarouselEnabledWallpapers.toSet(), darkCarouselEnabledWallpapers.toSet(),
-                carouselIntervalMinutes, favoritePackages.distinct().take(32),
-                prefs.getBoolean("dock_input_shortcut_enabled", true),
-                prefs.getInt("dock_input_shortcut_position", Int.MAX_VALUE)
+                carouselIntervalMinutes, favoritePackages.distinct(),
+                prefs.getBoolean(dockInputPreference, true), dockInputPosition
             ))
         }.getOrElse {
-            Toast.makeText(this, "Не удалось подготовить резервную копию оформления.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Не удалось подготовить копию. Оформление не изменено.", Toast.LENGTH_LONG).show()
             return
         }
-        val generation = ++appearanceExportGeneration
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            type = "application/octet-stream"; addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             putExtra(Intent.EXTRA_TITLE, "rftv-appearance.backup")
         }
-        appearanceExportPending = true
-        try { startActivityForResult(intent, 7404) }
-        catch (_: Exception) {
-            appearanceExportPending = false
+        appearanceExportGeneration++
+        appearanceExportPending = payload
+        try {
+            val picker = appearanceExportPickerOverrideForTest
+            if (picker != null) picker(intent) else startActivityForResult(intent, 7404)
+        } catch (_: Exception) {
+            appearanceExportPending = null
             Toast.makeText(this, "На этом ТВ нет доступного выбора файла. Оформление не изменено.", Toast.LENGTH_LONG).show()
+            restoreAppearanceExportFocus()
         }
     }
 
-    private fun handleAppearanceExportResult(resultCode: Int, data: Intent?) {
-        if (!appearanceExportPending) return
-        appearanceExportPending = false
-        if (resultCode != RESULT_OK || data?.data == null) {
+    private fun restoreAppearanceExportFocus() {
+        if (!activityDestroyed && settingsHubVisible && settingsNavigationActive &&
+            SettingsNavigationSpec.sections.getOrNull(settingsSelectedIndex) == SettingsNavigationSpec.Section.APPEARANCE) {
+            root.findViewWithTag<View>("appearance-export")?.requestFocus()
+        }
+    }
+
+    internal fun handleAppearanceExportResult(resultCode: Int, data: Intent?) {
+        val payload = appearanceExportPending ?: return
+        appearanceExportPending = null
+        if (activityDestroyed || isFinishing) return
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
             Toast.makeText(this, "Сохранение отменено. Оформление не изменено.", Toast.LENGTH_SHORT).show()
+            restoreAppearanceExportFocus()
             return
         }
-        val uri = data.data ?: return
+        if (uri.scheme != "content") {
+            Toast.makeText(this, "Не удалось открыть выбранный файл.", Toast.LENGTH_LONG).show()
+            restoreAppearanceExportFocus()
+            return
+        }
         val generation = appearanceExportGeneration
-        localWallpaperImportExecutor.execute {
-            val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(AppearanceBackupTransfer.encode(AppearanceBackupCodec.Appearance(themeMode, launcherScalePercent, wallpaperLight, wallpaperDark, lightCarouselEnabledWallpapers.toSet(), darkCarouselEnabledWallpapers.toSet(), carouselIntervalMinutes, favoritePackages.distinct().take(32), prefs.getBoolean("dock_input_shortcut_enabled", true), prefs.getInt("dock_input_shortcut_position", Int.MAX_VALUE))) } ?: error("no output") }.isSuccess
-            handler.post { if (!activityDestroyed && generation == appearanceExportGeneration) Toast.makeText(this, if (ok) "Резервная копия сохранена." else "Не удалось сохранить файл.", Toast.LENGTH_LONG).show() }
+        val writer = appearanceExportWriterOverrideForTest
+        appearanceExportBusy = true
+        try {
+            localWallpaperImportExecutor.execute {
+                val ok = if (activityDestroyed || Thread.currentThread().isInterrupted) false else runCatching {
+                    if (writer != null) writer(uri, payload) else {
+                        contentResolver.openOutputStream(uri, "wt")?.use { it.write(payload) }
+                            ?: error("No output stream")
+                    }
+                }.isSuccess
+                handler.post {
+                    if (!activityDestroyed && !isFinishing && generation == appearanceExportGeneration) {
+                        appearanceExportBusy = false
+                        Toast.makeText(this, if (ok) "Резервная копия сохранена." else "Не удалось сохранить файл.", Toast.LENGTH_LONG).show()
+                        restoreAppearanceExportFocus()
+                    }
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            appearanceExportBusy = false
+            if (!activityDestroyed && !isFinishing) {
+                Toast.makeText(this, "Не удалось сохранить файл.", Toast.LENGTH_LONG).show()
+                restoreAppearanceExportFocus()
+            }
         }
     }
 
@@ -5591,7 +5635,11 @@ class MainActivity : Activity() {
         body.addView(intervalRow, LinearLayout.LayoutParams(-1, dp(58)))
 
         addLocalWallpaperSettings(body)
-        body.addView(glassButton("Сохранить оформление") { exportAppearanceBackup() }.apply { tag = "appearance-export"; contentDescription = "Сохранить резервную копию оформления. Личные обои нужно выбрать заново." })
+        body.addView(sectionLabel("РЕЗЕРВНАЯ КОПИЯ ОФОРМЛЕНИЯ"))
+        body.addView(glassButton("Сохранить оформление") { exportAppearanceBackup() }.apply {
+            tag = "appearance-export"
+            contentDescription = "Сохранить резервную копию оформления. Личные обои нужно выбрать заново."
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(6) })
         body.addView(tvNote("Сохраняются только настройки оформления и порядок ярлыков. Личные обои не копируются — их нужно выбрать заново."))
         body.addView(sectionLabel("СВЕТЛЫЕ ОБОИ"))
         body.addView(wallpaperCarouselHint(false))

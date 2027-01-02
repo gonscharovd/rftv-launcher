@@ -4742,6 +4742,79 @@ class MainActivityRemoteInputSmokeTest {
     }
 
     @Test
+    fun appearanceExportUsesRemoteConsentAndOnlySelectedDocument() {
+        withMainActivity(themeMode = 0, lightWallpaperMembers = setOf(0, 2)) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val prefs = activity.getSharedPreferences("rftv_preferences", android.content.Context.MODE_PRIVATE)
+            val chosen = android.net.Uri.parse("content://rftv-test/backup")
+            val launches = mutableListOf<Intent>()
+            val writes = java.util.concurrent.atomic.AtomicInteger()
+            val payload = AtomicReference<ByteArray>()
+            try {
+                waitForDockFavorite(decor)
+                focus(waitForView(decor, CONTROL_CENTER_TRIGGER_TAG))
+                press(KeyEvent.KEYCODE_ENTER)
+                val overlay = waitForView(decor, CONTROL_CENTER_TAG)
+                focus(waitUntil("Launcher settings tile") {
+                    findViewOnMain(overlay) { it.contentDescription == "Настройки лаунчера" }
+                })
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                val export = waitForView(decor, "appearance-export")
+                instrumentation.runOnMainSync {
+                    launcher.appearanceExportPickerOverrideForTest = { intent -> launches.add(intent) }
+                    launcher.appearanceExportWriterOverrideForTest = { uri, bytes ->
+                        assertEquals(chosen, uri)
+                        payload.set(bytes)
+                        writes.incrementAndGet()
+                    }
+                    // An unsolicited result must not write even to a valid content URI.
+                    launcher.handleAppearanceExportResult(Activity.RESULT_OK, Intent().setData(chosen))
+                }
+                focus(export)
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                instrumentation.runOnMainSync {
+                    assertEquals(1, launches.size)
+                    assertEquals(Intent.ACTION_CREATE_DOCUMENT, launches.single().action)
+                    assertTrue(launches.single().hasCategory(Intent.CATEGORY_OPENABLE))
+                    assertTrue(launches.single().flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
+                    launcher.handleAppearanceExportResult(Activity.RESULT_CANCELED, null)
+                    launcher.handleAppearanceExportResult(Activity.RESULT_OK, Intent().setData(chosen))
+                }
+                assertEquals(0, writes.get())
+                waitUntilTrue("Cancel restores export focus") { focusedView(decor)?.tag == "appearance-export" }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                instrumentation.runOnMainSync {
+                    launcher.handleAppearanceExportResult(Activity.RESULT_OK, Intent().setData(android.net.Uri.parse("file:///invalid")))
+                }
+                assertEquals(0, writes.get())
+                waitUntilTrue("Invalid result restores export focus") { focusedView(decor)?.tag == "appearance-export" }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                instrumentation.runOnMainSync {
+                    launcher.handleAppearanceExportResult(Activity.RESULT_OK, Intent().setData(chosen))
+                    launcher.handleAppearanceExportResult(Activity.RESULT_OK, Intent().setData(chosen))
+                }
+                waitUntilTrue("Exactly one chosen document written") { writes.get() == 1 }
+                val decoded = AppearanceBackupCodec.decode(payload.get())
+                assertEquals(0, decoded.themeMode)
+                assertEquals(setOf(0, 2), decoded.lightCarousel)
+                assertEquals(prefs.getInt("wallpaper_interval", 5), decoded.carouselIntervalMinutes)
+                assertEquals(prefs.getInt("launcher_scale_percent", 100), decoded.scalePercent)
+                assertEquals(prefs.getString("favorite_packages_order", "").orEmpty().split("|").filter { it.isNotBlank() }, decoded.dockPackages)
+                assertNull(prefs.getString("local_wallpaper_revision", null))
+                waitUntilTrue("Save returns to export focus") { focusedView(decor)?.tag == "appearance-export" }
+                press(KeyEvent.KEYCODE_BACK)
+                waitForView(decor, ALL_APPS_TAG)
+            } finally {
+                instrumentation.runOnMainSync {
+                    launcher.appearanceExportPickerOverrideForTest = null
+                    launcher.appearanceExportWriterOverrideForTest = null
+                }
+            }
+        }
+    }
+
+    @Test
     fun customWallpaperImportAndReturnPreserveCarouselAndHomeReuse() {
         withMainActivity(themeMode = 0, lightWallpaperMembers = setOf(0, 2)) { activity ->
             val launcher = activity as MainActivity
