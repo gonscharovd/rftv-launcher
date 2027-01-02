@@ -3,6 +3,7 @@ package com.rftv.launcher
 import android.app.Activity
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -485,6 +486,75 @@ class MainActivityRemoteInputSmokeTest {
             val restore = cache.edit().clear()
             previous.forEach { (key, value) -> restore.putString(key, value as String) }
             check(restore.commit())
+        }
+    }
+
+    @Test
+    fun manualSearchRetainsTrafficFilterAndProtectionWithRemote() {
+        withMainActivity(seedFavorites = false) { activity ->
+            val launcher = activity as MainActivity
+            val decor = activity.window.decorView
+            val packageId = launcher.packageName
+            instrumentation.runOnMainSync { launcher.openManualInventoryFromSettings() }
+            waitForView(decor, "manual-package-count")
+            focus(waitForView(decor, "manual-filter:Красные"))
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitForView(decor, "package-row:RED:$packageId")
+            val inventory = waitForView(decor, "manual-packages") as ViewGroup
+            fun tags(): List<String> {
+                val result = AtomicReference<List<String>>()
+                instrumentation.runOnMainSync {
+                    result.set((0 until inventory.childCount).mapNotNull { inventory.getChildAt(it).tag?.toString() }
+                        .filter { it.startsWith("package-row:") })
+                }
+                return result.get()
+            }
+            val before = tags()
+            assertTrue(before.isNotEmpty())
+            fun search(query: String, button: Int?) {
+                focus(waitForView(decor, "manual-search"))
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Search dialog opened") {
+                    val result = java.util.concurrent.atomic.AtomicBoolean()
+                    instrumentation.runOnMainSync { result.set(launcher.manualSearchDialogForTest?.isShowing == true) }
+                    result.get()
+                }
+                instrumentation.runOnMainSync {
+                    val dialog = requireNotNull(launcher.manualSearchDialogForTest)
+                    val input = dialog.window!!.decorView.findViewWithTag<android.widget.EditText>("manual-search-input")
+                    input.setText(query)
+                    if (button != null) assertTrue(dialog.getButton(button).requestFocus())
+                }
+                press(if (button == null) KeyEvent.KEYCODE_BACK else KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntilTrue("Search returns focus to button") { focusedView(decor)?.tag == "manual-search" }
+            }
+            search(packageId.uppercase(), android.app.AlertDialog.BUTTON_POSITIVE)
+            waitForView(decor, "manual-search-status")
+            val pm = activity.packageManager
+            val installed = pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS).associateBy { it.packageName }
+            val expected = before.filter { tag ->
+                val id = tag.substringAfterLast(':')
+                val label = runCatching { pm.getApplicationLabel(installed.getValue(id)).toString() }.getOrDefault(id)
+                TvManagerSearchPolicy.matches(label, id, packageId)
+            }
+            assertEquals(expected, tags())
+            val row = waitForView(decor, "package-row:RED:$packageId") as ViewGroup
+            instrumentation.runOnMainSync {
+                val state = row.getChildAt(row.childCount - 2) as android.widget.Switch
+                assertFalse(state.isEnabled || state.isClickable || state.isFocusable)
+                assertTrue(decor.findViewWithTag<View>("manual-filter:Красные").isSelected)
+            }
+            val matched = tags()
+            search("no-such-package-rftv-fixture-xyz", null)
+            assertEquals(matched, tags())
+            search("no-such-package-rftv-fixture-xyz", android.app.AlertDialog.BUTTON_POSITIVE)
+            waitForView(decor, "manual-no-results")
+            assertTrue(tags().isEmpty())
+            search("ignored", android.app.AlertDialog.BUTTON_NEUTRAL)
+            waitForView(decor, "package-row:RED:$packageId")
+            assertEquals(before, tags())
+            assertNull(findViewOnMain(decor) { it.tag == "manual-search-status" })
+            assertTrue(findViewOnMain(decor) { it.tag == "manual-filter:Красные" }?.isSelected == true)
         }
     }
 
@@ -2194,7 +2264,10 @@ class MainActivityRemoteInputSmokeTest {
                 }
                 val panel = bounds(filters)
                 var previousRight = panel.left
-                assertEquals(5, filters.childCount)
+                assertEquals(6, filters.childCount)
+                assertEquals(listOf("manual-filter:Все", "manual-filter:Зелёные", "manual-filter:Жёлтые",
+                    "manual-filter:Красные", "manual-report", "manual-search"),
+                    (0 until filters.childCount).map { filters.getChildAt(it).tag })
                 for (i in 0 until filters.childCount) {
                     val child = filters.getChildAt(i) as android.widget.TextView
                     val box = bounds(child)
