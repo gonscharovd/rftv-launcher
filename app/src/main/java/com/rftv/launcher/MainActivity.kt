@@ -7020,6 +7020,7 @@ class MainActivity : Activity() {
                 page == "panel" && activePanelTitle == "Ручная очистка" && list.isAttachedToWindow
 
             var selectedTrafficFilter = initialFilter
+            var searchQuery = ""
 
             fun editable(item: ManualPackageRow) = manualSwitchEditable(item.app, item.preview,
                 inventoryLoaded && channelReady && !storeBlocked, item.disabled, item.snapshot != null) &&
@@ -7055,8 +7056,8 @@ class MainActivity : Activity() {
                 }
                 if (!inventoryLoaded) list.addView(tvNote("Обновляем список…").apply { tag = "manual-refreshing" })
                 val filtered = rows.filter { item ->
-                    val status = item.status
-                    PackageTrafficLightPolicy.matchesFilter(status, selectedTrafficFilter)
+                    PackageTrafficLightPolicy.matchesFilter(item.status, selectedTrafficFilter) &&
+                        TvManagerSearchPolicy.matches(item.label, item.app.packageName, searchQuery)
                 }
                 val yellowFound = rows.count { it.status == PackageTrafficLightPolicy.Status.YELLOW }
                 val unresolved = rows.count { it.preview?.evidence?.eligible == true &&
@@ -7079,6 +7080,7 @@ class MainActivity : Activity() {
                     " · Зелёные: $green · Жёлтые: $yellowFound · Красные: $red"
                 } else ""
                 list.addView(tvNote((if (technicalUi) "Пакеты" else "Приложения") + " · ${filtered.size} из ${rows.size}$description").apply { tag = "manual-package-count" })
+                if (inventoryLoaded && filtered.isEmpty()) list.addView(tvNote("Ничего не найдено").apply { tag = "manual-no-results" })
                 // This action is intentionally only on the Manual/YELLOW filter.
                 // All entries start unchecked and the confirmed set is revalidated
                 // by the controller before every reversible state change.
@@ -7405,6 +7407,14 @@ class MainActivity : Activity() {
             }
             if (technicalUi) filterRow.addView(report, LinearLayout.LayoutParams(0, -2, 1f))
             updateFilterLabels()
+            val search = tvButton("Поиск") {
+                val input = android.widget.EditText(this).apply { hint = "Название или ID пакета"; singleLine = true; setText(searchQuery) }
+                RftvDialogThemePolicy.builder(this, isDarkTheme()).setTitle("Поиск приложений").setView(input)
+                    .setNegativeButton("Отмена", null)
+                    .setNeutralButton("Очистить") { _, _ -> searchQuery = ""; render() }
+                    .setPositiveButton("Найти") { _, _ -> searchQuery = input.text.toString().trim(); render() }.show()
+            }.apply { tag = "manual-search" }
+            filterRow.addView(search, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) })
             filterRow.tag = "manual-package-filters"
             body.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
